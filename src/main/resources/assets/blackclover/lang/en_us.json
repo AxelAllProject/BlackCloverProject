@@ -1,0 +1,60 @@
+{
+  "itemGroup.blackclover": "Black Clover",
+  "item.blackclover.grimoire": "Grimoire",
+  "item.blackclover.grimoire.blank": "Blank Grimoire",
+  "item.blackclover.grimoire.attribute": "Grimoire: %s",
+
+  "attribute.blackclover.time": "Time Magic",
+
+  "spell.blackclover.chrono_stasis": "Chrono Stasis",
+  "spell.blackclover.chrono_stasis_grigora": "Chrono Stasis Grigora",
+  "spell.blackclover.accelerated_return": "Accelerated Return",
+  "spell.blackclover.time_acceleration": "Time Acceleration",
+  "spell.blackclover.accelerated_aging": "Accelerated Aging",
+  "spell.blackclover.time_reversal": "Time Reversal",
+  "spell.blackclover.chrono_anastasis": "Chrono Anastasis",
+  "spell.blackclover.chrono_anastasis_ultimate": "Ultimate Chrono Anastasis",
+
+  "key.categories.blackclover": "Black Clover",
+  "key.blackclover.cast": "Cast spell (hold to charge)",
+  "key.blackclover.next": "Next spell",
+  "key.blackclover.previous": "Previous spell",
+
+  "hud.blackclover.ready": "READY",
+  "hud.blackclover.cost": "%s mana",
+  "hud.blackclover.time_cost": "%s time",
+  "hud.blackclover.chargeable": "[charge]",
+  "hud.blackclover.level": "Lv. %s",
+  "hud.blackclover.stored_time": "Stored time",
+
+  "tooltip.blackclover.leaves": "%s-leaf clover",
+  "tooltip.blackclover.owner": "Bearer: %s",
+  "tooltip.blackclover.unbound": "Right-click: receive this grimoire",
+  "tooltip.blackclover.spells": "%s spells",
+
+  "message.blackclover.placeholder": "%s cast (charge %s%%, planned damage %s): effect coming next batch",
+  "message.blackclover.no_attribute": "You have not received a grimoire yet.",
+  "message.blackclover.no_grimoire": "Your grimoire must be in your inventory.",
+  "message.blackclover.cooldown": "%s: cooling down (%ss)",
+  "message.blackclover.no_mana": "Not enough mana (%s required)",
+  "message.blackclover.no_stored_time": "Not enough stored time (%s required)",
+  "message.blackclover.level_up": "Your mana grows! Magic level %s",
+  "message.blackclover.blank_grimoire": "This grimoire is blank.",
+  "message.blackclover.not_your_grimoire": "This grimoire has already chosen another bearer.",
+  "message.blackclover.already_chosen": "You already own a grimoire: %s",
+  "message.blackclover.grimoire_received": "A grimoire has chosen you: %s",
+
+  "message.blackclover.no_target": "No target in sight",
+  "message.blackclover.nothing_to_return": "No frozen projectile or enemy to send back",
+  "message.blackclover.ultimate_backlash": "Time rewinds... The backlash weakens you (mana blocked for 30 s).",
+  "message.blackclover.resurrection": "Your stored time brings you back to life!",
+  "effect.blackclover.aging": "Accelerated Aging",
+  "entity.blackclover.time_effect": "Time Effect",
+  "entity.blackclover.floating_grimoire": "Grimoire",
+  "entity.blackclover.julius_novachrono": "Julius Novachrono, the Wizard King",
+  "item.blackclover.julius_novachrono_spawn_egg": "Julius Novachrono Spawn Egg",
+
+  "command.blackclover.unknown_attribute": "Unknown magic attribute",
+  "command.blackclover.grimoire_given": "Gave %s grimoire to %s",
+  "command.blackclover.done": "Updated magic data of %s"
+}

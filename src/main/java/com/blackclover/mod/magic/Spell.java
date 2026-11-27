@@ -1,0 +1,78 @@
+package com.blackclover.mod.magic;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Un sort generique. Chaque attribut magique fournit une liste ordonnee de sorts.
+ * Les degats montent avec le cout en mana, la charge et le niveau du lanceur.
+ */
+public abstract class Spell {
+    private final String id;
+    private final int manaCost;
+    private final int cooldownTicks;
+    private final int maxChargeTicks;
+    private final int storedTimeCost;
+    private final boolean ultimate;
+
+    protected Spell(Builder b) {
+        this.id = b.id;
+        this.manaCost = b.manaCost;
+        this.cooldownTicks = b.cooldownTicks;
+        this.maxChargeTicks = b.maxChargeTicks;
+        this.storedTimeCost = b.storedTimeCost;
+        this.ultimate = b.ultimate;
+    }
+
+    public String id() { return id; }
+    public int manaCost() { return manaCost; }
+    public int cooldownTicks() { return cooldownTicks; }
+    public int maxChargeTicks() { return maxChargeTicks; }
+    public boolean chargeable() { return maxChargeTicks > 0; }
+    public int storedTimeCost() { return storedTimeCost; }
+    public boolean isUltimate() { return ultimate; }
+
+    public Component displayName() {
+        return Component.translatable("spell.blackclover." + id);
+    }
+
+    /** Degats de base derives du cout : plus un sort coute cher, plus il frappe fort. */
+    public float baseDamage() {
+        return manaCost * 0.2f;
+    }
+
+    /** Degats finaux selon la charge (0..1) et le niveau du lanceur. A equilibrer en jeu. */
+    public float scaledDamage(SpellContext ctx) {
+        float charge = 1f + 0.75f * ctx.charge();
+        float level = 1f + 0.03f * (ctx.level() - 1);
+        return baseDamage() * charge * level;
+    }
+
+    /**
+     * Lance le sort cote serveur. Renvoie true si le sort a reellement ete lance :
+     * le mana, le temps stocke et le temps de recharge ne sont consommes que dans ce cas.
+     */
+    public abstract boolean cast(ServerPlayer caster, SpellContext ctx);
+
+    /** Appele chaque tick pendant la charge (effets visuels de preparation). */
+    public void chargeTick(ServerPlayer caster, SpellContext ctx) {}
+
+    public static Builder builder(String id) { return new Builder(id); }
+
+    public static final class Builder {
+        final String id;
+        int manaCost = 10;
+        int cooldownTicks = 20;
+        int maxChargeTicks = 0;
+        int storedTimeCost = 0;
+        boolean ultimate = false;
+
+        Builder(String id) { this.id = id; }
+
+        public Builder mana(int v) { manaCost = v; return this; }
+        public Builder cooldown(int ticks) { cooldownTicks = ticks; return this; }
+        public Builder charge(int ticks) { maxChargeTicks = ticks; return this; }
+        public Builder storedTime(int v) { storedTimeCost = v; return this; }
+        public Builder ultimate() { ultimate = true; return this; }
+    }
+}

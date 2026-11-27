@@ -1,0 +1,36 @@
+package com.blackclover.mod.magic;
+
+import com.blackclover.mod.magic.time.TimeMagic;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Registre des attributs magiques. Pour ajouter un personnage : creer un MagicAttribute et l'enregistrer ici. */
+public final class MagicAttributes {
+    private static final Map<ResourceLocation, MagicAttribute> REGISTRY = new LinkedHashMap<>();
+
+    public static final MagicAttribute TIME = register(new TimeMagic());
+
+    private MagicAttributes() {}
+
+    public static <T extends MagicAttribute> T register(T attribute) {
+        if (REGISTRY.put(attribute.id(), attribute) != null) {
+            throw new IllegalStateException("Attribut magique en double : " + attribute.id());
+        }
+        return attribute;
+    }
+
+    public static MagicAttribute get(ResourceLocation id) {
+        return id == null ? null : REGISTRY.get(id);
+    }
+
+    public static Collection<MagicAttribute> all() {
+        return Collections.unmodifiableCollection(REGISTRY.values());
+    }
+
+    /** Force le chargement de la classe (et donc l'enregistrement des attributs). */
+    public static void init() {}
+}

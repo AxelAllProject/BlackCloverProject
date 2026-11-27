@@ -1,0 +1,90 @@
+package com.blackclover.mod.command;
+
+import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.data.ManaData;
+import com.blackclover.mod.item.GrimoireItem;
+import com.blackclover.mod.magic.MagicAttribute;
+import com.blackclover.mod.magic.MagicAttributes;
+import com.blackclover.mod.network.BCNetwork;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.function.Consumer;
+
+/**
+ * /blackclover grimoire <joueur> <attribut>  : donne un grimoire (non lie)
+ * /blackclover attribute <joueur> <attribut> : attribue directement l'attribut
+ * /blackclover reset <joueur>                : retire l'attribut
+ * /blackclover mana <joueur>                 : remplit le mana et le temps stocke, remet les recharges a zero
+ * /blackclover level <joueur> <niveau>
+ */
+public final class BCCommands {
+    private static final SimpleCommandExceptionType UNKNOWN = new SimpleCommandExceptionType(
+            Component.translatable("command.blackclover.unknown_attribute"));
+    private static final SuggestionProvider<CommandSourceStack> ATTRIBUTES = (ctx, b) ->
+            SharedSuggestionProvider.suggestResource(MagicAttributes.all().stream().map(MagicAttribute::id), b);
+
+    private BCCommands() {}
+
+    public static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(Commands.literal("blackclover").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("grimoire").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("attribute", ResourceLocationArgument.id()).suggests(ATTRIBUTES)
+                                .executes(ctx -> {
+                                    ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+                                    MagicAttribute attr = attribute(ctx);
+                                    if (!p.getInventory().add(GrimoireItem.create(attr))) p.drop(GrimoireItem.create(attr), false);
+                                    ctx.getSource().sendSuccess(() -> Component.translatable("command.blackclover.grimoire_given", attr.displayName(), p.getDisplayName()), true);
+                                    return 1;
+                                }))))
+                .then(Commands.literal("attribute").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("attribute", ResourceLocationArgument.id()).suggests(ATTRIBUTES)
+                                .executes(ctx -> {
+                                    MagicAttribute attr = attribute(ctx);
+                                    return edit(ctx, d2 -> { d2.setAttribute(attr.id()); d2.setMana(d2.maxMana()); });
+                                }))))
+                .then(Commands.literal("reset").then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> edit(ctx, d2 -> d2.setAttribute(null)))))
+                .then(Commands.literal("mana").then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> edit(ctx, d2 -> {
+                            d2.setMana(d2.maxMana());
+                            d2.setStoredTime(ManaData.MAX_STORED_TIME);
+                            d2.clearCooldowns();
+                        }))))
+                .then(Commands.literal("level").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("level", IntegerArgumentType.integer(1, ManaData.MAX_LEVEL))
+                                .executes(ctx -> {
+                                    int lvl = IntegerArgumentType.getInteger(ctx, "level");
+                                    return edit(ctx, d2 -> { d2.setLevel(lvl); d2.setMana(d2.maxMana()); });
+                                })))));
+    }
+
+    private static MagicAttribute attribute(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ResourceLocation id = ResourceLocationArgument.getId(ctx, "attribute");
+        MagicAttribute attr = MagicAttributes.get(id);
+        if (attr == null) throw UNKNOWN.create();
+        return attr;
+    }
+
+    private static int edit(CommandContext<CommandSourceStack> ctx, Consumer<ManaData> action) throws CommandSyntaxException {
+        ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+        ManaData data = ManaCapability.get(p).orElse(null);
+        if (data == null) return 0;
+        action.accept(data);
+        BCNetwork.syncMana(p, data);
+        ctx.getSource().sendSuccess(() -> Component.translatable("command.blackclover.done", p.getDisplayName()), true);
+        return 1;
+    }
+}

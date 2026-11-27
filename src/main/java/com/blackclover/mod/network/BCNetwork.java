@@ -1,0 +1,60 @@
+package com.blackclover.mod.network;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.data.ManaData;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+public final class BCNetwork {
+    private static final String PROTOCOL = "1";
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
+
+    private BCNetwork() {}
+
+    public static void register() {
+        int id = 0;
+        CHANNEL.messageBuilder(CastSpellPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(CastSpellPacket::encode).decoder(CastSpellPacket::new)
+                .consumerMainThread(CastSpellPacket::handle).add();
+        CHANNEL.messageBuilder(CycleSpellPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(CycleSpellPacket::encode).decoder(CycleSpellPacket::new)
+                .consumerMainThread(CycleSpellPacket::handle).add();
+        CHANNEL.messageBuilder(SyncManaPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SyncManaPacket::encode).decoder(SyncManaPacket::new)
+                .consumerMainThread(SyncManaPacket::handle).add();
+        CHANNEL.messageBuilder(FrozenSyncPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(FrozenSyncPacket::encode).decoder(FrozenSyncPacket::new)
+                .consumerMainThread(FrozenSyncPacket::handle).add();
+        CHANNEL.messageBuilder(ScreenFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ScreenFxPacket::encode).decoder(ScreenFxPacket::new)
+                .consumerMainThread(ScreenFxPacket::handle).add();
+    }
+
+    public static void syncMana(ServerPlayer player, ManaData data) {
+        sendTo(player, SyncManaPacket.of(player, data));
+        data.clearDirty();
+    }
+
+    /** Envoie un paquet a un joueur, en ignorant les faux joueurs sans connexion reseau (tests, machines). */
+    public static void sendTo(ServerPlayer player, Object packet) {
+        if (player.connection == null || player.connection.connection == null || player.connection.connection.channel() == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+
+    /** Envoie un paquet a tous les joueurs proches d'une entite (et a l'entite si c'est un joueur). */
+    public static void sendNear(net.minecraft.world.entity.Entity entity, Object packet) {
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        for (ServerPlayer p : level.players()) {
+            if (p == entity || p.distanceToSqr(entity) < 160 * 160) sendTo(p, packet);
+        }
+    }
+
+    public static void sendToServer(Object packet) {
+        CHANNEL.sendToServer(packet);
+    }
+}

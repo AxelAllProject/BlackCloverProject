@@ -1,0 +1,24 @@
+package com.blackclover.mod.registry;
+
+import com.blackclover.mod.BlackClover;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public final class ModParticles {
+    public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, BlackClover.MODID);
+
+    /** Eclat dore immobile : les particules « arretees dans le temps ». */
+    public static final RegistryObject<SimpleParticleType> TIME_SPARK = PARTICLES.register("time_spark", () -> new SimpleParticleType(true));
+    /** Eclat dore qui file (acceleration, renvoi). */
+    public static final RegistryObject<SimpleParticleType> TIME_STREAK = PARTICLES.register("time_streak", () -> new SimpleParticleType(true));
+    /** Poussiere grise (vieillissement accelere). */
+    public static final RegistryObject<SimpleParticleType> AGE_DUST = PARTICLES.register("age_dust", () -> new SimpleParticleType(false));
+
+    private ModParticles() {}
+
+    public static void register(IEventBus bus) { PARTICLES.register(bus); }
+}

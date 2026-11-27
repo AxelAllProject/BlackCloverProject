@@ -1,0 +1,20 @@
+package com.blackclover.mod.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import org.lwjgl.glfw.GLFW;
+
+public final class BCKeys {
+    public static final String CATEGORY = "key.categories.blackclover";
+
+    /** Maintenir pour charger, relacher pour lancer. */
+    public static final KeyMapping CAST = new KeyMapping("key.blackclover.cast",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+    public static final KeyMapping NEXT = new KeyMapping("key.blackclover.next",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+    public static final KeyMapping PREVIOUS = new KeyMapping("key.blackclover.previous",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
+
+    private BCKeys() {}
+}
