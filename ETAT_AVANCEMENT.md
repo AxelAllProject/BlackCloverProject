@@ -13,7 +13,7 @@ Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences 
 | Sorts de Julius (7 + ultime + passifs) | ✅ Codés et testés automatiquement | Lot 2. Pas encore essayés en jeu par l'utilisateur |
 | Modèles 3D de Julius (grimoire, boss, cadran) | ✅ Modélisés, validés, exportés et branchés | Lot 3. Rendu jamais vérifié à l'écran |
 | Boss Julius et son IA | ✅ Codé et testé automatiquement | Utilise ses vrais sorts |
-| Effets 3D des sorts (sphère, dôme...) | 🟡 En cours | 2 exportés sur 4, pas encore branchés |
+| Effets 3D des sorts (sphère, dôme...) | 🟡 En cours | Sphère et cadran de Grigora branchés ; dôme à valider, horloge colossale à faire |
 | Animations du joueur (playerAnimator) | ⬜ À faire | Dépendance pas encore ajoutée |
 | Recherche lore de Nacht Faust | 🟡 En attente de validation | [LORE_nacht_sorts.md](LORE_nacht_sorts.md) |
 | Code, modèles et boss de Nacht | ⬜ À faire | Après validation de sa liste |
@@ -66,13 +66,15 @@ Pour ajouter un personnage, il suffit de créer un `MagicAttribute` avec ses `Sp
 
 | # | Sort | Source lore | Ce qu'il fait en jeu | Test auto |
 |---|---|---|---|---|
-| 1 | Chrono Stasis | ch. 35 | Sphère à chiffres romains : la cible est figée (sépia, particules immobiles). Chargeable jusqu'à 5 cibles, marche aussi sur les projectiles. Les coups reçus pendant le gel sont libérés à la fin. | ✅ |
+| 1 | Chrono Stasis | ch. 35 | Sphère à chiffres romains : la cible est figée (sépia, particules immobiles). Chargeable jusqu'à 5 cibles, marche aussi sur les projectiles. **Frapper une cible figée lui inflige les dégâts et brise la sphère.** | ✅ |
 | 2 | Chrono Stasis Grigora | ch. 143 | Posture : les projectiles qui arrivent sont figés en l'air et les attaquants au corps-à-corps sont bloqués. | ✅ |
 | 3 | Renvoi accéléré | ch. 144 (sans nom) | Renvoie les projectiles figés, beaucoup plus vite, avec une onde de choc à l'impact. Projeter les ennemis figés est une adaptation gameplay. | ✅ |
 | 4 | Accélération temporelle | ch. 35, 143 (sans nom) | Dash, puis vitesse extrême. Les coups font +50 % et s'enchaînent sans temps de récupération de la cible. | — |
 | 5 | Vieillissement accéléré | ch. 35, 37 (sans nom) | Vole le temps de la cible et inflige des dégâts sur 5 s. Sous 15 % de vie, elle tombe en poussière (sauf les boss). | ✅ |
 | 6 | Inversion temporelle | ch. 143 (sans nom) | Ramène la vie au niveau d'avant le coup et retire les effets néfastes. Coûte du temps stocké. | ✅ |
 | 7 | Chrono Anastasis | ch. 145 | Cadran géant : dissout les projectiles ennemis, ralentit les ennemis et restaure les blocs détruits par des explosions. | ✅ |
+| 8 | Mana Zone | ch. 143 | Ouvre la zone 12 s (18 s au niveau 50) : ses sorts font +35 % de dégâts, visent 1,5× plus loin et figent 1,5× plus longtemps. | — |
+| 9 | Sphères de temps condensé | [ADAPTATION] | Une sphère dans chaque main, une par adversaire. Elles foncent sur leur cible et explosent : dégâts de zone et cratère. | — |
 | U | Chrono Anastasis Ultime | ch. 389 | Rayon 32 : terrain restauré, alliés soignés, ennemis figés 10 s. Coût adapté : un contrecoup de 30 s au lieu de la mort. | — |
 | P | Résurrection temporelle | ch. 214 | Passif : si la jauge de temps stocké est pleine, le joueur revient à la vie à sa mort. Une fois toutes les 10 min. | — |
 
@@ -130,8 +132,8 @@ Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib
 | Grimoire de Julius (sans couverture, trèfle à 3 feuilles) | ✅ | ✅ | ✅ | ✅ (flottant + objet) | `idle`, `open`, `pages`, `close` |
 | Boss Julius Novachrono (robe rouge à une manche, cheveux courts) | ✅ | ✅ | ✅ | ✅ | `idle`, `walk`, `cast`, `teleport`, `attack`, `death` |
 | Cadran d'horloge doré (`time_clock`) | ✅ | ✅ | ✅ | ✅ | `spin`, `rewind`, `appear`, `vanish` |
-| Sphère de Chrono Stasis | ✅ | ✅ | ✅ | ⬜ (encore dessinée en code) | à brancher |
-| Cadran de Grigora | ✅ | ✅ | ✅ | ⬜ (`time_clock` utilisé à la place) | à brancher |
+| Sphère de Chrono Stasis | ✅ | ✅ | ✅ | ✅ | `appear`, `loop`, `vanish` |
+| Cadran de Grigora | ✅ | ✅ | ✅ | ✅ | `appear`, `spin`, `vanish` |
 | Dôme de Chrono Anastasis | ✅ | 🟡 en attente de validation | ⬜ | ⬜ | 3 animations |
 | Horloge colossale de l'ultime | ⬜ | ⬜ | ⬜ | ⬜ | — |
 | Animations du joueur (cast, charge, dash, ultime) | ⬜ | ⬜ | ⬜ | ⬜ | demandent playerAnimator |

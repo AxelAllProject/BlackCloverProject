@@ -8,7 +8,9 @@ import com.blackclover.mod.magic.time.spells.AcceleratedAgingSpell;
 import com.blackclover.mod.magic.time.spells.AcceleratedReturnSpell;
 import com.blackclover.mod.magic.time.spells.ChronoAnastasisSpell;
 import com.blackclover.mod.magic.time.spells.ChronoStasisSpell;
+import com.blackclover.mod.magic.time.spells.CondensedTimeSpell;
 import com.blackclover.mod.magic.time.spells.GrigoraSpell;
+import com.blackclover.mod.magic.time.spells.ManaZoneSpell;
 import com.blackclover.mod.magic.time.spells.TimeAccelerationSpell;
 import com.blackclover.mod.magic.time.spells.TimeReversalSpell;
 import com.blackclover.mod.magic.time.spells.UltimateAnastasisSpell;
@@ -37,8 +39,22 @@ public class TimeMagic extends MagicAttribute {
                 new AcceleratedAgingSpell(Spell.builder("accelerated_aging").mana(30).cooldown(120)),
                 new TimeReversalSpell(Spell.builder("time_reversal").mana(20).storedTime(20).cooldown(200)),
                 new ChronoAnastasisSpell(Spell.builder("chrono_anastasis").mana(80).cooldown(600).charge(40)),
+                new ManaZoneSpell(Spell.builder("mana_zone").mana(50).cooldown(500)),
+                new CondensedTimeSpell(Spell.builder("condensed_time").mana(45).storedTime(15).cooldown(160).charge(30)),
                 new UltimateAnastasisSpell(Spell.builder("chrono_anastasis_ultimate").mana(150).storedTime(100).cooldown(6000).charge(60).ultimate())
         ));
+    }
+
+    /** Mana Zone : les sorts frappent plus fort tant que la zone est ouverte. */
+    @Override
+    public float powerFactor(ServerPlayer caster) {
+        return TimeState.manaZoneActive(caster.getUUID(), caster.level().getGameTime()) ? TimeState.MANA_ZONE_POWER : 1f;
+    }
+
+    /** Mana Zone : les sorts portent plus loin tant que la zone est ouverte. */
+    @Override
+    public float rangeFactor(ServerPlayer caster) {
+        return TimeState.manaZoneActive(caster.getUUID(), caster.level().getGameTime()) ? TimeState.MANA_ZONE_RANGE : 1f;
     }
 
     @Override
@@ -53,6 +69,7 @@ public class TimeMagic extends MagicAttribute {
         state.recordHealth(player.getHealth());
         GrigoraSpell.tickStance(player, state);
         TimeAccelerationSpell.tickAcceleration(player, state);
+        ManaZoneSpell.tickZone(player, state);
         if (!state.zones.isEmpty()) {
             long now = player.level().getGameTime();
             state.zones.removeIf(z -> now >= z.until());

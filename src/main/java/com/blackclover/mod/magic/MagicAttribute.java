@@ -45,6 +45,15 @@ public abstract class MagicAttribute {
     /** L'attribut utilise-t-il la ressource secondaire « Temps stocke » (affichee dans le HUD) ? */
     public boolean usesStoredTime() { return false; }
 
+    /**
+     * Point d'accroche : multiplicateur des degats des sorts de cet attribut (1 = normal).
+     * Sert aux etats qui amplifient la magie, comme la Mana Zone de Julius.
+     */
+    public float powerFactor(ServerPlayer caster) { return 1f; }
+
+    /** Point d'accroche : multiplicateur de la portee de visee des sorts de cet attribut (1 = normale). */
+    public float rangeFactor(ServerPlayer caster) { return 1f; }
+
     /** Point d'accroche : appele chaque tick serveur pour un joueur de cet attribut. */
     public void onPlayerTick(ServerPlayer player, ManaData data) {}
 

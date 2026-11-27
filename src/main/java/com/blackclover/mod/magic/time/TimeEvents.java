@@ -52,7 +52,9 @@ public final class TimeEvents {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) AcceleratedAgingSpell.tickAll(event.getServer());
+        if (event.phase != TickEvent.Phase.END) return;
+        AcceleratedAgingSpell.tickAll(event.getServer());
+        com.blackclover.mod.magic.time.spells.CondensedTimeSpell.tickAll(event.getServer());
     }
 
     /** Chrono Stasis Grigora : les attaques visant Julius sont prevues et figees. */

@@ -26,9 +26,29 @@ import java.util.function.Predicate;
 public final class SpellUtil {
     private SpellUtil() {}
 
+    /** Attribut magique du joueur, ou null s'il n'en a pas. */
+    @Nullable
+    public static MagicAttribute attributeOf(ServerPlayer player) {
+        com.blackclover.mod.data.ManaData d = com.blackclover.mod.data.ManaCapability.get(player).orElse(null);
+        return d == null ? null : MagicAttributes.get(d.attributeId());
+    }
+
+    /** Multiplicateur de degats donne par l'attribut (Mana Zone...). */
+    public static float powerFactor(ServerPlayer caster) {
+        MagicAttribute a = attributeOf(caster);
+        return a == null ? 1f : a.powerFactor(caster);
+    }
+
+    /** Multiplicateur de portee donne par l'attribut (Mana Zone...). */
+    public static double rangeFactor(ServerPlayer caster) {
+        MagicAttribute a = attributeOf(caster);
+        return a == null ? 1f : a.rangeFactor(caster);
+    }
+
     /** Entite visee (vivante ou projectile selon le filtre) jusqu'a `range` blocs, sans traverser les murs. */
     @Nullable
     public static Entity raycastEntity(ServerPlayer player, double range, Predicate<Entity> filter) {
+        range *= rangeFactor(player);
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1f);
         Vec3 end = eye.add(look.scale(range));
@@ -53,6 +73,7 @@ public final class SpellUtil {
 
     /** Point vise (bloc touche ou fin de portee). */
     public static Vec3 aimPoint(ServerPlayer player, double range) {
+        range *= rangeFactor(player);
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getViewVector(1f).scale(range));
         BlockHitResult block = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
@@ -65,6 +86,7 @@ public final class SpellUtil {
 
     /** Inflige des degats magiques et journalise (diagnostic temporaire demande par le brief). */
     public static boolean hurt(LivingEntity target, ServerPlayer caster, float amount, String spell) {
+        amount *= powerFactor(caster);
         float before = target.getHealth();
         boolean ok = target.hurt(magic(caster), amount);
         com.blackclover.mod.BlackClover.LOGGER.info("[Diag] {} : {} -> {} | {} degats demandes, vie {} -> {} ({})",

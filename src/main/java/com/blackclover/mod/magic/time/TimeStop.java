@@ -34,8 +34,8 @@ import java.util.UUID;
 
 /**
  * Arret du temps (Chrono Stasis) cote serveur.
- * - Creatures : leur tick est annule (IA, mouvement, animations) ; les coups recus s'accumulent dans leur
- *   vitesse et sont liberes d'un coup a la fin du gel.
+ * - Creatures : leur tick est annule (IA, mouvement, animations). Les degats s'appliquent normalement,
+ *   mais le premier coup encaisse brise la boucle temporelle et libere la cible (voir {@link #shatter}).
  * - Projectiles : immobilises en l'air, leur vitesse est gardee pour etre restituee ou renvoyee (Renvoi accelere).
  * - Joueurs : bloques sur place.
  */
@@ -69,6 +69,10 @@ public final class TimeStop {
         if (target == by) return 0;
         if (target.getType().is(Tags.EntityTypes.BOSSES)) ticks /= 2;
         if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return 0;
+        // Mana Zone : la boucle temporelle tient plus longtemps
+        if (by != null && TimeState.manaZoneActive(by.getUUID(), target.level().getGameTime())) {
+            ticks = (int) (ticks * TimeState.MANA_ZONE_FREEZE);
+        }
         long until = target.level().getGameTime() + ticks;
         Frozen existing = FROZEN.get(target);
         if (existing != null) {
@@ -175,6 +179,34 @@ public final class TimeStop {
         if (e.invulnerableTime > 0) e.invulnerableTime--;
         if (e.hurtTime > 0) e.hurtTime--;
         event.setCanceled(true);
+    }
+
+    /**
+     * Frapper une cible figee la libere : le choc brise la boucle temporelle.
+     * Les degats s'appliquent normalement (c'est tout l'interet du combo figer puis frapper), mais la
+     * cible repart. Priorite LOWEST pour ne casser le gel que si les degats ne sont pas annules avant.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onFrozenHurt(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        LivingEntity e = event.getEntity();
+        if (e.level().isClientSide || event.getAmount() <= 0 || !FROZEN.containsKey(e)) return;
+        shatter(e);
+    }
+
+    /** Brise la sphere de Chrono Stasis : libere l'entite, retire l'effet visuel, eclats et son de verre. */
+    public static void shatter(Entity e) {
+        if (!FROZEN.containsKey(e)) return;
+        release(e, false);
+        if (!(e.level() instanceof ServerLevel level)) return;
+        for (com.blackclover.mod.entity.TimeEffectEntity fx :
+                level.getEntitiesOfClass(com.blackclover.mod.entity.TimeEffectEntity.class, e.getBoundingBox().inflate(6))) {
+            if (fx.attachedId() == e.getId() && fx.kind() == com.blackclover.mod.entity.TimeEffectEntity.Kind.STASIS_SPHERE) {
+                fx.discard();
+            }
+        }
+        level.sendParticles(ModParticles.TIME_SPARK.get(), e.getX(), e.getY(0.5), e.getZ(), 24,
+                e.getBbWidth() * 0.6, e.getBbHeight() * 0.5, e.getBbWidth() * 0.6, 0.15);
+        com.blackclover.mod.magic.SpellUtil.sound(level, e.position(), net.minecraft.sounds.SoundEvents.GLASS_BREAK, 0.9f, 1.4f);
     }
 
     @SubscribeEvent

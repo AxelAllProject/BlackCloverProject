@@ -23,12 +23,20 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Rendu client de la Magie du Temps : particules, effets, sepia des entites figees, tremblement et flash. */
+/**
+ * Rendu client de la Magie du Temps : particules, effets, sepia des entites figees, tremblement et flash.
+ *
+ * <p>ATTENTION : les classes d'abonnement ont des noms uniques dans tout le package. L'EventBus de Forge
+ * genere pour chaque methode @SubscribeEvent une classe nommee {@code __<NomSimpleDeLaClasse>_<methode>_<Event>}
+ * dans le package de la classe. Deux classes de meme nom simple (ClientEvents.ModBus et TimeClientEvents.ModBus)
+ * produisent donc le meme nom genere : le second listener reexecute le code du premier. Ne pas renommer en
+ * {@code ModBus} / {@code ForgeBus}.</p>
+ */
 public final class TimeClientEvents {
     private TimeClientEvents() {}
 
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-    public static final class ModBus {
+    public static final class TimeModBus {
         @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(ModEntities.TIME_EFFECT.get(), TimeEffectRenderer::new);
@@ -54,7 +62,7 @@ public final class TimeClientEvents {
     }
 
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
-    public static final class ForgeBus {
+    public static final class TimeForgeBus {
         private static boolean rendering = false;
 
         @SubscribeEvent

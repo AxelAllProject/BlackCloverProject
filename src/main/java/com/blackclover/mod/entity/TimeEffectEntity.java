@@ -23,14 +23,28 @@ public class TimeEffectEntity extends Entity implements software.bernie.geckolib
             software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("animation.appear").thenLoop("animation.spin");
     private static final software.bernie.geckolib.core.animation.RawAnimation REWIND =
             software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("animation.appear").thenLoop("animation.rewind");
+    private static final software.bernie.geckolib.core.animation.RawAnimation LOOP =
+            software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("animation.appear").thenLoop("animation.loop");
     private static final software.bernie.geckolib.core.animation.RawAnimation VANISH =
             software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlayAndHold("animation.vanish");
     private final software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache geoCache =
             software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
 
-    /** Ce type d'effet utilise le cadran 3D Blockbench (time_clock) ? */
-    public boolean usesClockModel() {
-        return kind() != Kind.STASIS_SPHERE;
+    /**
+     * Modele Blockbench de ce type d'effet : geo/&lt;nom&gt;.geo.json, animations/&lt;nom&gt;.animation.json,
+     * textures/entity/&lt;nom&gt;.png. Chaque modele a son jeu d'animations (voir registerControllers).
+     */
+    public String modelName() {
+        return switch (kind()) {
+            case STASIS_SPHERE, TIME_ORB -> "chrono_stasis_sphere";
+            case GRIGORA_DIAL -> "grigora_dial";
+            default -> "time_clock";
+        };
+    }
+
+    /** Le modele de la sphere boucle sur « loop », les cadrans sur « spin » ou « rewind ». */
+    public boolean loops() {
+        return kind() == Kind.STASIS_SPHERE || kind() == Kind.TIME_ORB;
     }
 
     /** Les aiguilles reculent (rembobinage) ? */
@@ -42,6 +56,7 @@ public class TimeEffectEntity extends Entity implements software.bernie.geckolib
     public void registerControllers(software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new software.bernie.geckolib.core.animation.AnimationController<>(this, "main", 0, state -> {
             if (progress(0) > 0.9f) return state.setAndContinue(VANISH);
+            if (loops()) return state.setAndContinue(LOOP);
             return state.setAndContinue(rewinds() ? REWIND : SPIN);
         }));
     }
@@ -58,7 +73,9 @@ public class TimeEffectEntity extends Entity implements software.bernie.geckolib
         AGING_DIAL,      // cadran qui tourne tres vite au-dessus de la cible
         REVERSAL_DIAL,   // cadran dont les aiguilles reculent (Inversion temporelle)
         ANASTASIS_DOME,  // grand cadran au sol + dome (Chrono Anastasis)
-        ULTIMATE_CLOCK   // horloge colossale dans le ciel (ultime)
+        ULTIMATE_CLOCK,  // horloge colossale dans le ciel (ultime)
+        TIME_ORB,        // sphere de temps condense en vol (une par main)
+        MANA_ZONE        // large cadran au sol : la Mana Zone ouverte
     }
 
     private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TimeEffectEntity.class, EntityDataSerializers.INT);

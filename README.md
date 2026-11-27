@@ -10,9 +10,11 @@ L'état détaillé du code et des modèles 3D est dans [ETAT_AVANCEMENT.md](ETAT
 
 - **Mana** : barre, régénération et progression jusqu'au niveau 50. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
 - **Grimoire** : il choisit son porteur, flotte à côté de lui et s'ouvre quand il lance un sort (modèle 3D Blockbench et GeckoLib).
-- **Magie du Temps** : 7 sorts, un ultime et un passif, tous sourcés dans le manga :
+- **Magie du Temps** : 9 sorts, un ultime et un passif, sourcés dans le manga (sauf mention contraire) :
   - Chrono Stasis, Chrono Stasis Grigora, Renvoi accéléré, Accélération temporelle ;
   - Vieillissement accéléré, Inversion temporelle, Chrono Anastasis ;
+  - Mana Zone : amplifie la puissance, la portée et la durée des gels ;
+  - Sphères de temps condensé (adaptation) : une sphère par main, une par adversaire, qui explosent ;
   - Chrono Anastasis Ultime ;
   - Résurrection temporelle.
 - **Boss Julius Novachrono** : animé, avec une IA qui utilise ses vrais sorts et une barre de boss.

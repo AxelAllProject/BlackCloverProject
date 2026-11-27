@@ -14,8 +14,16 @@ public final class TimeState {
 
     public static final int HISTORY_TICKS = 100; // 5 secondes
 
+    /** Mana Zone : puissance des sorts pendant que la zone est ouverte. */
+    public static final float MANA_ZONE_POWER = 1.35f;
+    /** Mana Zone : portee de visee pendant que la zone est ouverte. */
+    public static final float MANA_ZONE_RANGE = 1.5f;
+    /** Mana Zone : duree des gels de Chrono Stasis pendant que la zone est ouverte. */
+    public static final float MANA_ZONE_FREEZE = 1.5f;
+
     public long grigoraUntil;
     public long accelerationUntil;
+    public long manaZoneUntil;
     public long resurrectionReadyAt;
     /** Historique de la vie (une valeur par tick) pour Inversion temporelle. */
     public final float[] healthHistory = new float[HISTORY_TICKS];
@@ -33,6 +41,12 @@ public final class TimeState {
     }
 
     public static void remove(UUID player) { STATES.remove(player); }
+
+    /** La Mana Zone de ce joueur est-elle ouverte ? */
+    public static boolean manaZoneActive(UUID player, long gameTime) {
+        TimeState s = STATES.get(player);
+        return s != null && gameTime < s.manaZoneUntil;
+    }
 
     public void recordHealth(float health) {
         healthHistory[historyIndex] = health;

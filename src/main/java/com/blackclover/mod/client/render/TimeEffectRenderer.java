@@ -20,8 +20,12 @@ import org.joml.Matrix4f;
  * engrenages, sphere de Chrono Stasis. (Les modeles Blockbench pourront remplacer ou completer ces formes.)
  */
 public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
-    /** Cadran 3D fait dans Blockbench (geo/time_clock) : 32 px de diametre = rayon 1 bloc, dans le plan XY. */
-    private final software.bernie.geckolib.renderer.GeoEntityRenderer<TimeEffectEntity> clock;
+    /**
+     * Modeles 3D faits dans Blockbench : 32 px de diametre = rayon 1 bloc, dans le plan XY.
+     * Le modele est choisi par l'effet lui-meme ({@link TimeEffectEntity#modelName()}) : cadran time_clock,
+     * cadran grigora_dial ou sphere chrono_stasis_sphere.
+     */
+    private final software.bernie.geckolib.renderer.GeoEntityRenderer<TimeEffectEntity> geo;
     private static final String[] ROMAN = {"XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"};
     private static final int GOLD = 0xF2C94C;
     private static final int PALE_GOLD = 0xFFE9A8;
@@ -33,7 +37,7 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         super(ctx);
         this.font = ctx.getFont();
         this.shadowRadius = 0;
-        this.clock = new software.bernie.geckolib.renderer.GeoEntityRenderer<>(ctx, new BCGeoModel<>("time_clock", "entity", false)) {
+        this.geo = new software.bernie.geckolib.renderer.GeoEntityRenderer<>(ctx, new BCGeoModel<>(TimeEffectEntity::modelName, "entity", false)) {
             @Override
             public net.minecraft.client.renderer.RenderType getRenderType(TimeEffectEntity animatable, ResourceLocation texture,
                                                                            MultiBufferSource bufferSource, float partialTick) {
@@ -42,8 +46,8 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         };
     }
 
-    /** Dessine le cadran Blockbench : a plat (au sol / dans le ciel) ou face a la camera. */
-    private void renderClockModel(TimeEffectEntity e, float partialTick, PoseStack pose, MultiBufferSource buffers, float r, boolean billboard) {
+    /** Dessine le modele Blockbench de l'effet : a plat (au sol / dans le ciel) ou face a la camera. */
+    private void renderGeoModel(TimeEffectEntity e, float partialTick, PoseStack pose, MultiBufferSource buffers, float r, boolean billboard) {
         pose.pushPose();
         if (billboard) {
             pose.mulPose(entityRenderDispatcher.cameraOrientation());
@@ -52,7 +56,7 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
             pose.mulPose(Axis.XP.rotationDegrees(-90)); // la face du cadran (+Z) regarde vers le haut
         }
         pose.scale(r, r, r);
-        clock.render(e, 0, partialTick, pose, buffers, LightTexture.FULL_BRIGHT);
+        geo.render(e, 0, partialTick, pose, buffers, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }
 
@@ -65,39 +69,72 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         float fade = p > 0.85f ? (1 - p) / 0.15f : 1f;
         float r = e.radius() * grow;
         if (r <= 0.01f) return;
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
 
         pose.pushPose();
         switch (e.kind()) {
-            case STASIS_SPHERE -> renderSphere(pose, vc, buffers, r, time, fade);
-            // Les cadrans utilisent le modele 3D Blockbench (time_clock) ; le code ajoute les halos, le dome et les engrenages
+            // Cage de Chrono Stasis : modele Blockbench (chrono_stasis_sphere), avec son anneau de chiffres romains
+            case STASIS_SPHERE -> renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
+            // Spheres de temps condense en vol : la version procedurale, qui brille mieux pour un projectile
+            case TIME_ORB -> renderSphere(pose, buffers, r, time, fade);
+            // Les cadrans utilisent les modeles 3D Blockbench ; le code ajoute les halos, le dome et les engrenages
             case GRIGORA_DIAL -> {
                 pose.translate(0, 0.04, 0);
-                renderClockModel(e, partialTick, pose, buffers, e.radius(), false);
-                ring(pose.last().pose(), vc, r * 1.02f, r * 0.03f, GOLD, 0.6f * fade, 0);
+                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
+                ring(pose.last().pose(), fx(buffers), r * 1.02f, r * 0.03f, GOLD, 0.6f * fade, 0);
+            }
+            // Mana Zone : le cadran time_clock, plus petit au centre, dans un large double anneau au sol
+            case MANA_ZONE -> {
+                pose.translate(0, 0.03, 0);
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(-time * 0.25f));
+                renderGeoModel(e, partialTick, pose, buffers, e.radius() * 0.45f, false);
+                pose.popPose();
+                Matrix4f m = pose.last().pose();
+                VertexConsumer vc = fx(buffers);
+                ring(m, vc, r, r * 0.02f, PALE_GOLD, 0.55f * fade, 0);
+                ring(m, vc, r * 0.84f, r * 0.012f, WHITE, 0.35f * fade, 0.002f);
+                for (int i = 0; i < 12; i++) {
+                    radial(m, vc, i * Mth.TWO_PI / 12f + time * 0.004f, r * 0.86f, r * 0.98f, r * 0.01f,
+                            GOLD, 0.5f * fade, 0.003f);
+                }
             }
             case ANASTASIS_DOME -> {
                 pose.translate(0, 0.05, 0);
-                renderClockModel(e, partialTick, pose, buffers, e.radius(), false);
-                renderDome(pose, vc, r, time, fade);
+                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
+                renderDome(pose, fx(buffers), r, time, fade);
             }
             case ULTIMATE_CLOCK -> {
                 pose.mulPose(Axis.YP.rotationDegrees(time * 0.4f));
-                renderClockModel(e, partialTick, pose, buffers, e.radius(), false);
-                renderGear(pose, vc, r * 0.32f, 12, time * 1.2f, 0.4f * fade, -r * 0.05f);
-                renderGear(pose, vc, r * 1.12f, 36, -time * 0.3f, 0.35f * fade, 0.05f);
+                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
+                renderGear(pose, fx(buffers), r * 0.32f, 12, time * 1.2f, 0.4f * fade, -r * 0.05f);
+                renderGear(pose, fx(buffers), r * 1.12f, 36, -time * 0.3f, 0.35f * fade, 0.05f);
             }
-            case CAST_CIRCLE, AGING_DIAL, REVERSAL_DIAL -> renderClockModel(e, partialTick, pose, buffers, e.radius(), true);
+            case CAST_CIRCLE, AGING_DIAL, REVERSAL_DIAL -> renderGeoModel(e, partialTick, pose, buffers, e.radius(), true);
         }
         pose.popPose();
         super.render(e, yaw, partialTick, pose, buffers, light);
     }
 
+    /**
+     * Tampon des formes procedurales (position + couleur).
+     *
+     * <p>ATTENTION : ne jamais garder le VertexConsumer entre deux rendus qui passent par le meme
+     * MultiBufferSource. Celui-ci partage un seul BufferBuilder entre les RenderType qui n'ont pas de
+     * tampon dedie : des qu'un modele GeckoLib ou la police dessine, ce tampon est relance avec un autre
+     * format de sommet, et y ecrire ensuite position + couleur plante en
+     * {@code IllegalStateException: Not filled all elements of the vertex}. Il faut donc le redemander
+     * via cette methode juste avant chaque groupe de primitives.</p>
+     */
+    private static VertexConsumer fx(MultiBufferSource buffers) {
+        return buffers.getBuffer(RenderType.lightning());
+    }
+
     // ---------------------------------------------------------------- formes
 
     /** Cadran horizontal (plan XZ) : anneaux, graduations, chiffres romains, aiguilles. */
-    private void renderDial(PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, float r, float time, float fade,
+    private void renderDial(PoseStack pose, MultiBufferSource buffers, float r, float time, float fade,
                             float handSpeed, boolean reverse, boolean numerals) {
+        VertexConsumer vc = fx(buffers);
         Matrix4f m = pose.last().pose();
         float a = fade;
         disc(m, vc, r * 0.98f, WHITE, 0.06f * a);
@@ -127,7 +164,8 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
     }
 
     /** Sphere de Chrono Stasis : bulle translucide, anneaux en gyroscope, anneau de chiffres romains. */
-    private void renderSphere(PoseStack pose, VertexConsumer vc, MultiBufferSource buffers, float r, float time, float fade) {
+    private void renderSphere(PoseStack pose, MultiBufferSource buffers, float r, float time, float fade) {
+        VertexConsumer vc = fx(buffers);
         // Bulle (meridiens et paralleles)
         Matrix4f m0 = pose.last().pose();
         for (int lat = -2; lat <= 2; lat++) {
@@ -164,8 +202,9 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
             drawNumeral(pose, buffers, ROMAN[i], i * Mth.TWO_PI / 12f, r * 1.3f, r * 0.12f, fade);
         }
         pose.popPose();
-        // Lueur pale a l'interieur (aspect sepia de l'espace fige)
-        disc(m0, vc, r * 0.95f, 0xE0C9A6, 0.08f * fade);
+        // Lueur pale a l'interieur (aspect sepia de l'espace fige). Les chiffres romains ci-dessus sont passes
+        // par la police : le tampon doit etre redemande.
+        disc(m0, fx(buffers), r * 0.95f, 0xE0C9A6, 0.08f * fade);
     }
 
     /** Dome de Chrono Anastasis : paralleles qui montent et descendent lentement. */
