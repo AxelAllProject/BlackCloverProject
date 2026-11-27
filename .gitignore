@@ -1,0 +1,36 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+
+# other
+eclipse
+run
+
+# Files from Forge MDK
+forge*changelog.txt
+run-data
+repo
+logs
+*.log
+
+# Table SRG -> noms officiels generee localement (derivee des mappings Mojang, non redistribuee)
+tools/*.srg
+
+# OS
+Thumbs.db
+.DS_Store
