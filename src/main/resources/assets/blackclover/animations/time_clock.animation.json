@@ -1,0 +1,185 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.spin": {
+			"loop": true,
+			"animation_length": 4,
+			"bones": {
+				"hand_minute": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"4.0": [
+							0,
+							0,
+							360
+						]
+					}
+				},
+				"hand_hour": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"4.0": [
+							0,
+							0,
+							30
+						]
+					}
+				},
+				"ring": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"4.0": [
+							0,
+							0,
+							-90
+						]
+					}
+				}
+			}
+		},
+		"animation.rewind": {
+			"loop": true,
+			"animation_length": 1,
+			"bones": {
+				"hand_minute": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"1.0": [
+							0,
+							0,
+							-720
+						]
+					}
+				},
+				"hand_hour": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"1.0": [
+							0,
+							0,
+							-60
+						]
+					}
+				},
+				"ring": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"1.0": [
+							0,
+							0,
+							90
+						]
+					}
+				}
+			}
+		},
+		"animation.appear": {
+			"loop": "hold_on_last_frame",
+			"animation_length": 0.6,
+			"bones": {
+				"root": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							-120
+						],
+						"0.4": [
+							0,
+							0,
+							8
+						],
+						"0.6": [
+							0,
+							0,
+							0
+						]
+					},
+					"scale": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"0.4": [
+							1.15,
+							1.15,
+							1.15
+						],
+						"0.6": [
+							1,
+							1,
+							1
+						]
+					}
+				}
+			}
+		},
+		"animation.vanish": {
+			"loop": "hold_on_last_frame",
+			"animation_length": 0.4,
+			"bones": {
+				"root": {
+					"rotation": {
+						"0.0": [
+							0,
+							0,
+							0
+						],
+						"0.12": [
+							0,
+							0,
+							-10
+						],
+						"0.4": [
+							0,
+							0,
+							120
+						]
+					},
+					"scale": {
+						"0.0": [
+							1,
+							1,
+							1
+						],
+						"0.12": [
+							1.1,
+							1.1,
+							1.1
+						],
+						"0.4": [
+							0,
+							0,
+							0
+						]
+					}
+				}
+			}
+		}
+	}
+}
