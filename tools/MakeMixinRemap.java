@@ -1,5 +1,7 @@
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.*;
 import java.util.zip.GZIPInputStream;
@@ -9,11 +11,18 @@ import java.util.zip.GZIPInputStream;
  * des mods dependants (GeckoLib) s'appliquent dans `gradlew runClient`.
  * Entrees : official->obf (tsrg2, .gz) et obf->srg (tsrg2). Sortie : fichier au format SRG (FD:/MD:).
  * Usage : java MakeMixinRemap.java <official-obf.tsrg.gz> <joined.tsrg> <sortie.srg>
+ * Ou : java MakeMixinRemap.java --discover <cache-minecraftforge> <version-minecraft> <sortie.srg>
  */
 public class MakeMixinRemap {
     record Member(String name, String desc) {}
 
     public static void main(String[] a) throws IOException {
+        if (a.length == 4 && a[0].equals("--discover")) {
+            a = discoverMappings(Path.of(a[1]), a[2], a[3]);
+        } else if (a.length != 3) {
+            throw new IllegalArgumentException("Usage : MakeMixinRemap.java <official-obf.tsrg.gz> <joined.tsrg> <sortie.srg>"
+                    + " ou --discover <cache-minecraftforge> <version-minecraft> <sortie.srg>");
+        }
         // 1) official -> obf
         Map<String, String> clsOffToObf = new HashMap<>();
         Map<String, Map<String, String>> methOffToObf = new HashMap<>(); // offClass -> "name desc" -> obfName
@@ -79,5 +88,38 @@ public class MakeMixinRemap {
             }
         }
         System.out.println("MD=" + md + " FD=" + fd);
+    }
+
+    /** Associe les deux mappings du meme cache MCP, sans chemin utilisateur ou version MCP fixes. */
+    private static String[] discoverMappings(Path cache, String minecraftVersion, String output) throws IOException {
+        if (!Files.isDirectory(cache)) {
+            throw new IOException("Cache Forge absent : " + cache + ". Executer la compilation avant la generation.");
+        }
+        Path suffix = Path.of("data", "mapings", "official", minecraftVersion,
+                "official-" + minecraftVersion + "-srg.tsrg.gz");
+        List<Path> candidates;
+        try (var paths = Files.walk(cache)) {
+            candidates = paths.filter(Files::isRegularFile).filter(p -> p.endsWith(suffix))
+                    .filter(p -> Files.isRegularFile(joinedMapping(p)))
+                    .sorted().toList();
+        }
+        if (candidates.size() != 1) {
+            throw new IOException("Une paire de mappings MCP attendue pour Minecraft " + minecraftVersion
+                    + ", trouve : " + candidates + ". Utiliser les trois chemins explicites si plusieurs caches existent.");
+        }
+        Path official = candidates.get(0);
+        return new String[]{official.toString(), joinedMapping(official).toString(), output};
+    }
+
+    private static Path joinedMapping(Path official) {
+        Path root = mcpRoot(official);
+        Path joined = root.resolve("joined/data/mappings/joined.tsrg");
+        return Files.isRegularFile(joined) ? joined : root.resolve("client/data/mappings/joined.tsrg");
+    }
+
+    private static Path mcpRoot(Path official) {
+        Path root = official;
+        for (int i = 0; i < 5; i++) root = root.getParent();
+        return root;
     }
 }

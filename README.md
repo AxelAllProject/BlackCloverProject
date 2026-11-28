@@ -42,25 +42,34 @@ L'état détaillé du code et des modèles 3D est dans [ETAT_AVANCEMENT.md](ETAT
 
 ## Développement
 
-Prérequis : **Java 17**.
+Le mod cible **Java 17**, résolu par la toolchain Gradle. Utiliser le wrapper fourni. La procédure complète, les limites des tests et les résultats récents sont dans [docs/TESTING.md](docs/TESTING.md) et [docs/BASELINE.md](docs/BASELINE.md).
+
+macOS / Linux :
+
+```sh
+./gradlew build renameJar
+./gradlew runGameTestServer
+```
+
+Windows PowerShell :
 
 ```powershell
-.\gradlew.bat build
+.\gradlew.bat build renameJar
 ```
 
 ```powershell
 .\gradlew.bat runGameTestServer
 ```
 
-- `build` produit le jar dans `build/libs/blackclover-<version>.jar`.
+- `renameJar` produit le JAR remappé dans `build/libs/blackclover-<version>.jar`. Le JAR `-unobfuscated` est destiné au développement.
 - `runGameTestServer` lance les tests automatiques en jeu (`src/main/java/com/blackclover/mod/test`).
 
 ### Lancer le client de dev
 
-Les mixins de GeckoLib visent les noms SRG de Minecraft. Pour `runClient`, il faut d'abord générer la table de correspondance (une seule fois, après le premier `build`) :
+Les mixins de GeckoLib visent les noms SRG de Minecraft. La tâche `prepareDevMixinRemap` génère automatiquement la table de correspondance locale avant les lancements de développement, à partir du cache Gradle utilisé.
 
-```powershell
-$m = "$env:USERPROFILE\.gradle\caches\minecraftforge\forgegradle\mavenizer\caches\mcp\de\oceanlabs\mcp\mcp_config\1.20.1-20230612.114412"; java tools/MakeMixinRemap.java "$m\data\mapings\official\1.20.1\official-1.20.1-srg.tsrg.gz" "$m\client\data\mappings\joined.tsrg" tools/srg-to-official.srg
+```sh
+./gradlew runClient
 ```
 
 ```powershell
@@ -78,6 +87,7 @@ $m = "$env:USERPROFILE\.gradle\caches\minecraftforge\forgegradle\mavenizer\cache
 | `src/main/resources/assets/blackclover` | Modèles GeckoLib (`geo/`, `animations/`), textures, langues (fr/en) |
 | `blockbench/` | Sources Blockbench (`.bbmodel`) et captures de validation |
 | `tools/` | Outils de développement |
+| `docs/` | Contexte, architecture, procédure de test, problèmes connus et migration |
 | `LORE_*.md` | Recherche lore et listes de sorts validées |
 
 ## Ajouter un personnage
@@ -86,4 +96,4 @@ $m = "$env:USERPROFILE\.gradle\caches\minecraftforge\forgegradle\mavenizer\cache
 2. L'enregistrer dans `MagicAttributes`.
 3. Ajouter les traductions dans `assets/blackclover/lang/`.
 
-Le HUD, les touches, le réseau, le grimoire flottant et la progression marchent sans autre modification.
+Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Cette procédure ajoute un attribut magique, pas encore un personnage sélectionnable avec apparence et profil propres. Voir [l'architecture actuelle](docs/ARCHITECTURE.md).

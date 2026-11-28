@@ -39,14 +39,17 @@ minecraft {
 
             //args "-mixin.config=${mod_id}.mixins.json"
 
-            // En dev uniquement : les mixins de GeckoLib visent les noms SRG ; ce fichier (genere par
-            // tools/MakeMixinRemap.java) les traduit vers les noms officiels utilises par runClient.
+            // En dev uniquement : prepareDevMixinRemap genere la correspondance necessaire aux mixins GeckoLib.
             systemProperty 'mixin.env.remapRefMap', 'true'
             systemProperty 'mixin.env.refMapRemappingFile', file('tools/srg-to-official.srg').absolutePath
         }
 
         register('client') {
             systemProperty 'forge.enabledGameTestNamespaces', mod_id
+            // GLFW/Cocoa exige le premier thread du processus sur macOS.
+            if (providers.systemProperty('os.name').get().toLowerCase(Locale.ROOT).contains('mac')) {
+                jvmArgs '-XstartOnFirstThread'
+            }
         }
 
         register('server') {
@@ -171,3 +174,30 @@ tasks.withType(JavaCompile).configureEach {
 
 // IntelliJ no longer downloads javadocs and sources by default, this tells Gradle to force IntelliJ to do it.
 idea.module { downloadJavadoc = downloadSources = true }
+
+// Reutilise les mappings deja resolus par ForgeGradle pour le Minecraft courant.
+// La table reste locale (tools/*.srg est ignore), sans chemin Windows ou utilisateur fixe.
+def devMixinRemap = layout.projectDirectory.file('tools/srg-to-official.srg')
+def forgeMappingCache = new File(gradle.gradleUserHomeDir, 'caches/minecraftforge')
+def prepareDevMixinRemap = tasks.register('prepareDevMixinRemap', JavaExec) {
+    group = 'forge'
+    description = 'Genere les mappings SRG vers officiels pour les lancements de developpement.'
+    dependsOn tasks.named('compileJava')
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    mainClass = file('tools/MakeMixinRemap.java').absolutePath
+    args '--discover', forgeMappingCache.absolutePath, minecraft_version, devMixinRemap.asFile.absolutePath
+    inputs.file('tools/MakeMixinRemap.java')
+    inputs.property('minecraftVersion', minecraft_version)
+    inputs.files(fileTree(forgeMappingCache) {
+        include "**/data/mapings/official/${minecraft_version}/official-${minecraft_version}-srg.tsrg.gz"
+        include '**/client/data/mappings/joined.tsrg'
+        include '**/joined/data/mappings/joined.tsrg'
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(devMixinRemap)
+}
+
+tasks.matching { it.name in ['runClient', 'runServer', 'runGameTestServer', 'runData'] }.configureEach {
+    dependsOn prepareDevMixinRemap
+}

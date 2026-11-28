@@ -2,6 +2,8 @@
 
 *Mis à jour le 27/11/2026*
 
+> Ce document conserve l'historique des lots. La référence de validation du 28/11/2026 est suivie dans [docs/BASELINE.md](docs/BASELINE.md), avec les limites de chaque contrôle. Les captures ajoutées dans `capture/` montrent désormais plusieurs rendus en jeu ; elles ne valident pas tous les comportements.
+
 Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences de Jujutsu Craft dans l'univers de **Black Clover**. Premier personnage : **Julius Novachrono** (Magie du Temps). Deuxième personnage prévu : **Nacht Faust** (Magie de l'Ombre).
 
 ## Vue d'ensemble
@@ -11,7 +13,7 @@ Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences 
 | Recherche lore de Julius | ✅ Terminé | Liste validée : [LORE_julius_sorts.md](LORE_julius_sorts.md) |
 | Système générique (mana, grimoire, sorts) | ✅ Terminé | Lot 1 |
 | Sorts de Julius (7 + ultime + passifs) | ✅ Codés et testés automatiquement | Lot 2. Pas encore essayés en jeu par l'utilisateur |
-| Modèles 3D de Julius (grimoire, boss, cadran) | ✅ Modélisés, validés, exportés et branchés | Lot 3. Rendu jamais vérifié à l'écran |
+| Modèles 3D de Julius (grimoire, boss, cadran) | ✅ Modélisés, exportés et branchés | Des captures en jeu existent ; validation complète à poursuivre |
 | Boss Julius et son IA | ✅ Codé et testé automatiquement | Utilise ses vrais sorts |
 | Effets 3D des sorts (sphère, dôme...) | 🟡 En cours | Sphère et cadran de Grigora branchés ; dôme à valider, horloge colossale à faire |
 | Animations du joueur (playerAnimator) | ⬜ À faire | Dépendance pas encore ajoutée |
@@ -40,7 +42,7 @@ Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences 
 |---|---|
 | `magic` | Système générique. `MagicAttribute` est un attribut avec sa liste de sorts, `Spell` un sort (coût, recharge, charge, dégâts qui montent avec le coût), `MagicAttributes` le registre. `SpellCaster` gère le lancement côté serveur, `SpellUtil` regroupe les outils (visée, dégâts, effets d'écran) et `GrimoireFamiliars` le grimoire flottant. |
 | `magic/time` | Magie du Temps : `TimeMagic`, gel du temps (`TimeStop`), mémoire des blocs détruits (`BlockHistory`), événements (Grigora, accélération, résurrection), état par joueur |
-| `magic/time/spells` | Les 8 sorts de Julius |
+| `magic/time/spells` | Les 10 sorts actifs de Julius |
 | `data` | Données du joueur (`ManaData` : mana, niveau, XP, attribut, temps stocké, recharges), stockées en capability Forge |
 | `entity` | `TimeEffectEntity` (effets visuels), `FloatingGrimoireEntity` (grimoire flottant) et `JuliusBossEntity` (boss) |
 | `item` | `GrimoireItem` : il choisit son porteur et s'affiche en 3D avec GeckoLib |
@@ -73,7 +75,7 @@ Pour ajouter un personnage, il suffit de créer un `MagicAttribute` avec ses `Sp
 | 5 | Vieillissement accéléré | ch. 35, 37 (sans nom) | Vole le temps de la cible et inflige des dégâts sur 5 s. Sous 15 % de vie, elle tombe en poussière (sauf les boss). | ✅ |
 | 6 | Inversion temporelle | ch. 143 (sans nom) | Ramène la vie au niveau d'avant le coup et retire les effets néfastes. Coûte du temps stocké. | ✅ |
 | 7 | Chrono Anastasis | ch. 145 | Cadran géant : dissout les projectiles ennemis, ralentit les ennemis et restaure les blocs détruits par des explosions. | ✅ |
-| 8 | Mana Zone | ch. 143 | Ouvre la zone 12 s (18 s au niveau 50) : ses sorts font +35 % de dégâts, visent 1,5× plus loin et figent 1,5× plus longtemps. | — |
+| 8 | Mana Zone | ch. 143 | Ouvre la zone pendant `240 + 6 × niveau` ticks (12,3 s au niveau 1 ; 27 s au niveau 50) : ses sorts font +35 % de dégâts, visent 1,5× plus loin et figent 1,5× plus longtemps. | — |
 | 9 | Sphères de temps condensé | [ADAPTATION] | Une sphère dans chaque main, une par adversaire. Elles foncent sur leur cible et explosent : dégâts de zone et cratère. | — |
 | U | Chrono Anastasis Ultime | ch. 389 | Rayon 32 : terrain restauré, alliés soignés, ennemis figés 10 s. Coût adapté : un contrecoup de 30 s au lieu de la mort. | — |
 | P | Résurrection temporelle | ch. 214 | Passif : si la jauge de temps stocké est pleine, le joueur revient à la vie à sa mort. Une fois toutes les 10 min. | — |
@@ -95,7 +97,7 @@ Effets visuels : particules custom (éclats dorés figés, traînées, poussièr
 
 ### Tests
 
-`gradlew runGameTestServer` lance **8 GameTests**, qui passent tous :
+`gradlew runGameTestServer` lance **8 GameTests**. Leur réussite est rapportée dans l'historique du lot ; les résultats de la nouvelle vérification sont dans [docs/BASELINE.md](docs/BASELINE.md) :
 
 | Test | Ce qu'il vérifie |
 |---|---|
@@ -115,7 +117,7 @@ Les tests ont déjà révélé et permis de corriger 3 vrais bugs :
 
 ### Limites connues
 
-- **Rien n'a encore été vérifié à l'écran** : rendu des modèles, HUD, sépia, particules et tremblement. Les tests automatiques tournent sur un serveur, sans affichage.
+- **Validation graphique partielle** : les captures dans `capture/` montrent le HUD, le grimoire et plusieurs effets. Les animations complètes, le sépia, les particules et le tremblement nécessitent encore un contrôle systématique. Les GameTests tournent sans affichage.
 - **L'arrêt sur image** est une approximation (coup de zoom bref). Une vraie pause du jeu n'est pas faisable proprement.
 - **Chrono Anastasis** ne restaure que les blocs détruits par des explosions, pas ceux cassés à la main, pour éviter la duplication.
 - **Équilibrage** des dégâts à faire en jeu.
