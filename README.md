@@ -6,6 +6,10 @@ Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, gr
 
 L'état détaillé du code et des modèles 3D est dans [ETAT_AVANCEMENT.md](ETAT_AVANCEMENT.md).
 
+Le [guide pratique PDF](output/pdf/BlackClover_Guide_Developpement.pdf) présente l'architecture et les étapes pour ajouter un kit de personnage, un sort, un boss, des ressources, un HUD ou un menu. Ses huit pages distinguent les systèmes existants des évolutions proposées et contiennent trois classes d'exemple vérifiées par compilation Java 17.
+
+Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tools/build_development_guide.py`. Le [générateur et le contenu source](tools/build_development_guide.py) sont versionnés ; cette dépendance documentaire n'est pas ajoutée au mod.
+
 ## Fonctionnalités
 
 - **Mana** : barre, régénération et progression jusqu'au niveau 50. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
