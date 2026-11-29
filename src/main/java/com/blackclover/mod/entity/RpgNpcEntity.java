@@ -49,6 +49,7 @@ public class RpgNpcEntity extends PathfinderMob {
     private final Map<String, Long> cooldowns = new HashMap<>();
     private float mana = Float.NaN;
     private boolean natural;
+    private boolean manualSpawn;
     private long nextTargetSearch;
 
     public RpgNpcEntity(EntityType<? extends RpgNpcEntity> type, Level level, RpgNpcDefinition definition) {
@@ -63,6 +64,7 @@ public class RpgNpcEntity extends PathfinderMob {
 
     public RpgNpcDefinition definition() { return definition; }
     public boolean naturallySpawned() { return natural; }
+    public boolean manuallySpawned() { return manualSpawn; }
 
     @Override
     protected void registerGoals() {
@@ -182,9 +184,12 @@ public class RpgNpcEntity extends PathfinderMob {
                                         @Nullable SpawnGroupData group, @Nullable CompoundTag tag) {
         SpawnGroupData result = super.finalizeSpawn(level, difficulty, type, group, tag);
         natural = type == MobSpawnType.NATURAL;
+        manualSpawn = type == MobSpawnType.SPAWN_EGG || type == MobSpawnType.COMMAND;
         if (natural && definition.spawn().unique().get()) setPersistenceRequired();
         if (definition.style() == CombatStyle.SWORD && getMainHandItem().isEmpty()) {
-            setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            var sword = ForgeRegistries.ITEMS.getValue(definition.swordItem());
+            ItemStack equipment = sword == null ? ItemStack.EMPTY : new ItemStack(sword);
+            setItemSlot(EquipmentSlot.MAINHAND, CombatStyle.SWORD.matches(equipment) ? equipment : new ItemStack(Items.IRON_SWORD));
             setDropChance(EquipmentSlot.MAINHAND, 0);
         }
         xpReward = definition.vanillaXp();
@@ -206,6 +211,7 @@ public class RpgNpcEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("BlackCloverNaturalNpc", natural);
+        if (manualSpawn) tag.putBoolean("BlackCloverManualNpc", true);
         if (Float.isFinite(mana)) tag.putFloat("BlackCloverNpcMana", mana);
     }
 
@@ -213,6 +219,7 @@ public class RpgNpcEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         natural = tag.getBoolean("BlackCloverNaturalNpc");
+        manualSpawn = tag.getBoolean("BlackCloverManualNpc");
         mana = tag.contains("BlackCloverNpcMana") ? Math.max(0, tag.getFloat("BlackCloverNpcMana")) : Float.NaN;
     }
 }

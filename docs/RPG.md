@@ -16,7 +16,7 @@ Dans `J`, **Statistiques** affiche l’XP, les bonus et l’entraînement. Chaqu
 | Blesser un adversaire ou subir un coup de sa part | Vitalité. Encaisser entraîne aussi la résistance. |
 | Explorer de nouveaux biomes ou achever un progrès Minecraft visible | Exploits d’exploration ou XP RPG à l’obtention. |
 
-Les victoires contre les créatures hostiles et les PNJ donnent de l’XP. La progression de combat et d’entraînement ignore le mode créatif et spectateur. Les marques d’entraînement ont un délai serveur par statistique, un coût croissant à chaque point et un plafond. Les personnages, les magies et les styles partagent le même niveau, du niveau 1 au niveau 50. Les bonus proviennent des points investis, de l’entraînement, de la race et du rang. Les bonus de vitalité et d’agilité passent par des attributs Minecraft et utilisent des identifiants fixes pour éviter leur cumul après une reconnexion.
+Les victoires contre les créatures hostiles et les PNJ donnent de l’XP. À partir de 12 niveaux d’écart avec un adversaire faible, la récompense baisse. Les PNJ créés avec un œuf ou une commande servent par défaut aux essais et leur origine est sauvegardée. Régler ces règles avec `[rpg].trivialVictoryLevelGap` et `[rpg].manualNpcRewards`. La progression de combat et d’entraînement ignore le mode créatif et spectateur. Les marques d’entraînement ont un délai serveur par statistique, un coût croissant à chaque point et un plafond. Les personnages, les magies et les styles partagent le même niveau, du niveau 1 au niveau 50. Les bonus proviennent des points investis, de l’entraînement, de la race et du rang.
 
 Les niveaux et les profils survivent à la mort. La réserve courante de mana conserve la règle précédente de régénération à la moitié du maximum au retour en jeu. Les points sont acquis au niveau supérieur et via certains exploits. Les promotions réclament un niveau et les exploits indiqués. Les récompenses sont inscrites dans la sauvegarde du joueur et synchronisées avec les progrès correspondants.
 
@@ -34,13 +34,17 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 | `[rpg.reputation]` | Seuils d’hostilité et de confiance, gains envers les rivaux d’un PNJ vaincu, pénalité pour agression et victoire contre un PNJ. |
 | `[rpg.npcs.*]` | Royaume, identifiant de faction, tempérament, niveau, rang, race, magie, sorts, style, statistiques, butin et XP vanilla. Les apparitions utilisent une liste de biomes ou de tags `#namespace:tag`, une liste de dimensions, un niveau minimal à proximité, une probabilité par contrôle, un plafond d’entités chargées par dimension et un délai de réapparition. |
 
+`[rpg].npcCombatSpeedPerRank` fixe le bonus de vitesse par échelon pendant les poursuites, les replis et les dashs des PNJ. La valeur par défaut de 0,065 donne un multiplicateur de 1,13 à un Junior, de 1,455 à un Légendaire et de 1,52 à un Empereur-Mage. Les profils et les bonus d’agilité continuent d’influencer les déplacements.
+
+Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Sa probabilité d’apparition naturelle est à zéro par défaut.
+
 L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius.
 
 ## Ajouter du contenu
 
 - **Personnage jouable**. Enregistre l’attribut et ses sorts dans `MagicAttributes`. Ajoute une entrée dans `RpgCharacters` si tu veux un nom de personnage distinct du nom de la magie. Le personnage référence le kit existant et l’écran reprend ce catalogue.
 - **PNJ**. Déclare son profil dans `RpgNpcDefinition`, crée l’entrée dans `ModEntities` et associe un rendu dans `TimeClientEvents`. La classe de base `RpgNpcEntity` fournit le comportement diplomatique, le combo, les ressources magiques et les conditions d’apparition. Une faction hors royaume peut déjà avoir son identifiant propre. La diplomatie configurable se calcule actuellement à partir du royaume.
-- **Sort compatible PNJ**. Ajoute une implémentation de `Spell.castNpc` quand la visée et l’effet supportent une entité vivante. Ajoute son identifiant à la configuration du PNJ. Les attaques offensives temporelles partagent déjà `TimeOffense`. Les réactions et sorts spécialisés de Julius restent dans sa classe.
+- **Sort compatible PNJ**. Ajoute une implémentation de `Spell.castNpc` quand la visée et l’effet supportent une entité vivante. Ajoute son identifiant à `spells` ou `tacticalSpells` dans le profil. `Spell.npcUse` permet de préciser le rôle et la portée. Les attaques offensives temporelles partagent déjà `TimeOffense`. L’interception passive des projectiles de Julius utilise son propre rendu GeckoLib.
 - **Exploit**. Ajoute le seuil et la récompense dans `RpgAchievement`, son texte dans les langues et un progrès dans `data/blackclover/advancements/rpg`, avec le critère `earned` et le déclencheur `minecraft:impossible`. Le moteur valide le critère, paie la récompense une seule fois et ouvre le progrès Minecraft.
 - **Mission**. Une future mission pourra obtenir de l’XP par `RpgProgression.grantExperience` et ajuster la réputation par `RpgProfile.adjustReputation`. Le producteur de la récompense doit enregistrer son accomplissement pour rendre le versement idempotent.
 
@@ -50,6 +54,6 @@ Identifiants des exploits livrés :
 
 ## Compatibilité et tests
 
-Minecraft 1.20.1, Forge et Java 17 restent les cibles. Le réseau du mod est passé au protocole 5. En multijoueur, installer le même JAR côté client et serveur. Les royaumes sont des affiliations dans le monde Minecraft. Leur construction, les missions et les transformations raciales sont des chantiers distincts.
+Minecraft 1.20.1, Forge et Java 17 restent les cibles. Le protocole de combat est la version 8. En multijoueur, installer le même JAR côté client et serveur. Les royaumes sont des affiliations dans le monde Minecraft. Leur construction, les missions et les transformations raciales sont des chantiers distincts.
 
 Voir [les commandes et critères de validation](TESTING.md), ainsi que [l’architecture du mod](ARCHITECTURE.md).

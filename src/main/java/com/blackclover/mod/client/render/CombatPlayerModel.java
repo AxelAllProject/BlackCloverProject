@@ -51,6 +51,10 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         float weight = frame.blend();
         boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
         if (clip.baked()) {
+            if (frame.style() == CombatStyle.SWORD && CombatStyle.SWORD.matches(player.getMainHandItem())) {
+                swordHand = player.getMainArm();
+                swordWrist = swordWrist(clip, frame, mirror);
+            }
             bakedPose(body, clip, "body", time, weight, mirror, false);
             bakedPose(head, clip, "head", time, weight, mirror, true);
             bakedPose(rightArm, clip, mirror ? "arm_left" : "arm_right", time, weight, mirror, false);

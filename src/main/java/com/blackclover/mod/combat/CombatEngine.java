@@ -1,6 +1,7 @@
 package com.blackclover.mod.combat;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatAction.Reaction;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
@@ -8,13 +9,17 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundDash;
+import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatPosePacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -27,13 +32,17 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ClipContext;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,13 +53,63 @@ import java.util.WeakHashMap;
 public final class CombatEngine {
     private static final String STYLE_KEY = "BlackCloverCombatStyle";
     private static final int CHAIN_GRACE_TICKS = 5;
+    private static final int NPC_FINISHER_RECOVERY_TICKS = 6;
     private static final Map<LivingEntity, Combo> COMBOS = new WeakHashMap<>();
+    private static final Map<LivingEntity, EnumMap<CombatAction, Long>> ACTION_READY = new WeakHashMap<>();
+    private static final Map<LivingEntity, Projection> PROJECTIONS = new WeakHashMap<>();
     private static final ThreadLocal<Impact> ACTIVE_IMPACT = new ThreadLocal<>();
 
     private CombatEngine() {}
 
     public static void press(ServerPlayer player) {
         press(player, selectedStyle(player));
+    }
+
+    public static void technique(ServerPlayer player) {
+        CombatStyle style = selectedStyle(player);
+        Combo combo = COMBOS.get(player);
+        long now = player.level().getGameTime();
+        if (combo != null && now < combo.ends && combo.ends - now <= 4 && combo.matches(player, style)
+                && canAttack(player)) {
+            combo.techniqueBuffered = true;
+            return;
+        }
+        startAction(player, style, techniqueFor(player));
+    }
+
+    private static CombatAction techniqueFor(ServerPlayer player) {
+        if (!player.onGround()) return player.getDeltaMovement().y < -.18 ? CombatAction.DIVE : CombatAction.AIR;
+        if (player.isShiftKeyDown()) return CombatAction.BARRAGE;
+        if (GroundDash.isDashing(player) || player.isSprinting()) return CombatAction.RUSH;
+        return CombatAction.HEAVY;
+    }
+
+    public static void guard(ServerPlayer player) {
+        startAction(player, selectedStyle(player), CombatAction.GUARD);
+    }
+
+    public static boolean startNpcAction(RpgNpcEntity npc, CombatAction action) {
+        return startAction(npc, npc.definition().style(), action);
+    }
+
+    private static boolean startAction(LivingEntity entity, CombatStyle style, CombatAction action) {
+        if (entity.level().isClientSide || !canAttack(entity) || !style.matches(entity.getMainHandItem())
+                || !action.availableIn(entity) || hasActiveStrike(entity)) return false;
+        long now = entity.level().getGameTime();
+        var ready = ACTION_READY.computeIfAbsent(entity, unused -> new EnumMap<>(CombatAction.class));
+        if (now < ready.getOrDefault(action, 0L)) return false;
+        ready.put(action, now + action.cooldown());
+        Combo previous = COMBOS.get(entity);
+        Combo combo = previous != null && previous.matches(entity, style) && now <= previous.expires(entity)
+                ? previous : new Combo(style, entity.getMainHandItem().getItem());
+        combo.action = action;
+        begin(entity, combo, action.slot(), now);
+        return true;
+    }
+
+    public static boolean isWindingUp(LivingEntity entity) {
+        Combo combo = COMBOS.get(entity);
+        return combo != null && combo.remainingContacts() && entity.level().getGameTime() < combo.impactAt;
     }
 
     public static boolean hasActiveStrike(LivingEntity entity) {
@@ -69,20 +128,22 @@ public final class CombatEngine {
     public static void pressNpc(RpgNpcEntity npc) {
         CombatStyle style = npc.definition().style();
         Combo previous = COMBOS.get(npc);
-        if (previous != null && previous.finisher()) return;
+        if (previous != null && previous.finisher()
+                && npc.level().getGameTime() < previous.ends + NPC_FINISHER_RECOVERY_TICKS) return;
         npc.setYRot(npc.getYHeadRot());
         press(npc, style);
     }
 
     public static boolean canBufferNpcStrike(RpgNpcEntity npc) {
         Combo combo = COMBOS.get(npc);
-        return combo != null && !combo.finisher() && !combo.buffered;
+        return combo != null && combo.action == null && !combo.finisher() && !combo.buffered;
     }
 
     public static double npcReach(RpgNpcEntity npc) {
         CombatStyle style = npc.definition().style();
         Combo combo = COMBOS.get(npc);
-        int step = combo != null && !combo.finisher() && combo.matches(npc, style) ? combo.step + 1 : 0;
+        int step = combo != null && combo.action == null && !combo.finisher()
+                && combo.matches(npc, style) ? combo.step + 1 : 0;
         return reach(style.strike(step));
     }
 
@@ -90,13 +151,20 @@ public final class CombatEngine {
         if (!canAttack(player) || !style.matches(player.getMainHandItem())) return;
         long now = player.level().getGameTime();
         Combo combo = COMBOS.get(player);
-        if (combo == null || !combo.matches(player, style) || now > combo.expires(player)) {
+        if (combo == null || !combo.matches(player, style) || now > combo.expires(player)
+                || player instanceof RpgNpcEntity && combo.finisher()) {
             begin(player, new Combo(style, player.getMainHandItem().getItem()), 0, now);
         } else if (now < combo.ends) {
             if (!combo.finisher()) combo.buffered = true;
         } else {
-            begin(player, combo, combo.finisher() ? 0 : combo.step + 1, now);
+            beginNext(player, combo, now);
         }
+    }
+
+    private static void beginNext(LivingEntity entity, Combo combo, long now) {
+        int step = combo.action != null || combo.finisher() ? 0 : combo.step + 1;
+        combo.action = null;
+        begin(entity, combo, step, now);
     }
 
     private static boolean canAttack(LivingEntity player) {
@@ -109,27 +177,41 @@ public final class CombatEngine {
     private static void begin(LivingEntity player, Combo combo, int step, long now) {
         combo.lastHits.keySet().removeIf(id -> !(((ServerLevel) player.level()).getEntity(id) instanceof LivingEntity target)
                 || target.invulnerableTime <= 10 || target.getLastDamageSource() != combo.lastHits.get(id));
-        CombatStyle.Strike strike = combo.style.strike(step);
+        CombatAction action = combo.action;
+        CombatStyle.Strike strike = action == null ? combo.style.strike(step) : action.strike(combo.style);
         double speed = BCConfig.COMBAT_SPEED.get();
-        int ticks = Math.max(3, (int) Math.round(strike.ticks() / speed));
-        int impact = Mth.clamp((int) Math.round(strike.impactTick() * BCConfig.COMBAT_IMPACT_TIMING.get() / speed), 1, ticks - 1);
+        int contacts = action == null ? 1 : action.contactCount();
+        int ticks = Math.max(Math.max(3, contacts + 2), (int) Math.round(strike.ticks() / speed));
+        int impact = Mth.clamp(scaledContact(strike.impactTick()), 1, ticks - Math.max(1, contacts));
         combo.step = step;
         combo.ends = now + ticks;
         combo.resumeUntil = 0;
+        combo.start = now;
         combo.impactAt = now + impact;
         combo.ticks = ticks;
         combo.impactTick = impact;
-        combo.hasImpacted = false;
+        combo.contactIndex = 0;
         combo.buffered = false;
+        combo.techniqueBuffered = false;
+        combo.weaponWorn = false;
         COMBOS.put(player, combo);
-        if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
         boolean fromDash = player instanceof ServerPlayer serverPlayer && GroundDash.yieldToStrike(serverPlayer);
         pose(player, combo, false);
-        CombatEffects.swing(player, combo.style, step);
+        if (action == CombatAction.GUARD) {
+            SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.ARMOR_EQUIP_IRON, .55f, 1.35f);
+            return;
+        }
+        if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
+        CombatEffects.swing(player, combo.style, action == null ? step : action.arc());
+
+        if (action != null) {
+            moveForAction(player, action);
+            return;
+        }
 
         if (fromDash || !player.onGround() || player.isPassenger() || player.isInWater()) return;
         double reach = reach(strike);
-        List<LivingEntity> targets = targets(player, forward(player), reach + 0.45, strike.halfAngle());
+        List<LivingEntity> targets = targets(player, forward(player), reach + 0.45, strike.halfAngle(), 1.45);
         if (targets.isEmpty()) return;
         Vec3 delta = targets.get(0).position().subtract(player.position()).multiply(1, 0, 1);
         double advance = Math.min(0.30, (delta.horizontalDistance() - 1.35) * 0.31);
@@ -137,6 +219,26 @@ public final class CombatEngine {
             player.addDeltaMovement(delta.normalize().scale(advance));
             player.hurtMarked = true;
         }
+    }
+
+    private static int scaledContact(int tick) {
+        return (int) Math.round(tick * BCConfig.COMBAT_IMPACT_TIMING.get() / BCConfig.COMBAT_SPEED.get());
+    }
+
+    private static void moveForAction(LivingEntity entity, CombatAction action) {
+        double impulse = switch (action) {
+            case RUSH -> .92;
+            case AIR -> .3;
+            case DIVE -> .24;
+            default -> 0;
+        };
+        if (impulse == 0) return;
+        Vec3 step = forward(entity).scale(impulse);
+        Vec3 allowed = GroundMotion.clipStep(entity, step, action == CombatAction.RUSH);
+        double vertical = action == CombatAction.DIVE ? Math.min(-.85, entity.getDeltaMovement().y)
+                : entity.getDeltaMovement().y;
+        entity.setDeltaMovement(allowed.x, vertical, allowed.z);
+        entity.hurtMarked = true;
     }
 
     @SubscribeEvent
@@ -150,6 +252,7 @@ public final class CombatEngine {
     }
 
     private static void tick(LivingEntity player, CombatStyle style) {
+        tickProjection(player);
         Combo combo = COMBOS.get(player);
         if (combo == null) return;
         long now = player.level().getGameTime();
@@ -157,37 +260,91 @@ public final class CombatEngine {
             clear(player);
             return;
         }
-        if (!combo.hasImpacted && now >= combo.impactAt) {
-            combo.hasImpacted = true;
+        if (combo.remainingContacts() && now >= combo.impactAt && now < combo.ends) {
             strike(player, combo);
+            if (COMBOS.get(player) != combo) return;
+            combo.contactIndex++;
+            if (combo.remainingContacts()) {
+                int remaining = combo.action.contactCount() - combo.contactIndex;
+                int offset = scaledContact(combo.action.contact(combo.contactIndex));
+                combo.impactAt = Math.min(combo.ends - remaining, Math.max(now + 1, combo.start + offset));
+            }
         }
-        if (now >= combo.ends && combo.buffered) begin(player, combo, combo.step + 1, now);
+        if (now >= combo.ends && combo.techniqueBuffered && player instanceof ServerPlayer serverPlayer) {
+            combo.techniqueBuffered = false;
+            if (startAction(player, style, techniqueFor(serverPlayer))) return;
+        }
+        if (now >= combo.ends && combo.buffered) beginNext(player, combo, now);
         else if (now > combo.expires(player)) {
             COMBOS.remove(player);
         }
     }
 
     private static void strike(LivingEntity player, Combo combo) {
-        CombatStyle.Strike strike = combo.style.strike(combo.step);
+        CombatAction action = combo.action;
+        CombatStyle.Strike strike = action == null ? combo.style.strike(combo.step) : action.strike(combo.style);
         Vec3 forward = forward(player);
-        List<LivingEntity> targets = targets(player, forward, reach(strike), strike.halfAngle());
-        CombatEffects.trace(player, combo.style, combo.step, forward, reach(strike));
+        List<LivingEntity> targets = targets(player, forward, reach(strike), strike.halfAngle(),
+                action == null ? 1.45 : action.verticalReach());
         ItemStack weapon = player.getMainHandItem();
         LivingEntity primary = null;
-        int limit = combo.style.targetLimit(combo.step);
+        int limit = action == CombatAction.DIVE ? 2 : combo.style.targetLimit(combo.step);
+        boolean heavy = combo.finisher() || action != null && action.heavyImpact();
         for (LivingEntity target : targets) {
             if (!hurt(player, target, combo, strike, weapon)) continue;
-            CombatEffects.hit(player, target, combo.style, combo.finisher());
+            react(player, target, action);
+            CombatEffects.hit(player, target, combo.style, heavy);
             if (primary == null) primary = target;
             if (--limit == 0) break;
         }
         if (primary != null) {
-            if (combo.style == CombatStyle.SWORD && player instanceof Player p) weapon.hurtEnemy(primary, p);
+            if (!combo.weaponWorn && combo.style == CombatStyle.SWORD && player instanceof Player p) {
+                weapon.hurtEnemy(primary, p);
+                combo.weaponWorn = true;
+            }
             pose(player, combo, true);
             if (player instanceof ServerPlayer p) {
-                SpellUtil.screenFx(p, combo.finisher() ? 2.2f : 0.48f, combo.finisher() ? 7 : 3, 0, 0);
+                SpellUtil.screenFx(p, heavy ? 2.2f : 0.48f, heavy ? 7 : 3, 0, 0);
             }
         }
+    }
+
+    private static void react(LivingEntity attacker, LivingEntity target, CombatAction action) {
+        if (!target.isAlive() || TimeStop.isFrozen(target) || guardingAgainst(target, attacker.position())) return;
+        double lift = action == null ? 0 : action.lift() * BCConfig.COMBAT_KNOCKBACK.get()
+                * (1 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        if (lift > .05) {
+            target.addDeltaMovement(new Vec3(0, lift, 0));
+            target.hurtMarked = true;
+            if (target instanceof ServerPlayer || target instanceof RpgNpcEntity) {
+                clear(target);
+                PROJECTIONS.put(target, new Projection(target.level().getGameTime() + 28));
+                reaction(target, Reaction.LAUNCHED);
+            }
+        } else if (!hasActiveStrike(target)) {
+            reaction(target, Reaction.RECOIL);
+        }
+    }
+
+    private static void tickProjection(LivingEntity entity) {
+        Projection projection = PROJECTIONS.get(entity);
+        if (projection == null) return;
+        if (entity.level().getGameTime() >= projection.expires || !entity.isAlive() || entity.isInWaterOrBubble()) {
+            PROJECTIONS.remove(entity);
+        } else if (!entity.onGround()) {
+            projection.airborne = true;
+        } else if (projection.airborne) {
+            PROJECTIONS.remove(entity);
+            if (!hasActiveStrike(entity)) reaction(entity, Reaction.LAND);
+        }
+    }
+
+    private static void reaction(LivingEntity entity, Reaction reaction) {
+        CombatStyle style;
+        if (entity instanceof ServerPlayer player) style = selectedStyle(player);
+        else if (entity instanceof RpgNpcEntity npc) style = npc.definition().style();
+        else return;
+        broadcast(entity, new CombatPosePacket(entity.getId(), style, reaction.slot(), reaction.ticks, 1, false));
     }
 
     private static boolean hurt(LivingEntity player, LivingEntity target, Combo combo, CombatStyle.Strike strike, ItemStack weapon) {
@@ -213,7 +370,9 @@ public final class CombatEngine {
         if (direction.lengthSqr() < 1.0e-4) direction = forward(player);
         Impact prior = ACTIVE_IMPACT.get();
         boolean landed = false;
-        ACTIVE_IMPACT.set(new Impact(target, direction, (float) (strike.knockback() * BCConfig.COMBAT_KNOCKBACK.get())));
+        double guardFactor = guardingAgainst(target, player.position()) ? .28 : 1;
+        ACTIVE_IMPACT.set(new Impact(target, direction,
+                (float) (guardFactor * strike.knockback() * BCConfig.COMBAT_KNOCKBACK.get())));
         try {
             landed = target.hurt(source, damage);
         } finally {
@@ -242,16 +401,40 @@ public final class CombatEngine {
         event.setRatioZ(-impact.direction().z);
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onGuardHit(LivingHurtEvent event) {
+        LivingEntity defender = event.getEntity();
+        DamageSource source = event.getSource();
+        if (defender.level().isClientSide || source.is(DamageTypeTags.BYPASSES_ARMOR)
+                || !(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
+                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || source.is(DamageTypeTags.IS_PROJECTILE))
+                || !guardingAgainst(defender, source.getSourcePosition())) return;
+        event.setAmount(event.getAmount() * .35f);
+        SpellUtil.sound((ServerLevel) defender.level(), defender.position(), SoundEvents.SHIELD_BLOCK, .85f, 1.18f);
+    }
+
+    private static boolean guardingAgainst(LivingEntity defender, Vec3 source) {
+        Combo combo = COMBOS.get(defender);
+        if (source == null || combo == null || combo.action != CombatAction.GUARD || !canAttack(defender)
+                || !combo.matches(defender, combo.style)) return false;
+        long now = defender.level().getGameTime();
+        if (now < combo.impactAt || now >= combo.ends - 2) return false;
+        Vec3 incoming = source.subtract(defender.position()).multiply(1, 0, 1).normalize();
+        return incoming.dot(forward(defender)) > .30;
+    }
+
     private static double reach(CombatStyle.Strike strike) { return strike.reach() * BCConfig.COMBAT_REACH.get(); }
 
     private static Vec3 forward(LivingEntity player) {
         return Vec3.directionFromRotation(0, player.getYRot());
     }
 
-    private static List<LivingEntity> targets(LivingEntity player, Vec3 forward, double reach, double halfAngle) {
+    private static List<LivingEntity> targets(LivingEntity player, Vec3 forward, double reach, double halfAngle,
+                                               double verticalReach) {
         Vec3 eye = player.getEyePosition();
         double angleLimit = Math.cos(Math.toRadians(halfAngle));
-        return player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(reach, 1.25, reach),
+        return player.level().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(reach, Math.max(1.25, verticalReach), reach),
                 target -> target != player && target.isAlive() && target.isAttackable() && !target.isSpectator()
                         && !player.isAlliedTo(target)
                         && (!(player instanceof RpgNpcEntity npc) || npc.mayFight(target))
@@ -260,7 +443,7 @@ public final class CombatEngine {
                     AABB box = target.getBoundingBox();
                     Vec3 closest = new Vec3(Mth.clamp(eye.x, box.minX, box.maxX), Mth.clamp(eye.y, box.minY, box.maxY),
                             Mth.clamp(eye.z, box.minZ, box.maxZ));
-                    if (eye.distanceToSqr(closest) > reach * reach || Math.abs(eye.y - closest.y) > 1.45) return false;
+                    if (eye.distanceToSqr(closest) > reach * reach || Math.abs(eye.y - closest.y) > verticalReach) return false;
                     Vec3 horizontal = closest.subtract(eye).multiply(1, 0, 1);
                     if (horizontal.lengthSqr() > 1.0e-4 && horizontal.normalize().dot(forward) < angleLimit) return false;
                     Vec3 aim = new Vec3(target.getX(), Mth.clamp(eye.y, box.minY + box.getYsize() * .15,
@@ -326,11 +509,27 @@ public final class CombatEngine {
     }
 
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) COMBOS.remove(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            COMBOS.remove(player);
+            ACTION_READY.remove(player);
+            PROJECTIONS.remove(player);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide) return;
+        clear(event.getEntity());
+        ACTION_READY.remove(event.getEntity());
+        PROJECTIONS.remove(event.getEntity());
     }
 
     @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) { clear(player); sendStyle(player); }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PROJECTIONS.remove(player);
+            clear(player);
+            sendStyle(player);
+        }
     }
 
     @SubscribeEvent public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
@@ -339,25 +538,37 @@ public final class CombatEngine {
 
     private record Impact(LivingEntity target, Vec3 direction, float strength) {}
 
+    private static final class Projection {
+        final long expires;
+        boolean airborne;
+
+        Projection(long expires) { this.expires = expires; }
+    }
+
     private static final class Combo {
         private final CombatStyle style;
         private final Item item;
         private final Map<Integer, DamageSource> lastHits = new HashMap<>();
         private int step;
+        private CombatAction action;
+        private long start;
         private long ends;
         private long resumeUntil;
 
         private long expires(LivingEntity entity) {
-            int grace = entity instanceof RpgNpcEntity && finisher() ? 18 : CHAIN_GRACE_TICKS;
+            int grace = entity instanceof RpgNpcEntity && finisher() ? NPC_FINISHER_RECOVERY_TICKS : CHAIN_GRACE_TICKS;
             return Math.max(ends + grace, resumeUntil);
         }
         private long impactAt;
         private int ticks;
         private int impactTick;
-        private boolean hasImpacted;
+        private int contactIndex;
         private boolean buffered;
+        private boolean techniqueBuffered;
+        private boolean weaponWorn;
 
         private Combo(CombatStyle style, Item item) { this.style = style; this.item = item; }
+        private boolean remainingContacts() { return contactIndex < (action == null ? 1 : action.contactCount()); }
         private boolean finisher() { return step == CombatStyle.COMBO_LENGTH - 1; }
         private boolean matches(LivingEntity player, CombatStyle selected) {
             return style == selected && item == player.getMainHandItem().getItem() && style.matches(player.getMainHandItem());

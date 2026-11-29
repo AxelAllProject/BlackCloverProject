@@ -36,6 +36,9 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 | **J** | Ouvrir le grimoire RPG |
 | **B** | Alterner entre poings et épée |
 | **Clic gauche** | Enchaîner le combo du style choisi. Main principale vide aux poings, épée équipée pour le style à la lame |
+| **X** | Coup puissant. Accroupi, rafale. En sprint ou pendant un dash, ruée. En l’air, attaque sautée ou plongeante selon la descente |
+| **C** | Garde frontale brève |
+| **H** + direction | Dash au sol. Sans direction, le dash part vers l’avant |
 | **R** (maintenir) | Charger puis lancer le sort sélectionné |
 | **V** / **G** | Sort suivant / précédent |
 | `/blackclover grimoire <joueur> blackclover:time` | Donner un grimoire de la Magie du Temps |
@@ -43,6 +46,10 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 | `/blackclover level <joueur> <1-50>` | Changer le niveau RPG |
 | `/blackclover reset <joueur>` | Retirer l'attribut |
 | `/gamerule bcSpellDestruction false` | Désactiver la destruction de blocs |
+
+Pour observer un duel autonome, place un chevalier de Clover et un éclaireur de Spade à quelques blocs l’un de l’autre avec leurs œufs du menu créatif. Les deux factions se détectent naturellement.
+
+Pour le duel d’élite, utilise les œufs de **Licht** et de **Julius** dans une arène ouverte. Licht apparaît avec sa lame elfique et utilise le Croissant de l’aube et la Couronne de lames.
 
 ## Développement
 

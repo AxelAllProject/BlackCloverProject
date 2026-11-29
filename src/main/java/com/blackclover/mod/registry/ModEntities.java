@@ -8,6 +8,7 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -39,6 +40,9 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<RpgNpcEntity>> SCOUT = npc(RpgNpcDefinition.SCOUT);
 
     public static final RegistryObject<EntityType<RpgNpcEntity>> CAPTAIN = npc(RpgNpcDefinition.CAPTAIN);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_KNIGHT = npc(RpgNpcDefinition.CLOVER_KNIGHT);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> BANDIT = npc(RpgNpcDefinition.BANDIT);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> LICHT = npc(RpgNpcDefinition.LICHT);
 
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
@@ -58,5 +62,12 @@ public final class ModEntities {
         event.put(GUARD.get(), RpgNpcEntity.createAttributes().build());
         event.put(SCOUT.get(), RpgNpcEntity.createAttributes().build());
         event.put(CAPTAIN.get(), RpgNpcEntity.createAttributes().build());
+        event.put(CLOVER_KNIGHT.get(), RpgNpcEntity.createAttributes().build());
+        event.put(BANDIT.get(), RpgNpcEntity.createAttributes()
+                .add(Attributes.MAX_HEALTH, 25).add(Attributes.ARMOR, 1).add(Attributes.ATTACK_DAMAGE, 2.6).build());
+        event.put(LICHT.get(), RpgNpcEntity.createAttributes()
+                .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
+                .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)
+                .add(Attributes.KNOCKBACK_RESISTANCE, .55).build());
     }
 }

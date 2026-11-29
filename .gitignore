@@ -31,6 +31,9 @@ logs
 # Table SRG -> noms officiels generee localement (derivee des mappings Mojang, non redistribuee)
 tools/*.srg
 
+# Local reference assets from other mods
+/references/
+
 # OS
 Thumbs.db
 .DS_Store

@@ -20,4 +20,10 @@ Chaque lot doit rester compilable, préserver Julius et être vérifié avant de
 - Sort des objets issus d’explosions vanilla lorsque le terrain est restauré.
 - Soin du PNJ Julius unique ou récurrent.
 
+## Suite du gameplay
+
+- Mesurer les escarmouches sur serveur dédié avec plusieurs observateurs, puis ajuster la portée de l’observation, les effets et la cadence des décisions.
+- Étendre la mobilité aérienne avec des déplacements directionnels et une reprise après projection. Harmoniser les animations des dashs PNJ et le rendu physique GeckoLib de Julius.
+- Passer de la récompense au dernier coup à la contribution. Ajouter les premiers mages débutants et les rencontres avancées d’elfes et de démons après validation de la progression de départ.
+
 Les futurs guides `CHARACTER_TEMPLATE.md`, `ABILITY_TEMPLATE.md`, `HUD_TEMPLATE.md`, `MENU_TEMPLATE.md`, `VISUAL_EFFECTS.md` et `ASSET_PIPELINE.md` seront rédigés avec leurs systèmes réels : classes, fichiers à créer/modifier, exemples minimal et avancé, paramètres, erreurs fréquentes et tests. Ne pas présenter une API proposée comme déjà disponible.

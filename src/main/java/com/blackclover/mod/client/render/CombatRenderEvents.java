@@ -160,13 +160,19 @@ public final class CombatRenderEvents {
             Vector3f root = clip.sample("root", time);
             if (left) root.x = -root.x;
             Quaternionf torso = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("body", time), left));
-            Quaternionf shoulder = torso.mul(CombatPlayerModel.rotation(
-                    CombatPlayerModel.mirror(clip.sample("arm_right", time), left)), new Quaternionf());
+            Quaternionf shoulder = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("arm_right", time), left));
+            if (!clip.baked()) torso.mul(shoulder, shoulder);
             Quaternionf wrist = CombatPlayerModel.swordWrist(clip, frame, left);
             ModelPart arm = left ? renderer.getModel().leftArm : renderer.getModel().rightArm;
             var rest = arm.getInitialPose();
-            Vector3f shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
-                    .sub(rest.x, rest.y, rest.z).add(root).mul(weight);
+            Vector3f shoulderOffset;
+            if (clip.baked()) {
+                shoulderOffset = clip.position("arm_right", time).mul(weight);
+                if (left) shoulderOffset.x = -shoulderOffset.x;
+            } else {
+                shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
+                        .sub(rest.x, rest.y, rest.z).add(root).mul(weight);
+            }
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
             try {
@@ -188,6 +194,7 @@ public final class CombatRenderEvents {
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));
                 pose.translate(sign / 16, .125, -.625);
+                if (clip.baked()) SwordBladeTrail.firstPerson(mc, player, event.getItemStack(), pose, left, frame);
                 mc.getItemRenderer().renderStatic(player, event.getItemStack(),
                         left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
                         left, pose, event.getMultiBufferSource(), player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,

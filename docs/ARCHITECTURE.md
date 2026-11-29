@@ -28,7 +28,7 @@ ClientEvents / BCKeys
 
 `CommonEvents` gère attachement, clone, connexion, tick et renforcement de mêlée. `SyncManaPacket` fournit un snapshot à `ClientManaData`, utilisé par `ManaHud`. Le client avance localement les compteurs entre synchronisations ; il ne décide pas du lancement.
 
-`BCNetwork` utilise le protocole `7` dans cette branche. Le paquet de dash transporte deux axes entiers entre -1 et 1. `SyncRpgPacket` publie la progression calculée par le serveur et `RpgActionPacket` transporte la création et l’investissement d’un point. Les paquets de combat existants restent en place.
+`BCNetwork` utilise le protocole `8`. Le paquet de dash transporte deux axes entiers entre -1 et 1. Les entrées physiques envoient une intention et le serveur détermine la technique. `SyncRpgPacket` publie la progression et `RpgActionPacket` transporte la création et l’investissement d’un point.
 
 ## Combat de mêlée
 
@@ -36,37 +36,39 @@ ClientEvents / BCKeys
 
 Les cinq coups de chaque style durent 32 ticks au total avec des clics mis en mémoire. Les valeurs par coup et les noms des animations sont dans `CombatStyle`. La section `[combat]` de `config/blackclover-common.toml` ajuste les multiplicateurs de dégâts, de vitesse, de portée et de projection, le décalage de l’impact, les particules et la pause visuelle. La secousse utilise `[effects] screenShake` et `shakeIntensity`. La magie garde son entrée `R`. Un sort en charge reprend la main sur la pose de mêlée.
 
+`CombatAction` ajoute six techniques au même état serveur que les combos. La rafale résout trois contacts successifs et use l’arme une fois. La garde réduit les dégâts physiques et de projectile arrivant de face pendant sa fenêtre active. Les projections des actions puissantes peuvent interrompre un coup et déclenchent une réception quand la cible retrouve le sol. Les PNJ et le joueur partagent `GroundMotion` pour les collisions de leurs dashs et des ruées. Les confirmations d’impact émettent un événement aux observateurs proches. Chaque client compose les particules selon la distance et sa qualité visuelle. Le sillage utilise la transformation de la lame tenue.
+
 Le rig Blockbench est dans [humanoid_combat.bbmodel](../blockbench/humanoid_combat.bbmodel). Exporter les clips au format Bedrock vers `src/main/resources/assets/blackclover/animations/humanoid_combat.animation.json`, avec le contact au milieu de chaque clip. Cet export contient les cinq clips d’épée et les cinq anciens clips de poings. Pour l’épée, `SwordPlayerAnimation` fournit une couche Player Animator pilotée par `CombatClient`. Les PNJ et la première personne utilisent les mêmes clips avec leurs adaptations de rendu.
 
-La source Blender des poings est [fists.blend](../blockbench/blender/fists.blend). Le combo occupe les images 0 à 192 à 120 i/s. Dans Blender, éditer l’action du **Combat Rig** et conserver les marqueurs de début, d’impact et de fin. Les deux caméras permettent de vérifier les transferts d’appui. Les clés des jambes contiennent déjà les corrections d’appui calculées pour les membres rigides de Minecraft. Le mannequin sert à la prévisualisation. En jeu, chacun conserve son skin.
+La source Blender actuelle des poings est [fists_refined.blend](../blockbench/blender/fists_refined.blend). Le combo occupe les images 0 à 192 à 120 i/s. Dans Blender, éditer l’action du **Combat Rig** et conserver les marqueurs de début, d’impact et de fin. Les deux caméras permettent de vérifier les transferts d’appui. Les clés des jambes contiennent les corrections d’appui. La [version précédente](../blockbench/blender/fists.blend) permet de comparer la retouche.
 
 Depuis la racine du dépôt, lancer l’export avec Blender 5.3 et le [script d’export](../tools/export_blender_fists.py).
 
 ```sh
-blender -b blockbench/blender/fists.blend --python-exit-code 1 --python tools/export_blender_fists.py
+blender -b blockbench/blender/fists_refined.blend --python-exit-code 1 --python tools/export_blender_fists.py
 ```
 
 `CombatAnimations` charge `fists_blender.animation.json` par-dessus les clips de poings de Blockbench. Le script résout la hiérarchie Blender en rotations et décalages dans l’espace du modèle Minecraft, puis les échantillonne à 120 Hz. Le marqueur d’impact de chaque clip s’aligne sur l’instant transmis par le serveur, y compris avec les multiplicateurs de vitesse. Pour comparer avec l’ancienne version, retirer temporairement l’export Blender du chemin des ressources et recharger le client.
 
-La source de l’aperçu d’épée est [sword.blend](../blockbench/blender/sword.blend). Dans Blender, les contrôleurs de main et de lame sont éditables pendant la lecture du combo. Les marqueurs correspondent aux cinq contacts du moteur. Les caméras **Face**, **Profil** et **Trois-quarts** cadrent le même enchaînement. Pour régénérer la ressource d’aperçu, exécuter depuis la racine du projet.
+La source active des cinq tailles, des techniques et des réactions est [physical_combat.blend](../blockbench/blender/physical_combat.blend). Les premières 192 images contiennent le combo katana, issu de l’aperçu [sword.blend](../blockbench/blender/sword.blend). Les marqueurs `Action`, `Contact` et `Sortie` délimitent les autres clips. La rafale comporte deux marqueurs de contact supplémentaires.
 
 ```sh
-blender -b blockbench/blender/sword.blend --python-exit-code 1 --python tools/export_blender_sword.py
+blender -b blockbench/blender/physical_combat.blend --python-exit-code 1 --python tools/export_blender_physical.py
 ```
 
-Le script écrit `blockbench/blender/sword_preview.animation.json`. Les poses des membres sont échantillonnées dans l’espace du modèle. Le poignet reste relatif au bras, puisque le rendu de l’équipement applique déjà la pose de l’épaule. Cette ressource est hors du dossier actif de Forge pendant la validation visuelle.
+Le script écrit `src/main/resources/assets/blackclover/animations/physical_combat.animation.json`. Les poses des membres sont échantillonnées dans l’espace du modèle. Le poignet reste relatif au bras, puisque le rendu de l’équipement applique déjà la pose de l’épaule.
 
 Pour retoucher un seul style, exporter ses clips dans un fichier temporaire et remplacer les entrées du même nom dans le JSON de jeu. Dans les clips de poings, la dernière pose d’un coup rejoint la première du suivant. L’interpolation conserve la vitesse entre les poses intermédiaires, puis ralentit aux changements de direction. La vue subjective reprend aussi les déplacements du centre de gravité et du torse.
 
 Les dix clips utilisent une préparation plus retenue puis une accélération au contact. La récupération ramène plus tôt vers la pose suivante. Le contact reste au milieu de la source et le moteur serveur garde ses timings. La pause visuelle commence à la réception du contact confirmé en conservant la progression déjà affichée, puis rattrape la fin du clip. Cela évite un retour de pose quand le paquet arrive après l’impact. Les entrées et sorties de pose utilisent une transition adoucie.
 
-Les cinq tailles de style katana enchaînent une sortie de garde basse, un revers descendant, une remontée vers la garde haute, un balayage latéral et une coupe verticale. La garde de fin de chaque clip sert de première pose au suivant. Les jambes gardent un léger écart et la racine reste fixe pendant la pose. Les contacts sont exportés avec une grille de 120 images par seconde pour éviter le décalage introduit par l’arrondi à 24 images. Le torse et les épaules portent le mouvement. L’os `weapon` tourne la lame autour du poignet. Le rendu combine la rotation du torse, du bras et du poignet sur l’épée équipée, dans les deux vues. Pour garder une taille lisible, vérifier la préparation, le contact et la sortie avec le mannequin de profil dans Blockbench.
+Les cinq tailles de style katana enchaînent une sortie de garde basse, un revers, une remontée, un balayage et une coupe verticale. La garde de fin d’un clip sert de première pose au suivant. Le bassin et les appuis portent le transfert de poids. L’os `weapon` tourne la lame autour du poignet. Vérifier la préparation, le contact et la sortie de profil et de trois-quarts.
 
 Player Animator Forge `1.0.2-rc1+1.20` est requis côté client. La couche d’épée utilise l’API `IAnimation` et lit les clips communs au travers de `CombatAnimations`. Elle compose le torse et les épaules, garde la visée de tête et interpole les poses avec des quaternions. Le modèle joueur conserve le point d’attache du poignet pour l’objet tenu. Les entrées, dégâts et confirmations réseau passent toujours par le moteur de combat existant.
 
 ## Dashs au sol et Epic Fight
 
-La branche expérimentale charge Epic Fight Forge `20.14.17` côté client et serveur. Le mode de combat Epic Fight, son verrouillage de cible et sa caméra libre sont neutralisés via leurs événements. Les deux styles, le minage, les entrées de magie, le RPG et les renderers des PNJ Black Clover gardent leurs points d’entrée. Le chargement du mod tiers active aussi ses intégrations aux entités vanilla. Une installation limitée au moteur d’animation sur l’ensemble du jeu reste à évaluer.
+Le projet charge Epic Fight Forge `20.14.17` côté client et serveur pour les poses des quatre dashs du joueur. Son mode de combat, son verrouillage de cible et sa caméra libre sont neutralisés via leurs événements. Le chargement du mod tiers active aussi ses intégrations aux entités vanilla. Son moteur de dégâts et ses colliders sur os constituent une autre approche, dont la précision et le coût de migration restent à comparer sur le même duel.
 
 La touche **H**, réassignable dans les contrôles Minecraft, lit les touches de déplacement configurées. En l’absence de direction, le dash part vers l’avant. Le serveur calcule la direction d’après l’orientation du joueur. Une diagonale suit les deux axes et joue le clip latéral correspondant.
 
@@ -106,6 +108,8 @@ Les exports sont dans `src/main/resources/assets/blackclover/{geo,animations,tex
 `RpgProfile` est sérialisé dans la capability existante et repris par son cycle de copie. Le niveau et l’XP restent dans `ManaData`. `RpgEvents` distingue dégâts appliqués, entraînement, victoires et progrès Minecraft. `RpgStats` combine les plafonds de la config, la race, le rang et les points du joueur ou du PNJ. La promotion et le versement passent par `RpgProgression`.
 
 `RpgNpcDefinition` regroupe les profils et les règles d’apparition. `RpgDiplomacy` combine la relation bilatérale entre royaumes, la réputation individuelle et les réactions à l’agression. `RpgNpcSpawns` vérifie les emplacements près des joueurs et enregistre les réservations d’apparition unique dans les données persistantes du monde. Les animations 3D de Julius restent pilotées par GeckoLib. Les PNJ génériques réutilisent le rig et les poses de mêlée du joueur. Voir le [guide RPG](RPG.md).
+
+`NpcCombatGoal` combine distance, visibilité, fenêtre d’attaque adverse, mana, profil et rang. À courte distance, la cadence de décision augmente et une fin de dash déclenche une nouvelle décision. La poursuite accélère lorsqu’un adversaire visible sort de portée. Un PNJ peut amorcer un nouveau combo six ticks après la fin de son cinquième coup. Les profils expérimentés échantillonnent aussi les projectiles proches selon un délai décalé. Le chevalier de Clover et le bandit des routes sont des profils ordinaires du même registre.
 
 ## Ajouter du contenu à partir d’un exemple
 

@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
@@ -48,6 +49,7 @@ public final class RpgNpcSpawns {
             active.merge(npc.definition(), 1, Integer::sum);
         }
         for (RpgNpcDefinition definition : RpgNpcDefinition.values()) {
+            if (level.getDifficulty() == Difficulty.PEACEFUL && definition.behavior() == RpgNpcDefinition.Temperament.HOSTILE) continue;
             var rule = definition.spawn();
             if (active.getOrDefault(definition, 0) >= rule.cap().get() || !ledger.available(definition, level.getGameTime())
                     || !rule.dimensions().get().contains(level.dimension().location().toString())) continue;

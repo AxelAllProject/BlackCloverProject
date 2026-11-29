@@ -44,12 +44,18 @@ public final class ClientRenderers {
             private static final ResourceLocation GUARD = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
             private static final ResourceLocation SCOUT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/alex.png");
             private static final ResourceLocation CAPTAIN = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/noor.png");
+            private static final ResourceLocation CLOVER_KNIGHT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/sunny.png");
+            private static final ResourceLocation BANDIT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png");
+            private static final ResourceLocation LICHT = ResourceLocation.fromNamespaceAndPath("blackclover", "textures/entity/licht.png");
 
             @Override
             public ResourceLocation getTextureLocation(RpgNpcEntity entity) {
                 return switch (entity.definition()) {
                     case GUARD -> GUARD;
                     case CAPTAIN -> CAPTAIN;
+                    case CLOVER_KNIGHT -> CLOVER_KNIGHT;
+                    case BANDIT -> BANDIT;
+                    case LICHT -> LICHT;
                     default -> SCOUT;
                 };
             }

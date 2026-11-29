@@ -21,8 +21,11 @@ public final class RpgConfig {
     public static ForgeConfigSpec.IntValue TRAIN_INTERVAL;
     public static ForgeConfigSpec.IntValue COMBAT_XP;
     public static ForgeConfigSpec.IntValue COMBAT_XP_PER_LEVEL;
+    public static ForgeConfigSpec.IntValue TRIVIAL_VICTORY_GAP;
+    public static ForgeConfigSpec.BooleanValue MANUAL_NPC_REWARDS;
     public static ForgeConfigSpec.IntValue ADVANCEMENT_XP;
     public static ForgeConfigSpec.IntValue SPAWN_INTERVAL;
+    public static ForgeConfigSpec.DoubleValue NPC_COMBAT_SPEED_PER_RANK;
     public static ForgeConfigSpec.IntValue REPUTATION_HOSTILE;
     public static ForgeConfigSpec.IntValue REPUTATION_FRIENDLY;
     public static ForgeConfigSpec.IntValue REPUTATION_VICTORY;
@@ -38,6 +41,10 @@ public final class RpgConfig {
         MAX_INVESTMENT = builder.defineInRange("maxInvestedPerStat", 40, 1, 1000);
         COMBAT_XP = builder.comment("Set to zero to disable combat XP").defineInRange("combatXp", 24, 0, 1000);
         COMBAT_XP_PER_LEVEL = builder.defineInRange("combatXpPerPlayerLevel", 2, 0, 50);
+        TRIVIAL_VICTORY_GAP = builder.comment("At this level gap, easy fights award reduced XP. Zero disables the reduction.")
+                .defineInRange("trivialVictoryLevelGap", 12, 0, 49);
+        MANUAL_NPC_REWARDS = builder.comment("Allow RPG rewards from NPCs created using eggs or commands.")
+                .define("manualNpcRewards", false);
         ADVANCEMENT_XP = builder.defineInRange("vanillaAdvancementXp", 30, 0, 1000);
         TRAIN_BASE = builder.defineInRange("trainingBase", 24, 1, 10_000);
         TRAIN_STEP = builder.defineInRange("trainingStep", 12, 1, 10_000);
@@ -58,6 +65,8 @@ public final class RpgConfig {
         RpgRace.define(builder);
         RpgKingdom.define(builder);
         SPAWN_INTERVAL = builder.defineInRange("npcSpawnCheckTicks", 600, 100, 72_000);
+        NPC_COMBAT_SPEED_PER_RANK = builder.comment("Movement and dash speed multiplier step per NPC rank during combat")
+                .defineInRange("npcCombatSpeedPerRank", .065, 0, .125);
         RpgNpcDefinition.define(builder);
         builder.push("reputation");
         REPUTATION_HOSTILE = builder.defineInRange("hostileAt", -35, -100, -1);

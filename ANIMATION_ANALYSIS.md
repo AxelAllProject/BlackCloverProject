@@ -1,0 +1,32 @@
+# Animations physiques et mobilité
+
+## Corpus et lecture des mesures
+
+Sur `main` à `e99a1c8`, le corpus se trouve dans `references/animations/` et `references/player_animation/`. Le script a lu **274 JSON et 1 905 clips** sans erreur de parsing. Les 158 fichiers d’entités contiennent 1 789 clips, dont 1 239 contenus distincts. Les 116 fichiers joueur contiennent 113 contenus distincts. Le corpus contient aussi des noms associés à d’autres univers. La comparaison retient les mouvements génériques et écarte les sorts ainsi que les techniques propres aux personnages.
+
+Le script compare les durées déclarées, les derniers temps réellement animés, les rotations par articulation, les translations locales et les écarts aux raccords. Les valeurs de rotation sont des écarts d’orientation locaux. Les translations Bedrock sont exprimées en unités de modèle. Sur les rigs d’entités, les expressions MoLang alimentent aussi certaines boucles de déplacement. Les clips retenus contiennent surtout des clés à interpolation par défaut ou linéaire. Le corpus d’entités contient aussi du Catmull–Rom. Les fichiers ne donnent pas les fenêtres de dégâts du moteur. Les temps ci-dessous décrivent les poses.
+
+Douze clips ont été ouverts dans un onglet temporaire de **Blockbench MCP** sur le rig humanoïde de référence. **Blender MCP** a servi à comparer quatre mouvements sur des mannequins neutres dans une scène distincte. La transposition Blender permet de lire les silhouettes et les transferts d’appui. Blockbench reste la référence pour l’interpolation des fichiers d’origine.
+
+## Comparaison
+
+| Famille | Référence | Black Clover |
+|---|---|---|
+| Poings | `punch_left` et `punch_right` durent 0,50 s. Trois poses sur la fenêtre 0–0,21 s et un pivot du corps de 90–113° donnent une frappe lisible très tôt. Le transfert change de côté selon le poing. Les clés de `punch_overhead` se concentrent dans les 83 premières ms malgré une durée déclarée de 180 s. | Les cinq clips Blender totalisent **1,60 s** et leurs quatre poses de raccord coïncident. Le direct a déjà du mouvement au corps, mais les jambes s’orientent peu. Le coup de pied déplace davantage la jambe de frappe et garde la jambe d’appui rigide. |
+| Épée | `sword_to_right` et `sword_to_left` durent 0,50 s. Le geste s’amorce dès 0,04–0,08 s, avec une ouverture d’épaule et de torse et un appui asymétrique. Les dernières clés de ces deux tailles sont vers 0,29 s et 0,17 s. | Les cinq tailles actives totalisent **1,60 s**, avec racine et jambes fixes. Sur ces clips, le poignet change d’orientation d’environ 101–177° depuis sa pose de départ. L’aperçu Blender a déjà des transferts de poids et des raccords continus. Il reste en dehors des ressources actives. |
+| Rafales et combos | `combo1–3` déclarent 1,50 s chacun, avec des clés jusqu’à 0,83 / 0,50 / 0,42 s. Les changements de direction et de silhouette sont marqués. Joués bout à bout, les fichiers ont des écarts de 83 à 165° au bras principal. `speed_attack_punch` et `speed_attack_sword` illustrent la pose comprimée et la relance sur 0,75 s. | Les dix attaques actuelles raccordent leurs poses dans chaque style. La cadence et les impacts sont pilotés par `CombatEngine`. Le gain attendu vient du contraste entre anticipation, frappe et sortie au sein de chaque coup. |
+| Dash, course et air | `backstep` dure 0,33 s et prend sa pose de recul en 0,17 s. Les latéraux installent un corps bas dès 0,17 s. `step_back` représente un saut arrière avec 14 unités d’amplitude verticale locale. `walk` et `sprint` sur `human` bouclent sur 2 s et comportent des expressions. Les variantes `fly_front` et `fly_back` joueur sont surtout des poses directionnelles. | Les quatre dashs joueur durent 0,60 s et sont déjà pilotés par Epic Fight. Leur racine reste fixe horizontalement et le serveur applique le déplacement. Les PNJ ont la logique de dash et peuvent partager les poses après adaptation à leur rig. |
+| Garde et réactions | `guard` et `cancel` servent surtout de poses. Dans `fall1`, à 0,125 s le torse a déjà pris environ 69° de rotation et 11 unités de débattement vertical. La chute et la mort sont mieux documentées dans les fichiers que les réactions légères aux impacts. | Le moteur gère la pause d’impact et la projection du finisher. Le lot Black Clover gagnerait à avoir des clips universels de recul court, de projection puis de reprise d’appui. |
+
+## Ordre recommandé
+
+1. **Remplacer en priorité les tailles de katana actives par une refonte depuis l’aperçu Blender.** Commencer par la taille horizontale et le revers. Donner le départ au bassin et à l’épaule, stabiliser un pied, faire traverser la lame dans un plan lisible et terminer en garde pour le coup suivant. Comparer en profil et de trois-quarts, lame équipée et traînée alignée sur le contact.
+2. **Retoucher les poings existants.** Renforcer les appuis du direct et du crochet. Décaler le départ du bassin, du torse et du bras, et vérifier que l’extension culmine au contact. Pour le coup de pied, maintenir clairement le pied d’appui. Varier l’intensité de la récupération et garder les raccords actuels.
+3. **Relier garde, course, dash et mêlée.** Garder les quatre dashs au sol et travailler l’entrée en garde, le freinage et la reprise immédiate d’un coup. Ajouter ensuite des poses de suspension, d’orientation en l’air et de réception si le gameplay aérien est validé. Partager ces poses entre joueurs et PNJ.
+4. **Ajouter les réactions à l’impact.** Distinguer un recul léger, une projection de finisher et une réception. Les déclencher sur les événements confirmés par le serveur et couvrir la reprise après impact. Un barrage physique original devient intéressant ensuite, quand les contacts et les réactions restent lisibles à vitesse réelle.
+
+Pour le premier lot, garder le combo de **32 ticks** et ses contacts aux ticks **2, 2, 3, 2 et 3** de chaque coup. Une racine visuelle peut transférer le poids. Les déplacements réels, les dégâts et les projections restent pilotés par le serveur. Conserver Epic Fight pour les dashs du joueur. Les poses universelles pourront être adaptées au rig Black Clover et au rig GeckoLib de Julius selon les besoins de rendu.
+
+## Exclusion des ressources locales
+
+`/references/` est ignoré à la racine. Aucun fichier de ce dossier n’est suivi dans Git. Le contrôle par chemins et SHA-256 des **2 246 fichiers de référence** n’a trouvé aucune correspondance dans les deux JAR produits par le build de `main`. Les **27 GameTests Forge** ont passé. Les prévisualisations sont restées temporaires.

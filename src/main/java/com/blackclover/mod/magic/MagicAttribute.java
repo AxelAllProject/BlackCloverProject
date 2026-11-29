@@ -28,6 +28,9 @@ public abstract class MagicAttribute {
     public int leaves() { return leaves; }
     public List<Spell> spells() { return spells; }
 
+    /** Whether this kit is available through the player grimoire catalog. */
+    public boolean offeredToPlayers() { return true; }
+
     protected void setSpells(List<Spell> spells) { this.spells = List.copyOf(spells); }
 
     public Component displayName() {

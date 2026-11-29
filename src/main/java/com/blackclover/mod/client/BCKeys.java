@@ -25,5 +25,10 @@ public final class BCKeys {
     public static final KeyMapping DASH = new KeyMapping("key.blackclover.dash",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
+    public static final KeyMapping TECHNIQUE = new KeyMapping("key.blackclover.technique",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
+    public static final KeyMapping GUARD = new KeyMapping("key.blackclover.guard",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
+
     private BCKeys() {}
 }

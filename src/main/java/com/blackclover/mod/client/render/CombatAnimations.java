@@ -1,6 +1,7 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -21,6 +22,7 @@ import java.util.TreeMap;
 final class CombatAnimations {
     private static final ResourceLocation FILE = new ResourceLocation(BlackClover.MODID, "animations/humanoid_combat.animation.json");
     private static final ResourceLocation BLENDER_FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_blender.animation.json");
+    private static final ResourceLocation BLENDER_COMBAT = new ResourceLocation(BlackClover.MODID, "animations/physical_combat.animation.json");
     private static Map<String, Clip> clips = Map.of();
 
     private CombatAnimations() {}
@@ -32,6 +34,10 @@ final class CombatAnimations {
             Map<String, Clip> fists = read(manager, BLENDER_FISTS, true);
             if (fists != null) loaded.putAll(fists);
         }
+        if (manager.getResource(BLENDER_COMBAT).isPresent()) {
+            Map<String, Clip> combat = read(manager, BLENDER_COMBAT, true);
+            if (combat != null) loaded.putAll(combat);
+        }
         clips = Map.copyOf(loaded);
     }
 
@@ -40,7 +46,7 @@ final class CombatAnimations {
         try (var reader = manager.openAsReader(file)) {
             JsonObject animations = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("animations");
             for (var entry : animations.entrySet()) {
-                if (baked && !entry.getKey().startsWith("animation.combat.fists.")) continue;
+                if (baked && !entry.getKey().startsWith("animation.combat.")) continue;
                 JsonObject animation = entry.getValue().getAsJsonObject();
                 Map<String, NavigableMap<Float, Vector3f>> channels = new HashMap<>();
                 Map<String, NavigableMap<Float, Vector3f>> positions = new HashMap<>();
@@ -83,7 +89,7 @@ final class CombatAnimations {
     }
 
     static Clip clip(CombatStyle style, int index) {
-        return clips.get("animation.combat." + style.id() + "." + style.strike(index).animation());
+        return clips.get("animation.combat." + style.id() + "." + CombatAction.animation(style, index));
     }
 
     record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,

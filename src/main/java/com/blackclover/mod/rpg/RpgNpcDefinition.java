@@ -21,7 +21,15 @@ public enum RpgNpcDefinition {
             List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:birch_forest", "minecraft:forest")),
     CAPTAIN("spade_captain", RpgKingdom.SPADE, "spade_patrol", 34, RpgRank.CAPTAIN, CombatStyle.SWORD,
             RpgRace.HUMAN, "", 34, 4, .08, 2, 15, 7200, false,
-            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:grove", "minecraft:snowy_taiga"));
+            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:grove", "minecraft:snowy_taiga")),
+    CLOVER_KNIGHT("clover_knight", RpgKingdom.CLOVER, "clover_magic_knights", 11, RpgRank.JUNIOR, CombatStyle.SWORD,
+            RpgRace.HUMAN, "", 9, 1, .26, 5, 1, 2400, false,
+            List.of("minecraft:plains", "minecraft:meadow", "minecraft:forest")),
+    BANDIT("road_bandit", RpgKingdom.SPADE, "road_bandits", 4, RpgRank.APPRENTICE, CombatStyle.FISTS,
+            RpgRace.HUMAN, "", 5, 1, .24, 4, 1, 1800, false,
+            List.of("minecraft:forest", "minecraft:birch_forest", "minecraft:windswept_hills")),
+    LICHT("licht", RpgKingdom.CLOVER, "elf_apostles", 49, RpgRank.LEGEND, CombatStyle.SWORD,
+            RpgRace.ELF, "blackclover:sword", 180, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest"));
 
     public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
 
@@ -61,6 +69,8 @@ public enum RpgNpcDefinition {
 
     private ForgeConfigSpec.IntValue level, vanillaXp, lootCount;
     private ForgeConfigSpec.ConfigValue<String> faction, magic, loot;
+    private ForgeConfigSpec.ConfigValue<String> swordItem;
+    private ForgeConfigSpec.ConfigValue<List<? extends String>> hostileFactions;
     private ForgeConfigSpec.EnumValue<RpgKingdom> kingdom;
     private ForgeConfigSpec.EnumValue<RpgRank> rank;
     private ForgeConfigSpec.EnumValue<CombatStyle> style;
@@ -100,8 +110,11 @@ public enum RpgNpcDefinition {
     public ResourceLocation magic() { return magic.get().isBlank() ? null : ResourceLocation.tryParse(magic.get()); }
     public int level() { return level.get(); }
     public String faction() { return faction.get(); }
+    public boolean hostileToFaction(String other) { return hostileFactions.get().contains(other); }
+    public ResourceLocation swordItem() { return ResourceLocation.tryParse(swordItem.get()); }
     public RpgKingdom kingdom() { return kingdom.get(); }
     public RpgRank rank() { return rank.get(); }
+    public double combatMobility() { return 1 + rank().ordinal() * RpgConfig.NPC_COMBAT_SPEED_PER_RANK.get(); }
     public CombatStyle style() { return style.get(); }
     public RpgRace race() { return race.get(); }
     public Temperament behavior() { return behavior.get(); }
@@ -147,27 +160,41 @@ public enum RpgNpcDefinition {
             def.level = builder.defineInRange("level", def.defaultLevel, 1, 50);
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
+            def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
+                    () -> def == LICHT ? List.of(JULIUS.defaultFaction) : List.of(),
+                    value -> value instanceof String id && ResourceIds.isSimple(id));
             def.rank = builder.defineEnum("rank", def.defaultRank);
             def.race = builder.defineEnum("race", def.defaultRace);
             def.style = builder.defineEnum("style", def.defaultStyle);
+            def.swordItem = builder.define("swordItem", def == LICHT ? "blackclover:licht_sword" : "minecraft:iron_sword",
+                    value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.magic = builder.define("magic", def.defaultMagic, value -> value instanceof String id
                     && (id.isEmpty() || ResourceLocation.tryParse(id) != null));
             def.spells = builder.defineListAllowEmpty(List.of("spells"),
-                    () -> def == JULIUS ? List.of("chrono_blast", "condensed_time", "chrono_burst") : List.of(),
+                    () -> switch (def) {
+                        case JULIUS -> List.of("chrono_blast", "condensed_time", "chrono_burst");
+                        case LICHT -> List.of("dawn_crescent", "crown_of_blades");
+                        default -> List.of();
+                    },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
             def.tacticalSpells = builder.defineListAllowEmpty(List.of("tacticalSpells"),
                     () -> def == JULIUS ? List.of("chrono_stasis", "accelerated_return", "time_acceleration",
                             "accelerated_aging", "time_reversal", "chrono_anastasis") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
-            def.behavior = builder.defineEnum("behavior", Temperament.DIPLOMATIC);
+            def.behavior = builder.defineEnum("behavior", def == BANDIT ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
             def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
                 case JULIUS -> CombatProfile.RANGED;
                 case GUARD -> CombatProfile.DEFENSIVE;
                 case SCOUT -> CombatProfile.MELEE;
                 case CAPTAIN -> CombatProfile.AGGRESSIVE;
+                case CLOVER_KNIGHT -> CombatProfile.BALANCED;
+                case BANDIT -> CombatProfile.AGGRESSIVE;
+                case LICHT -> CombatProfile.MELEE;
             });
-            def.dashDistance = builder.defineInRange("dashDistance", def == JULIUS ? 6.4 : 3.2, 0, 10);
-            def.dashCooldown = builder.defineInRange("dashCooldownTicks", def == JULIUS ? 34 : 60, 10, 400);
+            def.dashDistance = builder.defineInRange("dashDistance",
+                    def == JULIUS || def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
+            def.dashCooldown = builder.defineInRange("dashCooldownTicks",
+                    def == JULIUS || def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
             def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

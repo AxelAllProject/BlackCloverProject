@@ -54,7 +54,7 @@ Sous Windows, utiliser `gradlew.bat` avec les mêmes arguments.
 
 La tâche prépare automatiquement `tools/srg-to-official.srg` avant le lancement. Elle utilise l'outil existant `MakeMixinRemap.java` et les deux mappings du même cache MCP. La table est locale et ignorée par Git.
 
-Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d'exécution des vingt-quatre GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Gradle affiche le bilan dans la console. Les lancements client utilisent `run/logs/` par défaut.
+Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d’exécution des GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Gradle affiche le bilan dans la console. Les lancements client utilisent `run/logs/` par défaut.
 
 Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel de Julius et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, Time Stop et la destruction de Cataclysm suivie d’Anastasis. Les tests temporels appellent principalement `Spell.cast` directement. Le test de Barrage couvre aussi la charge et le coût via `SpellCaster`.
 
@@ -136,6 +136,18 @@ Les commandes de remplissage et les tests en créatif contournent certaines cont
 Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installer Forge 1.20.1 et GeckoLib compatible, démarrer sur un monde de test et refaire les contrôles essentiels. Ne pas modifier l'instance personnelle ni ses sauvegardes pour cette vérification.
 
 ## Consignation
+
+### Combat physique et duel Clover–Spade
+
+- **Export Blender**. La bibliothèque physique contient 23 clips et le combo de poings retouché en contient 5. Les cinq contacts et les poses de raccord des poings correspondent à la version précédente. Blockbench MCP retrouve les huit groupes attendus pour les 23 clips.
+- **GameTests Forge**. 32 tests réussis, dont les 5 contacts de base pour chaque style, la garde frontale, les 3 contacts de la rafale avec une seule usure, la projection de l’attaque plongeante, le duel autonome, l’assistance aux alliés et la protection des victoires RPG sur PNJ de démonstration.
+- **Client de développement**. Dans une copie du monde, le chevalier de Clover et l’éclaireur de Spade se sont choisis comme cibles et ont tous deux infligé des dégâts. Les poses reçues comprennent ruée, coup puissant, projection et réception. Les nouvelles commandes du joueur ont déclenché leurs poses. Julius a ciblé un capitaine de Spade et a joué Chrono Stasis. Aucune barre de boss n’a été enregistrée.
+- **Limites**. Les captures utilisent un client intégré. Le test de charge sur serveur dédié, les latences réseau et les silhouettes d’armes personnalisées restent à mesurer.
+
+### Rythme des PNJ et duel Licht–Julius
+
+- **Build et GameTests Forge**. Les 33 tests requis passent, dont le délai de reprise après le finisher, la mobilité par rang, l’équipement de Licht et son duel autonome contre Julius.
+- **Client de développement**. Dans une copie du monde, les deux PNJ se sont ciblés et ont échangé des dégâts. Licht a lancé ses deux sorts et Julius a utilisé Chrono Stasis. Aucune barre de boss n’est apparue. Les captures et journaux sont dans `build/reports/duel-licht/`.
 
 Pour chaque lot, noter date, environnement, commande, résultat, couverture et limites. Séparer : inspection statique, compilation, GameTests, lancement client/serveur et validation visuelle. Consigner les tests bloqués avec leur cause exacte.
 

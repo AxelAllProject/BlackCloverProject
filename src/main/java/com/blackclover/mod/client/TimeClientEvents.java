@@ -55,6 +55,9 @@ public final class TimeClientEvents {
             event.registerEntityRenderer(ModEntities.GUARD.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.SCOUT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.CAPTAIN.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            event.registerEntityRenderer(ModEntities.CLOVER_KNIGHT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            event.registerEntityRenderer(ModEntities.BANDIT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            event.registerEntityRenderer(ModEntities.LICHT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.JULIUS.get(), com.blackclover.mod.client.render.ClientRenderers::julius);
         }
 

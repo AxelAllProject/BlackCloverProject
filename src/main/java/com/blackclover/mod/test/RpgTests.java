@@ -7,6 +7,7 @@ import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.event.CommonEvents;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.item.GrimoireItem;
+import com.blackclover.mod.item.ModItems;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.time.TimeStop;
@@ -32,6 +33,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -207,7 +209,7 @@ public final class RpgTests {
         Vec3 origin = target.position();
         long first = h.getTick() + 1;
         float[] previous = {100};
-        for (int t = 0; t <= 32; t++) {
+        for (int t = 0; t <= 40; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 // The mob has already ticked when the GameTest callback runs.
@@ -215,16 +217,39 @@ public final class RpgTests {
                 target.setPos(origin);
                 target.setDeltaMovement(Vec3.ZERO);
                 if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.pressNpc(guard);
-                if (elapsed == 2 || elapsed == 8 || elapsed == 15 || elapsed == 20 || elapsed == 27) {
+                if (elapsed == 37 || elapsed == 38) {
+                    CombatEngine.pressNpc(guard);
+                    h.assertTrue(CombatEngine.hasActiveStrike(guard) == (elapsed == 38),
+                            "The NPC can restart exactly six ticks after the finisher");
+                }
+                if (elapsed == 2 || elapsed == 8 || elapsed == 15 || elapsed == 20 || elapsed == 27 || elapsed == 40) {
                     h.assertTrue(target.getHealth() < previous[0], "NPC combo impact missing at tick " + elapsed);
                     previous[0] = target.getHealth();
                     if (elapsed == 27) {
                         h.assertTrue(recoil > 1, "NPC finisher launches the target, recoil was " + recoil);
                     }
                 }
-                if (elapsed == 32) h.succeed();
+                if (elapsed == 40) h.succeed();
             });
         }
+    }
+
+    @GameTest(template = "platform", batch = "rpg_practice_rewards", timeoutTicks = 30)
+    public static void practiceNpcCannotFarmVictory(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        var npc = h.spawnWithNoFreeWill(ModEntities.CLOVER_KNIGHT.get(), new BlockPos(4, 2, 4));
+        npc.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(npc.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
+        CompoundTag tag = new CompoundTag();
+        npc.addAdditionalSaveData(tag);
+        npc.readAdditionalSaveData(tag);
+        h.assertTrue(npc.manuallySpawned() && !npc.naturallySpawned(), "Manual spawn provenance persists");
+        int before = data.xp();
+        int wins = RpgAchievement.FIRST_VICTORY.progress(data.rpg(), data.level());
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(npc, player.damageSources().playerAttack(player)));
+        h.assertTrue(data.xp() == before && RpgAchievement.FIRST_VICTORY.progress(data.rpg(), data.level()) == wins,
+                "A practice opponent must award neither XP nor a victory");
+        h.succeed();
     }
 
     @GameTest(template = "platform", batch = "rpg_npc_patrol", timeoutTicks = 145)
@@ -248,11 +273,34 @@ public final class RpgTests {
         });
     }
 
+    @GameTest(template = "platform", batch = "duel_licht", timeoutTicks = 180)
+    public static void lichtAndJuliusDuelAutonomously(GameTestHelper h) {
+        var julius = h.spawn(ModEntities.JULIUS.get(), new BlockPos(2, 2, 4));
+        var licht = h.spawn(ModEntities.LICHT.get(), new BlockPos(7, 2, 4));
+        licht.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(licht.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
+        h.assertTrue(licht.getMainHandItem().is(ModItems.LICHT_SWORD.get()), "Licht spawns with his custom sword");
+        h.assertTrue(RpgDiplomacy.between(julius, licht) == RpgKingdom.Relation.HOSTILE && licht.mayFight(julius)
+                && julius.mayFight(licht), "The two factions can fight without a player becoming hostile");
+        h.assertTrue(licht.definition().combatMobility() > RpgNpcDefinition.SCOUT.combatMobility(),
+                "A legendary NPC closes distance faster than a junior NPC");
+        float healthLicht = licht.getHealth();
+        float healthJulius = julius.getHealth();
+        h.succeedWhen(() -> {
+            h.assertTrue(julius.getTarget() == licht && licht.getTarget() == julius, "Both NPCs acquire each other");
+            h.assertTrue(licht.getHealth() < healthLicht && julius.getHealth() < healthJulius, "Both duelists land damage");
+            licht.discard();
+            julius.discard();
+        });
+    }
+
     @GameTest(template = "platform", batch = "rpg_npc_protection", timeoutTicks = 55)
     public static void npcProtectsAnAttackedAlly(GameTestHelper h) {
         var scout = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 4));
         var captain = h.spawn(ModEntities.CAPTAIN.get(), new BlockPos(2, 2, 4));
         var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(6, 2, 4));
+        captain.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(5);
+        captain.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         h.assertTrue(captain.getTarget() == null && !captain.mayFight(zombie), "The captain is not initially engaged");
         h.runAfterDelay(4, () -> {
             h.assertTrue(scout.hurt(zombie.damageSources().mobAttack(zombie), 3), "The zombie hit must land");
@@ -280,7 +328,7 @@ public final class RpgTests {
             if (!dashed[0] && speed > .34) {
                 dashed[0] = true;
                 for (int y = 1; y <= 3; y++) {
-                    for (int z = 2; z <= 6; z++) h.setBlock(new BlockPos(4, y, z), Blocks.STONE);
+                    for (int z = 0; z <= 8; z++) h.setBlock(new BlockPos(4, y, z), Blocks.STONE);
                 }
             }
         });

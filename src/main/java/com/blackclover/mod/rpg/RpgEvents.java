@@ -84,9 +84,11 @@ public final class RpgEvents {
                 && RpgProgression.fighter(target, player)) {
             ManaCapability.get(player).ifPresent(data -> {
                 long tick = player.level().getGameTime();
-                if (target instanceof RpgNpcEntity npc && npc.provokedBy(player)) {
+                boolean rewarded = RpgProgression.rewardsAllowed(target);
+                if (target instanceof RpgNpcEntity npc && npc.provokedBy(player) && rewarded) {
                     RpgDiplomacy.onProvoked(npc, player, data.rpg());
                 }
+                if (!rewarded) return;
                 if (physical(source)) {
                     data.rpg().recordPhysical(damage);
                     data.rpg().train(RpgStat.STRENGTH, tick);
@@ -96,7 +98,8 @@ public final class RpgEvents {
             });
         }
         if (target instanceof ServerPlayer player && RpgProgression.eligible(player)
-                && source.getEntity() instanceof LivingEntity attacker && RpgProgression.fighter(attacker, player)) {
+                && source.getEntity() instanceof LivingEntity attacker && RpgProgression.fighter(attacker, player)
+                && RpgProgression.rewardsAllowed(attacker)) {
             ManaCapability.get(player).ifPresent(data -> {
                 long tick = player.level().getGameTime();
                 data.rpg().train(RpgStat.VITALITY, tick);
@@ -109,7 +112,8 @@ public final class RpgEvents {
     public static void onDeath(LivingDeathEvent event) {
         LivingEntity defeated = event.getEntity();
         if (!(event.getSource().getEntity() instanceof ServerPlayer player) || defeated.level().isClientSide
-                || !RpgProgression.eligible(player) || defeated.is(player) || !RpgProgression.fighter(defeated, player)) return;
+                || !RpgProgression.eligible(player) || defeated.is(player) || !RpgProgression.fighter(defeated, player)
+                || !RpgProgression.rewardsAllowed(defeated)) return;
         ManaCapability.get(player).ifPresent(data -> {
             if (defeated.getPersistentData().getBoolean("BlackCloverVictoryAwarded")) return;
             defeated.getPersistentData().putBoolean("BlackCloverVictoryAwarded", true);

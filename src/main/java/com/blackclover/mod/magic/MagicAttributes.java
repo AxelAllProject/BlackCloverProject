@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic;
 
 import com.blackclover.mod.magic.time.TimeMagic;
+import com.blackclover.mod.magic.sword.SwordMagic;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
@@ -13,6 +14,7 @@ public final class MagicAttributes {
     private static final Map<ResourceLocation, MagicAttribute> REGISTRY = new LinkedHashMap<>();
 
     public static final MagicAttribute TIME = register(new TimeMagic());
+    public static final MagicAttribute SWORD = register(new SwordMagic());
 
     private MagicAttributes() {}
 

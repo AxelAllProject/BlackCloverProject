@@ -1,10 +1,12 @@
 package com.blackclover.mod.client;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatInputPacket;
+import com.blackclover.mod.network.CombatInputPacket.Intent;
 import com.blackclover.mod.network.CombatPosePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -35,7 +37,7 @@ public final class CombatClient {
                 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
-        BCNetwork.sendToServer(new CombatInputPacket(false));
+        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK));
     }
 
     @SubscribeEvent
@@ -43,7 +45,13 @@ public final class CombatClient {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        while (BCKeys.COMBAT_STYLE.consumeClick()) BCNetwork.sendToServer(new CombatInputPacket(true));
+        while (BCKeys.COMBAT_STYLE.consumeClick()) BCNetwork.sendToServer(new CombatInputPacket(Intent.STYLE));
+        while (BCKeys.TECHNIQUE.consumeClick()) {
+            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.TECHNIQUE));
+        }
+        while (BCKeys.GUARD.consumeClick()) {
+            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.GUARD));
+        }
         long now = mc.level.getGameTime();
         PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.ticks + 2);
     }
@@ -66,12 +74,13 @@ public final class CombatClient {
             return;
         }
         Entity entity = mc.level.getEntity(packet.entityId());
-        if (entity == null || packet.step() < 0 || packet.step() >= CombatStyle.COMBO_LENGTH
+        if (entity == null || packet.step() < 0 || packet.step() >= CombatAction.animationSlots()
                 || packet.impactTick() <= 0 || packet.impactTick() >= packet.ticks()) return;
         long now = mc.level.getGameTime();
         if (!packet.hit()) {
             Playing previous = PLAYING.get(packet.entityId());
             boolean linked = previous != null && previous.entity == entity && previous.style == packet.style()
+                    && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
                     && now <= previous.start + previous.ticks + 1;
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,

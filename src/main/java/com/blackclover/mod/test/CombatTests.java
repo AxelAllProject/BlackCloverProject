@@ -1,8 +1,10 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.registry.ModEntities;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -109,6 +111,113 @@ public final class CombatTests {
                 }
             });
         }
+    }
+
+    @GameTest(template = "platform", batch = "physical_techniques", timeoutTicks = 45)
+    public static void barrageHasThreeContactsAndOneWeaponCost(GameTestHelper h) {
+        Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        target.setHealth(100);
+        target.setNoGravity(true);
+        Vec3 mark = target.position();
+        ServerPlayer player = player(h, mark);
+        CombatEngine.selectStyle(player, CombatStyle.SWORD);
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        player.setOnGround(true);
+        player.setShiftKeyDown(true);
+        long first = h.getTick() + 1;
+        float[] prior = {100};
+        for (int t = 0; t <= 25; t++) {
+            int elapsed = t;
+            h.runAtTickTime(first + t, () -> {
+                target.setPos(mark);
+                target.setDeltaMovement(Vec3.ZERO);
+                if (elapsed == 0 || elapsed == 18) CombatEngine.technique(player);
+                CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
+                boolean contact = elapsed == 4 || elapsed == 8 || elapsed == 12;
+                h.assertTrue(contact ? target.getHealth() < prior[0] : target.getHealth() == prior[0],
+                        "Unexpected barrage HP at tick " + elapsed + ": " + target.getHealth());
+                prior[0] = target.getHealth();
+                if (elapsed == 25) {
+                    h.assertTrue(sword.getDamageValue() == 1, "One durability cost for the whole barrage");
+                    h.succeed();
+                }
+            });
+        }
+    }
+
+    @GameTest(template = "platform", batch = "physical_guard", timeoutTicks = 30)
+    public static void guardProtectsOnlyTheFront(GameTestHelper h) {
+        var npc = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 4));
+        var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
+        npc.setTarget(enemy);
+        npc.setYRot(0);
+        npc.setOnGround(true);
+        h.assertTrue(CombatEngine.startNpcAction(npc, CombatAction.GUARD), "Guard accepted on the ground");
+        h.runAfterDelay(4, () -> {
+            Vec3 pos = npc.position();
+            float before = npc.getHealth();
+            h.assertTrue(npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "Frontal test hit landed");
+            float frontal = before - npc.getHealth();
+            npc.setPos(pos);
+            npc.setDeltaMovement(Vec3.ZERO);
+            npc.invulnerableTime = 0;
+            enemy.setPos(pos.add(0, 0, -2));
+            before = npc.getHealth();
+            h.assertTrue(npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "Rear test hit landed");
+            h.assertTrue(frontal > 0 && before - npc.getHealth() > frontal * 1.7,
+                    "The same damage must be reduced only from the front: " + frontal + " vs " + (before - npc.getHealth()));
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "platform", batch = "physical_aerial", timeoutTicks = 35)
+    public static void techniqueUsesAirborneStateAndDoesNotRepeatItsContact(GameTestHelper h) {
+        Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
+        target.setNoGravity(true);
+        Vec3 mark = target.position();
+        ServerPlayer player = player(h, mark);
+        player.moveTo(player.getX(), player.getY() + .6, player.getZ(), 0, 0);
+        player.setOnGround(false);
+        player.setDeltaMovement(0, -.3, 0);
+        CombatEngine.technique(player);
+        h.assertTrue(player.getDeltaMovement().y <= -.85, "A falling technique initiates the dive movement");
+        long first = h.getTick();
+        float max = target.getHealth();
+        float[] afterImpact = {max};
+        for (int t = 1; t <= 17; t++) {
+            int elapsed = t;
+            h.runAtTickTime(first + t, () -> {
+                target.setPos(mark);
+                target.setDeltaMovement(Vec3.ZERO);
+                CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
+                if (elapsed < 7) h.assertTrue(target.getHealth() == max, "Dive contact must wait for its impact frame");
+                if (elapsed == 7) {
+                    afterImpact[0] = target.getHealth();
+                    h.assertTrue(afterImpact[0] < max && target.getDeltaMovement().y > .19, "A dive hits and projects upward");
+                }
+                if (elapsed == 17) {
+                    h.assertTrue(afterImpact[0] == target.getHealth(), "A dive resolves a single contact");
+                    h.succeed();
+                }
+            });
+        }
+    }
+
+    @GameTest(template = "platform", batch = "physical_autonomous_duel", timeoutTicks = 170)
+    public static void cloverAndSpadeDuelWithoutPlayerTargeting(GameTestHelper h) {
+        var knight = h.spawn(ModEntities.CLOVER_KNIGHT.get(), new BlockPos(3, 2, 3));
+        var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(7, 2, 3));
+        knight.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        float knightHealth = knight.getHealth();
+        float scoutHealth = scout.getHealth();
+        h.succeedWhen(() -> {
+            h.assertTrue(knight.getTarget() == scout && scout.getTarget() == knight,
+                    "The basic faction NPCs must acquire each other directly");
+            h.assertTrue(knight.getHealth() < knightHealth && scout.getHealth() < scoutHealth,
+                    "Both factions must land physical hits without player input");
+        });
     }
 
     private static ServerPlayer player(GameTestHelper h, Vec3 target) {

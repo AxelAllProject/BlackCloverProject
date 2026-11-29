@@ -25,6 +25,10 @@ public final class RpgProgression {
         return entity instanceof Enemy || entity instanceof RpgNpcEntity || entity instanceof Mob mob && mob.getTarget() == player;
     }
 
+    static boolean rewardsAllowed(LivingEntity entity) {
+        return !(entity instanceof RpgNpcEntity npc) || !npc.manuallySpawned() || RpgConfig.MANUAL_NPC_REWARDS.get();
+    }
+
     public static void manaSpent(ServerPlayer player, ManaData data, int amount) {
         if (amount > 0 && eligible(player)) data.rpg().train(RpgStat.MANA, player.level().getGameTime());
     }
@@ -37,9 +41,9 @@ public final class RpgProgression {
     public static void effectiveMagic(ServerPlayer player, LivingEntity target) {
         if (!eligible(player) || !fighter(target, player)) return;
         ManaCapability.get(player).ifPresent(data -> {
-            data.rpg().recordEffective(player.level().getGameTime());
+            if (rewardsAllowed(target)) data.rpg().recordEffective(player.level().getGameTime());
             if (target instanceof RpgNpcEntity npc && npc.provokedBy(player)) {
-                RpgDiplomacy.onProvoked(npc, player, data.rpg());
+                if (rewardsAllowed(target)) RpgDiplomacy.onProvoked(npc, player, data.rpg());
             }
         });
     }
@@ -52,7 +56,10 @@ public final class RpgProgression {
             int difficulty = (int) Math.min(80, defeated.getMaxHealth() * .65);
             int challenge = Math.min(140, opponentLevel * 3);
             int pacing = (data.level() - 1) * RpgConfig.COMBAT_XP_PER_LEVEL.get();
-            grantExperience(player, data, xp + difficulty + challenge + pacing + (stronger ? xp : 0));
+            int gap = RpgConfig.TRIVIAL_VICTORY_GAP.get();
+            int earned = gap > 0 && data.level() - opponentLevel >= gap ? Math.max(1, (xp + difficulty + challenge) / 3)
+                    : xp + difficulty + challenge + pacing + (stronger ? xp : 0);
+            grantExperience(player, data, earned);
         }
         refresh(player, data);
     }

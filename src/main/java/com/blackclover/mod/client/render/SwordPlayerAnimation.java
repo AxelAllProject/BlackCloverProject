@@ -61,6 +61,7 @@ public final class SwordPlayerAnimation implements IAnimation {
         };
         if (bone == null) return original;
         if (bone.equals("arm_left") && !player.getOffhandItem().isEmpty()) return original;
+        if (clip.baked()) return bakedTransform(clip, frame, part, bone, type, original, left);
         Vector3f torso = CombatPlayerModel.mirror(clip.sample("body", frame.progress()), left);
         Quaternionf trunk = CombatPlayerModel.rotation(torso);
         boolean arm = part.equals("rightArm") || part.equals("leftArm");
@@ -81,5 +82,20 @@ public final class SwordPlayerAnimation implements IAnimation {
         Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
         Vector3f blended = from.slerp(CombatPlayerModel.rotation(rotation), weight).getEulerAnglesZYX(new Vector3f());
         return new Vec3f(blended.x, blended.y, blended.z);
+    }
+
+    private static Vec3f bakedTransform(CombatAnimations.Clip clip, CombatClient.Frame frame, String part,
+                                        String bone, TransformType type, Vec3f original, boolean left) {
+        float time = frame.progress();
+        float weight = frame.blend();
+        if (type == TransformType.POSITION) {
+            Vector3f offset = clip.position(bone, time).mul(weight);
+            return original.add(new Vec3f(left ? -offset.x : offset.x, offset.y, offset.z));
+        }
+        Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
+        Quaternionf to = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample(bone, time), left));
+        if (part.equals("head")) from.mul(to, to);
+        Vector3f result = from.slerp(to, weight).getEulerAnglesZYX(new Vector3f());
+        return new Vec3f(result.x, result.y, result.z);
     }
 }

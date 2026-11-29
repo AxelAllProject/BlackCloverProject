@@ -23,6 +23,8 @@ public final class RpgDiplomacy {
 
     public static Relation between(RpgNpcEntity a, RpgNpcEntity b) {
         if (a.definition().faction().equals(b.definition().faction())) return Relation.ALLIED;
+        if (a.definition().hostileToFaction(b.definition().faction())
+                || b.definition().hostileToFaction(a.definition().faction())) return Relation.HOSTILE;
         return a.definition().kingdom().relationTo(b.definition().kingdom());
     }
 

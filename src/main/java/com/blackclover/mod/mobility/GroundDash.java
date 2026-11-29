@@ -15,7 +15,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -36,13 +35,16 @@ import java.util.WeakHashMap;
 public final class GroundDash {
     private static final DustParticleOptions AIR_SPARK =
             new DustParticleOptions(new Vector3f(.74f, .87f, .96f), .55f);
-    // Cumulative fraction of distance after each tick. Fast extension, then short braking.
-    private static final double[] TRAVEL = {.075, .205, .355, .510, .660, .775, .865, .930, .975, 1};
     private static final int CLIP_TICKS = 12;
     private static final int INPUT_BUFFER = 18;
     private static final Map<ServerPlayer, State> PLAYERS = new WeakHashMap<>();
 
     private GroundDash() {}
+
+    public static boolean isDashing(ServerPlayer player) {
+        State state = PLAYERS.get(player);
+        return state != null && state.motion != null && !state.motion.braking;
+    }
 
     public static void request(ServerPlayer player, int forward, int left) {
         if (Math.abs(forward) > 1 || Math.abs(left) > 1 || !eligible(player)) return;
@@ -91,7 +93,8 @@ public final class GroundDash {
         double agility = 1 + RpgStats.bonus(player, RpgStat.AGILITY);
         double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility);
         Motion motion = new Motion(player.level(), player.position(), heading, distance, clip);
-        if (allowedStep(player, heading.scale(distance * TRAVEL[0])) <= .025) return;
+        if (GroundMotion.clipStep(player, heading.scale(GroundMotion.distanceAt(distance, 0)), false)
+                .horizontalDistance() <= .025) return;
 
         state.motion = motion;
         state.readyAt = player.tickCount + BCConfig.DASH_COOLDOWN.get();
@@ -117,35 +120,23 @@ public final class GroundDash {
         }
         if (motion.braking) return;
         double covered = player.position().subtract(motion.origin).dot(motion.heading);
-        if (phase >= TRAVEL.length || covered >= motion.distance - .025) {
+        if (phase >= GroundMotion.TRAVEL_TICKS || covered >= motion.distance - .025) {
             brake(player, motion);
             return;
         }
-        double step = Math.max(0, motion.distance * TRAVEL[phase] - covered);
+        double step = Math.max(0, GroundMotion.distanceAt(motion.distance, phase) - covered);
         step = Math.min(step, BCConfig.DASH_SPEED.get());
         if (step <= .005) {
             setHorizontal(player, Vec3.ZERO);
             return;
         }
-        double allowed = allowedStep(player, motion.heading.scale(step));
-        if (allowed <= .025) {
+        Vec3 allowed = GroundMotion.clipStep(player, motion.heading.scale(step), false);
+        if (allowed.horizontalDistance() <= .025) {
             brake(player, motion);
             return;
         }
-        setHorizontal(player, motion.heading.scale(allowed));
+        setHorizontal(player, allowed);
         if (phase == 3 || phase == 6) trail(player, motion.heading, false);
-    }
-
-    private static double allowedStep(ServerPlayer player, Vec3 requested) {
-        var level = player.level();
-        var box = player.getBoundingBox();
-        var clipped = Entity.collideBoundingBox(player, requested, box, level,
-                level.getEntityCollisions(player, box.expandTowards(requested)));
-        // Keep the dash direction if either horizontal axis meets an obstacle.
-        double ratio = 1;
-        if (Math.abs(requested.x) > 1e-6) ratio = Math.min(ratio, clipped.x / requested.x);
-        if (Math.abs(requested.z) > 1e-6) ratio = Math.min(ratio, clipped.z / requested.z);
-        return Math.max(0, ratio) * requested.horizontalDistance();
     }
 
     private static void brake(ServerPlayer player, Motion motion) {

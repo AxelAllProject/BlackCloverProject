@@ -3,10 +3,14 @@ package com.blackclover.mod.item;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
+import com.blackclover.mod.registry.ModEntities;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -20,13 +24,26 @@ public final class ModItems {
 
     public static final RegistryObject<Item> JULIUS_SPAWN_EGG = ITEMS.register("julius_novachrono_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(com.blackclover.mod.registry.ModEntities.JULIUS, 0xB3202A, 0xE8C35A, new Item.Properties()));
+    public static final RegistryObject<Item> CLOVER_KNIGHT_EGG = ITEMS.register("clover_knight_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.CLOVER_KNIGHT, 0x345F4E, 0xF4D277, new Item.Properties()));
+    public static final RegistryObject<Item> SPADE_SCOUT_EGG = ITEMS.register("spade_scout_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.SCOUT, 0x322744, 0xBAC9E4, new Item.Properties()));
+    public static final RegistryObject<Item> LICHT_EGG = ITEMS.register("licht_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.LICHT, 0xECE6D2, 0xCB9B47, new Item.Properties()));
+    public static final RegistryObject<SwordItem> LICHT_SWORD = ITEMS.register("licht_sword",
+            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.blackclover"))
             .icon(() -> GrimoireItem.create(MagicAttributes.TIME))
             .displayItems((params, output) -> {
-                for (MagicAttribute attr : MagicAttributes.all()) output.accept(GrimoireItem.create(attr));
+                for (MagicAttribute attr : MagicAttributes.all()) {
+                    if (attr.offeredToPlayers()) output.accept(GrimoireItem.create(attr));
+                }
                 output.accept(JULIUS_SPAWN_EGG.get());
+                output.accept(CLOVER_KNIGHT_EGG.get());
+                output.accept(SPADE_SCOUT_EGG.get());
+                output.accept(LICHT_EGG.get());
             })
             .build());
 

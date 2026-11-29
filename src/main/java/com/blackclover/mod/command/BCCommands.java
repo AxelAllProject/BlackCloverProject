@@ -34,7 +34,8 @@ public final class BCCommands {
     private static final SimpleCommandExceptionType UNKNOWN = new SimpleCommandExceptionType(
             Component.translatable("command.blackclover.unknown_attribute"));
     private static final SuggestionProvider<CommandSourceStack> ATTRIBUTES = (ctx, b) ->
-            SharedSuggestionProvider.suggestResource(MagicAttributes.all().stream().map(MagicAttribute::id), b);
+            SharedSuggestionProvider.suggestResource(MagicAttributes.all().stream()
+                    .filter(MagicAttribute::offeredToPlayers).map(MagicAttribute::id), b);
 
     private BCCommands() {}
 
@@ -74,7 +75,7 @@ public final class BCCommands {
     private static MagicAttribute attribute(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ResourceLocation id = ResourceLocationArgument.getId(ctx, "attribute");
         MagicAttribute attr = MagicAttributes.get(id);
-        if (attr == null) throw UNKNOWN.create();
+        if (attr == null || !attr.offeredToPlayers()) throw UNKNOWN.create();
         return attr;
     }
 
