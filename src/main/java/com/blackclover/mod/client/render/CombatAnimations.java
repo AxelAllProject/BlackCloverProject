@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -16,36 +17,61 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 
-/** Échantillonne les exports Bedrock de Blockbench sur les os du modèle de joueur. */
+/** Échantillonne les animations de combat sur les os du modèle de joueur. */
 final class CombatAnimations {
     private static final ResourceLocation FILE = new ResourceLocation(BlackClover.MODID, "animations/humanoid_combat.animation.json");
+    private static final ResourceLocation BLENDER_FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_blender.animation.json");
     private static Map<String, Clip> clips = Map.of();
 
     private CombatAnimations() {}
 
     static void reload(ResourceManager manager) {
+        Map<String, Clip> loaded = read(manager, FILE, false);
+        if (loaded == null) return;
+        if (manager.getResource(BLENDER_FISTS).isPresent()) {
+            Map<String, Clip> fists = read(manager, BLENDER_FISTS, true);
+            if (fists != null) loaded.putAll(fists);
+        }
+        clips = Map.copyOf(loaded);
+    }
+
+    private static Map<String, Clip> read(ResourceManager manager, ResourceLocation file, boolean baked) {
         Map<String, Clip> loaded = new HashMap<>();
-        try (var reader = manager.openAsReader(FILE)) {
+        try (var reader = manager.openAsReader(file)) {
             JsonObject animations = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("animations");
             for (var entry : animations.entrySet()) {
+                if (baked && !entry.getKey().startsWith("animation.combat.fists.")) continue;
                 JsonObject animation = entry.getValue().getAsJsonObject();
                 Map<String, NavigableMap<Float, Vector3f>> channels = new HashMap<>();
+                Map<String, NavigableMap<Float, Vector3f>> positions = new HashMap<>();
                 for (var bone : animation.getAsJsonObject("bones").entrySet()) {
-                    String channel = bone.getKey().equals("root") ? "position" : "rotation";
-                    var data = bone.getValue().getAsJsonObject().get(channel);
-                    if (data == null) continue;
-                    NavigableMap<Float, Vector3f> keys = new TreeMap<>();
-                    if (data.isJsonArray()) keys.put(0f, vector(data.getAsJsonArray(), channel));
-                    else data.getAsJsonObject().entrySet().forEach(key ->
-                            keys.put(Float.parseFloat(key.getKey()), vector(key.getValue().getAsJsonArray(), channel)));
-                    if (!keys.isEmpty()) channels.put(bone.getKey(), keys);
+                    String name = bone.getKey();
+                    JsonObject data = bone.getValue().getAsJsonObject();
+                    if (name.equals("root")) readTrack(channels, name, data, "position");
+                    else readTrack(channels, name, data, "rotation");
+                    if (baked && !name.equals("root")) readTrack(positions, name, data, "position");
                 }
-                loaded.put(entry.getKey(), new Clip(animation.get("animation_length").getAsFloat(), channels));
+                float length = animation.get("animation_length").getAsFloat();
+                float impact = baked ? animation.get("impact_progress").getAsFloat() : .5f;
+                if (!(length > 0 && impact > 0 && impact < 1)) throw new IllegalArgumentException(entry.getKey());
+                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact));
             }
-            clips = Map.copyOf(loaded);
         } catch (IOException | RuntimeException e) {
-            BlackClover.LOGGER.error("Cannot load combat animation {}", FILE, e);
+            BlackClover.LOGGER.error("Cannot load combat animation {}", file, e);
+            return null;
         }
+        return loaded;
+    }
+
+    private static void readTrack(Map<String, NavigableMap<Float, Vector3f>> tracks, String bone, JsonObject data,
+                                  String channel) {
+        var track = data.get(channel);
+        if (track == null) return;
+        NavigableMap<Float, Vector3f> keys = new TreeMap<>();
+        if (track.isJsonArray()) keys.put(0f, vector(track.getAsJsonArray(), channel));
+        else track.getAsJsonObject().entrySet().forEach(key ->
+                keys.put(Float.parseFloat(key.getKey()), vector(key.getValue().getAsJsonArray(), channel)));
+        if (!keys.isEmpty()) tracks.put(bone, keys);
     }
 
     private static Vector3f vector(JsonArray values, String channel) {
@@ -60,11 +86,22 @@ final class CombatAnimations {
         return clips.get("animation.combat." + style.id() + "." + style.strike(index).animation());
     }
 
-    record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels) {
+    record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,
+                Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact) {
         Vector3f sample(String bone, float progress) {
-            NavigableMap<Float, Vector3f> keys = channels.get(bone);
+            return sampleTrack(channels.get(bone), progress, !bone.equals("root"));
+        }
+
+        Vector3f position(String bone, float progress) {
+            return sampleTrack(positions.get(bone), progress, false);
+        }
+
+        private Vector3f sampleTrack(NavigableMap<Float, Vector3f> keys, float progress, boolean rotation) {
             if (keys == null) return new Vector3f();
-            float time = length * progress;
+            // Le moteur transmet .5 à l'impact. Le clip conserve sa propre répartition des phases.
+            float time = length * (progress <= .5f
+                    ? Mth.lerp(progress * 2, 0, impact)
+                    : Mth.lerp(progress * 2 - 1, impact, 1));
             var from = keys.floorEntry(time);
             var to = keys.ceilingEntry(time);
             if (from == null) return new Vector3f(to.getValue());
@@ -73,6 +110,13 @@ final class CombatAnimations {
             Vector3f b = to.getValue();
             float duration = to.getKey() - from.getKey();
             float t = (time - from.getKey()) / duration;
+            if (baked) {
+                if (!rotation) return a.lerp(b, t, new Vector3f());
+                // Les angles d'Euler peuvent changer de représentation entre deux poses équivalentes.
+                Quaternionf start = new Quaternionf().rotationZYX(a.z, a.y, a.x);
+                Quaternionf end = new Quaternionf().rotationZYX(b.z, b.y, b.x);
+                return start.slerp(end, t).getEulerAnglesZYX(new Vector3f());
+            }
             Vector3f slope = new Vector3f(b).sub(a).div(duration);
             var before = keys.lowerEntry(from.getKey());
             var after = keys.higherEntry(to.getKey());

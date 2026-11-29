@@ -22,5 +22,8 @@ public final class BCKeys {
     public static final KeyMapping RPG = new KeyMapping("key.blackclover.rpg",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
 
+    public static final KeyMapping DASH = new KeyMapping("key.blackclover.dash",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
+
     private BCKeys() {}
 }

@@ -4,6 +4,7 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CastSpellPacket;
 import com.blackclover.mod.network.CycleSpellPacket;
+import com.blackclover.mod.network.DashPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -23,6 +24,7 @@ public final class ClientEvents {
             event.register(BCKeys.CAST);
             event.register(BCKeys.COMBAT_STYLE);
             event.register(BCKeys.RPG);
+            event.register(BCKeys.DASH);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }
@@ -52,6 +54,13 @@ public final class ClientEvents {
             if (down != castWasDown) {
                 BCNetwork.sendToServer(new CastSpellPacket(down));
                 castWasDown = down;
+            }
+            while (BCKeys.DASH.consumeClick()) {
+                if (mc.screen == null && !down) {
+                    int forward = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+                    int left = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+                    BCNetwork.sendToServer(new DashPacket(forward, left));
+                }
             }
             while (BCKeys.CAST.consumeClick()) { /* l'etat isDown suffit */ }
         }

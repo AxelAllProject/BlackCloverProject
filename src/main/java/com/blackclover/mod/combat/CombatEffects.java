@@ -14,8 +14,8 @@ final class CombatEffects {
     private static final DustParticleOptions FIST_SPARK = new DustParticleOptions(new Vector3f(1f, .66f, .29f), 1.1f);
     private static final DustParticleOptions BLADE_EDGE = new DustParticleOptions(new Vector3f(.86f, .98f, 1), .76f);
     private static final DustParticleOptions BLADE_TRAIL = new DustParticleOptions(new Vector3f(.27f, .78f, 1), 1.37f);
-    private static final double[] ARC_WIDTHS = {1.21, 1.22, .78, 2.12, .17};
-    private static final double[] ARC_SLOPES = {.04, -.34, 1.03, .07, 0};
+    private static final double[] ARC_WIDTHS = {1.05, .98, .76, 1.50, .10};
+    private static final double[] ARC_SLOPES = {-.64, -.52, -1.08, .04, 0};
     private static final DustParticleOptions SHOCKWAVE = new DustParticleOptions(new Vector3f(1f, .9f, .68f), 1f);
 
     private CombatEffects() {}
@@ -35,7 +35,7 @@ final class CombatEffects {
         Vec3 origin = player.position().add(0, plunging ? 1.48 : 1.18, 0);
         double tilt = ARC_SLOPES[step] * (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1);
         // Le rayon du sillage garde le tranchant proche du joueur même si la portée des hits est modifiée.
-        double radius = Math.min(3.4, reach * .83);
+        double radius = Math.min(2.75, reach * .76);
         int segments = Math.max(5, (int) Math.round((step >= 3 ? 25 : 17) * intensity));
         ServerLevel level = (ServerLevel) player.level();
         for (int i = 0; i <= segments; i++) {

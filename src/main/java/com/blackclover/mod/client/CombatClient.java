@@ -79,7 +79,13 @@ public final class CombatClient {
         } else {
             Playing playing = PLAYING.get(packet.entityId());
             if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
-                playing.hitstop = Math.min(BCConfig.COMBAT_HITSTOP.get(), playing.ticks - playing.impact - 1);
+                if (playing.hitAt < 0) {
+                    float elapsed = now - playing.start + mc.getFrameTime();
+                    float holdStart = Math.max(playing.impact, elapsed);
+                    playing.heldProgress = playing.progress(holdStart);
+                    playing.hitAt = holdStart;
+                    playing.hitstop = Math.max(0, Math.min(BCConfig.COMBAT_HITSTOP.get(), playing.ticks - playing.hitAt - 1));
+                }
             }
         }
     }
@@ -89,16 +95,11 @@ public final class CombatClient {
         if (playing == null || playing.entity != entity) return null;
         float elapsed = entity.level().getGameTime() - playing.start + partialTick;
         if (elapsed >= playing.ticks + 2) return null;
-        float progress;
-        if (elapsed <= playing.impact) {
-            progress = 0.5f * Mth.clamp(elapsed / playing.impact, 0, 1);
-        } else {
-            float recovery = (elapsed - playing.impact - playing.hitstop) / (playing.ticks - playing.impact - playing.hitstop);
-            progress = .5f + .5f * Mth.clamp(recovery, 0, 1);
-        }
+        float progress = playing.progress(elapsed);
         float enter = playing.linked ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
         float exit = Mth.clamp((playing.ticks + 2 - elapsed) * 0.5f, 0, 1);
         float blend = Math.min(enter, exit);
+        blend = blend * blend * (3 - 2 * blend);
         return new Frame(playing.style, playing.step, progress, blend);
     }
 
@@ -112,7 +113,18 @@ public final class CombatClient {
         final int ticks;
         final int impact;
         final boolean linked;
-        int hitstop;
+        float hitstop;
+        float hitAt = -1;
+        float heldProgress;
+
+        float progress(float elapsed) {
+            if (elapsed <= impact) return .5f * Mth.clamp(elapsed / impact, 0, 1);
+            if (hitAt < 0 || elapsed < hitAt) {
+                return .5f + .5f * Mth.clamp((elapsed - impact) / (ticks - impact), 0, 1);
+            }
+            float remaining = Math.max(.001f, ticks - hitAt - hitstop);
+            return heldProgress + (1 - heldProgress) * Mth.clamp((elapsed - hitAt - hitstop) / remaining, 0, 1);
+        }
 
         private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, boolean linked) {
             this.entity = entity;

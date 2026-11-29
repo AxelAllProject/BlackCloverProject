@@ -83,3 +83,18 @@ description='''${mod_description}'''
     versionRange="[4.8,)"
     ordering="AFTER"
     side="BOTH"
+
+
+[[dependencies.${mod_id}]]
+    modId="playeranimator"
+    mandatory=true
+    versionRange="[1.0.2-rc1+1.20]"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="epicfight"
+    mandatory=true
+    versionRange="[20.14.17]"
+    ordering="AFTER"
+    side="BOTH"
