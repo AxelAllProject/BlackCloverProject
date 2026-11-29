@@ -74,11 +74,6 @@ public final class CombatEngine {
         press(npc, style);
     }
 
-    public static boolean hasActiveStrike(LivingEntity entity) {
-        Combo combo = COMBOS.get(entity);
-        return combo != null && entity.level().getGameTime() < combo.ends;
-    }
-
     public static boolean canBufferNpcStrike(RpgNpcEntity npc) {
         Combo combo = COMBOS.get(npc);
         return combo != null && !combo.finisher() && !combo.buffered;
