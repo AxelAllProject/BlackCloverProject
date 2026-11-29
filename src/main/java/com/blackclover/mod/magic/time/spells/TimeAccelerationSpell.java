@@ -1,5 +1,6 @@
 package com.blackclover.mod.magic.time.spells;
 
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -11,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -30,6 +32,46 @@ public class TimeAccelerationSpell extends Spell {
     public static final double DASH_DISTANCE = 10;
 
     public TimeAccelerationSpell(Builder b) { super(b); }
+
+    @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.MOBILITY, 5, 24); }
+
+    @Override
+    public int npcCooldownTicks() { return 120; }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (!caster.onGround() || !caster.hasLineOfSight(target) || Math.abs(caster.getY() - target.getY()) > 1) return false;
+        ServerLevel level = (ServerLevel) caster.level();
+        Vec3 start = caster.position();
+        Vec3 delta = target.position().subtract(start).multiply(1, 0, 1);
+        Vec3 heading = delta.normalize();
+        Vec3 side = new Vec3(-heading.z, 0, heading.x).scale(caster.getRandom().nextBoolean() ? 1.7 : -1.7);
+        Vec3 desired = delta.subtract(heading.scale(2.6)).add(side);
+        Vec3 direction = desired.normalize();
+        Vec3 end = start;
+        AABB box = caster.getBoundingBox();
+        for (double distance = .5; distance <= Math.min(DASH_DISTANCE, desired.length()); distance += .5) {
+            Vec3 offset = direction.scale(distance);
+            AABB destination = box.move(offset);
+            if (!level.hasChunksAt(BlockPos.containing(destination.minX, destination.minY, destination.minZ),
+                    BlockPos.containing(destination.maxX, destination.maxY, destination.maxZ))
+                    || !level.getWorldBorder().isWithinBounds(destination) || !level.noCollision(caster, destination)
+                    || !level.getBlockCollisions(caster, destination.move(0, -.35, 0)).iterator().hasNext()) break;
+            end = start.add(offset);
+        }
+        Vec3 path = end.subtract(start);
+        if (path.lengthSqr() < 2.25) return false;
+        for (int i = 0; i <= 12; i++) {
+            Vec3 point = start.add(path.scale(i / 12.0));
+            level.sendParticles(ModParticles.TIME_STREAK.get(), point.x, point.y + 1, point.z, 3, .2, .5, .2, 0);
+        }
+        caster.teleportTo(end.x, end.y, end.z);
+        caster.lookAt(target, 360, 360);
+        caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 2, false, false));
+        SpellUtil.sound(level, end, SoundEvents.ENDERMAN_TELEPORT, 1f, 1.7f);
+        return true;
+    }
 
     @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {

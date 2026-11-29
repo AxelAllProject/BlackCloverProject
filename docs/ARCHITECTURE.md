@@ -36,11 +36,33 @@ ClientEvents / BCKeys
 
 Les cinq coups de chaque style durent 32 ticks au total avec des clics mis en mémoire. Les valeurs par coup et les noms des animations sont dans `CombatStyle`. La section `[combat]` de `config/blackclover-common.toml` ajuste les multiplicateurs de dégâts, de vitesse, de portée et de projection, le décalage de l’impact, les particules et la pause visuelle. La secousse utilise `[effects] screenShake` et `shakeIntensity`. La magie garde son entrée `R`. Un sort en charge reprend la main sur la pose de mêlée.
 
-Le rig commun est dans [humanoid_combat.bbmodel](../blockbench/humanoid_combat.bbmodel). Dans Blockbench, sélectionner les dix clips en mode Animation puis exporter au format Bedrock vers `src/main/resources/assets/blackclover/animations/humanoid_combat.animation.json`. `CombatAnimations` échantillonne les positions numériques de `root` et les rotations de `body`, `head`, `arm_right`, `arm_left`, `leg_right` et `leg_left`. Garder ces noms et placer le contact au milieu de chaque clip. Le rendu applique les poses sur le modèle de joueur Forge en troisième personne et utilise des transformations adaptées à la caméra en première personne. Le mannequin et l’épée de prévisualisation appartiennent à la source Blockbench. Minecraft affiche le skin et l’épée équipés.
+Le rig Blockbench est dans [humanoid_combat.bbmodel](../blockbench/humanoid_combat.bbmodel). Exporter les clips au format Bedrock vers `src/main/resources/assets/blackclover/animations/humanoid_combat.animation.json`, avec le contact au milieu de chaque clip. Cet export contient les cinq clips d’épée et les cinq anciens clips de poings. Pour l’épée, `SwordPlayerAnimation` fournit une couche Player Animator pilotée par `CombatClient`. Les PNJ et la première personne utilisent les mêmes clips avec leurs adaptations de rendu.
+
+La source Blender des poings est [fists.blend](../blockbench/blender/fists.blend). Le combo occupe les images 0 à 192 à 120 i/s. Dans Blender, éditer l’action du **Combat Rig** et conserver les marqueurs de début, d’impact et de fin. Les deux caméras permettent de vérifier les transferts d’appui. Les clés des jambes contiennent déjà les corrections d’appui calculées pour les membres rigides de Minecraft. Le mannequin sert à la prévisualisation. En jeu, chacun conserve son skin.
+
+Depuis la racine du dépôt, lancer l’export avec Blender 5.3 et le [script d’export](../tools/export_blender_fists.py).
+
+```sh
+blender -b blockbench/blender/fists.blend --python-exit-code 1 --python tools/export_blender_fists.py
+```
+
+`CombatAnimations` charge `fists_blender.animation.json` par-dessus les clips de poings de Blockbench. Le script résout la hiérarchie Blender en rotations et décalages dans l’espace du modèle Minecraft, puis les échantillonne à 120 Hz. Le marqueur d’impact de chaque clip s’aligne sur l’instant transmis par le serveur, y compris avec les multiplicateurs de vitesse. Pour comparer avec l’ancienne version, retirer temporairement l’export Blender du chemin des ressources et recharger le client.
+
+La source de l’aperçu d’épée est [sword.blend](../blockbench/blender/sword.blend). Dans Blender, les contrôleurs de main et de lame sont éditables pendant la lecture du combo. Les marqueurs correspondent aux cinq contacts du moteur. Les caméras **Face**, **Profil** et **Trois-quarts** cadrent le même enchaînement. Pour régénérer la ressource d’aperçu, exécuter depuis la racine du projet.
+
+```sh
+blender -b blockbench/blender/sword.blend --python-exit-code 1 --python tools/export_blender_sword.py
+```
+
+Le script écrit `blockbench/blender/sword_preview.animation.json`. Les poses des membres sont échantillonnées dans l’espace du modèle. Le poignet reste relatif au bras, puisque le rendu de l’équipement applique déjà la pose de l’épaule. Cette ressource est hors du dossier actif de Forge pendant la validation visuelle.
 
 Pour retoucher un seul style, exporter ses clips dans un fichier temporaire et remplacer les entrées du même nom dans le JSON de jeu. Dans les clips de poings, la dernière pose d’un coup rejoint la première du suivant. L’interpolation conserve la vitesse entre les poses intermédiaires, puis ralentit aux changements de direction. La vue subjective reprend aussi les déplacements du centre de gravité et du torse.
 
-Les clips d’épée partagent cette interpolation et relient eux aussi les poses de sortie et d’entrée. L’os `weapon` tourne la lame autour du poignet. Le rendu combine la rotation du torse, du bras et du poignet sur l’épée équipée, dans les deux vues. Pour garder une taille lisible, vérifier la préparation, le contact et la sortie avec le mannequin de profil dans Blockbench.
+Les dix clips utilisent une préparation plus retenue puis une accélération au contact. La récupération ramène plus tôt vers la pose suivante. Le contact reste au milieu de la source et le moteur serveur garde ses timings. La pause visuelle commence à la réception du contact confirmé en conservant la progression déjà affichée, puis rattrape la fin du clip. Cela évite un retour de pose quand le paquet arrive après l’impact. Les entrées et sorties de pose utilisent une transition adoucie.
+
+Les cinq tailles de style katana enchaînent une sortie de garde basse, un revers descendant, une remontée vers la garde haute, un balayage latéral et une coupe verticale. La garde de fin de chaque clip sert de première pose au suivant. Les jambes gardent un léger écart et la racine reste fixe pendant la pose. Les contacts sont exportés avec une grille de 120 images par seconde pour éviter le décalage introduit par l’arrondi à 24 images. Le torse et les épaules portent le mouvement. L’os `weapon` tourne la lame autour du poignet. Le rendu combine la rotation du torse, du bras et du poignet sur l’épée équipée, dans les deux vues. Pour garder une taille lisible, vérifier la préparation, le contact et la sortie avec le mannequin de profil dans Blockbench.
+
+Player Animator Forge `1.0.2-rc1+1.20` est requis côté client. La couche d’épée utilise l’API `IAnimation` et lit les clips communs au travers de `CombatAnimations`. Elle compose le torse et les épaules, garde la visée de tête et interpole les poses avec des quaternions. Le modèle joueur conserve le point d’attache du poignet pour l’objet tenu. Les entrées, dégâts et confirmations réseau passent toujours par le moteur de combat existant.
 
 ## Julius et magie temporelle
 

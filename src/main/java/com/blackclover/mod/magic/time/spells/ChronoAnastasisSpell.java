@@ -38,6 +38,35 @@ public class ChronoAnastasisSpell extends Spell {
     public ChronoAnastasisSpell(Builder b) { super(b); }
 
     @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.AREA, 0, 10); }
+
+    @Override
+    public int npcCooldownTicks() { return 400; }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (caster.getHealth() >= caster.getMaxHealth() * .5f || caster.distanceToSqr(target) > 100) return false;
+        ServerLevel level = (ServerLevel) caster.level();
+        double radius = 10;
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.ANASTASIS_DOME, caster.getX(), caster.getY() + .05,
+                caster.getZ(), (float) radius, 100);
+        for (Entity e : level.getEntities(caster, caster.getBoundingBox().inflate(radius), Entity::isAlive)) {
+            if (e.distanceToSqr(caster) > radius * radius) continue;
+            if (e instanceof Projectile p && p.getOwner() instanceof LivingEntity owner && caster.mayFight(owner)) {
+                TimeStop.release(p, false);
+                level.sendParticles(ModParticles.TIME_SPARK.get(), p.getX(), p.getY(), p.getZ(), 8, .2, .2, .2, 0);
+                p.discard();
+            } else if (e instanceof LivingEntity enemy && caster.mayFight(enemy) && caster.hasLineOfSight(enemy)) {
+                enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
+                if (!TimeStop.isFrozen(enemy)) TimeStop.freeze(enemy, 30, null);
+            }
+        }
+        SpellUtil.sound(level, caster.position(), SoundEvents.BELL_BLOCK, 2f, .5f);
+        SpellUtil.screenFx(level, caster.position(), 24, 1.5f, 12, .3f, 3);
+        return true;
+    }
+
+    @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {
         ServerLevel level = caster.serverLevel();
         double radius = 8 + 8 * ctx.charge() + ctx.level() * 0.1;

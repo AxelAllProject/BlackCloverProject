@@ -9,6 +9,7 @@ import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellCaster;
+import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.registry.ModEntities;
 import com.blackclover.mod.rpg.RpgAchievement;
 import com.blackclover.mod.rpg.RpgCharacters;
@@ -33,6 +34,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraftforge.common.MinecraftForge;
@@ -223,6 +225,70 @@ public final class RpgTests {
                 if (elapsed == 32) h.succeed();
             });
         }
+    }
+
+    @GameTest(template = "platform", batch = "rpg_npc_patrol", timeoutTicks = 145)
+    public static void juliusEngagesAnEnemyPatrol(GameTestHelper h) {
+        var julius = h.spawn(ModEntities.JULIUS.get(), new BlockPos(2, 2, 4));
+        var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(7, 2, 4));
+        var captain = h.spawn(ModEntities.CAPTAIN.get(), new BlockPos(7, 2, 6));
+        captain.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        var neutral = h.spawnWithNoFreeWill(ModEntities.GUARD.get(), new BlockPos(3, 2, 5));
+        float neutralHealth = neutral.getHealth();
+        boolean[] controlled = {false};
+        h.onEachTick(() -> {
+            h.assertTrue(julius.getTarget() != neutral && neutral.getHealth() == neutralHealth,
+                    "The nearer neutral guard must not become a target or take collateral damage");
+            controlled[0] |= TimeStop.isFrozen(scout) || TimeStop.isFrozen(captain);
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(julius.getTarget() == scout || julius.getTarget() == captain, "Julius must find a hostile NPC");
+            h.assertTrue(scout.getTarget() == julius || captain.getTarget() == julius, "The patrol must engage on its own");
+            h.assertTrue(controlled[0], "Julius must use the shared tactical spell casting against the patrol");
+        });
+    }
+
+    @GameTest(template = "platform", batch = "rpg_npc_protection", timeoutTicks = 55)
+    public static void npcProtectsAnAttackedAlly(GameTestHelper h) {
+        var scout = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 4));
+        var captain = h.spawn(ModEntities.CAPTAIN.get(), new BlockPos(2, 2, 4));
+        var zombie = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(6, 2, 4));
+        h.assertTrue(captain.getTarget() == null && !captain.mayFight(zombie), "The captain is not initially engaged");
+        h.runAfterDelay(4, () -> {
+            h.assertTrue(scout.hurt(zombie.damageSources().mobAttack(zombie), 3), "The zombie hit must land");
+            h.assertTrue(scout.getLastHurtByMob() == zombie, "The victim must remember the zombie's hit");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(captain.getTarget() == zombie, "The captain must protect the scout. Current target: " + captain.getTarget());
+            h.assertTrue(!captain.mayFight(scout), "The allied scout remains protected");
+        });
+    }
+
+    @GameTest(template = "platform", batch = "rpg_npc_mobility", timeoutTicks = 65)
+    public static void npcDashStopsAtNewObstacle(GameTestHelper h) {
+        var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(2, 2, 4));
+        var target = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(8, 2, 4));
+        Vec3 start = scout.position();
+        Vec3 direction = target.position().subtract(start).multiply(1, 0, 1).normalize();
+        boolean[] dashed = {false};
+        Vec3[] previous = {start};
+        double[] maxSpeed = {0};
+        h.onEachTick(() -> {
+            double speed = scout.position().subtract(previous[0]).dot(direction);
+            maxSpeed[0] = Math.max(maxSpeed[0], speed);
+            previous[0] = scout.position();
+            if (!dashed[0] && speed > .34) {
+                dashed[0] = true;
+                for (int y = 1; y <= 3; y++) {
+                    for (int z = 2; z <= 6; z++) h.setBlock(new BlockPos(4, y, z), Blocks.STONE);
+                }
+            }
+        });
+        h.runAfterDelay(30, () -> {
+            h.assertTrue(dashed[0], "The NPC must use an engagement dash. Observed speed: " + maxSpeed[0] + ", target: " + scout.getTarget());
+            h.assertTrue(scout.position().subtract(start).dot(direction) < 1.52, "The dash must stop on its side of the wall");
+            h.succeed();
+        });
     }
 
     @GameTest(template = "platform")

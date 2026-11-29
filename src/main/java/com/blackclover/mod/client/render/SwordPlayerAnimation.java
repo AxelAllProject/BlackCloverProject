@@ -1,0 +1,85 @@
+package com.blackclover.mod.client.render;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.combat.CombatStyle;
+import dev.kosmx.playerAnim.api.TransformType;
+import dev.kosmx.playerAnim.api.layered.IAnimation;
+import dev.kosmx.playerAnim.core.util.Vec3f;
+import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/** Player Animator layer driven by the same confirmed timeline and clips as NPC combat. */
+@Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class SwordPlayerAnimation implements IAnimation {
+    private final AbstractClientPlayer player;
+
+    private SwordPlayerAnimation(AbstractClientPlayer player) { this.player = player; }
+
+    @SubscribeEvent
+    public static void register(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
+                ResourceLocation.fromNamespaceAndPath(BlackClover.MODID, "sword_combat"), 42, SwordPlayerAnimation::new));
+    }
+
+    private CombatClient.Frame frame(float delta) {
+        CombatClient.Frame frame = CombatClient.frame(player, delta);
+        return frame != null && frame.style() == CombatStyle.SWORD && frame.style().matches(player.getMainHandItem())
+                ? frame : null;
+    }
+
+    @Override
+    public boolean isActive() { return frame(Minecraft.getInstance().getFrameTime()) != null; }
+
+    @Override
+    public void setupAnim(float tickDelta) {}
+
+    @Override
+    public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f original) {
+        CombatClient.Frame frame = frame(delta);
+        if (frame == null || type == TransformType.BEND) return original;
+        CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
+        if (clip == null) return original;
+        boolean left = player.getMainArm() == HumanoidArm.LEFT;
+        String bone = switch (part) {
+            case "torso" -> "body";
+            case "head" -> "head";
+            case "rightArm" -> left ? "arm_left" : "arm_right";
+            case "leftArm" -> left ? "arm_right" : "arm_left";
+            case "rightLeg" -> left ? "leg_left" : "leg_right";
+            case "leftLeg" -> left ? "leg_right" : "leg_left";
+            default -> null;
+        };
+        if (bone == null) return original;
+        if (bone.equals("arm_left") && !player.getOffhandItem().isEmpty()) return original;
+        Vector3f torso = CombatPlayerModel.mirror(clip.sample("body", frame.progress()), left);
+        Quaternionf trunk = CombatPlayerModel.rotation(torso);
+        boolean arm = part.equals("rightArm") || part.equals("leftArm");
+        if (type == TransformType.POSITION) {
+            // Rotate the shoulder pivot around the torso, keeping the feet planted.
+            if (!arm) return original;
+            float x = part.equals("rightArm") ? -5 : 5;
+            float y = player.getModelName().equals("slim") ? 2.5f : 2;
+            Vector3f offset = trunk.transform(x, y, 0, new Vector3f()).sub(x, y, 0).mul(frame.blend());
+            return original.add(new Vec3f(offset.x, offset.y, offset.z));
+        }
+        Vector3f rotation = CombatPlayerModel.mirror(clip.sample(bone, frame.progress()), left);
+        if (arm) rotation = trunk.mul(CombatPlayerModel.rotation(rotation), new Quaternionf()).getEulerAnglesZYX(new Vector3f());
+        if (part.equals("head")) {
+            rotation.add(torso).add(original.getX(), original.getY(), original.getZ());
+        }
+        float weight = frame.blend();
+        Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
+        Vector3f blended = from.slerp(CombatPlayerModel.rotation(rotation), weight).getEulerAnglesZYX(new Vector3f());
+        return new Vec3f(blended.x, blended.y, blended.z);
+    }
+}

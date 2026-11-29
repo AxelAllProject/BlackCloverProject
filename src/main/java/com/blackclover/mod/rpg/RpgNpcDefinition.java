@@ -25,6 +25,23 @@ public enum RpgNpcDefinition {
 
     public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
 
+    public enum CombatProfile {
+        AGGRESSIVE(1.1, 2.1, 0.20, 1.18),
+        DEFENSIVE(2.0, 4.0, 0.42, 0.98),
+        BALANCED(1.5, 3.0, 0.28, 1.08),
+        RANGED(5.0, 15.0, 0.28, 1.05),
+        MELEE(1.3, 2.5, 0.18, 1.12);
+
+        public final double near, far, retreatHealth, speed;
+
+        CombatProfile(double near, double far, double retreatHealth, double speed) {
+            this.near = near;
+            this.far = far;
+            this.retreatHealth = retreatHealth;
+            this.speed = speed;
+        }
+    }
+
     private final String id;
     private final RpgKingdom defaultKingdom;
     private final String defaultFaction;
@@ -49,8 +66,12 @@ public enum RpgNpcDefinition {
     private ForgeConfigSpec.EnumValue<CombatStyle> style;
     private ForgeConfigSpec.EnumValue<RpgRace> race;
     private ForgeConfigSpec.EnumValue<Temperament> behavior;
+    private ForgeConfigSpec.EnumValue<CombatProfile> combatProfile;
+    private ForgeConfigSpec.DoubleValue dashDistance;
+    private ForgeConfigSpec.IntValue dashCooldown;
     private final Map<RpgStat, ForgeConfigSpec.DoubleValue> stats = new EnumMap<>(RpgStat.class);
     private ForgeConfigSpec.ConfigValue<List<? extends String>> spells;
+    private ForgeConfigSpec.ConfigValue<List<? extends String>> tacticalSpells;
     private Spawn spawn;
 
     RpgNpcDefinition(String id, RpgKingdom kingdom, String faction, int level, RpgRank rank, CombatStyle style,
@@ -84,10 +105,15 @@ public enum RpgNpcDefinition {
     public CombatStyle style() { return style.get(); }
     public RpgRace race() { return race.get(); }
     public Temperament behavior() { return behavior.get(); }
+    public CombatProfile combatProfile() { return combatProfile.get(); }
+    public double dashDistance() { return dashDistance.get(); }
+    public int dashCooldown() { return dashCooldown.get(); }
     public int vanillaXp() { return vanillaXp.get(); }
     public ResourceLocation loot() { return ResourceLocation.tryParse(loot.get()); }
     public int lootCount() { return lootCount.get(); }
     public List<? extends String> spells() { return spells.get(); }
+    public List<? extends String> tacticalSpells() { return tacticalSpells.get(); }
+    public boolean knowsSpell(String id) { return spells().contains(id) || tacticalSpells().contains(id); }
     public Spawn spawn() { return spawn; }
 
     public double bonus(RpgStat stat) {
@@ -129,7 +155,19 @@ public enum RpgNpcDefinition {
             def.spells = builder.defineListAllowEmpty(List.of("spells"),
                     () -> def == JULIUS ? List.of("chrono_blast", "condensed_time", "chrono_burst") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
+            def.tacticalSpells = builder.defineListAllowEmpty(List.of("tacticalSpells"),
+                    () -> def == JULIUS ? List.of("chrono_stasis", "accelerated_return", "time_acceleration",
+                            "accelerated_aging", "time_reversal", "chrono_anastasis") : List.of(),
+                    value -> value instanceof String id && ResourceIds.isSimple(id));
             def.behavior = builder.defineEnum("behavior", Temperament.DIPLOMATIC);
+            def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
+                case JULIUS -> CombatProfile.RANGED;
+                case GUARD -> CombatProfile.DEFENSIVE;
+                case SCOUT -> CombatProfile.MELEE;
+                case CAPTAIN -> CombatProfile.AGGRESSIVE;
+            });
+            def.dashDistance = builder.defineInRange("dashDistance", def == JULIUS ? 6.4 : 3.2, 0, 10);
+            def.dashCooldown = builder.defineInRange("dashCooldownTicks", def == JULIUS ? 34 : 60, 10, 400);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
             def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

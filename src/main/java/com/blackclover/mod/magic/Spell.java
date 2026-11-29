@@ -58,6 +58,15 @@ public abstract class Spell {
     /** Optional NPC entry point for spells whose targeting supports a mob. */
     public boolean castNpc(com.blackclover.mod.entity.RpgNpcEntity caster, LivingEntity target) { return false; }
 
+    public enum NpcRole { RANGED, AREA, CONTROL, HEAL, COUNTER, MOBILITY }
+
+    public record NpcUse(NpcRole role, double minRange, double maxRange) {}
+
+    /** Optional tactical hints. The spell still validates its effect when cast. */
+    public NpcUse npcUse() { return null; }
+
+    public int npcCooldownTicks() { return cooldownTicks(); }
+
     /** Appele une fois lorsque le serveur autorise la charge. */
     public void startCharge(ServerPlayer caster) {}
 

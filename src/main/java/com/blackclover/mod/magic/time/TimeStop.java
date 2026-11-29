@@ -2,6 +2,7 @@ package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.ClientFrozen;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.FrozenSyncPacket;
 import com.blackclover.mod.registry.ModParticles;
@@ -69,6 +70,14 @@ public final class TimeStop {
 
     /** Fige une entite pendant `ticks`. Les boss ne sont figes que la moitie du temps. Renvoie la duree reelle. */
     public static int freeze(Entity target, int ticks, @Nullable ServerPlayer by) {
+        return freeze(target, ticks, by, by == null ? null : by.getUUID());
+    }
+
+    public static int freezeNpcProjectile(Projectile target, int ticks, RpgNpcEntity caster) {
+        return freeze(target, ticks, null, caster.getUUID());
+    }
+
+    private static int freeze(Entity target, int ticks, @Nullable ServerPlayer by, @Nullable UUID owner) {
         if (target.level().isClientSide || !target.isAlive()) return 0;
         if (target == by) return 0;
         if ((target.getType().is(Tags.EntityTypes.BOSSES) || target.getType().is(FREEZE_RESISTANT))) ticks /= 2;
@@ -85,7 +94,7 @@ public final class TimeStop {
             if (by != null && target instanceof LivingEntity living) {
                 com.blackclover.mod.rpg.RpgProgression.effectiveMagic(by, living);
             }
-            FROZEN.put(target, new Frozen(target, until, by == null ? null : by.getUUID()));
+            FROZEN.put(target, new Frozen(target, until, owner));
             if (target instanceof Projectile) {
                 target.setNoGravity(true);
                 target.setDeltaMovement(Vec3.ZERO);

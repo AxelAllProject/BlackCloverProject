@@ -60,6 +60,23 @@ public final class CombatEngine {
         press(npc, style);
     }
 
+    public static boolean hasActiveStrike(LivingEntity entity) {
+        Combo combo = COMBOS.get(entity);
+        return combo != null && entity.level().getGameTime() < combo.ends;
+    }
+
+    public static boolean canBufferNpcStrike(RpgNpcEntity npc) {
+        Combo combo = COMBOS.get(npc);
+        return combo != null && !combo.finisher() && !combo.buffered;
+    }
+
+    public static double npcReach(RpgNpcEntity npc) {
+        CombatStyle style = npc.definition().style();
+        Combo combo = COMBOS.get(npc);
+        int step = combo != null && !combo.finisher() && combo.matches(npc, style) ? combo.step + 1 : 0;
+        return reach(style.strike(step));
+    }
+
     private static void press(LivingEntity player, CombatStyle style) {
         if (!canAttack(player) || !style.matches(player.getMainHandItem())) return;
         long now = player.level().getGameTime();

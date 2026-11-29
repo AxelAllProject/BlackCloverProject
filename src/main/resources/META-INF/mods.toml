@@ -83,3 +83,11 @@ description='''${mod_description}'''
     versionRange="[4.8,)"
     ordering="AFTER"
     side="BOTH"
+
+
+[[dependencies.${mod_id}]]
+    modId="playeranimator"
+    mandatory=true
+    versionRange="[1.0.2-rc1+1.20]"
+    ordering="AFTER"
+    side="CLIENT"

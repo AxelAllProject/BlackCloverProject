@@ -1,5 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
+import com.blackclover.mod.config.BCGameRules;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -33,6 +35,44 @@ public class AcceleratedReturnSpell extends Spell {
     public static final double GATHER_RANGE = 20;
 
     public AcceleratedReturnSpell(Builder b) { super(b); }
+
+    @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.COUNTER, 0, 34); }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (!caster.hasLineOfSight(target)) return false;
+        ServerLevel level = (ServerLevel) caster.level();
+        Vec3 aim = target.getBoundingBox().getCenter();
+        boolean returned = false;
+        for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, caster.getBoundingBox().inflate(12),
+                shot -> {
+                    TimeStop.Frozen freeze = TimeStop.get(shot);
+                    return freeze != null && caster.getUUID().equals(freeze.by)
+                            && shot.getOwner() instanceof LivingEntity owner && caster.mayFight(owner)
+                            && level.clip(new net.minecraft.world.level.ClipContext(shot.position(), aim,
+                            net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                            caster)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+                })) {
+            TimeStop.release(projectile, false);
+            Vec3 direction = aim.subtract(projectile.position()).normalize();
+            projectile.setOwner(caster);
+            projectile.setDeltaMovement(direction.scale(2.8));
+            projectile.hasImpulse = true;
+            if (projectile instanceof AbstractArrow arrow) {
+                arrow.setBaseDamage(arrow.getBaseDamage() * 1.8);
+                arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+            } else if (projectile instanceof AbstractHurtingProjectile shot) {
+                shot.xPower = direction.x * .15;
+                shot.yPower = direction.y * .15;
+                shot.zPower = direction.z * .15;
+            }
+            projectile.getPersistentData().putFloat(TAG_POWER, BCGameRules.destructionAllowed(level) ? 1.6f : 1.2f);
+            returned = true;
+        }
+        if (returned) SpellUtil.sound(level, caster.position(), SoundEvents.TRIDENT_RIPTIDE_3, 1f, 1.5f);
+        return returned;
+    }
 
     @Override
     public float baseDamage() { return 9f; }

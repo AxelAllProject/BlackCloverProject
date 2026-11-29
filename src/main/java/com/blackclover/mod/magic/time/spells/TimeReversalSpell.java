@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -26,6 +27,23 @@ import java.util.List;
  */
 public class TimeReversalSpell extends Spell {
     public TimeReversalSpell(Builder b) { super(b); }
+
+    @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.HEAL, 0, 48); }
+
+    @Override
+    public int npcCooldownTicks() { return 900; }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (caster.getHealth() >= caster.getMaxHealth() * .5f) return false;
+        caster.heal(caster.getMaxHealth() * .25f);
+        ServerLevel level = (ServerLevel) caster.level();
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.REVERSAL_DIAL, caster.getX(), caster.getY(), caster.getZ(),
+                1.8f, 40).attachTo(caster, 1.1f);
+        SpellUtil.sound(level, caster.position(), SoundEvents.BEACON_ACTIVATE, 1f, 1.6f);
+        return true;
+    }
 
     @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {

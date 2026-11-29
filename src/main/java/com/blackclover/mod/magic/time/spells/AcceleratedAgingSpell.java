@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -35,7 +36,7 @@ public class AcceleratedAgingSpell extends Spell {
     public static final int STORED_TIME_GAIN = 10;
     public static final float DUST_THRESHOLD = 0.15f;
 
-    private record Ticket(LivingEntity target, ServerPlayer caster, float perHit, int[] hitsLeft, long[] nextAt) {}
+    private record Ticket(LivingEntity target, LivingEntity caster, float perHit, int[] hitsLeft, long[] nextAt) {}
 
     private static final List<Ticket> TICKETS = new ArrayList<>();
 
@@ -45,6 +46,30 @@ public class AcceleratedAgingSpell extends Spell {
     public float baseDamage() { return 14f; }
 
     @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.CONTROL, 0, 8); }
+
+    @Override
+    public int npcCooldownTicks() { return 240; }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (caster.distanceToSqr(target) > 64 || !caster.hasLineOfSight(target) || target.hasEffect(ModEffects.AGING.get())) return false;
+        applyAging(caster, target, 2.5f);
+        TimeEffectEntity.spawn((ServerLevel) caster.level(), TimeEffectEntity.Kind.AGING_DIAL,
+                target.getX(), target.getY(), target.getZ(), .9f, DURATION)
+                .attachTo(target, target.getBbHeight() + .7f);
+        SpellUtil.sound((ServerLevel) caster.level(), target.position(), SoundEvents.WITHER_SHOOT, .4f, .8f);
+        return true;
+    }
+
+    private static void applyAging(LivingEntity caster, LivingEntity target, float perHit) {
+        target.addEffect(new MobEffectInstance(ModEffects.AGING.get(), DURATION, 0), caster);
+        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, DURATION, 1), caster);
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DURATION, 1), caster);
+        TICKETS.add(new Ticket(target, caster, perHit, new int[]{HITS}, new long[]{target.level().getGameTime() + 20}));
+    }
+
+    @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {
         ServerLevel level = caster.serverLevel();
         Entity hit = SpellUtil.raycastEntity(caster, 8, e -> e instanceof LivingEntity l && l.isAlive());
@@ -52,11 +77,7 @@ public class AcceleratedAgingSpell extends Spell {
             caster.displayClientMessage(Component.translatable("message.blackclover.no_target").withStyle(ChatFormatting.RED), true);
             return false;
         }
-        target.addEffect(new MobEffectInstance(ModEffects.AGING.get(), DURATION, 0), caster);
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, DURATION, 1), caster);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, DURATION, 1), caster);
-        float perHit = scaledDamage(ctx) / HITS;
-        TICKETS.add(new Ticket(target, caster, perHit, new int[]{HITS}, new long[]{level.getGameTime() + 20}));
+        applyAging(caster, target, scaledDamage(ctx) / HITS);
         ctx.data().addStoredTime(STORED_TIME_GAIN);
 
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.AGING_DIAL, target.getX(), target.getY(), target.getZ(), 0.9f, DURATION)
@@ -75,23 +96,28 @@ public class AcceleratedAgingSpell extends Spell {
             Ticket t = it.next();
             LivingEntity target = t.target;
             if (!target.isAlive() || target.isRemoved() || t.hitsLeft[0] <= 0) { it.remove(); continue; }
+            if (t.caster instanceof RpgNpcEntity npc && (!npc.isAlive() || !npc.mayFight(target))) {
+                it.remove();
+                continue;
+            }
             if (!(target.level() instanceof ServerLevel level) || level.getGameTime() < t.nextAt[0]) continue;
             t.nextAt[0] = level.getGameTime() + 20;
             t.hitsLeft[0]--;
             // Le temps vole continue de s'ecouler meme si Julius est mort ou deconnecte
-            ServerPlayer caster = t.caster;
             target.invulnerableTime = 0;
-            SpellUtil.hurt(target, caster, t.perHit, "Vieillissement accelere");
+            if (t.caster instanceof ServerPlayer player) SpellUtil.hurt(target, player, t.perHit, "Vieillissement accelere");
+            else target.hurt(target.damageSources().indirectMagic(t.caster, t.caster), t.perHit);
             level.sendParticles(ModParticles.AGE_DUST.get(), target.getX(), target.getY(0.5), target.getZ(), 10,
                     target.getBbWidth() * 0.4, target.getBbHeight() * 0.3, target.getBbWidth() * 0.4, 0.02);
             boolean boss = target.getType().is(Tags.EntityTypes.BOSSES);
-            if (!boss && target.isAlive() && target.getHealth() <= target.getMaxHealth() * DUST_THRESHOLD) {
+            if (!boss && t.caster instanceof ServerPlayer player && target.isAlive()
+                    && target.getHealth() <= target.getMaxHealth() * DUST_THRESHOLD) {
                 // Reduit en poussiere
                 level.sendParticles(ModParticles.AGE_DUST.get(), target.getX(), target.getY(0.5), target.getZ(), 80,
                         target.getBbWidth() * 0.5, target.getBbHeight() * 0.4, target.getBbWidth() * 0.5, 0.05);
                 SpellUtil.sound(level, target.position(), SoundEvents.SAND_BREAK, 1.2f, 0.4f);
                 target.invulnerableTime = 0;
-                SpellUtil.hurt(target, caster, target.getHealth() + 100f, "Vieillissement accelere (poussiere)");
+                SpellUtil.hurt(target, player, target.getHealth() + 100f, "Vieillissement accelere (poussiere)");
                 it.remove();
             }
         }

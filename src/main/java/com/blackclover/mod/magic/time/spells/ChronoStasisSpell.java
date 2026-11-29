@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -31,6 +32,26 @@ public class ChronoStasisSpell extends Spell {
     public static final int STORED_TIME_PER_TARGET = 4;
 
     public ChronoStasisSpell(Builder b) { super(b); }
+
+    @Override
+    public NpcUse npcUse() { return new NpcUse(NpcRole.CONTROL, 0, 20); }
+
+    @Override
+    public int npcCooldownTicks() { return 140; }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        if (TimeStop.isFrozen(target) || caster.distanceToSqr(target) > 400 || !caster.hasLineOfSight(target)) return false;
+        int ticks = TimeStop.freeze(target, target instanceof ServerPlayer ? 40 : 60, null);
+        if (ticks <= 0) return false;
+        ServerLevel level = (ServerLevel) caster.level();
+        float radius = Math.max(target.getBbWidth(), target.getBbHeight()) * 0.7f + 0.35f;
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE, target.getX(), target.getY(), target.getZ(), radius, ticks)
+                .attachTo(target, target.getBbHeight() / 2f);
+        SpellUtil.sound(level, caster.position(), SoundEvents.BELL_BLOCK, 1f, 0.55f);
+        if (target instanceof ServerPlayer player) SpellUtil.screenFx(player, 1f, 8, 0.25f, 2);
+        return true;
+    }
 
     @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {

@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.config.BCConfig.Attack;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
@@ -35,6 +36,16 @@ public final class OffensiveTimeSpell extends Spell {
     @Override
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
         return TimeOffense.castNpc(caster, target, attack);
+    }
+
+    @Override
+    public NpcUse npcUse() {
+        return switch (attack) {
+            case BLAST -> new NpcUse(NpcRole.RANGED, 3.0, 34);
+            case BARRAGE -> new NpcUse(NpcRole.RANGED, 5.0, 30);
+            case BURST -> new NpcUse(NpcRole.AREA, 0, BCConfig.impact(attack).radius().get());
+            case CATACLYSM -> null;
+        };
     }
 
     @Override

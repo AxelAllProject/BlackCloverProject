@@ -73,16 +73,50 @@ public final class CombatRenderEvents {
             if (frame.style() == CombatStyle.SWORD) {
                 drawSword(event, mc, player, renderer, main, clip, frame);
             } else {
-                Vector3f hand = clip.sample("arm_right", frame.progress());
-                Vector3f torso = clip.sample("body", frame.progress());
                 Vector3f root = clip.sample("root", frame.progress());
                 if (frame.step() == 2) drawKick(event, player, renderer.getModel(), main,
                         clip.sample("leg_right", frame.progress()), root, frame.blend());
-                drawFist(event, player, renderer, main, hand, torso, root, frame.blend());
-                if (player.getOffhandItem().isEmpty()) {
+                if (clip.baked()) {
+                    drawBlenderFist(event, player, renderer, main, "arm_right", clip, frame);
+                    if (player.getOffhandItem().isEmpty()) {
+                        drawBlenderFist(event, player, renderer, main.getOpposite(), "arm_left", clip, frame);
+                    }
+                } else {
+                    Vector3f hand = clip.sample("arm_right", frame.progress());
+                    Vector3f torso = clip.sample("body", frame.progress());
+                    drawFist(event, player, renderer, main, hand, torso, root, frame.blend());
+                    if (!player.getOffhandItem().isEmpty()) return;
                     drawFist(event, player, renderer, main.getOpposite(), clip.sample("arm_left", frame.progress()),
                             torso, root, frame.blend());
                 }
+            }
+        }
+
+        private static void drawBlenderFist(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
+                                            HumanoidArm side, String bone, CombatAnimations.Clip clip,
+                                            CombatClient.Frame frame) {
+            boolean left = side == HumanoidArm.LEFT;
+            boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
+            float sign = left ? -1 : 1;
+            float time = frame.progress();
+            float weight = frame.blend();
+            Vector3f offset = clip.position(bone, time).mul(weight / 16);
+            if (mirror) offset.x = -offset.x;
+            Vector3f angles = CombatPlayerModel.mirror(clip.sample(bone, time), mirror);
+            Quaternionf shoulder = new Quaternionf().rotationX(-.6f)
+                    .slerp(CombatPlayerModel.rotation(angles), weight);
+            var rest = (left ? renderer.getModel().leftArm : renderer.getModel().rightArm).getInitialPose();
+            PoseStack pose = event.getPoseStack();
+            pose.pushPose();
+            try {
+                pose.translate(sign * .33 - offset.x, -.26 - offset.y, -.30 + offset.z);
+                pose.mulPose(Axis.ZP.rotationDegrees(180));
+                pose.mulPose(shoulder);
+                pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
+                if (left) renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+                else renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            } finally {
+                pose.popPose();
             }
         }
 
@@ -128,7 +162,7 @@ public final class CombatRenderEvents {
             Quaternionf torso = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("body", time), left));
             Quaternionf shoulder = torso.mul(CombatPlayerModel.rotation(
                     CombatPlayerModel.mirror(clip.sample("arm_right", time), left)), new Quaternionf());
-            Vector3f wrist = CombatPlayerModel.mirror(clip.sample("weapon", time), left).mul(weight);
+            Quaternionf wrist = CombatPlayerModel.swordWrist(clip, frame, left);
             ModelPart arm = left ? renderer.getModel().leftArm : renderer.getModel().rightArm;
             var rest = arm.getInitialPose();
             Vector3f shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
@@ -136,8 +170,8 @@ public final class CombatRenderEvents {
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
             try {
-                pose.translate(sign * .53 - shoulderOffset.x * .04, -.46 - shoulderOffset.y * .035,
-                        -.54 + shoulderOffset.z * .024);
+                pose.translate(sign * .42 - shoulderOffset.x * .04, -.39 - shoulderOffset.y * .044,
+                        -.42 + shoulderOffset.z * .024);
                 // Les axes X et Y du modèle humanoïde sont inversés dans l'espace de la caméra.
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
                 pose.mulPose(new Quaternionf().rotationX(-.60f).slerp(shoulder, weight));

@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Quaternionf;
@@ -14,7 +15,7 @@ import org.joml.Vector3f;
 
 /** Pose le modèle vanilla, en conservant le skin, les surcouches et les points d'attache d'équipement. */
 final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
-    private Vector3f swordWrist;
+    private Quaternionf swordWrist;
     private HumanoidArm swordHand;
 
     CombatPlayerModel(ModelPart root, boolean slim) { super(root, slim); }
@@ -36,15 +37,35 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
         if (clip == null) return;
 
+        // Player Animator has already applied the sword layer inside PlayerModel.setupAnim.
+        if (player instanceof AbstractClientPlayer && frame.style() == CombatStyle.SWORD) {
+            if (CombatStyle.SWORD.matches(player.getMainHandItem())) {
+                boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
+                swordWrist = swordWrist(clip, frame, mirror);
+                swordHand = player.getMainArm();
+            }
+            return;
+        }
+
         float time = frame.progress();
         float weight = frame.blend();
         boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
+        if (clip.baked()) {
+            bakedPose(body, clip, "body", time, weight, mirror, false);
+            bakedPose(head, clip, "head", time, weight, mirror, true);
+            bakedPose(rightArm, clip, mirror ? "arm_left" : "arm_right", time, weight, mirror, false);
+            bakedPose(leftArm, clip, mirror ? "arm_right" : "arm_left", time, weight, mirror, false);
+            bakedPose(rightLeg, clip, mirror ? "leg_left" : "leg_right", time, weight, mirror, false);
+            bakedPose(leftLeg, clip, mirror ? "leg_right" : "leg_left", time, weight, mirror, false);
+            copySkinLayers();
+            return;
+        }
         Vector3f root = clip.sample("root", time).mul(weight);
         if (mirror) root.x = -root.x;
         Vector3f torso = mirror(clip.sample("body", time), mirror);
         Quaternionf swordTorso = frame.style() == CombatStyle.SWORD ? rotation(torso) : null;
         if (swordTorso != null && CombatStyle.SWORD.matches(player.getMainHandItem())) {
-            swordWrist = mirror(clip.sample("weapon", time), mirror).mul(weight);
+            swordWrist = swordWrist(clip, frame, mirror);
             swordHand = player.getMainArm();
         }
         pose(body, torso, root, weight);
@@ -56,6 +77,10 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         arm(leftArm, clip.sample(mirror ? "arm_right" : "arm_left", time), root, torso, weight, mirror, swordTorso);
         pose(rightLeg, mirror(clip.sample(mirror ? "leg_left" : "leg_right", time), mirror), root, weight);
         pose(leftLeg, mirror(clip.sample(mirror ? "leg_right" : "leg_left", time), mirror), root, weight);
+        copySkinLayers();
+    }
+
+    private void copySkinLayers() {
         jacket.copyFrom(body);
         hat.copyFrom(head);
         rightSleeve.copyFrom(rightArm);
@@ -70,11 +95,15 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         if (hand == swordHand && swordWrist != null) rotateItemAtWrist(pose, hand, swordWrist);
     }
 
-    static void rotateItemAtWrist(PoseStack pose, HumanoidArm hand, Vector3f wrist) {
+    static Quaternionf swordWrist(CombatAnimations.Clip clip, CombatClient.Frame frame, boolean mirror) {
+        return new Quaternionf().slerp(rotation(mirror(clip.sample("weapon", frame.progress()), mirror)), frame.blend());
+    }
+
+    static void rotateItemAtWrist(PoseStack pose, HumanoidArm hand, Quaternionf wrist) {
         // Pivot de weapon par rapport à arm_right dans le rig, en unités de bloc.
         float x = (hand == HumanoidArm.LEFT ? 1 : -1) / 16f;
         pose.translate(x, 9 / 16f, -1 / 16f);
-        pose.mulPose(rotation(wrist));
+        pose.mulPose(wrist);
         pose.translate(-x, -9 / 16f, 1 / 16f);
     }
 
@@ -84,6 +113,16 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
 
     static Vector3f mirror(Vector3f v, boolean mirror) {
         return mirror ? v.mul(1, -1, -1) : v;
+    }
+
+    private static void bakedPose(ModelPart part, CombatAnimations.Clip clip, String bone, float time,
+                                  float weight, boolean mirror, boolean followsLook) {
+        Vector3f offset = clip.position(bone, time).mul(weight);
+        if (mirror) offset.x = -offset.x;
+        Quaternionf vanilla = new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
+        Quaternionf authored = rotation(mirror(clip.sample(bone, time), mirror));
+        if (followsLook) vanilla.mul(authored, authored);
+        pose(part, vanilla.slerp(authored, weight).getEulerAnglesZYX(new Vector3f()), offset, 1);
     }
 
     private void arm(ModelPart arm, Vector3f rotation, Vector3f root, Vector3f torso, float weight, boolean mirror,

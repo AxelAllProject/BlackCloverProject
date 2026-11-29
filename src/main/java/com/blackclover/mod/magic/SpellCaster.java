@@ -105,13 +105,14 @@ public final class SpellCaster {
     }
 
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
-        if (!npc.isAlive() || TimeStop.isFrozen(npc) || !target.isAlive() || !npc.mayFight(target)
-                || !npc.definition().spells().contains(spellId)) return false;
+        if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || TimeStop.isFrozen(npc)
+                || !target.isAlive() || !npc.mayFight(target) || !npc.definition().knowsSpell(spellId)) return false;
         MagicAttribute magic = MagicAttributes.get(npc.definition().magic());
         if (magic == null) return false;
         Spell spell = magic.spells().stream().filter(candidate -> candidate.id().equals(spellId)).findFirst().orElse(null);
         if (spell == null || !npc.canPay(spell) || !spell.castNpc(npc, target)) return false;
         npc.finishSpell(spell);
+        npc.onSpellCast(spell);
         return true;
     }
 

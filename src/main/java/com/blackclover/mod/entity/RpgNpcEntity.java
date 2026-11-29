@@ -3,8 +3,8 @@ package com.blackclover.mod.entity;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.entity.ai.NpcCombatGoal;
 import com.blackclover.mod.magic.Spell;
-import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.rpg.RpgStat;
 import com.blackclover.mod.rpg.RpgDiplomacy;
 import com.blackclover.mod.rpg.RpgKingdom.Relation;
@@ -26,16 +26,16 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,6 +49,7 @@ public class RpgNpcEntity extends PathfinderMob {
     private final Map<String, Long> cooldowns = new HashMap<>();
     private float mana = Float.NaN;
     private boolean natural;
+    private long nextTargetSearch;
 
     public RpgNpcEntity(EntityType<? extends RpgNpcEntity> type, Level level, RpgNpcDefinition definition) {
         super(type, level);
@@ -66,23 +67,16 @@ public class RpgNpcEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1, true) {
-            @Override
-            protected void checkAndPerformAttack(LivingEntity target, double squaredDistance) {
-                if (squaredDistance <= getAttackReachSqr(target) && mayFight(target)) {
-                    CombatEngine.pressNpc(RpgNpcEntity.this);
-                }
-            }
-        });
+        goalSelector.addGoal(2, new NpcCombatGoal(this));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, .8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, ServerPlayer.class, 10, true, false, this::mayFight));
     }
 
     public boolean mayFight(LivingEntity target) {
-        if (target == this || isAlliedTo(target)) return false;
+        if (target == this || !target.isAlive() || !target.isAttackable() || target.level() != level()
+                || isAlliedTo(target)) return false;
         if (target instanceof ServerPlayer player) {
             return level().getDifficulty() != Difficulty.PEACEFUL && !player.isCreative() && !player.isSpectator()
                     && (grudges.getOrDefault(player.getUUID(), 0L) > level().getGameTime()
@@ -110,17 +104,52 @@ public class RpgNpcEntity extends PathfinderMob {
                     + BCConfig.MANA_REGEN_PER_LEVEL.get().floatValue() * (definition.level() - 1)) : maxMana();
             RpgStats.applyAttributes(this);
             grudges.values().removeIf(until -> until <= level().getGameTime());
+            cooldowns.values().removeIf(until -> until <= level().getGameTime());
         }
         if (getTarget() != null && !mayFight(getTarget())) setTarget(null);
-        CombatEngine.tickNpc(this);
-        LivingEntity target = getTarget();
-        if (target != null && tickCount % 60 == 0 && distanceToSqr(target) <= 24 * 24 && hasLineOfSight(target)) {
-            useMagic(target);
+        long now = level().getGameTime();
+        if (nextTargetSearch == 0) nextTargetSearch = now + Math.floorMod(getId(), 12);
+        if (getTarget() == null && now >= nextTargetSearch) {
+            nextTargetSearch = now + 16 + getRandom().nextInt(12);
+            findCombatTarget();
         }
+        CombatEngine.tickNpc(this);
     }
 
-    protected void useMagic(LivingEntity target) {
-        for (String id : definition.spells()) if (SpellCaster.castNpc(this, target, id)) return;
+    private void findCombatTarget() {
+        double range = getAttributeValue(Attributes.FOLLOW_RANGE);
+        LivingEntity nearest = null;
+        double best = range * range;
+        for (LivingEntity candidate : level().getEntitiesOfClass(LivingEntity.class,
+                getBoundingBox().inflate(range, Math.min(range, 12), range),
+                e -> e instanceof RpgNpcEntity || e instanceof ServerPlayer)) {
+            if (candidate instanceof RpgNpcEntity ally && ally != this && distanceToSqr(ally) < 100
+                    && RpgDiplomacy.between(this, ally) == Relation.ALLIED) {
+                LivingEntity attacker = ally.getLastHurtByMob();
+                if (attacker == null || ally.tickCount - ally.getLastHurtByMobTimestamp() > 80
+                        || distanceToSqr(attacker) > range * range || !hasLineOfSight(ally)) continue;
+                if (mayFight(attacker) || canAssistAgainst(ally, attacker)) {
+                    setTarget(attacker);
+                    return;
+                }
+            } else {
+                double distance = distanceToSqr(candidate);
+                if (distance < best && mayFight(candidate) && hasLineOfSight(candidate)) {
+                    nearest = candidate;
+                    best = distance;
+                }
+            }
+        }
+        if (nearest != null) setTarget(nearest);
+    }
+
+    private boolean canAssistAgainst(RpgNpcEntity ally, LivingEntity attacker) {
+        if (attacker instanceof Enemy) return attacker.isAlive() && !isAlliedTo(attacker);
+        if (!(attacker instanceof ServerPlayer player) || !player.isAlive() || isAlliedTo(player) || !ally.mayFight(player)
+                || level().getDifficulty() == Difficulty.PEACEFUL
+                || RpgDiplomacy.between(this, player) == Relation.ALLIED) return false;
+        grudges.put(player.getUUID(), level().getGameTime() + 100);
+        return mayFight(player);
     }
 
     private int maxMana() {
@@ -128,17 +157,25 @@ public class RpgNpcEntity extends PathfinderMob {
                 + (int) Math.round(definition.bonus(RpgStat.MANA));
     }
 
-    public boolean canPay(Spell spell) {
+    public float manaAfter(Spell spell) {
         if (!Float.isFinite(mana)) mana = maxMana();
-        return mana >= spell.manaCost() && level().getGameTime() >= cooldowns.getOrDefault(spell.id(), 0L);
+        return (mana - spell.manaCost()) / Math.max(1, maxMana());
+    }
+
+    public boolean hasManaReserve() { return !Float.isFinite(mana) || mana >= maxMana() * .18f; }
+
+    public boolean canPay(Spell spell) {
+        return manaAfter(spell) >= 0 && level().getGameTime() >= cooldowns.getOrDefault(spell.id(), 0L);
     }
 
     public void finishSpell(Spell spell) {
         mana -= spell.manaCost();
-        cooldowns.put(spell.id(), level().getGameTime() + spell.cooldownTicks());
+        cooldowns.put(spell.id(), level().getGameTime() + spell.npcCooldownTicks());
     }
 
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }
+    public void onSpellCast(Spell spell) { swing(InteractionHand.MAIN_HAND); }
+    public void onCombatDash(Vec3 heading) {}
 
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType type,

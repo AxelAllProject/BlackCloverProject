@@ -26,7 +26,8 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 1. Installer Minecraft **1.20.1** avec **Forge 47.x**.
 2. Mettre dans le dossier `mods` :
    - le jar du mod (`blackclover-<version>.jar`) ;
-   - **GeckoLib 4.8+** pour Forge 1.20.1.
+   - **GeckoLib 4.8+** pour Forge 1.20.1 ;
+   - **Player Animator 1.0.2-rc1+1.20**, édition Forge.
 
 ## Commandes en jeu
 
