@@ -27,6 +27,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public final class CombatRenderEvents {
@@ -48,7 +49,7 @@ public final class CombatRenderEvents {
                     if (!(event.getPlayerSkin(skin) instanceof PlayerRenderer renderer)
                             || renderer.getModel().getClass() != PlayerModel.class) continue;
                     boolean slim = skin.equals("slim");
-                    model.set(renderer, new CombatPlayerModel(event.getEntityModels().bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim));
+                    model.set(renderer, new CombatPlayerModel<>(event.getEntityModels().bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim));
                 }
             } catch (ReflectiveOperationException | ObfuscationReflectionHelper.UnableToFindFieldException e) {
                 BlackClover.LOGGER.error("Cannot install combat poses on the player model", e);
@@ -69,20 +70,24 @@ public final class CombatRenderEvents {
             if (clip == null || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
             event.setCanceled(true);
             HumanoidArm main = player.getMainArm();
-            Vector3f hand = clip.sample("arm_right", frame.progress());
             if (frame.style() == CombatStyle.SWORD) {
-                drawSword(event, mc, player, main, hand, clip.sample("body", frame.progress()), frame);
+                drawSword(event, mc, player, renderer, main, clip, frame);
             } else {
-                if (frame.step() == 2) drawKick(event, player, renderer.getModel(), main, clip.sample("leg_right", frame.progress()), frame.blend());
-                drawFist(event, player, renderer, main, hand, frame);
+                Vector3f hand = clip.sample("arm_right", frame.progress());
+                Vector3f torso = clip.sample("body", frame.progress());
+                Vector3f root = clip.sample("root", frame.progress());
+                if (frame.step() == 2) drawKick(event, player, renderer.getModel(), main,
+                        clip.sample("leg_right", frame.progress()), root, frame.blend());
+                drawFist(event, player, renderer, main, hand, torso, root, frame.blend());
                 if (player.getOffhandItem().isEmpty()) {
-                    drawFist(event, player, renderer, main.getOpposite(), clip.sample("arm_left", frame.progress()), frame);
+                    drawFist(event, player, renderer, main.getOpposite(), clip.sample("arm_left", frame.progress()),
+                            torso, root, frame.blend());
                 }
             }
         }
 
         private static void drawKick(RenderHandEvent event, LocalPlayer player, PlayerModel<?> model,
-                                     HumanoidArm side, Vector3f rotation, float weight) {
+                                     HumanoidArm side, Vector3f rotation, Vector3f root, float weight) {
             float lift = Mth.clamp((-rotation.x / Mth.DEG_TO_RAD - 40) / 64, 0, 1) * weight;
             if (lift <= 0) return;
             boolean right = side == HumanoidArm.RIGHT;
@@ -96,8 +101,8 @@ public final class CombatRenderEvents {
             try {
                 leg.resetPose();
                 pants.resetPose();
-                pose.translate(sign * (.23 - .07 * lift), -1.15 + .50 * lift, -.63);
-                pose.mulPose(Axis.XP.rotationDegrees(-122 + lift * 27));
+                pose.translate(sign * (.28 - .10 * lift), -1.12 + .58 * lift, -.60 + root.z * .045 * weight);
+                pose.mulPose(Axis.XP.rotationDegrees(-135 + lift * 45));
                 pose.mulPose(Axis.YP.rotation(sign * (.10f - rotation.y * .50f)));
                 pose.translate(-leg.x / 16, -leg.y / 16, -leg.z / 16);
                 var skin = player.getSkinTextureLocation();
@@ -112,39 +117,68 @@ public final class CombatRenderEvents {
             }
         }
 
-        private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, HumanoidArm handSide,
-                                      Vector3f hand, Vector3f torso, CombatClient.Frame frame) {
+        private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, PlayerRenderer renderer,
+                                      HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame) {
             boolean left = handSide == HumanoidArm.LEFT;
             float sign = left ? -1 : 1;
             float weight = frame.blend();
-            float extension = Mth.sin(Mth.PI * frame.progress()) * weight;
-            float sweep = sign * (hand.y + torso.y * .55f) * weight;
+            float time = frame.progress();
+            Vector3f root = clip.sample("root", time);
+            if (left) root.x = -root.x;
+            Quaternionf torso = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("body", time), left));
+            Quaternionf shoulder = torso.mul(CombatPlayerModel.rotation(
+                    CombatPlayerModel.mirror(clip.sample("arm_right", time), left)), new Quaternionf());
+            Vector3f wrist = CombatPlayerModel.mirror(clip.sample("weapon", time), left).mul(weight);
+            ModelPart arm = left ? renderer.getModel().leftArm : renderer.getModel().rightArm;
+            var rest = arm.getInitialPose();
+            Vector3f shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
+                    .sub(rest.x, rest.y, rest.z).add(root).mul(weight);
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
-            pose.translate(sign * (.56 - .20 * extension) - sweep * .26, -.52 + extension * .22,
-                    -.68 - .25 * extension);
-            pose.mulPose(Axis.YP.rotation(-sweep * .61f));
-            pose.mulPose(Axis.ZP.rotation(sign * hand.z * .85f * weight - sweep * .66f));
-            pose.mulPose(Axis.XP.rotation((hand.x + .75f) * .72f * weight));
-            mc.getItemRenderer().renderStatic(player, event.getItemStack(),
-                    left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,
-                    left, pose, event.getMultiBufferSource(), player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,
-                    player.getId());
-            pose.popPose();
+            try {
+                pose.translate(sign * .53 - shoulderOffset.x * .04, -.46 - shoulderOffset.y * .035,
+                        -.54 + shoulderOffset.z * .024);
+                // Les axes X et Y du modèle humanoïde sont inversés dans l'espace de la caméra.
+                pose.mulPose(Axis.ZP.rotationDegrees(180));
+                pose.mulPose(new Quaternionf().rotationX(-.60f).slerp(shoulder, weight));
+                pose.pushPose();
+                try {
+                    pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
+                    if (left) renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+                    else renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+                } finally {
+                    pose.popPose();
+                }
+                CombatPlayerModel.rotateItemAtWrist(pose, handSide, wrist);
+                // Même prise que la couche d'objet tenu pour que la garde de l'épée reste dans la main.
+                pose.mulPose(Axis.XP.rotationDegrees(-90));
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.translate(sign / 16, .125, -.625);
+                mc.getItemRenderer().renderStatic(player, event.getItemStack(),
+                        left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                        left, pose, event.getMultiBufferSource(), player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,
+                        player.getId());
+            } finally {
+                pose.popPose();
+            }
         }
 
         private static void drawFist(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
-                                     HumanoidArm side, Vector3f hand, CombatClient.Frame frame) {
+                                     HumanoidArm side, Vector3f hand, Vector3f torso, Vector3f root, float weight) {
             PoseStack pose = event.getPoseStack();
             float sign = side == HumanoidArm.RIGHT ? 1 : -1;
-            float extension = Mth.clamp((-hand.x / Mth.DEG_TO_RAD - 52f) / 72f, -0.15f, 1f) * frame.blend();
-            float reach = Mth.sin(Mth.PI * frame.progress()) * frame.blend();
+            float mirror = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+            float armPitch = (-hand.x - torso.x * .34f) / Mth.DEG_TO_RAD;
+            float extension = Mth.clamp((armPitch - 50) / 58, -.57f, 1f) * weight;
+            float rise = Mth.clamp((armPitch - 105) / 55, 0, 1) * weight;
+            float sweep = Mth.clamp(hand.y + torso.y * .65f, -1.1f, 1.1f) * weight * mirror;
             pose.pushPose();
-            pose.translate(sign * (0.63 - 0.31 * extension), -0.66 + 0.23 * extension + 0.07 * reach,
-                    -0.59 - 0.2 * extension);
-            pose.mulPose(Axis.YP.rotation(sign * (0.13f + hand.y * 0.52f * reach)));
-            pose.mulPose(Axis.XP.rotationDegrees(-99 + 31 * extension));
-            pose.mulPose(Axis.ZP.rotation(sign * (0.18f - hand.z * 0.43f * reach)));
+            pose.translate(sign * (.63 - .24 * extension) + .29 * sweep - mirror * root.x * .04 * weight,
+                    -.66 + .23 * extension + .28 * rise - root.y * .035 * weight,
+                    -.60 - .21 * extension + root.z * .027 * weight);
+            pose.mulPose(Axis.YP.rotation(sign * .16f + sweep * .60f));
+            pose.mulPose(Axis.XP.rotationDegrees(-105 + 23 * extension + 38 * rise));
+            pose.mulPose(Axis.ZP.rotation(sign * .18f - mirror * (hand.z + torso.z * .55f) * .60f * weight));
             if (side == HumanoidArm.RIGHT) renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
             else renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
             pose.popPose();

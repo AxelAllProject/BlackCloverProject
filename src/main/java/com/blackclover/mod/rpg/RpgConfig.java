@@ -1,0 +1,85 @@
+package com.blackclover.mod.rpg;
+
+import net.minecraftforge.common.ForgeConfigSpec;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/** RPG tuning in the existing common config. The server evaluates all coefficients. */
+public final class RpgConfig {
+    private record Stat(ForgeConfigSpec.IntValue start, ForgeConfigSpec.DoubleValue perPoint,
+                        ForgeConfigSpec.DoubleValue cap, ForgeConfigSpec.DoubleValue rankBonus) {}
+
+    private static final Map<RpgStat, Stat> STATS = new EnumMap<>(RpgStat.class);
+    public static ForgeConfigSpec.IntValue XP_BASE;
+    public static ForgeConfigSpec.IntValue XP_STEP;
+    public static ForgeConfigSpec.IntValue POINTS_PER_LEVEL;
+    public static ForgeConfigSpec.IntValue MAX_INVESTMENT;
+    public static ForgeConfigSpec.IntValue TRAIN_BASE;
+    public static ForgeConfigSpec.IntValue TRAIN_STEP;
+    public static ForgeConfigSpec.IntValue TRAIN_CAP;
+    public static ForgeConfigSpec.IntValue TRAIN_INTERVAL;
+    public static ForgeConfigSpec.IntValue COMBAT_XP;
+    public static ForgeConfigSpec.IntValue COMBAT_XP_PER_LEVEL;
+    public static ForgeConfigSpec.IntValue ADVANCEMENT_XP;
+    public static ForgeConfigSpec.IntValue SPAWN_INTERVAL;
+    public static ForgeConfigSpec.IntValue REPUTATION_HOSTILE;
+    public static ForgeConfigSpec.IntValue REPUTATION_FRIENDLY;
+    public static ForgeConfigSpec.IntValue REPUTATION_VICTORY;
+    public static ForgeConfigSpec.IntValue REPUTATION_AGGRESSION;
+
+    private RpgConfig() {}
+
+    public static void define(ForgeConfigSpec.Builder builder) {
+        builder.push("rpg");
+        XP_BASE = builder.defineInRange("xpBase", 100, 1, 100_000);
+        XP_STEP = builder.defineInRange("xpPerLevel", 50, 0, 100_000);
+        POINTS_PER_LEVEL = builder.defineInRange("pointsPerLevel", 2, 0, 10);
+        MAX_INVESTMENT = builder.defineInRange("maxInvestedPerStat", 40, 1, 1000);
+        COMBAT_XP = builder.comment("Set to zero to disable combat XP").defineInRange("combatXp", 24, 0, 1000);
+        COMBAT_XP_PER_LEVEL = builder.defineInRange("combatXpPerPlayerLevel", 2, 0, 50);
+        ADVANCEMENT_XP = builder.defineInRange("vanillaAdvancementXp", 30, 0, 1000);
+        TRAIN_BASE = builder.defineInRange("trainingBase", 24, 1, 10_000);
+        TRAIN_STEP = builder.defineInRange("trainingStep", 12, 1, 10_000);
+        TRAIN_CAP = builder.defineInRange("trainingCap", 12, 0, 100);
+        TRAIN_INTERVAL = builder.comment("Minimum ticks between training marks in the same stat")
+                .defineInRange("trainingInterval", 30, 10, 6000);
+        builder.push("stats");
+        for (RpgStat stat : RpgStat.values()) {
+            builder.push(stat.id());
+            STATS.put(stat, new Stat(builder.defineInRange("startingPoints", 0, 0, 100),
+                    builder.defineInRange("perPoint", stat.perPoint, 0, stat.cap),
+                    builder.defineInRange("cap", stat.cap, 0, stat.cap),
+                    builder.defineInRange("perRank", defaultRankBonus(stat), 0, stat.cap)));
+            builder.pop();
+        }
+        builder.pop();
+        RpgRank.define(builder);
+        RpgRace.define(builder);
+        RpgKingdom.define(builder);
+        SPAWN_INTERVAL = builder.defineInRange("npcSpawnCheckTicks", 600, 100, 72_000);
+        RpgNpcDefinition.define(builder);
+        builder.push("reputation");
+        REPUTATION_HOSTILE = builder.defineInRange("hostileAt", -35, -100, -1);
+        REPUTATION_FRIENDLY = builder.defineInRange("friendlyAt", 40, 1, 100);
+        REPUTATION_VICTORY = builder.defineInRange("enemyDefeated", 6, 0, 100);
+        REPUTATION_AGGRESSION = builder.defineInRange("unprovokedHit", 12, 0, 100);
+        builder.pop();
+        builder.pop();
+    }
+
+    private static double defaultRankBonus(RpgStat stat) {
+        return switch (stat) {
+            case STRENGTH, MAGIC -> .02;
+            case VITALITY -> 1;
+            case RESISTANCE -> .01;
+            case AGILITY -> .005;
+            case MANA -> 8;
+        };
+    }
+
+    public static double rankBonus(RpgStat stat) { return STATS.get(stat).rankBonus().get(); }
+    public static int startingPoints(RpgStat stat) { return STATS.get(stat).start().get(); }
+    public static double perPoint(RpgStat stat) { return STATS.get(stat).perPoint().get(); }
+    public static double cap(RpgStat stat) { return STATS.get(stat).cap().get(); }
+}

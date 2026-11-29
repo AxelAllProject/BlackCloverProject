@@ -1,6 +1,9 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.rpg.RpgDiplomacy;
+import com.blackclover.mod.rpg.RpgKingdom;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -67,6 +70,13 @@ public class UltimateAnastasisSpell extends Spell {
                 p.discard();
             } else if (e instanceof LivingEntity l) {
                 boolean ally = l == caster || l instanceof Player || (l instanceof OwnableEntity o && caster.getUUID().equals(o.getOwnerUUID()));
+                if (l instanceof RpgNpcEntity npc && !npc.mayFight(caster)) {
+                    if (RpgDiplomacy.between(npc, caster) == RpgKingdom.Relation.ALLIED) {
+                        restore(l);
+                        healed++;
+                    }
+                    continue;
+                }
                 if (ally && !(l instanceof Enemy)) {
                     restore(l);
                     healed++;

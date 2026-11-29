@@ -2,6 +2,7 @@ package com.blackclover.mod.magic;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Un sort generique. Chaque attribut magique fournit une liste ordonnee de sorts.
@@ -53,6 +54,9 @@ public abstract class Spell {
      * le mana, le temps stocke et le temps de recharge ne sont consommes que dans ce cas.
      */
     public abstract boolean cast(ServerPlayer caster, SpellContext ctx);
+
+    /** Optional NPC entry point for spells whose targeting supports a mob. */
+    public boolean castNpc(com.blackclover.mod.entity.RpgNpcEntity caster, LivingEntity target) { return false; }
 
     /** Appele une fois lorsque le serveur autorise la charge. */
     public void startCharge(ServerPlayer caster) {}

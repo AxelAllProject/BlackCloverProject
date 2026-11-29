@@ -69,8 +69,30 @@ final class CombatAnimations {
             var to = keys.ceilingEntry(time);
             if (from == null) return new Vector3f(to.getValue());
             if (to == null || from.getKey().equals(to.getKey())) return new Vector3f(from.getValue());
-            float t = (time - from.getKey()) / (to.getKey() - from.getKey());
-            return from.getValue().lerp(to.getValue(), t * t * (3 - 2 * t), new Vector3f());
+            Vector3f a = from.getValue();
+            Vector3f b = to.getValue();
+            float duration = to.getKey() - from.getKey();
+            float t = (time - from.getKey()) / duration;
+            Vector3f slope = new Vector3f(b).sub(a).div(duration);
+            var before = keys.lowerEntry(from.getKey());
+            var after = keys.higherEntry(to.getKey());
+            Vector3f in = before == null ? new Vector3f() : tangent(slope,
+                    new Vector3f(a).sub(before.getValue()).div(from.getKey() - before.getKey()));
+            Vector3f out = after == null ? new Vector3f() : tangent(slope,
+                    new Vector3f(after.getValue()).sub(b).div(after.getKey() - to.getKey()));
+            Vector3f result = a.lerp(b, t * t * (3 - 2 * t), new Vector3f());
+            float remaining = 1 - t;
+            return result.fma(duration * t * remaining * remaining, in)
+                    .fma(-duration * t * t * remaining, out);
+        }
+
+        // Conserve la vitesse entre les poses et freine aux changements de direction sans dépasser les clés.
+        private static Vector3f tangent(Vector3f a, Vector3f b) {
+            return new Vector3f(tangent(a.x, b.x), tangent(a.y, b.y), tangent(a.z, b.z));
+        }
+
+        private static float tangent(float a, float b) {
+            return a * b > 0 ? 2 * a * b / (a + b) : 0;
         }
     }
 }

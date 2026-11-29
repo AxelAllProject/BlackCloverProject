@@ -61,13 +61,17 @@ public final class TimeStop {
 
     private static final Map<Entity, Frozen> FROZEN = new HashMap<>();
 
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.entity.EntityType<?>> FREEZE_RESISTANT =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blackclover", "time_freeze_resistant"));
+
     private TimeStop() {}
 
     /** Fige une entite pendant `ticks`. Les boss ne sont figes que la moitie du temps. Renvoie la duree reelle. */
     public static int freeze(Entity target, int ticks, @Nullable ServerPlayer by) {
         if (target.level().isClientSide || !target.isAlive()) return 0;
         if (target == by) return 0;
-        if (target.getType().is(Tags.EntityTypes.BOSSES)) ticks /= 2;
+        if ((target.getType().is(Tags.EntityTypes.BOSSES) || target.getType().is(FREEZE_RESISTANT))) ticks /= 2;
         if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return 0;
         // Mana Zone : la boucle temporelle tient plus longtemps
         if (by != null && TimeState.manaZoneActive(by.getUUID(), target.level().getGameTime())) {
@@ -78,6 +82,9 @@ public final class TimeStop {
         if (existing != null) {
             existing.until = Math.max(existing.until, until);
         } else {
+            if (by != null && target instanceof LivingEntity living) {
+                com.blackclover.mod.rpg.RpgProgression.effectiveMagic(by, living);
+            }
             FROZEN.put(target, new Frozen(target, until, by == null ? null : by.getUUID()));
             if (target instanceof Projectile) {
                 target.setNoGravity(true);

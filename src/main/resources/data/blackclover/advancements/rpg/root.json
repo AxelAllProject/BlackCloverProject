@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:book"
+    },
+    "title": {
+      "translate": "rpg.blackclover.title"
+    },
+    "description": {
+      "translate": "rpg.blackclover.achievement.root.detail"
+    },
+    "show_toast": false,
+    "announce_to_chat": false,
+    "background": "minecraft:textures/block/polished_deepslate.png"
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

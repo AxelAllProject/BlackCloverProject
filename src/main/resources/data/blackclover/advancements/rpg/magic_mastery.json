@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "translate": "rpg.blackclover.achievement.magic_mastery"
+    },
+    "description": {
+      "translate": "rpg.blackclover.achievement.magic_mastery.detail"
+    },
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "parent": "blackclover:rpg/root",
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

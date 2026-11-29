@@ -4,6 +4,9 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
+import com.blackclover.mod.rpg.RpgConfig;
+import com.blackclover.mod.rpg.RpgProfile;
+import com.blackclover.mod.rpg.RpgStat;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -20,6 +23,7 @@ public class ManaData {
     private float mana = 100;
     private int level = 1;
     private int xp = 0;
+    private final RpgProfile rpg = new RpgProfile();
     private int selected = 0;
     private int storedTime = 0;
     /** id du sort -> tick de jeu ou la recharge se termine. */
@@ -40,6 +44,7 @@ public class ManaData {
 
     public void setAttribute(ResourceLocation id) {
         this.attributeId = id;
+        rpg.markDirty();
         this.selected = 0;
         this.cooldownEnds.clear();
         cancelCharge();
@@ -47,7 +52,12 @@ public class ManaData {
     }
 
     public float mana() { return mana; }
-    public int maxMana() { return BCConfig.BASE_MAX_MANA.get() + BCConfig.MANA_PER_LEVEL.get() * (level - 1); }
+    public RpgProfile rpg() { return rpg; }
+
+    public int maxMana() {
+        return BCConfig.BASE_MAX_MANA.get() + BCConfig.MANA_PER_LEVEL.get() * (level - 1)
+                + (int) Math.round(rpg.bonus(RpgStat.MANA));
+    }
     public void setMana(float v) {
         float n = Mth.clamp(v, 0, maxMana());
         if (n != mana) { mana = n; dirty = true; }
@@ -55,21 +65,24 @@ public class ManaData {
     public void addMana(float v) { setMana(mana + v); }
 
     public int level() { return level; }
-    public void setLevel(int v) { level = Mth.clamp(v, 1, MAX_LEVEL); xp = 0; setMana(mana); dirty = true; }
+    public void setLevel(int v) { level = Mth.clamp(v, 1, MAX_LEVEL); xp = 0; setMana(mana); dirty = true; rpg.markDirty(); }
     public int xp() { return xp; }
-    public int xpForNextLevel() { return 100 + 50 * level; }
+    public int xpForNextLevel() { return RpgConfig.XP_BASE.get() + RpgConfig.XP_STEP.get() * level; }
 
-    /** Ajoute de l'experience magique. Renvoie true si le joueur monte de niveau. */
+    /** Ajoute de l'experience RPG. Renvoie true si le joueur monte de niveau. */
     public boolean addXp(int amount) {
-        if (level >= MAX_LEVEL) return false;
-        xp += amount;
+        if (level >= MAX_LEVEL || amount <= 0) return false;
+        rpg.markDirty();
+        xp = (int) Math.min(Integer.MAX_VALUE, (long) xp + amount);
         boolean up = false;
         while (level < MAX_LEVEL && xp >= xpForNextLevel()) {
             xp -= xpForNextLevel();
             level++;
+            rpg.grantPoints(RpgConfig.POINTS_PER_LEVEL.get());
             up = true;
         }
         dirty = true;
+        if (level == MAX_LEVEL) xp = 0;
         return up;
     }
 
@@ -125,16 +138,19 @@ public class ManaData {
         tag.putInt("Xp", xp);
         tag.putInt("Selected", selected);
         tag.putInt("StoredTime", storedTime);
+        tag.put("Rpg", rpg.save());
         return tag;
     }
 
     public void load(CompoundTag tag) {
         attributeId = tag.contains("Attribute") ? ResourceLocation.tryParse(tag.getString("Attribute")) : null;
         level = Mth.clamp(tag.getInt("Level"), 1, MAX_LEVEL);
-        xp = tag.getInt("Xp");
+        xp = Math.max(0, tag.getInt("Xp"));
+        rpg.load(tag.getCompound("Rpg"), level);
         selected = tag.getInt("Selected");
         storedTime = Mth.clamp(tag.getInt("StoredTime"), 0, MAX_STORED_TIME);
-        mana = tag.contains("Mana") ? tag.getFloat("Mana") : maxMana();
+        float savedMana = tag.contains("Mana") ? tag.getFloat("Mana") : maxMana();
+        mana = Float.isFinite(savedMana) ? Mth.clamp(savedMana, 0, maxMana()) : maxMana();
         dirty = true;
     }
 

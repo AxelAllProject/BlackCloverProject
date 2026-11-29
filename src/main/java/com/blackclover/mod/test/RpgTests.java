@@ -1,0 +1,250 @@
+package com.blackclover.mod.test;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEngine;
+import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.event.CommonEvents;
+import com.blackclover.mod.data.ManaData;
+import com.blackclover.mod.item.GrimoireItem;
+import com.blackclover.mod.magic.MagicAttributes;
+import com.blackclover.mod.magic.SpellCaster;
+import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.rpg.RpgAchievement;
+import com.blackclover.mod.rpg.RpgCharacters;
+import com.blackclover.mod.rpg.RpgConfig;
+import com.blackclover.mod.rpg.RpgDiplomacy;
+import com.blackclover.mod.rpg.RpgIdentity;
+import com.blackclover.mod.rpg.RpgKingdom;
+import com.blackclover.mod.rpg.RpgNpcDefinition;
+import com.blackclover.mod.rpg.RpgNpcSpawns;
+import com.blackclover.mod.rpg.RpgProgression;
+import com.blackclover.mod.rpg.RpgRace;
+import com.blackclover.mod.rpg.RpgRank;
+import com.blackclover.mod.rpg.RpgStat;
+import com.blackclover.mod.rpg.RpgStats;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+import java.util.UUID;
+
+@GameTestHolder(BlackClover.MODID)
+@PrefixGameTestTemplate(false)
+public final class RpgTests {
+    private RpgTests() {}
+
+    @GameTest(template = "platform")
+    public static void migrateAndReloadPlayer(GameTestHelper h) {
+        CompoundTag old = new CompoundTag();
+        old.putString("Attribute", MagicAttributes.TIME.id().toString());
+        old.putInt("Level", 8);
+        old.putInt("Xp", 91);
+        old.putInt("Selected", 2);
+        old.putInt("StoredTime", 13);
+        old.putFloat("Mana", 74);
+        ManaData data = new ManaData();
+        data.load(old);
+        h.assertTrue(data.attribute() == MagicAttributes.TIME && data.selected() == 2
+                && data.storedTime() == 13 && data.mana() == 74, "Existing spell state must survive migration");
+        h.assertTrue(data.level() == 8 && data.xp() == 91 && data.rpg().points() == 14, "Legacy level grants points once");
+        h.assertTrue(data.rpg().invest(RpgStat.MANA), "A legacy player can spend points");
+        ManaData clone = new ManaData();
+        clone.copyFrom(data);
+        h.assertTrue(clone.maxMana() == 208 && clone.rpg().points() == 13 && clone.level() == 8 && clone.xp() == 91,
+                "Clone must preserve spent points and the old XP curve");
+        h.assertTrue(clone.addXp(clone.xpForNextLevel() - clone.xp()) && clone.rpg().points() == 15
+                && clone.level() == 9 && clone.xp() == 0, "Level-up grants exactly the configured points");
+        h.succeed();
+    }
+
+    @GameTest(template = "platform")
+    public static void statsModifyExistingDamageAndAttributes(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        data.rpg().grantPoints(24);
+        for (RpgStat stat : RpgStat.values()) for (int i = 0; i < 4; i++) data.rpg().invest(stat);
+        h.assertTrue(!data.rpg().invest(RpgStat.MANA) && data.maxMana() == 112, "Server enforces the budget");
+        RpgStats.applyAttributes(player);
+        RpgStats.applyAttributes(player);
+        h.assertTrue(player.getMaxHealth() == 22 && close(player.getAttributeValue(Attributes.MOVEMENT_SPEED), .102),
+                "Health and movement modifiers apply exactly once");
+        var physical = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(3, 2, 3));
+        var magic = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 3));
+        physical.hurt(player.damageSources().playerAttack(player), 5);
+        magic.hurt(player.damageSources().indirectMagic(player, player), 5);
+        h.assertTrue(close(physical.getHealth(), 4.6) && close(magic.getHealth(), 4.6), "Both damage pathways use RPG scaling");
+        var incoming = new LivingHurtEvent(player, player.damageSources().generic(), 5);
+        MinecraftForge.EVENT_BUS.post(incoming);
+        h.assertTrue(close(incoming.getAmount(), 4.84), "Resistance mitigates existing damage");
+        h.succeed();
+    }
+
+
+    @GameTest(template = "platform")
+    public static void identityIsServerValidatedAndSurvivesClone(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        var id = RpgCharacters.JULIUS.id();
+        h.assertTrue(!RpgIdentity.create(player, data, id, null, RpgKingdom.CLOVER, CombatStyle.FISTS), "Race must be valid");
+        h.assertTrue(RpgIdentity.create(player, data, id, RpgRace.ELF, RpgKingdom.HEART, CombatStyle.SWORD),
+                "Player can create a character");
+        h.assertTrue(!RpgIdentity.create(player, data, id, RpgRace.HUMAN, RpgKingdom.SPADE, CombatStyle.FISTS),
+                "Replay cannot grant a second identity");
+        h.assertTrue(GrimoireItem.hasOwnGrimoire(player, MagicAttributes.TIME.id()) && data.maxMana() == 118
+                && CombatEngine.selectedStyle(player) == CombatStyle.SWORD, "Racial mana, starter grimoire, and style");
+        data.setLevel(10);
+        data.addXp(94);
+        data.rpg().grantPoints(3);
+        data.rpg().adjustReputation(RpgKingdom.HEART, 15);
+        ServerPlayer clone = player(h);
+        CommonEvents.onClone(new PlayerEvent.Clone(clone, player, true));
+        ManaData next = ManaCapability.get(clone).orElseThrow();
+        h.assertTrue(next.rpg().created() && next.rpg().race() == RpgRace.ELF && next.rpg().kingdom() == RpgKingdom.HEART
+                && next.level() == 10 && next.xp() == 94 && next.rpg().points() == 3 && next.rpg().reputation(RpgKingdom.HEART) == 15,
+                "Death clone preserves the entire RPG profile");
+        h.assertTrue(close(next.mana(), next.maxMana() * .5), "Death keeps the previous mana rule");
+        h.succeed();
+    }
+
+    @GameTest(template = "platform")
+    public static void trainingHasDiminishingReturnsAndIndependentExperience(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        int interval = RpgConfig.TRAIN_INTERVAL.get();
+        for (int tick = 0; tick < interval; tick++) data.rpg().train(RpgStat.AGILITY, tick);
+        h.assertTrue(data.rpg().marks(RpgStat.AGILITY) == 1, "Fast repetition grants only one mark");
+        int firstGoal = data.rpg().nextTraining(RpgStat.AGILITY);
+        for (long mark = 1; mark < firstGoal; mark++) data.rpg().train(RpgStat.AGILITY, mark * interval);
+        h.assertTrue(data.rpg().trained(RpgStat.AGILITY) == 1 && data.rpg().nextTraining(RpgStat.AGILITY) > firstGoal,
+                "Each trained point takes longer");
+        ManaData restored = new ManaData();
+        restored.copyFrom(data);
+        restored.rpg().train(RpgStat.AGILITY, (long) (firstGoal - 1) * interval + 1);
+        h.assertTrue(restored.rpg().marks(RpgStat.AGILITY) == 0, "Reconnecting cannot skip the training interval");
+        RpgProgression.manaSpent(player, data, 10);
+        RpgProgression.effectiveMagic(player);
+        h.assertTrue(data.rpg().marks(RpgStat.MANA) == 1 && data.rpg().marks(RpgStat.MAGIC) == 1 && data.xp() == 0,
+                "Mana, effective magic, and combat XP progress independently");
+        h.succeed();
+    }
+
+    @GameTest(template = "platform")
+    public static void victoriesAndPromotionsRewardExactlyOnce(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        data.setLevel(3);
+        var opponent = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        var death = new LivingDeathEvent(opponent, player.damageSources().playerAttack(player));
+        MinecraftForge.EVENT_BUS.post(death);
+        h.assertTrue(data.xp() > 0 && data.rpg().rewarded("first_victory") && data.rpg().rewarded("promoted")
+                && data.rpg().rank() == RpgRank.APPRENTICE, "Victory earns XP and combines with minimum level for a promotion");
+        int xp = data.xp();
+        double health = data.rpg().bonus(RpgStat.VITALITY);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(opponent, player.damageSources().playerAttack(player)));
+        RpgProgression.refresh(player, data);
+        var saved = new ManaData();
+        saved.copyFrom(data);
+        RpgProgression.refresh(player, saved);
+        h.assertTrue(saved.xp() == xp && saved.rpg().bonus(RpgStat.VITALITY) == health
+                && RpgAchievement.FIRST_VICTORY.progress(saved.rpg(), saved.level()) == 1,
+                "Duplicate death and reconnect never pay rewards or add rank bonuses again");
+        h.succeed();
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 85)
+    public static void npcUsesDiplomacyAndSharedSpellCasting(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        var npc = h.spawn(ModEntities.JULIUS.get(), new BlockPos(3, 2, 3));
+        h.assertTrue(!npc.getType().is(Tags.EntityTypes.BOSSES) && !npc.mayFight(player), "Julius is a neutral NPC for an unknown player");
+        RpgIdentity.create(player, data, RpgCharacters.JULIUS.id(), RpgRace.HUMAN, RpgKingdom.SPADE, CombatStyle.FISTS);
+        h.assertTrue(RpgDiplomacy.between(npc, player) == RpgKingdom.Relation.HOSTILE, "Enemy kingdoms make Julius hostile");
+        data.rpg().adjustReputation(RpgKingdom.CLOVER, 50);
+        h.assertTrue(!npc.mayFight(player), "Positive reputation overrides diplomacy");
+        npc.hurt(player.damageSources().playerAttack(player), 4);
+        npc.invulnerableTime = 0;
+        npc.hurt(player.damageSources().playerAttack(player), 4);
+        h.assertTrue(npc.mayFight(player) && data.rpg().reputation(RpgKingdom.CLOVER) == 38,
+                "The NPC retaliates with one reputation penalty per engagement");
+        var target = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(5, 2, 3));
+        npc.setTarget(target);
+        h.assertTrue(SpellCaster.castNpc(npc, target, "chrono_burst") && !SpellCaster.castNpc(npc, target, "chrono_burst")
+                && target.getHealth() < target.getMaxHealth(), "NPC casts the existing spell once and follows cooldown");
+        h.succeed();
+    }
+
+    @GameTest(template = "platform", batch = "rpg_npc_melee", timeoutTicks = 55)
+    public static void npcSwordUsesSharedFiveHitSequence(GameTestHelper h) {
+        var guard = h.spawnWithNoFreeWill(ModEntities.GUARD.get(), new BlockPos(4, 2, 2));
+        var target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        target.setHealth(100);
+        guard.setNoGravity(true);
+        target.setNoGravity(true);
+        guard.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        guard.setYHeadRot(0);
+        guard.setTarget(target);
+        Vec3 origin = target.position();
+        long first = h.getTick() + 1;
+        float[] previous = {100};
+        for (int t = 0; t <= 32; t++) {
+            int elapsed = t;
+            h.runAtTickTime(first + t, () -> {
+                // The mob has already ticked when the GameTest callback runs.
+                double recoil = target.getDeltaMovement().horizontalDistance();
+                target.setPos(origin);
+                target.setDeltaMovement(Vec3.ZERO);
+                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.pressNpc(guard);
+                if (elapsed == 2 || elapsed == 8 || elapsed == 15 || elapsed == 20 || elapsed == 27) {
+                    h.assertTrue(target.getHealth() < previous[0], "NPC combo impact missing at tick " + elapsed);
+                    previous[0] = target.getHealth();
+                    if (elapsed == 27) {
+                        h.assertTrue(recoil > 1, "NPC finisher launches the target, recoil was " + recoil);
+                    }
+                }
+                if (elapsed == 32) h.succeed();
+            });
+        }
+    }
+
+    @GameTest(template = "platform")
+    public static void uniqueNpcSpawnReservationSurvivesWorldReload(GameTestHelper h) {
+        var kind = RpgNpcDefinition.JULIUS;
+        var ledger = new RpgNpcSpawns.Ledger();
+        UUID original = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        h.assertTrue(ledger.available(kind, 1) && ledger.reserve(kind, original), "First natural Julius can spawn");
+        var restored = RpgNpcSpawns.Ledger.load(ledger.save(new CompoundTag()));
+        h.assertTrue(!restored.available(kind, 10) && restored.reserve(kind, original) && !restored.reserve(kind, other),
+                "Restart and chunk unload do not allow another natural Julius");
+        restored.removed(kind, other, 20);
+        h.assertTrue(!restored.available(kind, 21), "Removing a duplicate cannot release the registered NPC");
+        restored.removed(kind, original, 30);
+        h.assertTrue(!restored.available(kind, 29) && restored.available(kind, 30), "Natural respawn waits for the configured delay");
+        h.succeed();
+    }
+
+    private static boolean close(double a, double b) { return Math.abs(a - b) < .001; }
+
+    private static ServerPlayer player(GameTestHelper h) {
+        return FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "rpg_test"));
+    }
+}

@@ -54,11 +54,17 @@ Sous Windows, utiliser `gradlew.bat` avec les mêmes arguments.
 
 La tâche prépare automatiquement `tools/srg-to-official.srg` avant le lancement. Elle utilise l'outil existant `MakeMixinRemap.java` et les deux mappings du même cache MCP. La table est locale et ignorée par Git.
 
-Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d'exécution des seize GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Les logs des lancements sont dans `run/logs/`.
+Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d'exécution des vingt-quatre GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Gradle affiche le bilan dans la console. Les lancements client utilisent `run/logs/` par défaut.
 
-Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel du boss et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, Time Stop et la destruction de Cataclysm suivie d’Anastasis. Les tests appellent principalement `Spell.cast` directement : ils ne valident pas les coûts et refus de `SpellCaster`, le rendu ou la persistance.
+Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel de Julius et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, Time Stop et la destruction de Cataclysm suivie d’Anastasis. Les tests temporels appellent principalement `Spell.cast` directement. Le test de Barrage couvre aussi la charge et le coût via `SpellCaster`.
 
 Les trois GameTests de mêlée vérifient les cinq impacts mis en mémoire et la projection, le blocage par un mur, puis le balayage et la durabilité de l’épée. En client, exécuter les deux styles en première et troisième personne dans un monde de test. Vérifier `B`, le clic gauche, la charge avec `R`, le minage et un changement de main ou de style au milieu d’un combo.
+
+## Validation du RPG
+
+Les GameTests RPG couvrent la migration et le clone de mort, les six statistiques et leur intégration aux dégâts, l’entraînement et ses délais, la validation de l’identité, les récompenses uniques et les promotions. Ils couvrent aussi la réputation, la mêlée et les sorts des PNJ, ainsi que la réservation persistante d’une apparition unique.
+
+Dans une copie d’un monde existant, ouvrir la création, conserver la magie d’origine et choisir race, royaume et style. Investir un point avec `J`, mourir après avoir vidé le Temps stocké, réapparaître puis relancer le monde. Comparer l’XP, le niveau, la statistique investie, la race et le style. Ouvrir les onglets Exploits et Réputation. Dans le même monde de test, configurer temporairement une probabilité d’apparition de 1 et un biome autorisé proche pour vérifier le parcours d’apparition, puis redémarrer et compter les exemplaires naturels de Julius.
 
 ## Client de développement
 
@@ -109,7 +115,7 @@ Utiliser un monde jetable. Tester aux niveaux 1, 10 et 50, en survie puis en cr�
 3. Vérifier mana insuffisant, recharge et absence de grimoire sur le parcours normal.
 4. Vérifier chaque sort sur cibles vivantes et projectiles ; observer sons, sphères, anneaux, sépia et disparition.
 5. Vérifier Mana Zone et ultime ; tester la destruction activée et désactivée.
-6. Invoquer le boss ; vérifier IA, animations, barre de vie, mort et récompense.
+6. Invoquer Julius avec son œuf. Vérifier sa disposition, ses animations, sa réaction à une attaque et son butin. Contrôler l’absence de barre de boss.
 7. Contrôler HUD à plusieurs résolutions et échelles GUI, ainsi qu'en pause.
 8. Examiner les transitions : mort, reconnexion, dimension et reset d'attribut. Les écarts connus sont dans `KNOWN_ISSUES.md`.
 
@@ -134,3 +140,10 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 Pour chaque lot, noter date, environnement, commande, résultat, couverture et limites. Séparer : inspection statique, compilation, GameTests, lancement client/serveur et validation visuelle. Consigner les tests bloqués avec leur cause exacte.
 
 Références : [prérequis Forge 1.20.1](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) et [compatibilité Java/Gradle](https://docs.gradle.org/current/userguide/compatibility.html).
+
+### Résultats RPG du 29 novembre 2026
+
+- **Build et tests automatisés**. Sur macOS Apple Silicon, `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon` a produit le JAR remappé et validé les 24 GameTests requis.
+- **Client intégré**. Une copie du monde de développement a repris le niveau 11, les 44 XP, la Magie du Temps et les 20 points de migration. Création, investissement, écrans français, mort, respawn et reconnexion ont été vérifiés. Le test a vidé le Temps stocké avant la mort pour permettre le respawn normal.
+- **PNJ**. Une probabilité forcée dans la copie du monde a produit naturellement un Julius et un éclaireur. Julius était toujours unique après redémarrage. Les quatre PNJ ont été affichés côté client et la liste de barres de boss était vide.
+- **Périmètre**. Le lancement client utilisait le profil de développement. Les sessions à plusieurs joueurs et le rythme de progression sur une partie complète restent à valider.

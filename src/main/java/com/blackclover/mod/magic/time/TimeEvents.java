@@ -2,6 +2,9 @@ package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.config.BCGameRules;
+import com.blackclover.mod.rpg.RpgStats;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.TimeEffectEntity;
@@ -124,8 +127,13 @@ public final class TimeEvents {
         ServerLevel level = (ServerLevel) p.level();
         ServerPlayer caster = tag.hasUUID(AcceleratedReturnSpell.TAG_BY) ? level.getServer().getPlayerList().getPlayer(tag.getUUID(AcceleratedReturnSpell.TAG_BY)) : null;
         Vec3 at = event.getRayTraceResult().getLocation();
-        Level.ExplosionInteraction mode = BCGameRules.destructionAllowed(level) ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
-        level.explode(caster != null ? caster : p, at.x, at.y, at.z, power, false, mode);
+        LivingEntity owner = caster != null ? caster : p.getOwner() instanceof LivingEntity living ? living : null;
+        boolean destroys = BCGameRules.destructionAllowed(level)
+                && (!(owner instanceof RpgNpcEntity) || BCConfig.BOSS_DESTRUCTION.get());
+        Level.ExplosionInteraction mode = destroys ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
+        if (owner == null) level.explode(p, at.x, at.y, at.z, power, false, mode);
+        else RpgStats.spellExplosion(owner,
+                () -> level.explode(caster == null ? p : caster, at.x, at.y, at.z, power, false, mode));
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.CHRONO_IMPACT, at.x, at.y, at.z, power + 1f, 18);
         level.sendParticles(ModParticles.TIME_SPARK.get(), at.x, at.y, at.z, 30, 0.8, 0.8, 0.8, 0);
         SpellUtil.screenFx(level, at, 24, 1.5f, 10, 0.15f, 3);

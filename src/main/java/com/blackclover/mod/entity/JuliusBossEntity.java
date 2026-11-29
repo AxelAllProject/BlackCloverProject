@@ -1,22 +1,18 @@
 package com.blackclover.mod.entity;
 
 import com.blackclover.mod.config.BCGameRules;
-import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
-import com.blackclover.mod.magic.time.TimeOffense;
+import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.time.spells.AcceleratedReturnSpell;
 import com.blackclover.mod.registry.ModEffects;
 import com.blackclover.mod.registry.ModParticles;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerBossEvent;
+import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -25,13 +21,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -57,7 +46,7 @@ import java.util.List;
  * et en phase 2 Chrono Anastasis (dissout les projectiles, fige brievement les joueurs).
  * Modele et animations Blockbench : julius_novachrono.
  */
-public class JuliusBossEntity extends Monster implements GeoEntity {
+public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.walk");
     private static final RawAnimation DEATH = RawAnimation.begin().thenPlayAndHold("animation.death");
@@ -66,8 +55,6 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("animation.attack");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final ServerBossEvent bossBar = new ServerBossEvent(Component.translatable("entity.blackclover.julius_novachrono"),
-            BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
 
     private int stasisCd = 60, dashCd = 100, agingCd = 140, returnCd = 0, anastasisCd = 200, reversalCd = 0;
     private int offenseCd = 85;
@@ -75,9 +62,8 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
     private LivingEntity agingTarget;
     private int agingHits;
 
-    public JuliusBossEntity(EntityType<? extends Monster> type, Level level) {
-        super(type, level);
-        this.xpReward = 250;
+    public JuliusBossEntity(EntityType<? extends JuliusBossEntity> type, Level level) {
+        super(type, level, RpgNpcDefinition.JULIUS);
         this.setPersistenceRequired();
     }
 
@@ -91,28 +77,21 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8);
     }
 
+    // Julius chooses when to use offensive spells in his own decision sequence.
     @Override
-    protected void registerGoals() {
-        goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1, true));
-        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16));
-        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
-        targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
-    }
+    protected void useMagic(LivingEntity target) {}
 
     private boolean phase2() { return getHealth() < getMaxHealth() * 0.5f; }
 
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        bossBar.setProgress(getHealth() / getMaxHealth());
         ServerLevel level = (ServerLevel) level();
         LivingEntity target = getTarget();
 
-        // Grigora passif : les projectiles qui arrivent sont figes en l'air
-        for (Entity e : level.getEntities(this, getBoundingBox().inflate(6), e -> e instanceof Projectile)) {
+        // Le passif intercepte les tirs du combat en cours.
+        for (Entity e : target == null ? List.<Entity>of() : level.getEntities(this, getBoundingBox().inflate(6),
+                candidate -> candidate instanceof Projectile shot && shot.getOwner() instanceof LivingEntity owner && mayFight(owner))) {
             Projectile p = (Projectile) e;
             if (p.getOwner() == this || TimeStop.isFrozen(p) || p.getDeltaMovement().lengthSqr() < 0.01) continue;
             if (p.getDeltaMovement().normalize().dot(position().subtract(p.position()).normalize()) < 0.3) continue;
@@ -142,7 +121,7 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
         if (tickCount % 20 == 0) {
             var hit = level().clip(new net.minecraft.world.level.ClipContext(getEyePosition(), target.getEyePosition(),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this));
-            com.blackclover.mod.BlackClover.LOGGER.debug("[Diag] Boss Julius : cible {} a {} blocs, visible {}, recharge stasis {}, yeux {} -> {}, bloque par {} {}",
+            com.blackclover.mod.BlackClover.LOGGER.debug("[Diag] Julius : cible {} a {} blocs, visible {}, recharge stasis {}, yeux {} -> {}, bloque par {} {}",
                     target.getName().getString(), String.format("%.1f", dist), sees, stasisCd, getEyePosition(), target.getEyePosition(),
                     hit.getBlockPos(), level().getBlockState(hit.getBlockPos()));
         }
@@ -157,8 +136,8 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
             chronoStasis(level, target);
             stasisCd = phase2() ? 120 : 180;
         } else if (offenseCd <= 0 && sees && dist < 34) {
-            Attack attack = dist <= 5 ? Attack.BURST : phase2() ? Attack.BARRAGE : Attack.BLAST;
-            if (TimeOffense.castBoss(this, target, attack)) triggerAnim("actions", "cast");
+            String attack = dist <= 5 ? "chrono_burst" : phase2() ? "condensed_time" : "chrono_blast";
+            if (SpellCaster.castNpc(this, target, attack)) triggerAnim("actions", "cast");
             offenseCd = phase2() ? 70 : 105;
         } else if (dashCd <= 0 && dist > 5) {
             timeAcceleration(level, target);
@@ -218,7 +197,7 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
 
     private void tickAging(ServerLevel level) {
         if (agingTarget == null || agingHits <= 0 || tickCount % 20 != 0) return;
-        if (!agingTarget.isAlive()) { agingTarget = null; return; }
+        if (!agingTarget.isAlive() || agingTarget.level() != level || !mayFight(agingTarget)) { agingTarget = null; return; }
         agingHits--;
         agingTarget.invulnerableTime = 0;
         agingTarget.hurt(damageSources().indirectMagic(this, this), 2.5f);
@@ -249,11 +228,11 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.ANASTASIS_DOME, getX(), getY() + 0.05, getZ(), (float) radius, 100);
         for (Entity e : level.getEntities(this, getBoundingBox().inflate(radius), Entity::isAlive)) {
             if (e.distanceToSqr(this) > radius * radius) continue;
-            if (e instanceof Projectile p && p.getOwner() != this) {
+            if (e instanceof Projectile p && p.getOwner() instanceof LivingEntity owner && mayFight(owner)) {
                 TimeStop.release(p, false);
                 level.sendParticles(ModParticles.TIME_SPARK.get(), p.getX(), p.getY(), p.getZ(), 8, 0.2, 0.2, 0.2, 0);
                 p.discard();
-            } else if (e instanceof Player pl) {
+            } else if (e instanceof Player pl && mayFight(pl)) {
                 pl.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
                 TimeStop.freeze(pl, 30, null);
             }
@@ -263,10 +242,7 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
     }
 
     @Override
-    public boolean doHurtTarget(Entity target) {
-        triggerAnim("actions", "attack");
-        return super.doHurtTarget(target);
-    }
+    public void onCombatSwing() { triggerAnim("actions", "attack"); }
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
@@ -282,24 +258,6 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
             level().broadcastEntityEvent(this, (byte) 60);
             remove(RemovalReason.KILLED);
         }
-    }
-
-    @Override
-    public void startSeenByPlayer(ServerPlayer player) {
-        super.startSeenByPlayer(player);
-        bossBar.addPlayer(player);
-    }
-
-    @Override
-    public void stopSeenByPlayer(ServerPlayer player) {
-        super.stopSeenByPlayer(player);
-        bossBar.removePlayer(player);
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (hasCustomName()) bossBar.setName(getDisplayName());
     }
 
     @Override

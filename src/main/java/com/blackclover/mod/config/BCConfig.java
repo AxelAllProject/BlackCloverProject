@@ -73,6 +73,7 @@ public final class BCConfig {
         COMBAT_EFFECTS = b.defineInRange("particleIntensity", 1.0, 0, 2);
         COMBAT_HITSTOP = b.comment("Pause visuelle en ticks à l'impact (0 : désactivée)").defineInRange("hitstopTicks", 1, 0, 3);
         b.pop();
+        com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();
     }
 

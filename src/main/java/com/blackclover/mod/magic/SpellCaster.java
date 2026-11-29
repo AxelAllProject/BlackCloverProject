@@ -6,8 +6,10 @@ import com.blackclover.mod.item.GrimoireItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import com.blackclover.mod.rpg.RpgProgression;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.time.TimeStop;
+import net.minecraft.world.entity.LivingEntity;
 
 /** Logique serveur du lancement des sorts : verifications, charge, consommation, recharge, experience. */
 public final class SpellCaster {
@@ -95,14 +97,22 @@ public final class SpellCaster {
         GrimoireFamiliars.open(player, spell.isUltimate() ? 120 : 40);
         if (!player.isCreative()) {
             data.addMana(-spell.manaCost());
+            RpgProgression.manaSpent(player, data, spell.manaCost());
             data.addStoredTime(-spell.storedTimeCost());
         }
         data.startCooldown(spell, player.level().getGameTime(), spell.cooldownTicks());
-        if (data.addXp(spell.manaCost())) {
-            player.displayClientMessage(Component.translatable("message.blackclover.level_up", data.level())
-                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), false);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
-        }
+
+    }
+
+    public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
+        if (!npc.isAlive() || TimeStop.isFrozen(npc) || !target.isAlive() || !npc.mayFight(target)
+                || !npc.definition().spells().contains(spellId)) return false;
+        MagicAttribute magic = MagicAttributes.get(npc.definition().magic());
+        if (magic == null) return false;
+        Spell spell = magic.spells().stream().filter(candidate -> candidate.id().equals(spellId)).findFirst().orElse(null);
+        if (spell == null || !npc.canPay(spell) || !spell.castNpc(npc, target)) return false;
+        npc.finishSpell(spell);
+        return true;
     }
 
     private static void fail(ServerPlayer player, String key) {

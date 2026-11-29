@@ -19,5 +19,8 @@ public final class BCKeys {
     public static final KeyMapping COMBAT_STYLE = new KeyMapping("key.blackclover.combat_style",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
 
+    public static final KeyMapping RPG = new KeyMapping("key.blackclover.rpg",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
+
     private BCKeys() {}
 }

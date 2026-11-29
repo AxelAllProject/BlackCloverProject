@@ -4,6 +4,8 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -27,11 +29,22 @@ public final class ModEntities {
                     .sized(0.4f, 0.4f).clientTrackingRange(8).updateInterval(1).noSave().fireImmune()
                     .build(BlackClover.MODID + ":floating_grimoire"));
 
-    /** Boss Julius Novachrono (modele et animations Blockbench). */
+    /** PNJ Julius Novachrono (modele et animations Blockbench). */
     public static final RegistryObject<EntityType<JuliusBossEntity>> JULIUS = ENTITIES.register("julius_novachrono",
-            () -> EntityType.Builder.<JuliusBossEntity>of(JuliusBossEntity::new, MobCategory.MONSTER)
+            () -> EntityType.Builder.<JuliusBossEntity>of(JuliusBossEntity::new, MobCategory.CREATURE)
                     .sized(0.6f, 2.0f).clientTrackingRange(10).fireImmune()
                     .build(BlackClover.MODID + ":julius_novachrono"));
+
+    public static final RegistryObject<EntityType<RpgNpcEntity>> GUARD = npc(RpgNpcDefinition.GUARD);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> SCOUT = npc(RpgNpcDefinition.SCOUT);
+
+    public static final RegistryObject<EntityType<RpgNpcEntity>> CAPTAIN = npc(RpgNpcDefinition.CAPTAIN);
+
+    private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
+        return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
+                (type, level) -> new RpgNpcEntity(type, level, definition), MobCategory.CREATURE)
+                .sized(.6f, 1.8f).clientTrackingRange(10).build(BlackClover.MODID + ":" + definition.id()));
+    }
 
     private ModEntities() {}
 
@@ -42,5 +55,8 @@ public final class ModEntities {
 
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(JULIUS.get(), JuliusBossEntity.createAttributes().build());
+        event.put(GUARD.get(), RpgNpcEntity.createAttributes().build());
+        event.put(SCOUT.get(), RpgNpcEntity.createAttributes().build());
+        event.put(CAPTAIN.get(), RpgNpcEntity.createAttributes().build());
     }
 }

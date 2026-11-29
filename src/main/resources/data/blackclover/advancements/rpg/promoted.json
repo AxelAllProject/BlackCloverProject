@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:gold_ingot"
+    },
+    "title": {
+      "translate": "rpg.blackclover.achievement.promoted"
+    },
+    "description": {
+      "translate": "rpg.blackclover.achievement.promoted.detail"
+    },
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "parent": "blackclover:rpg/root",
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

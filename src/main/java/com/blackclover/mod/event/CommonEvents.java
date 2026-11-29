@@ -8,6 +8,8 @@ import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.rpg.RpgStats;
+import com.blackclover.mod.rpg.RpgProgression;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -64,7 +66,10 @@ public final class CommonEvents {
     }
 
     private static void sync(Player player) {
-        if (player instanceof ServerPlayer sp) ManaCapability.get(sp).ifPresent(d -> BCNetwork.syncMana(sp, d));
+        if (player instanceof ServerPlayer sp) {
+            RpgStats.applyAttributes(sp);
+            ManaCapability.get(sp).ifPresent(d -> BCNetwork.syncMana(sp, d));
+        }
     }
 
     @SubscribeEvent
@@ -73,6 +78,10 @@ public final class CommonEvents {
         ManaData data = ManaCapability.get(player).orElse(null);
         if (data == null) return;
 
+        if (player.tickCount % 20 == 0) {
+            RpgStats.applyAttributes(player);
+            data.setMana(data.mana());
+        }
         MagicAttribute attribute = data.attribute();
         if (attribute != null && data.mana() < data.maxMana() && !data.isCharging()
                 && !data.regenBlocked(player.level().getGameTime())) {
@@ -104,7 +113,10 @@ public final class CommonEvents {
         if (attr == null) return;
         int cost = BCConfig.REINFORCEMENT_COST.get();
         if (!player.isCreative() && data.mana() < cost) return;
-        if (!player.isCreative()) data.addMana(-cost);
+        if (!player.isCreative()) {
+            data.addMana(-cost);
+            RpgProgression.manaSpent(player, data, cost);
+        }
 
         float bonus = (float) (BCConfig.REINFORCEMENT_DAMAGE.get() * (1 + 0.03 * (data.level() - 1)));
         float before = event.getAmount();

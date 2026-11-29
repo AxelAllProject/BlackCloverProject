@@ -52,6 +52,9 @@ public final class TimeClientEvents {
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(ModEntities.TIME_EFFECT.get(), TimeEffectRenderer::new);
             event.registerEntityRenderer(ModEntities.FLOATING_GRIMOIRE.get(), com.blackclover.mod.client.render.ClientRenderers::floatingGrimoire);
+            event.registerEntityRenderer(ModEntities.GUARD.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            event.registerEntityRenderer(ModEntities.SCOUT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            event.registerEntityRenderer(ModEntities.CAPTAIN.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.JULIUS.get(), com.blackclover.mod.client.render.ClientRenderers::julius);
         }
 

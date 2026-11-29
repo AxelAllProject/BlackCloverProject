@@ -2,6 +2,7 @@ package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -9,6 +10,7 @@ import com.blackclover.mod.magic.time.TimeOffense;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 public final class OffensiveTimeSpell extends Spell {
@@ -28,6 +30,11 @@ public final class OffensiveTimeSpell extends Spell {
                 ? new SpellContext(context.data(), 0, context.level())
                 : context;
         return TimeOffense.cast(caster, attack, scaledDamage(impact));
+    }
+
+    @Override
+    public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+        return TimeOffense.castNpc(caster, target, attack);
     }
 
     @Override

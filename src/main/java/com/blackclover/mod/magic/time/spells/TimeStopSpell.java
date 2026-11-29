@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -29,7 +30,8 @@ public final class TimeStopSpell extends Spell {
                 center.z, radius, duration);
         for (Entity entity : level.getEntities(caster, new AABB(center, center).inflate(radius), Entity::isAlive)) {
             if (entity.position().distanceToSqr(center) > radius * radius) continue;
-            if (entity instanceof LivingEntity living && entity instanceof Enemy && TimeOffense.canHit(caster, living)) {
+            if (entity instanceof LivingEntity living && (entity instanceof Enemy || entity instanceof RpgNpcEntity npc && npc.mayFight(caster))
+                    && TimeOffense.canHit(caster, living)) {
                 TimeStop.freeze(living, duration, caster);
             } else if (entity instanceof Projectile projectile
                     && !(projectile.getOwner() instanceof LivingEntity owner && !TimeOffense.isHostileTo(caster, owner))

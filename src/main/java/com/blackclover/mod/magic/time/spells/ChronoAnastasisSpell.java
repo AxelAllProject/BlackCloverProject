@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
@@ -71,7 +72,8 @@ public class ChronoAnastasisSpell extends Spell {
                 level.sendParticles(ModParticles.TIME_SPARK.get(), p.getX(), p.getY(), p.getZ(), 8, 0.2, 0.2, 0.2, 0);
                 TimeStop.release(p, false);
                 p.discard();
-            } else if (e instanceof LivingEntity l && e instanceof Enemy) {
+            } else if (e instanceof LivingEntity l
+                    && (e instanceof Enemy || e instanceof RpgNpcEntity npc && npc.mayFight(caster))) {
                 l.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 3, false, true), caster);
                 if (opening) TimeStop.freeze(l, 40, caster);
             }

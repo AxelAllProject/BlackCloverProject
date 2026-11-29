@@ -117,10 +117,11 @@ public class TimeMagicTests {
         outside.setNoAi(true);
         float before = outside.getHealth();
         Vec3 origin = p.position();
+        float casterHealth = p.getHealth();
         h.assertTrue(cast(p, "chrono_burst", 0f), "Chrono Burst doit partir");
         h.assertTrue(close.getHealth() < close.getMaxHealth() || close.isDeadOrDying(), "La cible proche a ete ignoree");
         h.assertTrue(outside.getHealth() == before, "La cible dans le coin hors sphere a ete touchee");
-        h.assertTrue(p.position().equals(origin) && p.getHealth() == p.getMaxHealth(), "Le lanceur est touche par son explosion");
+        h.assertTrue(p.position().equals(origin) && p.getHealth() == casterHealth, "Le lanceur est touche par son explosion");
         h.succeed();
     }
 
@@ -182,7 +183,7 @@ public class TimeMagicTests {
         });
     }
 
-    @GameTest(template = "platform", timeoutTicks = 100)
+    @GameTest(template = "platform", batch = "time_stop", timeoutTicks = 100)
     public static void timeStopFreezesEnemiesAndProjectiles(GameTestHelper h) {
         ServerPlayer p = julius(h, new BlockPos(4, 2, 2));
         Zombie z = zombie(h, new BlockPos(4, 2, 6));
@@ -236,6 +237,8 @@ public class TimeMagicTests {
         com.blackclover.mod.entity.JuliusBossEntity boss = h.spawn(com.blackclover.mod.registry.ModEntities.JULIUS.get(), new BlockPos(4, 2, 3));
         Zombie z = zombie(h, new BlockPos(4, 2, 7));
         z.setNoAi(true);
+        z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(160);
+        z.setHealth(160);
         boss.setTarget(z);
         h.assertTrue(boss.getHealth() == 300f, "Vie du boss inattendue : " + boss.getHealth());
         var clip = h.getLevel().clip(new net.minecraft.world.level.ClipContext(boss.getEyePosition(), z.getEyePosition(),

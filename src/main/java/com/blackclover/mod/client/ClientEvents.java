@@ -22,6 +22,7 @@ public final class ClientEvents {
         public static void registerKeys(RegisterKeyMappingsEvent event) {
             event.register(BCKeys.CAST);
             event.register(BCKeys.COMBAT_STYLE);
+            event.register(BCKeys.RPG);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }
@@ -42,6 +43,7 @@ public final class ClientEvents {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
             ClientManaData.tick();
+            ClientRpgData.tick(mc);
 
             while (BCKeys.NEXT.consumeClick()) BCNetwork.sendToServer(new CycleSpellPacket(1));
             while (BCKeys.PREVIOUS.consumeClick()) BCNetwork.sendToServer(new CycleSpellPacket(-1));
@@ -57,6 +59,7 @@ public final class ClientEvents {
         @SubscribeEvent
         public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
             ClientManaData.reset();
+            ClientRpgData.reset();
             castWasDown = false;
         }
     }

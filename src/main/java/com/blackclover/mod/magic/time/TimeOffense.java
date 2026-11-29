@@ -2,7 +2,7 @@ package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCConfig.Attack;
-import com.blackclover.mod.entity.JuliusBossEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.registry.ModParticles;
@@ -93,7 +93,8 @@ public final class TimeOffense {
         return new Impact(attack, config.radius().get(), damage, config.knockback().get(), speedFactor);
     }
 
-    public static boolean castBoss(JuliusBossEntity caster, LivingEntity target, Attack attack) {
+    public static boolean castNpc(RpgNpcEntity caster, LivingEntity target, Attack attack) {
+        if (!caster.mayFight(target)) return false;
         Impact impact = profile(attack, baseDamage(attack) * 0.55f, 1);
         Vec3 aim = target.getBoundingBox().getCenter().subtract(handOrigin(caster, InteractionHand.MAIN_HAND)).normalize();
         return switch (attack) {
@@ -176,6 +177,7 @@ public final class TimeOffense {
 
     public static boolean isHostileTo(LivingEntity caster, LivingEntity target) {
         if (target == caster || caster.isAlliedTo(target)) return false;
+        if (caster instanceof RpgNpcEntity npc && !npc.mayFight(target)) return false;
         if (target instanceof OwnableEntity ownable && caster.getUUID().equals(ownable.getOwnerUUID())) return false;
         return !(caster instanceof ServerPlayer p && target instanceof ServerPlayer other) || p.canHarmPlayer(other);
     }

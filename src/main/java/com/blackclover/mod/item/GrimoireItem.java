@@ -74,6 +74,18 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
         return stack;
     }
 
+    public static ItemStack createBound(MagicAttribute attribute, ServerPlayer owner) {
+        ItemStack stack = create(attribute);
+        bind(stack, owner);
+        return stack;
+    }
+
+    private static void bind(ItemStack stack, ServerPlayer player) {
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putUUID(TAG_OWNER, player.getUUID());
+        tag.putString(TAG_OWNER_NAME, player.getGameProfile().getName());
+    }
+
     @Nullable
     public static MagicAttribute attributeOf(ItemStack stack) {
         CompoundTag tag = stack.getTag();
@@ -131,9 +143,7 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
             return InteractionResultHolder.fail(stack);
         }
         // Le grimoire choisit son porteur
-        CompoundTag tag = stack.getOrCreateTag();
-        tag.putUUID(TAG_OWNER, sp.getUUID());
-        tag.putString(TAG_OWNER_NAME, sp.getGameProfile().getName());
+        bind(stack, sp);
         data.setAttribute(attr.id());
         data.setMana(data.maxMana());
         BCNetwork.syncMana(sp, data);

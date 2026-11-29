@@ -10,7 +10,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 | Retrait d'attribut | Aucun nettoyage complet des états temporels ; retrait du bonus d'attaque effectué par le tick de l'attribut | Tester reset/changement pendant l'accélération |
 | Restauration | Les explosions vanilla, dont celles du Renvoi accéléré, peuvent produire des objets avant restauration | Définir une règle contre la duplication |
 | Collections statiques | Historique, gels et tâches différées sans nettoyage global complet à l'arrêt | Tester deux mondes successifs dans la même JVM |
-| Boss | Soin relançable après 900 ticks ; commentaire indiquant « une fois » | Confirmer le gameplay attendu |
+| Julius | Soin relançable après 900 ticks ; commentaire indiquant « une fois » | Confirmer le gameplay attendu |
 | Renvoi | Propriétaire filtré pour les vivants gelés, pas pour les projectiles | Confirmer si la récupération doit être exclusive |
 | Grimoire en main | Renderer fixé au modèle Julius | Adapter lors de l'ajout d'un second attribut |
 | Anastasis | Portée amplifiée puis comparaison fixe à 32 blocs | Tester le placement sous Mana Zone |
@@ -20,7 +20,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 
 ## Limites de couverture
 
-Les treize GameTests appellent principalement `Spell.cast` directement. Le test de Barrage exerce aussi `SpellCaster` du début de charge au tir. Les refus, les sauvegardes et le rendu restent hors de leur couverture. Le test de vieillissement prouve une perte de vie ou la mort, pas spécifiquement le seuil d'exécution.
+Les GameTests temporels appellent principalement `Spell.cast` directement. Le test de Barrage exerce aussi `SpellCaster` du début de charge au tir. Les refus de sort et le rendu restent hors de leur couverture. Les GameTests RPG couvrent séparément la sauvegarde et les actions de progression. Le test de vieillissement prouve une perte de vie ou la mort, pas spécifiquement le seuil d'exécution.
 
 Les captures existantes attestent de rendus en jeu à un instant donné, sans valider l'ensemble du mod.
 

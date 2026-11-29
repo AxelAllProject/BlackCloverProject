@@ -1,6 +1,6 @@
 # Black Clover: Grimoires
 
-Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, grimoires, sorts à charger et à enchaîner, boss. Le système de compétences s'inspire de Jujutsu Craft. Premier attribut : la **Magie du Temps de Julius Novachrono**, inspirée du manga avec des adaptations pour Minecraft.
+Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, grimoires, sorts à charger et à enchaîner, progression RPG et PNJ. Le système de compétences s'inspire de Jujutsu Craft. Premier attribut : la **Magie du Temps de Julius Novachrono**, inspirée du manga avec des adaptations pour Minecraft.
 
 > Projet de fan, non officiel, sans lien avec Yūki Tabata, Shueisha ou Mojang.
 
@@ -13,10 +13,11 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 ## Fonctionnalités
 
 - **Combat** : combos universels aux poings et à l’épée, cinq coups animés, projection au dernier coup et enchaînement avec les sorts.
-- **Mana** : barre, régénération et progression jusqu'au niveau 50. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
+- **RPG** : niveau global jusqu’à 50, création du personnage, cinq races, quatre royaumes, entraînement, neuf rangs et exploits. Le [guide RPG](docs/RPG.md) décrit le menu, les réglages et les points d’extension.
+- **Mana** : barre et régénération. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
 - **Grimoire** : il choisit son porteur, flotte à côté de lui et s'ouvre quand il lance un sort (modèle 3D Blockbench et GeckoLib).
 - **Magie du Temps** : 14 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
-- **Boss Julius Novachrono** : animé, avec une IA qui utilise ses vrais sorts et une barre de boss.
+- **PNJ** : Julius et trois mages génériques apparaissent selon les biomes, la rareté et la diplomatie. Ils utilisent le moteur de mêlée commun et les sorts compatibles.
 - **Effets visuels** : sphères cyan, cadrans à plat, ennemis figés en bleu froid et tremblement d’écran.
 - **Destruction** activable ou non (gamerule `bcSpellDestruction` et config).
 
@@ -31,13 +32,14 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 
 | Touche / commande | Effet |
 |---|---|
+| **J** | Ouvrir le grimoire RPG |
 | **B** | Alterner entre poings et épée |
 | **Clic gauche** | Enchaîner le combo du style choisi. Main principale vide aux poings, épée équipée pour le style à la lame |
 | **R** (maintenir) | Charger puis lancer le sort sélectionné |
 | **V** / **G** | Sort suivant / précédent |
 | `/blackclover grimoire <joueur> blackclover:time` | Donner un grimoire de la Magie du Temps |
 | `/blackclover mana <joueur>` | Remplir le mana et le temps stocké, remettre les recharges à zéro |
-| `/blackclover level <joueur> <1-50>` | Changer le niveau magique |
+| `/blackclover level <joueur> <1-50>` | Changer le niveau RPG |
 | `/blackclover reset <joueur>` | Retirer l'attribut |
 | `/gamerule bcSpellDestruction false` | Désactiver la destruction de blocs |
 
@@ -83,7 +85,8 @@ Les mixins de GeckoLib visent les noms SRG de Minecraft. La tâche `prepareDevMi
 |---|---|
 | `src/main/java/com/blackclover/mod/magic` | Système générique de sorts et d'attributs |
 | `src/main/java/com/blackclover/mod/magic/time` | Magie du Temps et sorts de Julius |
-| `src/main/java/com/blackclover/mod/entity` | Effets visuels, grimoire flottant, boss |
+| `src/main/java/com/blackclover/mod/entity` | Effets visuels, grimoire flottant, PNJ |
+| `src/main/java/com/blackclover/mod/rpg` | Statistiques, progression, races, factions et apparitions |
 | `src/main/java/com/blackclover/mod/client` | HUD, rendu, particules, touches |
 | `src/main/resources/assets/blackclover` | Modèles GeckoLib (`geo/`, `animations/`), textures, langues (fr/en) |
 | `blockbench/` | Sources Blockbench (`.bbmodel`) et captures de validation |
@@ -93,8 +96,10 @@ Les mixins de GeckoLib visent les noms SRG de Minecraft. La tâche `prepareDevMi
 
 ## Ajouter un personnage
 
+Le [modèle de personnage à copier](examples/character/README.md) contient une magie à deux sorts, un PNJ animé, un œuf et les exports Blockbench. Il indique les blocs à ajouter aux registres existants.
+
 1. Créer une classe qui étend `MagicAttribute`, avec ses sorts (classes qui étendent `Spell`).
 2. L'enregistrer dans `MagicAttributes`.
 3. Ajouter les traductions dans `assets/blackclover/lang/`.
 
-Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Cette procédure ajoute un attribut magique, pas encore un personnage sélectionnable avec apparence et profil propres. Voir [l'architecture actuelle](docs/ARCHITECTURE.md).
+Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Déclare le personnage dans `RpgCharacters` pour lui donner son propre nom dans la sélection. Le [guide RPG](docs/RPG.md) détaille les réglages et le branchement d’un PNJ.

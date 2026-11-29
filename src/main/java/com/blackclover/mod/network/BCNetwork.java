@@ -10,7 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -36,9 +36,20 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(CombatInputPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(CombatInputPacket::encode).decoder(CombatInputPacket::new)
                 .consumerMainThread(CombatInputPacket::handle).add();
-        CHANNEL.messageBuilder(CombatPosePacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(CombatPosePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(CombatPosePacket::encode).decoder(CombatPosePacket::new)
                 .consumerMainThread(CombatPosePacket::handle).add();
+        CHANNEL.messageBuilder(SyncRpgPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SyncRpgPacket::encode).decoder(SyncRpgPacket::new)
+                .consumerMainThread(SyncRpgPacket::handle).add();
+        CHANNEL.messageBuilder(RpgActionPacket.class, id, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(RpgActionPacket::encode).decoder(RpgActionPacket::new)
+                .consumerMainThread(RpgActionPacket::handle).add();
+    }
+
+    public static void syncRpg(ServerPlayer player, ManaData data) {
+        sendTo(player, SyncRpgPacket.of(player, data));
+        data.rpg().clearDirty();
     }
 
     public static void syncMana(ServerPlayer player, ManaData data) {

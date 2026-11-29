@@ -1,0 +1,154 @@
+package com.blackclover.mod.rpg;
+
+import com.blackclover.mod.combat.CombatStyle;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraftforge.common.ForgeConfigSpec;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/** Add an entry and bind an entity type to it. Its RPG rules are shared with the other NPCs. */
+public enum RpgNpcDefinition {
+    JULIUS("julius_novachrono", RpgKingdom.CLOVER, "clover_magic_knights", 50, RpgRank.WIZARD_KING, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:time", 250, 0, .012, 1, 18, 72000, true,
+            List.of("minecraft:plains", "minecraft:flower_forest", "minecraft:meadow")),
+    GUARD("diamond_guard", RpgKingdom.DIAMOND, "diamond_mages", 22, RpgRank.SENIOR, CombatStyle.SWORD,
+            RpgRace.DWARF, "", 12, 2, .28, 5, 1, 3600, false, List.of("#forge:is_mountain", "minecraft:stony_shore")),
+    SCOUT("spade_scout", RpgKingdom.SPADE, "spade_patrol", 10, RpgRank.JUNIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "", 7, 1, .36, 6, 1, 2400, false,
+            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:birch_forest", "minecraft:forest")),
+    CAPTAIN("spade_captain", RpgKingdom.SPADE, "spade_patrol", 34, RpgRank.CAPTAIN, CombatStyle.SWORD,
+            RpgRace.HUMAN, "", 34, 4, .08, 2, 15, 7200, false,
+            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:grove", "minecraft:snowy_taiga"));
+
+    public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
+
+    private final String id;
+    private final RpgKingdom defaultKingdom;
+    private final String defaultFaction;
+    private final int defaultLevel;
+    private final RpgRank defaultRank;
+    private final CombatStyle defaultStyle;
+    private final RpgRace defaultRace;
+    private final String defaultMagic;
+    private final int defaultVanillaXp;
+    private final int defaultLoot;
+    private final double defaultChance;
+    private final int defaultLimit;
+    private final int minimumPlayerLevel;
+    private final int defaultRespawn;
+    private final boolean unique;
+    private final List<String> defaultBiomes;
+
+    private ForgeConfigSpec.IntValue level, vanillaXp, lootCount;
+    private ForgeConfigSpec.ConfigValue<String> faction, magic, loot;
+    private ForgeConfigSpec.EnumValue<RpgKingdom> kingdom;
+    private ForgeConfigSpec.EnumValue<RpgRank> rank;
+    private ForgeConfigSpec.EnumValue<CombatStyle> style;
+    private ForgeConfigSpec.EnumValue<RpgRace> race;
+    private ForgeConfigSpec.EnumValue<Temperament> behavior;
+    private final Map<RpgStat, ForgeConfigSpec.DoubleValue> stats = new EnumMap<>(RpgStat.class);
+    private ForgeConfigSpec.ConfigValue<List<? extends String>> spells;
+    private Spawn spawn;
+
+    RpgNpcDefinition(String id, RpgKingdom kingdom, String faction, int level, RpgRank rank, CombatStyle style,
+                     RpgRace race, String magic, int vanillaXp, int loot, double chance, int limit,
+                     int minimumPlayerLevel, int respawn, boolean unique, List<String> biomes) {
+        this.id = id;
+        defaultKingdom = kingdom;
+        defaultFaction = faction;
+        defaultLevel = level;
+        defaultRank = rank;
+        defaultStyle = style;
+        defaultRace = race;
+        defaultMagic = magic;
+        defaultVanillaXp = vanillaXp;
+        defaultLoot = loot;
+        defaultChance = chance;
+        defaultLimit = limit;
+        this.minimumPlayerLevel = minimumPlayerLevel;
+        defaultRespawn = respawn;
+        this.unique = unique;
+        defaultBiomes = biomes;
+    }
+
+    public String id() { return id; }
+    public ResourceLocation character() { return ResourceLocation.fromNamespaceAndPath("blackclover", id); }
+    public ResourceLocation magic() { return magic.get().isBlank() ? null : ResourceLocation.tryParse(magic.get()); }
+    public int level() { return level.get(); }
+    public String faction() { return faction.get(); }
+    public RpgKingdom kingdom() { return kingdom.get(); }
+    public RpgRank rank() { return rank.get(); }
+    public CombatStyle style() { return style.get(); }
+    public RpgRace race() { return race.get(); }
+    public Temperament behavior() { return behavior.get(); }
+    public int vanillaXp() { return vanillaXp.get(); }
+    public ResourceLocation loot() { return ResourceLocation.tryParse(loot.get()); }
+    public int lootCount() { return lootCount.get(); }
+    public List<? extends String> spells() { return spells.get(); }
+    public Spawn spawn() { return spawn; }
+
+    public double bonus(RpgStat stat) {
+        return Mth.clamp(rank().bonus(stat) + race().bonus(stat) + stats.get(stat).get(),
+                -stat.cap / 4, RpgConfig.cap(stat));
+    }
+
+    public record Spawn(ForgeConfigSpec.DoubleValue chance, ForgeConfigSpec.IntValue cap,
+                        ForgeConfigSpec.IntValue minimumLevel, ForgeConfigSpec.IntValue respawnDelay,
+                        ForgeConfigSpec.BooleanValue unique, ForgeConfigSpec.ConfigValue<List<? extends String>> biomes,
+                        ForgeConfigSpec.ConfigValue<List<? extends String>> dimensions) {}
+
+    private double defaultStat(RpgStat stat) {
+        return switch (this) {
+            case CAPTAIN -> switch (stat) {
+                case VITALITY -> 12;
+                case STRENGTH -> .15;
+                case RESISTANCE -> .06;
+                default -> 0;
+            };
+            case SCOUT -> stat == RpgStat.AGILITY ? .04 : 0;
+            case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
+            default -> 0;
+        };
+    }
+
+    static void define(ForgeConfigSpec.Builder builder) {
+        builder.push("npcs");
+        for (RpgNpcDefinition def : values()) {
+            builder.push(def.id);
+            def.level = builder.defineInRange("level", def.defaultLevel, 1, 50);
+            def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
+            def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
+            def.rank = builder.defineEnum("rank", def.defaultRank);
+            def.race = builder.defineEnum("race", def.defaultRace);
+            def.style = builder.defineEnum("style", def.defaultStyle);
+            def.magic = builder.define("magic", def.defaultMagic, value -> value instanceof String id
+                    && (id.isEmpty() || ResourceLocation.tryParse(id) != null));
+            def.spells = builder.defineListAllowEmpty(List.of("spells"),
+                    () -> def == JULIUS ? List.of("chrono_blast", "condensed_time", "chrono_burst") : List.of(),
+                    value -> value instanceof String id && ResourceIds.isSimple(id));
+            def.behavior = builder.defineEnum("behavior", Temperament.DIPLOMATIC);
+            def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
+            def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+            def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);
+            builder.push("stats");
+            for (RpgStat stat : RpgStat.values()) {
+                def.stats.put(stat, builder.defineInRange(stat.id(), def.defaultStat(stat), -stat.cap / 4, stat.cap));
+            }
+            builder.pop();
+            def.spawn = new Spawn(builder.defineInRange("chancePerCheck", def.defaultChance, 0, 1),
+                    builder.defineInRange("worldCap", def.defaultLimit, 0, 100),
+                    builder.defineInRange("minNearbyPlayerLevel", def.minimumPlayerLevel, 1, 50),
+                    builder.defineInRange("respawnTicks", def.defaultRespawn, 0, 2_000_000),
+                    builder.define("uniqueAcrossDimensions", def.unique),
+                    builder.defineListAllowEmpty(List.of("biomes"), () -> def.defaultBiomes,
+                            value -> value instanceof String id && ResourceLocation.tryParse(id.startsWith("#") ? id.substring(1) : id) != null),
+                    builder.defineListAllowEmpty(List.of("dimensions"), () -> List.of("minecraft:overworld"),
+                            value -> value instanceof String id && ResourceLocation.tryParse(id) != null));
+            builder.pop();
+        }
+        builder.pop();
+    }
+}

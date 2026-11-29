@@ -4,11 +4,13 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatPosePacket;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,13 +43,24 @@ import java.util.WeakHashMap;
 public final class CombatEngine {
     private static final String STYLE_KEY = "BlackCloverCombatStyle";
     private static final int CHAIN_GRACE_TICKS = 5;
-    private static final Map<ServerPlayer, Combo> COMBOS = new WeakHashMap<>();
+    private static final Map<LivingEntity, Combo> COMBOS = new WeakHashMap<>();
     private static final ThreadLocal<Impact> ACTIVE_IMPACT = new ThreadLocal<>();
 
     private CombatEngine() {}
 
     public static void press(ServerPlayer player) {
-        CombatStyle style = selectedStyle(player);
+        press(player, selectedStyle(player));
+    }
+
+    public static void pressNpc(RpgNpcEntity npc) {
+        CombatStyle style = npc.definition().style();
+        Combo previous = COMBOS.get(npc);
+        if (previous != null && previous.finisher()) return;
+        npc.setYRot(npc.getYHeadRot());
+        press(npc, style);
+    }
+
+    private static void press(LivingEntity player, CombatStyle style) {
         if (!canAttack(player) || !style.matches(player.getMainHandItem())) return;
         long now = player.level().getGameTime();
         Combo combo = COMBOS.get(player);
@@ -60,13 +73,15 @@ public final class CombatEngine {
         }
     }
 
-    private static boolean canAttack(ServerPlayer player) {
+    private static boolean canAttack(LivingEntity player) {
         return player.isAlive() && !player.isSpectator() && !player.isUsingItem() && !player.isSleeping()
-                && !TimeStop.isFrozen(player) && !ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
+                && !TimeStop.isFrozen(player)
+                && (!(player instanceof Player p) || !ManaCapability.get(p).map(ManaData::isCharging).orElse(false))
+                && (!(player instanceof RpgNpcEntity npc) || npc.getTarget() != null && npc.mayFight(npc.getTarget()));
     }
 
-    private static void begin(ServerPlayer player, Combo combo, int step, long now) {
-        combo.lastHits.keySet().removeIf(id -> !(player.level().getEntity(id) instanceof LivingEntity target)
+    private static void begin(LivingEntity player, Combo combo, int step, long now) {
+        combo.lastHits.keySet().removeIf(id -> !(((ServerLevel) player.level()).getEntity(id) instanceof LivingEntity target)
                 || target.invulnerableTime <= 10 || target.getLastDamageSource() != combo.lastHits.get(id));
         CombatStyle.Strike strike = combo.style.strike(step);
         double speed = BCConfig.COMBAT_SPEED.get();
@@ -80,6 +95,7 @@ public final class CombatEngine {
         combo.hasImpacted = false;
         combo.buffered = false;
         COMBOS.put(player, combo);
+        if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
         pose(player, combo, false);
         CombatEffects.swing(player, combo.style, step);
 
@@ -98,10 +114,18 @@ public final class CombatEngine {
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        tick(player, selectedStyle(player));
+    }
+
+    public static void tickNpc(RpgNpcEntity npc) {
+        tick(npc, npc.definition().style());
+    }
+
+    private static void tick(LivingEntity player, CombatStyle style) {
         Combo combo = COMBOS.get(player);
         if (combo == null) return;
         long now = player.level().getGameTime();
-        if (!canAttack(player) || !combo.matches(player, selectedStyle(player))) {
+        if (!canAttack(player) || !combo.matches(player, style)) {
             clear(player);
             return;
         }
@@ -110,10 +134,12 @@ public final class CombatEngine {
             strike(player, combo);
         }
         if (now >= combo.ends && combo.buffered) begin(player, combo, combo.step + 1, now);
-        else if (now > combo.ends + CHAIN_GRACE_TICKS) COMBOS.remove(player);
+        else if (now > combo.ends + (player instanceof RpgNpcEntity && combo.finisher() ? 18 : CHAIN_GRACE_TICKS)) {
+            COMBOS.remove(player);
+        }
     }
 
-    private static void strike(ServerPlayer player, Combo combo) {
+    private static void strike(LivingEntity player, Combo combo) {
         CombatStyle.Strike strike = combo.style.strike(combo.step);
         Vec3 forward = forward(player);
         List<LivingEntity> targets = targets(player, forward, reach(strike), strike.halfAngle());
@@ -128,15 +154,18 @@ public final class CombatEngine {
             if (--limit == 0) break;
         }
         if (primary != null) {
-            if (combo.style == CombatStyle.SWORD) weapon.hurtEnemy(primary, player);
+            if (combo.style == CombatStyle.SWORD && player instanceof Player p) weapon.hurtEnemy(primary, p);
             pose(player, combo, true);
-            SpellUtil.screenFx(player, combo.finisher() ? 2.2f : 0.48f, combo.finisher() ? 7 : 3, 0, 0);
+            if (player instanceof ServerPlayer p) {
+                SpellUtil.screenFx(p, combo.finisher() ? 2.2f : 0.48f, combo.finisher() ? 7 : 3, 0, 0);
+            }
         }
     }
 
-    private static boolean hurt(ServerPlayer player, LivingEntity target, Combo combo, CombatStyle.Strike strike, ItemStack weapon) {
-        if (!ForgeHooks.onPlayerAttackTarget(player, target)) return false;
-        DamageSource source = player.damageSources().playerAttack(player);
+    private static boolean hurt(LivingEntity player, LivingEntity target, Combo combo, CombatStyle.Strike strike, ItemStack weapon) {
+        Player attacker = player instanceof Player p ? p : null;
+        if (attacker != null && !ForgeHooks.onPlayerAttackTarget(attacker, target)) return false;
+        DamageSource source = attacker == null ? player.damageSources().mobAttack(player) : player.damageSources().playerAttack(attacker);
         DamageSource previous = combo.lastHits.get(target.getId());
         int originalInvulnerability = target.invulnerableTime;
         // Seul un coup précédent de ce combo ouvre la fenêtre. Un autre dégât conserve sa protection vanilla.
@@ -146,6 +175,7 @@ public final class CombatEngine {
             baseDamage += Math.max(0, player.getAttributeValue(Attributes.ATTACK_DAMAGE) - 1) * .55;
             baseDamage += EnchantmentHelper.getDamageBonus(weapon, target.getMobType());
         }
+        if (attacker == null) baseDamage *= player.getAttributeValue(Attributes.ATTACK_DAMAGE) / 6;
         float damage = (float) (baseDamage * BCConfig.COMBAT_DAMAGE.get());
         if (damage <= 0) {
             target.invulnerableTime = originalInvulnerability;
@@ -186,16 +216,18 @@ public final class CombatEngine {
 
     private static double reach(CombatStyle.Strike strike) { return strike.reach() * BCConfig.COMBAT_REACH.get(); }
 
-    private static Vec3 forward(ServerPlayer player) {
+    private static Vec3 forward(LivingEntity player) {
         return Vec3.directionFromRotation(0, player.getYRot());
     }
 
-    private static List<LivingEntity> targets(ServerPlayer player, Vec3 forward, double reach, double halfAngle) {
+    private static List<LivingEntity> targets(LivingEntity player, Vec3 forward, double reach, double halfAngle) {
         Vec3 eye = player.getEyePosition();
         double angleLimit = Math.cos(Math.toRadians(halfAngle));
         return player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(reach, 1.25, reach),
                 target -> target != player && target.isAlive() && target.isAttackable() && !target.isSpectator()
-                        && !player.isAlliedTo(target) && (!(target instanceof Player other) || player.canHarmPlayer(other)))
+                        && !player.isAlliedTo(target)
+                        && (!(player instanceof RpgNpcEntity npc) || npc.mayFight(target))
+                        && (!(player instanceof Player p) || !(target instanceof Player other) || p.canHarmPlayer(other)))
                 .stream().filter(target -> {
                     AABB box = target.getBoundingBox();
                     Vec3 closest = new Vec3(Mth.clamp(eye.x, box.minX, box.maxX), Mth.clamp(eye.y, box.minY, box.maxY),
@@ -210,7 +242,7 @@ public final class CombatEngine {
                 }).sorted(Comparator.comparingDouble(target -> targetScore(player, target, forward))).toList();
     }
 
-    private static double targetScore(ServerPlayer player, LivingEntity target, Vec3 forward) {
+    private static double targetScore(LivingEntity player, LivingEntity target, Vec3 forward) {
         Vec3 delta = target.position().subtract(player.position()).multiply(1, 0, 1);
         return delta.lengthSqr() * (2 - delta.normalize().dot(forward));
     }
@@ -222,31 +254,41 @@ public final class CombatEngine {
     }
 
     public static void changeStyle(ServerPlayer player) {
-        clear(player);
-        var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         CombatStyle[] styles = CombatStyle.values();
         CombatStyle style = styles[(selectedStyle(player).ordinal() + 1) % styles.length];
-        persisted.putString(STYLE_KEY, style.id());
-        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        sendStyle(player);
+        selectStyle(player, style);
         player.displayClientMessage(Component.translatable("combat.blackclover.selected",
                 Component.translatable("combat.blackclover." + style.id())), true);
+    }
+
+    public static void selectStyle(ServerPlayer player, CombatStyle style) {
+        if (style == selectedStyle(player)) return;
+        clear(player);
+        var persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        persisted.putString(STYLE_KEY, style.id());
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        ManaCapability.get(player).ifPresent(data -> data.rpg().markDirty());
+        sendStyle(player);
     }
 
     private static void sendStyle(ServerPlayer player) {
         BCNetwork.sendTo(player, new CombatPosePacket(player.getId(), selectedStyle(player), -2, 0, 0, false));
     }
 
-    private static void pose(ServerPlayer player, Combo combo, boolean hit) {
+    private static void pose(LivingEntity player, Combo combo, boolean hit) {
         broadcast(player, new CombatPosePacket(player.getId(), combo.style, combo.step, combo.ticks, combo.impactTick, hit));
     }
 
-    private static void broadcast(ServerPlayer player, CombatPosePacket packet) {
-        if (player.connection == null || player.connection.connection == null || player.connection.connection.channel() == null) return;
-        BCNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), packet);
+    private static void broadcast(LivingEntity entity, CombatPosePacket packet) {
+        if (entity instanceof ServerPlayer player) {
+            if (player.connection == null || player.connection.connection == null || player.connection.connection.channel() == null) return;
+            BCNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), packet);
+        } else {
+            BCNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), packet);
+        }
     }
 
-    private static void clear(ServerPlayer player) {
+    private static void clear(LivingEntity player) {
         Combo old = COMBOS.remove(player);
         if (old != null) broadcast(player, new CombatPosePacket(player.getId(), old.style, -1, 0, 0, false));
     }
@@ -283,7 +325,7 @@ public final class CombatEngine {
 
         private Combo(CombatStyle style, Item item) { this.style = style; this.item = item; }
         private boolean finisher() { return step == CombatStyle.COMBO_LENGTH - 1; }
-        private boolean matches(ServerPlayer player, CombatStyle selected) {
+        private boolean matches(LivingEntity player, CombatStyle selected) {
             return style == selected && item == player.getMainHandItem().getItem() && style.matches(player.getMainHandItem());
         }
     }

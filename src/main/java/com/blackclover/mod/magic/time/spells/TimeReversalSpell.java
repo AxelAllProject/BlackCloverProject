@@ -43,10 +43,14 @@ public class TimeReversalSpell extends Spell {
         // Au minimum 25 % de la vie max, plus un bonus de niveau
         restored = Math.max(restored, before + target.getMaxHealth() * (0.25f + 0.004f * ctx.level()));
         target.setHealth(Math.min(target.getMaxHealth(), restored));
+        boolean wasOnFire = target.isOnFire();
         target.clearFire();
         List<MobEffectInstance> bad = new ArrayList<>();
         for (MobEffectInstance e : target.getActiveEffects()) if (e.getEffect().getCategory() == MobEffectCategory.HARMFUL) bad.add(e);
         for (MobEffectInstance e : bad) target.removeEffect(e.getEffect());
+        if (target.getHealth() - before >= 1 || wasOnFire || !bad.isEmpty()) {
+            com.blackclover.mod.rpg.RpgProgression.effectiveMagic(caster);
+        }
 
         com.blackclover.mod.BlackClover.LOGGER.info("[Diag] Inversion temporelle : {} vie {} -> {}",
                 target.getName().getString(), String.format("%.1f", before), String.format("%.1f", target.getHealth()));

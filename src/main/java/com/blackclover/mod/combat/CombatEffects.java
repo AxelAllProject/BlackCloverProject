@@ -5,7 +5,6 @@ import com.blackclover.mod.magic.SpellUtil;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -15,34 +14,37 @@ final class CombatEffects {
     private static final DustParticleOptions FIST_SPARK = new DustParticleOptions(new Vector3f(1f, .66f, .29f), 1.1f);
     private static final DustParticleOptions BLADE_EDGE = new DustParticleOptions(new Vector3f(.86f, .98f, 1), .76f);
     private static final DustParticleOptions BLADE_TRAIL = new DustParticleOptions(new Vector3f(.27f, .78f, 1), 1.37f);
-    private static final double[] ARC_WIDTHS = {1.21, 1.22, .72, 2.12, .92};
-    private static final double[] ARC_SLOPES = {.08, -.23, -1.03, .13, -1.4};
+    private static final double[] ARC_WIDTHS = {1.21, 1.22, .78, 2.12, .17};
+    private static final double[] ARC_SLOPES = {.04, -.34, 1.03, .07, 0};
     private static final DustParticleOptions SHOCKWAVE = new DustParticleOptions(new Vector3f(1f, .9f, .68f), 1f);
 
     private CombatEffects() {}
 
-    static void swing(ServerPlayer player, CombatStyle style, int step) {
+    static void swing(LivingEntity player, CombatStyle style, int step) {
         boolean sword = style == CombatStyle.SWORD;
-        SpellUtil.sound(player.serverLevel(), player.position(), SoundEvents.PLAYER_ATTACK_SWEEP,
+        SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.PLAYER_ATTACK_SWEEP,
                 sword ? .79f : .47f, step == 4 ? 0.62f : (sword ? 1.15f : 1.48f) + .08f * step);
-        if (sword && step == 4) SpellUtil.sound(player.serverLevel(), player.position(), SoundEvents.IRON_GOLEM_ATTACK, .58f, 1.24f);
+        if (sword && step == 4) SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.IRON_GOLEM_ATTACK, .58f, 1.24f);
     }
 
-    static void trace(ServerPlayer player, CombatStyle style, int step, Vec3 forward, double reach) {
+    static void trace(LivingEntity player, CombatStyle style, int step, Vec3 forward, double reach) {
         double intensity = BCConfig.COMBAT_EFFECTS.get();
         if (style != CombatStyle.SWORD || intensity <= 0) return;
         Vec3 right = new Vec3(forward.z, 0, -forward.x);
-        Vec3 origin = player.position().add(0, 1.18, 0);
+        boolean plunging = step == 4;
+        Vec3 origin = player.position().add(0, plunging ? 1.48 : 1.18, 0);
         double tilt = ARC_SLOPES[step] * (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1);
         // Le rayon du sillage garde le tranchant proche du joueur même si la portée des hits est modifiée.
         double radius = Math.min(3.4, reach * .83);
-        int segments = Math.max(5, (int) Math.round((step == 3 ? 25 : 17) * intensity));
-        ServerLevel level = player.serverLevel();
+        int segments = Math.max(5, (int) Math.round((step >= 3 ? 25 : 17) * intensity));
+        ServerLevel level = (ServerLevel) player.level();
         for (int i = 0; i <= segments; i++) {
             double path = 2.0 * i / segments - 1;
             double angle = path * ARC_WIDTHS[step];
             Vec3 outward = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle)));
-            Vec3 point = origin.add(outward.scale(radius)).add(0, tilt * path, 0);
+            double forwardRadius = plunging ? radius * Math.cos(path * .85) : radius;
+            double height = plunging ? 1.70 * Math.sin(path * .85) : tilt * path;
+            Vec3 point = origin.add(outward.scale(forwardRadius)).add(0, height, 0);
             level.sendParticles(BLADE_EDGE, point.x, point.y, point.z, 1, 0, 0, 0, 0);
             if (i > 0 && i < segments) {
                 Vec3 inner = point.subtract(outward.scale(.12 + .22 * (1 - path * path))).add(0, -.06, 0);
@@ -51,8 +53,8 @@ final class CombatEffects {
         }
     }
 
-    static void hit(ServerPlayer player, LivingEntity target, CombatStyle style, boolean finisher) {
-        ServerLevel level = player.serverLevel();
+    static void hit(LivingEntity player, LivingEntity target, CombatStyle style, boolean finisher) {
+        ServerLevel level = (ServerLevel) player.level();
         Vec3 center = target.position().add(0, Math.min(1.2, target.getBbHeight() * 0.65), 0);
         SpellUtil.sound(level, center, SoundEvents.PLAYER_ATTACK_STRONG, finisher ? 1.45f : 0.93f, finisher ? 0.58f : 1.07f);
         boolean sword = style == CombatStyle.SWORD;

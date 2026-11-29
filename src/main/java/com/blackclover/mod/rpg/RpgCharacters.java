@@ -1,0 +1,43 @@
+package com.blackclover.mod.rpg;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.magic.MagicAttribute;
+import com.blackclover.mod.magic.MagicAttributes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Character identity references a playable MagicAttribute. Several characters can share a magic kit. */
+public final class RpgCharacters {
+    public record Character(ResourceLocation id, MagicAttribute magic, Component name) {}
+
+    private static final Map<ResourceLocation, Character> REGISTERED = new LinkedHashMap<>();
+    public static final Character JULIUS = register("julius_novachrono", MagicAttributes.TIME);
+
+    private RpgCharacters() {}
+
+    public static Character register(String id, MagicAttribute magic) {
+        ResourceLocation key = ResourceLocation.fromNamespaceAndPath(BlackClover.MODID, id);
+        Character value = new Character(key, magic, Component.translatableWithFallback("rpg.blackclover.character." + id, id));
+        if (REGISTERED.putIfAbsent(key, value) != null) throw new IllegalStateException("Duplicate RPG character " + key);
+        return value;
+    }
+
+    public static List<Character> all() {
+        Map<ResourceLocation, Character> options = new LinkedHashMap<>(REGISTERED);
+        for (MagicAttribute magic : MagicAttributes.all()) {
+            boolean represented = REGISTERED.values().stream().anyMatch(character -> character.magic() == magic);
+            if (!represented) options.putIfAbsent(magic.id(), new Character(magic.id(), magic, magic.displayName()));
+        }
+        return List.copyOf(options.values());
+    }
+
+    public static Character get(ResourceLocation id) {
+        if (id == null) return null;
+        for (Character character : all()) if (character.id().equals(id)) return character;
+        return null;
+    }
+}

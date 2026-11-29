@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_sword"
+    },
+    "title": {
+      "translate": "rpg.blackclover.achievement.fifty_victories"
+    },
+    "description": {
+      "translate": "rpg.blackclover.achievement.fifty_victories.detail"
+    },
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "parent": "blackclover:rpg/root",
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

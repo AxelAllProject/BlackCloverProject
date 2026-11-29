@@ -10,7 +10,7 @@ Julius dispose de 14 sorts actifs. Chrono Barrage, Chrono Step et Chrono Recover
 | Time Stop | Immobilise les créatures hostiles et les projectiles hostiles déjà présents dans la zone. Le gel des créatures se brise au premier dégât comme dans Chrono Stasis. | 45 mana |
 | Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose au contact ou à l’arrivée. | 95 mana, 55 temps stocké |
 
-Le boss emploie Burst à courte distance, Blast à distance et Barrage à distance sous la moitié de sa vie. Ses tirs sont annoncés par son animation de lancement et ses dégâts de base valent 55 % de ceux du joueur.
+Le PNJ Julius emploie Burst à courte distance, Blast à distance et Barrage à distance sous la moitié de sa vie. Ses tirs sont annoncés par son animation de lancement. Le coefficient de base du PNJ est de 55 % avant ses statistiques RPG.
 
 Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Mana Zone augmente les dégâts de 60 % et la vitesse de ces orbes de 20 % pendant son effet. Son ouverture déclenche deux ondes au sol, puis des anneaux montent autour du lanceur.
 
@@ -38,7 +38,7 @@ Les cratères se forment dans le tick de l’impact, sur les chunks chargés. Le
 - `TimeMagic` et `OffensiveTimeSpell` branchent les compétences sur le gestionnaire de mana, de charge et de recharge existant. `TimeOffense` pilote les tirs, les impacts et le budget de destruction par dimension. `TimeCrater` applique les destructions au moment de l’impact et les enregistre dans `BlockHistory`.
 - Les orbes en main et en vol ont chacun un fichier `.bbmodel` dans `blockbench/`. Après une retouche, lancer `python3 tools/export_time_orbs.py` pour régénérer les maillages dans `assets/blackclover/time_orbs/` et les textures dans `assets/blackclover/textures/entity/`. `TimeOrbModel` charge ces exports côté client. `TimeHandOrbLayer` place l’orbe dans la main, puis `TimeEffectRenderer` oriente le sillage selon le déplacement de l’orbe en vol. Le cadran `grigora_dial` reste un modèle GeckoLib. La cage de Stasis, les ondes et les dômes utilisent leur rendu existant.
 - Le protocole réseau `3` inclut l’affichage des sphères en main. Utiliser la même version du mod côté client et serveur.
-- Vérifier avec `./gradlew build renameJar runGameTestServer`. Tester les attaques en créatif dans un monde jetable avec `/blackclover grimoire @s blackclover:time` et `/blackclover mana @s`. Enchaîner les quatre attaques, vérifier les réglages à zéro, puis invoquer le boss et répéter en survie.
+- Vérifier avec `./gradlew build renameJar runGameTestServer`. Tester les attaques en créatif dans un monde jetable avec `/blackclover grimoire @s blackclover:time` et `/blackclover mana @s`. Enchaîner les quatre attaques, vérifier les réglages à zéro, puis invoquer Julius et répéter en survie après l’avoir provoqué.
 
 ## Validation du lot offensif initial
 

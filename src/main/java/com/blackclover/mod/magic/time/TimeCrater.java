@@ -2,7 +2,7 @@ package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
-import com.blackclover.mod.entity.JuliusBossEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,7 +19,7 @@ final class TimeCrater {
     static boolean allowed(ServerLevel level, LivingEntity caster, BCConfig.Impact config) {
         return BCGameRules.destructionAllowed(level) && config.destroysBlocks().get()
                 && config.craterRadius().get() > 0 && config.craterDepth().get() > 0
-                && (!(caster instanceof JuliusBossEntity) || BCConfig.BOSS_DESTRUCTION.get());
+                && (!(caster instanceof RpgNpcEntity) || BCConfig.BOSS_DESTRUCTION.get());
     }
 
     static int destroy(ServerLevel level, LivingEntity caster, BCConfig.Impact config, BlockPos center, int budget) {
