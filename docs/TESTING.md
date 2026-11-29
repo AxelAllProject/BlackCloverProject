@@ -175,3 +175,18 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Export**. Les cinq contacts et les 32 ticks correspondent à `CombatStyle.SWORD`. Les poses correspondent de part et d’autre des quatre raccords. Les GIF Blender synchronisent les vues de face, de profil et de trois-quarts, à vitesse réelle et à demi-vitesse.
 - **Build isolé**. Le JAR d’aperçu a été produit dans une copie du projet via `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon`. Les 24 GameTests ont passé. Le JAR d’aperçu, les journaux et le patch d’intégration utilisé dans la copie sont dans `build/reports/sword-blender/`.
 - **Client Forge 1.20.1**. En vue de profil et en première personne avec chaque main dominante, les cinq coups ont touché et consommé cinq points de durabilité d’une épée en diamant. Le garde de Diamond a joué les cinq clips avec une épée en fer. Le sillage reprend la transformation de l’épée tenue et les effets d’impact partent toujours du serveur. Les modèles d’armes personnalisés restent à vérifier.
+
+### Prototype de dash avant Epic Fight
+
+- **Ressource**. La source Blender 5.3 a été créée via MCP et passée à l’exporteur officiel. Le JSON contient les 20 os du modèle BIPED Forge, 49 poses sur 0,40 seconde et aucune translation horizontale de la racine.
+- **Build et GameTests**. `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon` compile le prototype et exécute les 24 GameTests existants sous Forge 47.4.29 et Java 17.
+- **Client intégré et captures**. Dans une copie temporaire du monde, `H` joue le clip Epic Fight et déplace le joueur de 2,31 blocs sur sol plein. Une deuxième demande rapprochée est ignorée. Un mur placé après le départ arrête le joueur à 1,20 bloc. Les deux séries de cinq clics touchent la cible avec les poses Black Clover. Le combo d’épée use cinq points de durabilité. Le minage fonctionne. Chrono Stasis chargé avec `R` bloque le dash, puis gèle la cible et démarre la recharge. Le HUD de mana, l’écran RPG, Julius et le garde de Diamond sont visibles.
+- **Limites**. Le test d’animation du dash a été réalisé en troisième personne sur le client de développement. La comparaison en serveur distant, la latence et les différentes surfaces restent à tester. La dépendance Epic Fight peut aussi modifier les créatures vanilla. La compatibilité complète de ces comportements reste à vérifier.
+
+### Dashs directionnels et raccord avec la mêlée
+
+- **Ressources**. Les quatre actions Blender MCP durent 0,60 seconde. Chaque export contient les 20 articulations BIPED et 73 poses. Les deux translations horizontales de la racine restent fixes.
+- **Client Forge**. Les quatre touches de direction et `H` ont déclenché les quatre clips attendus en troisième personne. Sur la piste, mesures de 6,4 à 6,6 blocs vers l’avant, 5,3 en arrière et 6,1 à 6,2 sur les côtés. La diagonale a conservé des axes égaux et joué le clip gauche. Le mur a bloqué le déplacement à 2,20 blocs. Une deuxième demande rapprochée n’a pas redéclenché le dash.
+- **Combat**. Un clic gauche après le dash avant a touché avec chacun des deux styles. Un dash latéral demandé pendant le premier coup s’est lancé à la fin du coup. Le clic suivant a joué et touché avec le deuxième coup du combo. À l’épée, ces deux impacts ont consommé exactement deux points de durabilité.
+- **Build**. `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon` a validé les 24 GameTests sous Forge 47.4.29 et Java 17.
+- **Périmètre**. Les captures proviennent d’un monde de test du client intégré. Le rendu à distance et les trajectoires avec latence réseau restent à vérifier.

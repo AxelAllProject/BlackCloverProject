@@ -26,6 +26,9 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_KNOCKBACK;
     public static final ForgeConfigSpec.DoubleValue COMBAT_EFFECTS;
     public static final ForgeConfigSpec.IntValue COMBAT_HITSTOP;
+    public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
+    public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
+    public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
     public enum Attack { BLAST, BARRAGE, BURST, CATACLYSM }
 
     public record Impact(ForgeConfigSpec.DoubleValue radius, ForgeConfigSpec.DoubleValue damage,
@@ -72,6 +75,14 @@ public final class BCConfig {
         COMBAT_KNOCKBACK = b.defineInRange("knockbackMultiplier", 1.0, 0, 3);
         COMBAT_EFFECTS = b.defineInRange("particleIntensity", 1.0, 0, 2);
         COMBAT_HITSTOP = b.comment("Pause visuelle en ticks à l'impact (0 : désactivée)").defineInRange("hitstopTicks", 1, 0, 3);
+        b.pop();
+        b.push("mobility");
+        DASH_SPEED = b.comment("Vitesse horizontale maximale du dash en blocs par tick")
+                .defineInRange("dashSpeed", 1.05, .35, 1.55);
+        DASH_DISTANCE = b.comment("Distance cible du dash avant sur terrain dégagé, avant bonus d'agilité")
+                .defineInRange("dashDistance", 6.4, 2.0, 9.0);
+        DASH_COOLDOWN = b.comment("Délai entre deux dashs en ticks")
+                .defineInRange("dashCooldownTicks", 15, 8, 120);
         b.pop();
         com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();

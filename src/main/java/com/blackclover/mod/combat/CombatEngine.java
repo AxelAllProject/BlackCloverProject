@@ -7,6 +7,7 @@ import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
+import com.blackclover.mod.mobility.GroundDash;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatPosePacket;
 import net.minecraft.network.chat.Component;
@@ -52,6 +53,19 @@ public final class CombatEngine {
         press(player, selectedStyle(player));
     }
 
+    public static boolean hasActiveStrike(LivingEntity entity) {
+        Combo combo = COMBOS.get(entity);
+        return combo != null && entity.level().getGameTime() < combo.ends;
+    }
+
+    public static void onDashStart(ServerPlayer player, int dashTicks) {
+        Combo combo = COMBOS.get(player);
+        long now = player.level().getGameTime();
+        if (combo == null || now > combo.expires(player)) return;
+        combo.resumeUntil = now + dashTicks + CHAIN_GRACE_TICKS;
+        broadcast(player, new CombatPosePacket(player.getId(), combo.style, -1, 0, 0, false));
+    }
+
     public static void pressNpc(RpgNpcEntity npc) {
         CombatStyle style = npc.definition().style();
         Combo previous = COMBOS.get(npc);
@@ -81,7 +95,7 @@ public final class CombatEngine {
         if (!canAttack(player) || !style.matches(player.getMainHandItem())) return;
         long now = player.level().getGameTime();
         Combo combo = COMBOS.get(player);
-        if (combo == null || !combo.matches(player, style) || now > combo.ends + CHAIN_GRACE_TICKS) {
+        if (combo == null || !combo.matches(player, style) || now > combo.expires(player)) {
             begin(player, new Combo(style, player.getMainHandItem().getItem()), 0, now);
         } else if (now < combo.ends) {
             if (!combo.finisher()) combo.buffered = true;
@@ -106,6 +120,7 @@ public final class CombatEngine {
         int impact = Mth.clamp((int) Math.round(strike.impactTick() * BCConfig.COMBAT_IMPACT_TIMING.get() / speed), 1, ticks - 1);
         combo.step = step;
         combo.ends = now + ticks;
+        combo.resumeUntil = 0;
         combo.impactAt = now + impact;
         combo.ticks = ticks;
         combo.impactTick = impact;
@@ -113,10 +128,11 @@ public final class CombatEngine {
         combo.buffered = false;
         COMBOS.put(player, combo);
         if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
+        boolean fromDash = player instanceof ServerPlayer serverPlayer && GroundDash.yieldToStrike(serverPlayer);
         pose(player, combo, false);
         CombatEffects.swing(player, combo.style, step);
 
-        if (!player.onGround() || player.isPassenger() || player.isInWater()) return;
+        if (fromDash || !player.onGround() || player.isPassenger() || player.isInWater()) return;
         double reach = reach(strike);
         List<LivingEntity> targets = targets(player, forward(player), reach + 0.45, strike.halfAngle());
         if (targets.isEmpty()) return;
@@ -151,7 +167,7 @@ public final class CombatEngine {
             strike(player, combo);
         }
         if (now >= combo.ends && combo.buffered) begin(player, combo, combo.step + 1, now);
-        else if (now > combo.ends + (player instanceof RpgNpcEntity && combo.finisher() ? 18 : CHAIN_GRACE_TICKS)) {
+        else if (now > combo.expires(player)) {
             COMBOS.remove(player);
         }
     }
@@ -334,6 +350,12 @@ public final class CombatEngine {
         private final Map<Integer, DamageSource> lastHits = new HashMap<>();
         private int step;
         private long ends;
+        private long resumeUntil;
+
+        private long expires(LivingEntity entity) {
+            int grace = entity instanceof RpgNpcEntity && finisher() ? 18 : CHAIN_GRACE_TICKS;
+            return Math.max(ends + grace, resumeUntil);
+        }
         private long impactAt;
         private int ticks;
         private int impactTick;

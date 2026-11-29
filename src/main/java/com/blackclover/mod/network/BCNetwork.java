@@ -10,7 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    private static final String PROTOCOL = "5";
+    private static final String PROTOCOL = "7";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -42,9 +42,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(SyncRpgPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncRpgPacket::encode).decoder(SyncRpgPacket::new)
                 .consumerMainThread(SyncRpgPacket::handle).add();
-        CHANNEL.messageBuilder(RpgActionPacket.class, id, NetworkDirection.PLAY_TO_SERVER)
+        CHANNEL.messageBuilder(RpgActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(RpgActionPacket::encode).decoder(RpgActionPacket::new)
                 .consumerMainThread(RpgActionPacket::handle).add();
+        CHANNEL.messageBuilder(DashPacket.class, id, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DashPacket::encode).decoder(DashPacket::new)
+                .consumerMainThread(DashPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {
