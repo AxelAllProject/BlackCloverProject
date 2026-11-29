@@ -17,6 +17,8 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> TIME_STREAK = PARTICLES.register("time_streak", () -> new SimpleParticleType(true));
     /** Poussiere grise (vieillissement accelere). */
     public static final RegistryObject<SimpleParticleType> AGE_DUST = PARTICLES.register("age_dust", () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> CHRONO_STREAK = PARTICLES.register("chrono_streak", () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> CHRONO_FRAGMENT = PARTICLES.register("chrono_fragment", () -> new SimpleParticleType(false));
 
     private ModParticles() {}
 

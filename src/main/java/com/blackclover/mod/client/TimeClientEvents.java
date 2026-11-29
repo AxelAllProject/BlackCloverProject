@@ -2,29 +2,35 @@ package com.blackclover.mod.client;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.particle.TimeParticle;
-import com.blackclover.mod.client.render.SepiaBufferSource;
+import com.blackclover.mod.client.render.FrozenTintBufferSource;
 import com.blackclover.mod.client.render.TimeEffectRenderer;
+import com.blackclover.mod.client.render.TimeHandOrbLayer;
+import com.blackclover.mod.client.render.TimeOrbModel;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.registry.ModEntities;
 import com.blackclover.mod.registry.ModParticles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Rendu client de la Magie du Temps : particules, effets, sepia des entites figees, tremblement et flash.
+ * Rendu client de la Magie du Temps : particules, effets, teinte froide des entites figees, tremblement et flash.
  *
  * <p>ATTENTION : les classes d'abonnement ont des noms uniques dans tout le package. L'EventBus de Forge
  * genere pour chaque methode @SubscribeEvent une classe nommee {@code __<NomSimpleDeLaClasse>_<methode>_<Event>}
@@ -38,6 +44,11 @@ public final class TimeClientEvents {
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class TimeModBus {
         @SubscribeEvent
+        public static void registerOrbResources(RegisterClientReloadListenersEvent event) {
+            event.registerReloadListener((ResourceManagerReloadListener) TimeOrbModel::reload);
+        }
+
+        @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerEntityRenderer(ModEntities.TIME_EFFECT.get(), TimeEffectRenderer::new);
             event.registerEntityRenderer(ModEntities.FLOATING_GRIMOIRE.get(), com.blackclover.mod.client.render.ClientRenderers::floatingGrimoire);
@@ -45,10 +56,21 @@ public final class TimeClientEvents {
         }
 
         @SubscribeEvent
+        public static void addHandOrbLayers(EntityRenderersEvent.AddLayers event) {
+            for (String skin : event.getSkins()) {
+                if (event.getPlayerSkin(skin) instanceof PlayerRenderer renderer) {
+                    renderer.addLayer(new TimeHandOrbLayer(renderer));
+                }
+            }
+        }
+
+        @SubscribeEvent
         public static void registerParticles(RegisterParticleProvidersEvent event) {
             event.registerSpriteSet(ModParticles.TIME_SPARK.get(), s -> new TimeParticle.Provider(s, TimeParticle.Style.SPARK));
             event.registerSpriteSet(ModParticles.TIME_STREAK.get(), s -> new TimeParticle.Provider(s, TimeParticle.Style.STREAK));
             event.registerSpriteSet(ModParticles.AGE_DUST.get(), s -> new TimeParticle.Provider(s, TimeParticle.Style.DUST));
+            event.registerSpriteSet(ModParticles.CHRONO_STREAK.get(), s -> new TimeParticle.Provider(s, TimeParticle.Style.CHRONO_STREAK));
+            event.registerSpriteSet(ModParticles.CHRONO_FRAGMENT.get(), s -> new TimeParticle.Provider(s, TimeParticle.Style.CHRONO_FRAGMENT));
         }
 
         @SubscribeEvent
@@ -56,7 +78,7 @@ public final class TimeClientEvents {
             event.registerAboveAll("time_flash", (gui, g, partialTick, w, h) -> {
                 if (ScreenFx.flash <= 0.01f) return;
                 int a = (int) (Math.min(1f, ScreenFx.flash) * 0.65f * 255);
-                g.fill(0, 0, w, h, (a << 24) | 0xFFE6A0);
+                g.fill(0, 0, w, h, (a << 24) | ScreenFx.flashColor);
             });
         }
     }
@@ -66,13 +88,18 @@ public final class TimeClientEvents {
         private static boolean rendering = false;
 
         @SubscribeEvent
+        public static void onRenderHand(RenderHandEvent event) {
+            TimeHandOrbLayer.renderFirstPerson(event);
+        }
+
+        @SubscribeEvent
         public static void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END || Minecraft.getInstance().isPaused()) return;
             ClientFrozen.tick();
             ScreenFx.tick();
         }
 
-        /** Entites figees : rendues en gris/sepia. */
+        /** Entites figees : rendues avec une teinte froide. */
         @SubscribeEvent
         @SuppressWarnings({"unchecked", "rawtypes"})
         public static void onRenderLiving(RenderLivingEvent.Pre event) {
@@ -85,7 +112,7 @@ public final class TimeClientEvents {
                 LivingEntityRenderer renderer = event.getRenderer();
                 float yaw = Mth.lerp(event.getPartialTick(), entity.yRotO, entity.getYRot());
                 renderer.render(entity, yaw, event.getPartialTick(), event.getPoseStack(),
-                        new SepiaBufferSource(event.getMultiBufferSource()), event.getPackedLight());
+                        new FrozenTintBufferSource(event.getMultiBufferSource()), event.getPackedLight());
             } finally {
                 rendering = false;
             }
@@ -96,7 +123,7 @@ public final class TimeClientEvents {
         public static void onCamera(ViewportEvent.ComputeCameraAngles event) {
             if (ScreenFx.shakeTicks <= 0 || !BCConfig.SCREEN_SHAKE.get()) return;
             float t = (float) (ScreenFx.shakeTicks - event.getPartialTick()) / Math.max(1, ScreenFx.shakeTotal);
-            float k = ScreenFx.shake * Math.max(0, t);
+            float k = ScreenFx.shake * Math.max(0, t) * BCConfig.SHAKE_INTENSITY.get().floatValue();
             double time = (Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0) + event.getPartialTick();
             event.setYaw(event.getYaw() + (float) (Math.sin(time * 2.7) * k));
             event.setPitch(event.getPitch() + (float) (Math.cos(time * 3.3) * k * 0.8));
@@ -108,7 +135,7 @@ public final class TimeClientEvents {
         public static void onFov(ViewportEvent.ComputeFov event) {
             if (ScreenFx.hitstopTicks <= 0 || !BCConfig.SCREEN_SHAKE.get()) return;
             float t = ScreenFx.hitstopTicks / (float) Math.max(1, ScreenFx.hitstopTotal);
-            event.setFOV(event.getFOV() * (1 - 0.1 * t));
+            event.setFOV(event.getFOV() * (1 - 0.1 * t * BCConfig.SHAKE_INTENSITY.get()));
         }
 
         @SubscribeEvent

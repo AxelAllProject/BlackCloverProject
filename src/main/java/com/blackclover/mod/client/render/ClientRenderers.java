@@ -3,7 +3,10 @@ package com.blackclover.mod.client.render;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.item.GrimoireItem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -18,7 +21,16 @@ public final class ClientRenderers {
 
     public static GeoEntityRenderer<FloatingGrimoireEntity> floatingGrimoire(EntityRendererProvider.Context ctx) {
         GeoEntityRenderer<FloatingGrimoireEntity> r = new GeoEntityRenderer<>(ctx,
-                new BCGeoModel<FloatingGrimoireEntity>(FloatingGrimoireEntity::modelName, "item", false));
+                new BCGeoModel<FloatingGrimoireEntity>(FloatingGrimoireEntity::modelName, "item", false)) {
+            @Override
+            public void render(FloatingGrimoireEntity grimoire, float yaw, float partialTick, PoseStack pose,
+                               MultiBufferSource buffers, int light) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() != null
+                        && grimoire.ownerId() == mc.getCameraEntity().getId()) return;
+                super.render(grimoire, yaw, partialTick, pose, buffers, light);
+            }
+        };
         r.withScale(0.7f);
         return r;
     }

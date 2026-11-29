@@ -2,7 +2,6 @@ package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.BlackClover;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -29,23 +28,26 @@ public final class BlockHistory {
     private record Entry(BlockPos pos, BlockState state, long time) {}
 
     private static final int MAX_ENTRIES = 50_000;
-    private static final Map<ResourceKey<Level>, ArrayDeque<Entry>> HISTORY = new HashMap<>();
+    private static final Map<ServerLevel, ArrayDeque<Entry>> HISTORY = new HashMap<>();
 
     private BlockHistory() {}
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onExplosion(ExplosionEvent.Detonate event) {
-        Level level = event.getLevel();
-        if (level.isClientSide) return;
-        ArrayDeque<Entry> deque = HISTORY.computeIfAbsent(level.dimension(), k -> new ArrayDeque<>());
-        long now = level.getGameTime();
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         for (BlockPos pos : event.getAffectedBlocks()) {
-            BlockState state = level.getBlockState(pos);
-            if (state.isAir() || state.hasBlockEntity()) continue; // pas de coffres : evite de dupliquer leur contenu
-            deque.addLast(new Entry(pos.immutable(), state, now));
+            recordDestroyed(level, pos, level.getBlockState(pos));
         }
+    }
+
+    static void recordDestroyed(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.isAir() || state.hasBlockEntity()) return;
+        ArrayDeque<Entry> deque = HISTORY.computeIfAbsent(level, k -> new ArrayDeque<>());
+        deque.addLast(new Entry(pos.immutable(), state, level.getGameTime()));
         while (deque.size() > MAX_ENTRIES) deque.removeFirst();
     }
+
+    static void unload(ServerLevel level) { HISTORY.remove(level); }
 
     /**
      * Restaure les blocs detruits depuis moins de `maxAgeTicks` dans un rayon. Renvoie les positions restaurees
@@ -53,7 +55,7 @@ public final class BlockHistory {
      */
     public static List<BlockPos> rewind(ServerLevel level, Vec3 center, double radius, long maxAgeTicks) {
         List<BlockPos> restored = new ArrayList<>();
-        ArrayDeque<Entry> deque = HISTORY.get(level.dimension());
+        ArrayDeque<Entry> deque = HISTORY.get(level);
         if (deque == null) return restored;
         long now = level.getGameTime();
         double r2 = radius * radius;
@@ -63,6 +65,7 @@ public final class BlockHistory {
             Entry e = it.next();
             if (now - e.time > maxAgeTicks) continue;
             if (e.pos.distToCenterSqr(center) > r2) continue;
+            if (!level.isLoaded(e.pos)) continue;
             BlockState current = level.getBlockState(e.pos);
             if (current.isAir() || current.canBeReplaced() || !current.getFluidState().isEmpty()) {
                 level.setBlock(e.pos, e.state, Block.UPDATE_ALL);

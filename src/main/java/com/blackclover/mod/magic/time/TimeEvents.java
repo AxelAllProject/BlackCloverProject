@@ -32,6 +32,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -54,7 +55,19 @@ public final class TimeEvents {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         AcceleratedAgingSpell.tickAll(event.getServer());
-        com.blackclover.mod.magic.time.spells.CondensedTimeSpell.tickAll(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) TimeOffense.tick(level);
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            TimeOffense.unload(level);
+            BlockHistory.unload(level);
+        }
     }
 
     /** Chrono Stasis Grigora : les attaques visant Julius sont prevues et figees. */
@@ -113,6 +126,7 @@ public final class TimeEvents {
         Vec3 at = event.getRayTraceResult().getLocation();
         Level.ExplosionInteraction mode = BCGameRules.destructionAllowed(level) ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
         level.explode(caster != null ? caster : p, at.x, at.y, at.z, power, false, mode);
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.CHRONO_IMPACT, at.x, at.y, at.z, power + 1f, 18);
         level.sendParticles(ModParticles.TIME_SPARK.get(), at.x, at.y, at.z, 30, 0.8, 0.8, 0.8, 0);
         SpellUtil.screenFx(level, at, 24, 1.5f, 10, 0.15f, 3);
         BlackClover.LOGGER.info("[Diag] Renvoi accelere : impact a {} puissance {}", at, String.format("%.1f", power));

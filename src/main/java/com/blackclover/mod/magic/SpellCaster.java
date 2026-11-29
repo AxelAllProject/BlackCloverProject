@@ -29,7 +29,9 @@ public final class SpellCaster {
         if (!checkResources(player, data, spell)) return;
 
         if (spell.chargeable()) {
+            if (data.isCharging()) return;
             data.startCharge(player.level().getGameTime(), data.selected());
+            spell.startCharge(player);
         } else {
             execute(player, data, spell, 0f);
         }

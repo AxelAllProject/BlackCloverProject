@@ -4,7 +4,6 @@ import com.blackclover.mod.entity.TimeEffectEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -13,29 +12,20 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
-/**
- * Rendu procedural des effets de la Magie du Temps : cadrans dores et blancs, chiffres romains, aiguilles,
- * engrenages, sphere de Chrono Stasis. (Les modeles Blockbench pourront remplacer ou completer ces formes.)
- */
+/** Effets temporels du joueur et du boss : sphères lisses, cadrans Blockbench et ondes bleues. */
 public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
-    /**
-     * Modeles 3D faits dans Blockbench : 32 px de diametre = rayon 1 bloc, dans le plan XY.
-     * Le modele est choisi par l'effet lui-meme ({@link TimeEffectEntity#modelName()}) : cadran time_clock,
-     * cadran grigora_dial ou sphere chrono_stasis_sphere.
-     */
     private final software.bernie.geckolib.renderer.GeoEntityRenderer<TimeEffectEntity> geo;
-    private static final String[] ROMAN = {"XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"};
-    private static final int GOLD = 0xF2C94C;
-    private static final int PALE_GOLD = 0xFFE9A8;
+    private static final int DIAL_BLUE = 0x5AB4FF;
+    private static final int DIAL_PALE = 0xB5EFFF;
     private static final int WHITE = 0xFFFFFF;
-
-    private final Font font;
-
+    private static final int CYAN = 0x76E6FF;
+    private static final int BLUE = 0x2588FF;
     public TimeEffectRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
-        this.font = ctx.getFont();
         this.shadowRadius = 0;
         this.geo = new software.bernie.geckolib.renderer.GeoEntityRenderer<>(ctx, new BCGeoModel<>(TimeEffectEntity::modelName, "entity", false)) {
             @Override
@@ -46,14 +36,13 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         };
     }
 
-    /** Dessine le modele Blockbench de l'effet : a plat (au sol / dans le ciel) ou face a la camera. */
-    private void renderGeoModel(TimeEffectEntity e, float partialTick, PoseStack pose, MultiBufferSource buffers, float r, boolean billboard) {
+    /** Le cadran Blockbench est construit dans XZ, à plat. Seul le cadran flottant pivote. */
+    private void renderGeoDial(TimeEffectEntity e, float partialTick, PoseStack pose, MultiBufferSource buffers, float r, boolean billboard) {
         pose.pushPose();
         if (billboard) {
             pose.mulPose(entityRenderDispatcher.cameraOrientation());
             pose.mulPose(Axis.YP.rotationDegrees(180));
-        } else {
-            pose.mulPose(Axis.XP.rotationDegrees(-90)); // la face du cadran (+Z) regarde vers le haut
+            pose.mulPose(Axis.XP.rotationDegrees(90)); // XZ devient un cadran vertical dans le plan de la caméra
         }
         pose.scale(r, r, r);
         geo.render(e, 0, partialTick, pose, buffers, LightTexture.FULL_BRIGHT);
@@ -72,47 +61,125 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
 
         pose.pushPose();
         switch (e.kind()) {
-            // Cage de Chrono Stasis : modele Blockbench (chrono_stasis_sphere), avec son anneau de chiffres romains
-            case STASIS_SPHERE -> renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
-            // Spheres de temps condense en vol : la version procedurale, qui brille mieux pour un projectile
-            case TIME_ORB -> renderSphere(pose, buffers, r, time, fade);
-            // Les cadrans utilisent les modeles 3D Blockbench ; le code ajoute les halos, le dome et les engrenages
+            case HELD_MAIN_ORB, HELD_OFF_ORB -> { /* Dessinées depuis le modèle des bras. */ }
+            case STASIS_SPHERE -> renderStasis(pose, buffers, r, time, fade);
+            case TIME_ORB, OFFENSIVE_ORB -> {
+                Vec3 heading = e.visualFlightHeading();
+                pose.mulPose(new Quaternionf().rotationTo(0, 0, 1,
+                        (float) heading.x, (float) heading.y, (float) heading.z));
+                TimeOrbModel.FLIGHT.render(pose, buffers, r, fade);
+            }
+            case CHRONO_IMPACT, CHRONO_BURST, CHRONO_CATACLYSM -> renderImpact(e, pose, buffers, p);
+            case STOP_DIAL -> renderStopDial(pose, buffers, r, fade);
+            case CHRONO_CHARGE -> {
+                float radius = e.radius() * (1 - p * 0.7f);
+                ring(pose.last().pose(), fx(buffers), radius, 0.075f, CYAN, (1 - p) * 0.8f, 0);
+                ring(pose.last().pose(), fx(buffers), radius * 0.72f, 0.045f, WHITE, (1 - p) * 0.55f, 0.002f);
+            }
             case GRIGORA_DIAL -> {
-                pose.translate(0, 0.04, 0);
-                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
-                ring(pose.last().pose(), fx(buffers), r * 1.02f, r * 0.03f, GOLD, 0.6f * fade, 0);
+                pose.translate(0, 0.015, 0);
+                renderGeoDial(e, partialTick, pose, buffers, Math.min(1.35f, e.radius() * 0.32f), false);
+                ring(pose.last().pose(), fx(buffers), r, 0.034f, CYAN, 0.36f * fade, 0);
             }
-            // Mana Zone : le cadran time_clock, plus petit au centre, dans un large double anneau au sol
-            case MANA_ZONE -> {
-                pose.translate(0, 0.03, 0);
-                pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(-time * 0.25f));
-                renderGeoModel(e, partialTick, pose, buffers, e.radius() * 0.45f, false);
-                pose.popPose();
-                Matrix4f m = pose.last().pose();
-                VertexConsumer vc = fx(buffers);
-                ring(m, vc, r, r * 0.02f, PALE_GOLD, 0.55f * fade, 0);
-                ring(m, vc, r * 0.84f, r * 0.012f, WHITE, 0.35f * fade, 0.002f);
-                for (int i = 0; i < 12; i++) {
-                    radial(m, vc, i * Mth.TWO_PI / 12f + time * 0.004f, r * 0.86f, r * 0.98f, r * 0.01f,
-                            GOLD, 0.5f * fade, 0.003f);
-                }
-            }
+            case MANA_ZONE -> renderManaZone(e, partialTick, pose, buffers, p * e.lifetime(), fade);
             case ANASTASIS_DOME -> {
                 pose.translate(0, 0.05, 0);
-                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
-                renderDome(pose, fx(buffers), r, time, fade);
+                VertexConsumer vc = fx(buffers);
+                ring(pose.last().pose(), vc, r, 0.065f, BLUE, 0.55f * fade, 0.002f);
+                ring(pose.last().pose(), vc, r * 0.90f, 0.032f, CYAN, 0.44f * fade, 0.006f);
+                renderDome(pose, vc, r, time, 0.64f * fade);
             }
             case ULTIMATE_CLOCK -> {
                 pose.mulPose(Axis.YP.rotationDegrees(time * 0.4f));
-                renderGeoModel(e, partialTick, pose, buffers, e.radius(), false);
-                renderGear(pose, fx(buffers), r * 0.32f, 12, time * 1.2f, 0.4f * fade, -r * 0.05f);
-                renderGear(pose, fx(buffers), r * 1.12f, 36, -time * 0.3f, 0.35f * fade, 0.05f);
+                renderGeoDial(e, partialTick, pose, buffers, Math.min(9f, e.radius() * 0.48f), false);
+                renderGear(pose, fx(buffers), r * 0.48f, 24, -time * 0.3f, 0.35f * fade, 0.05f);
             }
-            case CAST_CIRCLE, AGING_DIAL, REVERSAL_DIAL -> renderGeoModel(e, partialTick, pose, buffers, e.radius(), true);
+            case CAST_CIRCLE, AGING_DIAL, REVERSAL_DIAL ->
+                    renderGeoDial(e, partialTick, pose, buffers, Math.min(e.radius(), 1.35f), true);
         }
         pose.popPose();
         super.render(e, yaw, partialTick, pose, buffers, light);
+    }
+
+    private void renderManaZone(TimeEffectEntity e, float partialTick, PoseStack pose, MultiBufferSource buffers,
+                                float age, float fade) {
+        float radius = e.radius() * easeOut(Mth.clamp(age / 7, 0, 1));
+        pose.translate(0, 0.03, 0);
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-age * 0.4f));
+        renderGeoDial(e, partialTick, pose, buffers, Math.min(1.9f, radius * 0.30f), false);
+        pose.popPose();
+
+        Matrix4f matrix = pose.last().pose();
+        VertexConsumer consumer = fx(buffers);
+        ring(matrix, consumer, radius, radius * 0.045f, BLUE, 0.64f * fade, 0);
+        ring(matrix, consumer, radius, radius * 0.013f, CYAN, 0.90f * fade, 0.006f);
+        ring(matrix, consumer, radius * 0.82f, radius * 0.015f, DIAL_PALE, 0.48f * fade, 0.009f);
+        for (int mark = 0; mark < 16; mark++) {
+            radial(matrix, consumer, mark * Mth.TWO_PI / 16 + age * 0.008f,
+                    radius * 0.82f, radius * 0.97f, radius * 0.012f, DIAL_BLUE, 0.64f * fade, 0.012f);
+        }
+        for (int i = 0; i < 2; i++) {
+            float pulse = (age - 3 * i) / 12;
+            if (pulse > 0 && pulse < 1) {
+                float spread = e.radius() * easeOut(pulse);
+                ring(matrix, consumer, spread, Math.max(0.06f, spread * 0.08f), i == 0 ? CYAN : WHITE,
+                        0.72f * (1 - pulse) * fade, 0.024f + 0.02f * i);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            float rise = ((age / 32f) + i / 3f) % 1f;
+            float opacity = Mth.sin(rise * Mth.PI) * 0.52f * fade;
+            float halo = radius * (0.15f + 0.19f * rise);
+            ring(matrix, consumer, halo, Math.max(halo * 0.035f, 0.03f), CYAN, opacity, 2.5f * rise);
+        }
+    }
+
+    private void renderImpact(TimeEffectEntity e, PoseStack pose, MultiBufferSource buffers, float progress) {
+        boolean massive = e.kind() == TimeEffectEntity.Kind.CHRONO_CATACLYSM;
+        boolean burst = e.kind() == TimeEffectEntity.Kind.CHRONO_BURST;
+        float radius = e.radius();
+        float coreLife = massive ? 0.58f : 0.38f;
+        if (progress < coreLife) {
+            float collapse = 1 - progress / coreLife;
+            float core = Math.min(massive ? 5.6f : 2.1f, radius * 0.46f) * collapse * collapse;
+            pose.pushPose();
+            pose.translate(0, massive ? core * 0.7f : core * 0.4f, 0);
+            TimeSphereRenderer.render(pose, buffers, core, collapse, false);
+            pose.popPose();
+        }
+        VertexConsumer consumer = fx(buffers);
+        Matrix4f matrix = pose.last().pose();
+        int waves = massive ? 4 : burst ? 3 : 2;
+        for (int i = 0; i < waves; i++) {
+            float wave = Mth.clamp((progress - i * 0.09f) / 0.65f, 0, 1);
+            if (wave <= 0 || wave >= 1) continue;
+            float spread = radius * easeOut(Math.min(1f, wave * 1.8f));
+            float intensity = (1 - wave) * (1 - wave);
+            ring(matrix, consumer, spread, Math.max(0.055f, spread * 0.07f), BLUE, intensity * 0.78f, 0.025f * i);
+            ring(matrix, consumer, spread, Math.max(0.025f, spread * 0.018f), i == 0 ? WHITE : CYAN,
+                    intensity, 0.025f * i + 0.006f);
+            if (massive || burst) {
+                for (int mark = 0; mark < 12; mark++) {
+                    radial(matrix, consumer, mark * Mth.TWO_PI / 12f + i * 0.12f,
+                            spread * 0.83f, spread * 0.98f, spread * 0.026f, CYAN,
+                            intensity * 0.75f, 0.025f * i + 0.006f);
+                }
+            }
+        }
+    }
+
+    private void renderStopDial(PoseStack pose, MultiBufferSource buffers, float radius, float fade) {
+        VertexConsumer consumer = fx(buffers);
+        Matrix4f matrix = pose.last().pose();
+        ring(matrix, consumer, radius, radius * 0.025f, BLUE, 0.9f * fade, 0);
+        ring(matrix, consumer, radius * 0.89f, radius * 0.012f, CYAN, 0.46f * fade, 0.003f);
+        for (int mark = 0; mark < 24; mark++) {
+            radial(matrix, consumer, mark * Mth.TWO_PI / 24, radius * 0.89f, radius * 0.98f,
+                    radius * 0.013f, CYAN, fade * 0.68f, 0.006f);
+        }
+        radial(matrix, consumer, 0, 0, radius * 0.80f, radius * 0.024f, WHITE, fade, 0.008f);
+        radial(matrix, consumer, -Mth.HALF_PI / 2, 0, radius * 0.51f, radius * 0.035f, CYAN, fade, 0.008f);
     }
 
     /**
@@ -131,80 +198,34 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
 
     // ---------------------------------------------------------------- formes
 
-    /** Cadran horizontal (plan XZ) : anneaux, graduations, chiffres romains, aiguilles. */
-    private void renderDial(PoseStack pose, MultiBufferSource buffers, float r, float time, float fade,
-                            float handSpeed, boolean reverse, boolean numerals) {
+    private void renderStasis(PoseStack pose, MultiBufferSource buffers, float radius, float time, float fade) {
+        TimeSphereRenderer.render(pose, buffers, radius, fade, true);
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(time * 1.15f));
+        pose.mulPose(Axis.ZP.rotationDegrees(26));
         VertexConsumer vc = fx(buffers);
-        Matrix4f m = pose.last().pose();
-        float a = fade;
-        disc(m, vc, r * 0.98f, WHITE, 0.06f * a);
-        ring(m, vc, r, r * 0.06f, GOLD, 0.9f * a, 0);
-        ring(m, vc, r * 0.86f, r * 0.015f, WHITE, 0.7f * a, 0.001f);
-        ring(m, vc, r * 0.18f, r * 0.03f, GOLD, 0.8f * a, 0.001f);
-        // Graduations (60 minutes, 12 heures plus longues)
-        for (int i = 0; i < 60; i++) {
-            float ang = i * Mth.TWO_PI / 60f;
-            boolean hour = i % 5 == 0;
-            float in = r * (hour ? 0.88f : 0.92f);
-            radial(m, vc, ang, in, r * 0.96f, r * (hour ? 0.018f : 0.007f), hour ? PALE_GOLD : WHITE, (hour ? 0.9f : 0.5f) * a, 0.002f);
-        }
-        // Aiguilles
-        float dir = reverse ? -1 : 1;
-        float minute = dir * time * handSpeed * 0.05f;
-        float hourA = minute / 12f;
-        radial(m, vc, hourA, -r * 0.08f, r * 0.5f, r * 0.035f, GOLD, a, 0.004f);
-        radial(m, vc, minute, -r * 0.12f, r * 0.78f, r * 0.02f, WHITE, a, 0.005f);
-        radial(m, vc, minute * 7f, -r * 0.15f, r * 0.84f, r * 0.006f, PALE_GOLD, 0.8f * a, 0.006f);
-        if (numerals) {
-            for (int i = 0; i < 12; i++) {
-                float ang = i * Mth.TWO_PI / 12f;
-                drawNumeral(pose, buffers, ROMAN[i], ang, r * 0.72f, r * 0.11f, a);
+        float outer = radius * 1.035f;
+        float halfHeight = radius * 0.055f;
+        Matrix4f matrix = pose.last().pose();
+        for (int i = 0; i < 48; i++) {
+            float a = i * Mth.TWO_PI / 48;
+            float b = (i + 1) * Mth.TWO_PI / 48;
+            float x = Mth.cos(a) * outer, z = Mth.sin(a) * outer;
+            float nextX = Mth.cos(b) * outer, nextZ = Mth.sin(b) * outer;
+            quad(matrix, vc, x, -halfHeight, z, nextX, -halfHeight, nextZ,
+                    nextX, halfHeight, nextZ, x, halfHeight, z, BLUE, 0.30f * fade);
+            if (i % 2 == 0) {
+                float tickX = Mth.lerp(0.18f, x, nextX) * 1.003f;
+                float tickZ = Mth.lerp(0.18f, z, nextZ) * 1.003f;
+                float length = i % 4 == 0 ? 0.8f : 0.5f;
+                quad(matrix, vc, x * 1.003f, -halfHeight * length, z * 1.003f,
+                        tickX, -halfHeight * length, tickZ, tickX, halfHeight * length, tickZ,
+                        x * 1.003f, halfHeight * length, z * 1.003f, WHITE, 0.88f * fade);
             }
         }
-    }
-
-    /** Sphere de Chrono Stasis : bulle translucide, anneaux en gyroscope, anneau de chiffres romains. */
-    private void renderSphere(PoseStack pose, MultiBufferSource buffers, float r, float time, float fade) {
-        VertexConsumer vc = fx(buffers);
-        // Bulle (meridiens et paralleles)
-        Matrix4f m0 = pose.last().pose();
-        for (int lat = -2; lat <= 2; lat++) {
-            float y = r * lat / 3f;
-            float rr = Mth.sqrt(Math.max(0, r * r - y * y));
-            pose.pushPose();
-            pose.translate(0, y, 0);
-            ring(pose.last().pose(), vc, rr, r * 0.012f, WHITE, 0.25f * fade, 0);
-            pose.popPose();
-        }
-        for (int i = 0; i < 3; i++) {
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(i * 60 + time * 0.6f));
-            pose.mulPose(Axis.XP.rotationDegrees(90));
-            ring(pose.last().pose(), vc, r, r * 0.012f, WHITE, 0.2f * fade, 0);
-            pose.popPose();
-        }
-        // Anneaux en gyroscope (arretes : ils tournent tres lentement, la boucle temporelle)
-        pose.pushPose();
-        pose.mulPose(Axis.XP.rotationDegrees(70));
-        pose.mulPose(Axis.ZP.rotationDegrees(time * 0.8f));
-        ring(pose.last().pose(), vc, r * 1.08f, r * 0.04f, GOLD, 0.8f * fade, 0);
+        ring(matrix, vc, outer, radius * 0.012f, CYAN, 0.70f * fade, halfHeight);
+        ring(matrix, vc, outer, radius * 0.012f, CYAN, 0.65f * fade, -halfHeight);
         pose.popPose();
-        pose.pushPose();
-        pose.mulPose(Axis.ZP.rotationDegrees(65));
-        pose.mulPose(Axis.XP.rotationDegrees(-time * 0.5f));
-        ring(pose.last().pose(), vc, r * 1.14f, r * 0.03f, PALE_GOLD, 0.7f * fade, 0);
-        pose.popPose();
-        // Anneau horizontal de chiffres romains (orbite)
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(time * 1.5f));
-        ring(pose.last().pose(), vc, r * 1.3f, r * 0.05f, GOLD, 0.85f * fade, 0);
-        for (int i = 0; i < 12; i++) {
-            drawNumeral(pose, buffers, ROMAN[i], i * Mth.TWO_PI / 12f, r * 1.3f, r * 0.12f, fade);
-        }
-        pose.popPose();
-        // Lueur pale a l'interieur (aspect sepia de l'espace fige). Les chiffres romains ci-dessus sont passes
-        // par la police : le tampon doit etre redemande.
-        disc(m0, fx(buffers), r * 0.95f, 0xE0C9A6, 0.08f * fade);
     }
 
     /** Dome de Chrono Anastasis : paralleles qui montent et descendent lentement. */
@@ -215,7 +236,7 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
             float rr = Mth.sqrt(Math.max(0, r * r - y * y));
             pose.pushPose();
             pose.translate(0, y, 0);
-            ring(pose.last().pose(), vc, rr, r * 0.008f, i % 2 == 0 ? GOLD : WHITE, 0.3f * fade * (1 - t), 0);
+            ring(pose.last().pose(), vc, rr, r * 0.008f, i % 2 == 0 ? DIAL_BLUE : WHITE, 0.3f * fade * (1 - t), 0);
             pose.popPose();
         }
         for (int i = 0; i < 8; i++) {
@@ -233,9 +254,9 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         pose.translate(0, y, 0);
         pose.mulPose(Axis.YP.rotationDegrees(angleDeg));
         Matrix4f m = pose.last().pose();
-        ring(m, vc, r, r * 0.08f, GOLD, alpha, 0);
+        ring(m, vc, r, r * 0.08f, DIAL_BLUE, alpha, 0);
         for (int i = 0; i < teeth; i++) {
-            radial(m, vc, i * Mth.TWO_PI / teeth, r, r * 1.12f, r * 0.05f, GOLD, alpha, 0);
+            radial(m, vc, i * Mth.TWO_PI / teeth, r, r * 1.12f, r * 0.05f, DIAL_BLUE, alpha, 0);
         }
         pose.popPose();
     }
@@ -253,14 +274,6 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
             float a0 = span * i / seg, a1 = span * (i + 1) / seg;
             float c0 = Mth.cos(a0), s0 = Mth.sin(a0), c1 = Mth.cos(a1), s1 = Mth.sin(a1);
             quad(m, vc, in * c0, y, in * s0, out * c0, y, out * s0, out * c1, y, out * s1, in * c1, y, in * s1, rgb, alpha);
-        }
-    }
-
-    private static void disc(Matrix4f m, VertexConsumer vc, float r, int rgb, float alpha) {
-        int seg = 48;
-        for (int i = 0; i < seg; i++) {
-            float a0 = Mth.TWO_PI * i / seg, a1 = Mth.TWO_PI * (i + 1) / seg;
-            quad(m, vc, 0, 0, 0, r * Mth.cos(a0), 0, r * Mth.sin(a0), r * Mth.cos(a1), 0, r * Mth.sin(a1), 0, 0, 0, rgb, alpha);
         }
     }
 
@@ -286,23 +299,6 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         vc.vertex(m, x2, y2, z2).color(r, g, b, a).endVertex();
         vc.vertex(m, x1, y1, z1).color(r, g, b, a).endVertex();
         vc.vertex(m, x0, y0, z0).color(r, g, b, a).endVertex();
-    }
-
-    /** Chiffre romain couche dans le plan du cadran, oriente vers le centre. */
-    private void drawNumeral(PoseStack pose, MultiBufferSource buffers, String text, float ang, float dist, float height, float alpha) {
-        if (alpha <= 0.05f) return;
-        pose.pushPose();
-        pose.translate(Mth.sin(ang) * dist, 0.01, -Mth.cos(ang) * dist);
-        pose.mulPose(Axis.YP.rotation(-ang));
-        pose.mulPose(Axis.XP.rotationDegrees(90));
-        float s = height / 9f;
-        pose.scale(s, s, s);
-        int color = ((int) (Math.min(1f, alpha) * 255) << 24) | PALE_GOLD;
-        float w = font.width(text);
-        font.drawInBatch(text, -w / 2f, -4.5f, color, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
-        pose.mulPose(Axis.YP.rotationDegrees(180));
-        font.drawInBatch(text, -w / 2f, -4.5f, color, false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
-        pose.popPose();
     }
 
     private static float easeOut(float t) {

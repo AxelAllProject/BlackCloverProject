@@ -6,7 +6,7 @@ L'objectif est un combat dynamique et spectaculaire : compétences faciles à s�
 
 ## Référence actuelle
 
-Julius Novachrono fournit le premier kit : dix sorts actifs, un passif de résurrection, un boss, un grimoire et des ressources Blockbench/GeckoLib. Les pouvoirs du joueur et l'IA du boss ont des implémentations distinctes. Le kit du joueur ne remplace pas son modèle par celui de Julius.
+Julius Novachrono fournit le premier kit : quatorze sorts actifs, un passif de résurrection, un boss, un grimoire et des ressources Blockbench/GeckoLib. Les attaques explosives du joueur et du boss partagent `TimeOffense`. Le kit du joueur ne remplace pas son modèle par celui de Julius.
 
 Le multijoueur n'est pas prioritaire ; les règles serveur et les synchronisations existantes restent à respecter.
 
@@ -18,4 +18,4 @@ Le projet doit évoluer progressivement, sans réécriture. Les templates de per
 
 ## État des preuves
 
-Les sources contiennent huit GameTests. Les captures dans `capture/` montrent plusieurs éléments en jeu, mais ne constituent pas une validation complète des comportements ni du code courant. Consulter `docs/BASELINE.md` pour les vérifications réellement exécutées pendant le lot courant.
+Les sources contiennent treize GameTests. Les captures dans `capture/` montrent plusieurs éléments en jeu. Consulter `docs/BASELINE.md` pour la référence initiale et `docs/JULIUS_OFFENSIF.md` pour les vérifications du lot offensif.

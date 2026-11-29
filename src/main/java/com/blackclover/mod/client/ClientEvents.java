@@ -21,6 +21,7 @@ public final class ClientEvents {
         @SubscribeEvent
         public static void registerKeys(RegisterKeyMappingsEvent event) {
             event.register(BCKeys.CAST);
+            event.register(BCKeys.COMBAT_STYLE);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }

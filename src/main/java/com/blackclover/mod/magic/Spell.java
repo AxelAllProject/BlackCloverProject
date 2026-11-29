@@ -54,6 +54,9 @@ public abstract class Spell {
      */
     public abstract boolean cast(ServerPlayer caster, SpellContext ctx);
 
+    /** Appele une fois lorsque le serveur autorise la charge. */
+    public void startCharge(ServerPlayer caster) {}
+
     /** Appele chaque tick pendant la charge (effets visuels de preparation). */
     public void chargeTick(ServerPlayer caster, SpellContext ctx) {}
 

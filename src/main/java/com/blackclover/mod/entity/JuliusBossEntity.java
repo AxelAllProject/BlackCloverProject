@@ -1,10 +1,12 @@
 package com.blackclover.mod.entity;
 
 import com.blackclover.mod.config.BCGameRules;
+import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
+import com.blackclover.mod.magic.time.TimeOffense;
 import com.blackclover.mod.magic.time.spells.AcceleratedReturnSpell;
 import com.blackclover.mod.registry.ModEffects;
 import com.blackclover.mod.registry.ModParticles;
@@ -68,6 +70,7 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
             BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
 
     private int stasisCd = 60, dashCd = 100, agingCd = 140, returnCd = 0, anastasisCd = 200, reversalCd = 0;
+    private int offenseCd = 85;
     private final List<Projectile> caught = new ArrayList<>();
     private LivingEntity agingTarget;
     private int agingHits;
@@ -121,7 +124,7 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
         }
         caught.removeIf(p -> p.isRemoved() || !TimeStop.isFrozen(p));
 
-        stasisCd--; dashCd--; agingCd--; returnCd--; anastasisCd--; reversalCd--;
+        stasisCd--; dashCd--; agingCd--; returnCd--; anastasisCd--; reversalCd--; offenseCd--;
         tickAging(level);
 
         // Inversion temporelle : une fois sous la moitie de sa vie
@@ -153,6 +156,10 @@ public class JuliusBossEntity extends Monster implements GeoEntity {
         } else if (stasisCd <= 0 && sees && dist < 20) {
             chronoStasis(level, target);
             stasisCd = phase2() ? 120 : 180;
+        } else if (offenseCd <= 0 && sees && dist < 34) {
+            Attack attack = dist <= 5 ? Attack.BURST : phase2() ? Attack.BARRAGE : Attack.BLAST;
+            if (TimeOffense.castBoss(this, target, attack)) triggerAnim("actions", "cast");
+            offenseCd = phase2() ? 70 : 105;
         } else if (dashCd <= 0 && dist > 5) {
             timeAcceleration(level, target);
             dashCd = phase2() ? 90 : 140;

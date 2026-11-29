@@ -5,6 +5,7 @@ import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeState;
 import com.blackclover.mod.registry.ModParticles;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -42,7 +43,11 @@ public class TimeAccelerationSpell extends Spell {
         AABB box = caster.getBoundingBox();
         for (double d = 0.5; d <= DASH_DISTANCE; d += 0.5) {
             Vec3 offset = dir.scale(d);
-            if (!level.noCollision(caster, box.move(offset))) break;
+            AABB destination = box.move(offset);
+            if (!level.hasChunksAt(BlockPos.containing(destination.minX, destination.minY, destination.minZ),
+                    BlockPos.containing(destination.maxX, destination.maxY, destination.maxZ))
+                    || !level.getWorldBorder().isWithinBounds(destination)
+                    || !level.noCollision(caster, destination)) break;
             end = start.add(offset);
         }
         // Images remanentes le long du trajet
@@ -50,7 +55,7 @@ public class TimeAccelerationSpell extends Spell {
         int steps = (int) Math.max(1, path.length() * 2);
         for (int i = 0; i <= steps; i++) {
             Vec3 p = start.add(path.scale(i / (double) steps));
-            level.sendParticles(ModParticles.TIME_STREAK.get(), p.x, p.y + 1, p.z, 3, 0.2, 0.5, 0.2, 0);
+            level.sendParticles(ModParticles.CHRONO_STREAK.get(), p.x, p.y + 1, p.z, 3, 0.2, 0.5, 0.2, 0);
         }
         caster.teleportTo(end.x, end.y, end.z);
         caster.fallDistance = 0;

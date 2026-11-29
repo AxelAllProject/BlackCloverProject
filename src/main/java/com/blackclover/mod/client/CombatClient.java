@@ -1,0 +1,127 @@
+package com.blackclover.mod.client;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.network.CombatInputPacket;
+import com.blackclover.mod.network.CombatPosePacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
+public final class CombatClient {
+    private static CombatStyle style = CombatStyle.FISTS;
+    private static final Map<Integer, Playing> PLAYING = new HashMap<>();
+
+    private CombatClient() {}
+
+    @SubscribeEvent
+    public static void onAttack(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.isAttack() || mc.screen != null || mc.player == null || mc.player.isSpectator()
+                || mc.player.isUsingItem() || !style.matches(mc.player.getMainHandItem())
+                || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        BCNetwork.sendToServer(new CombatInputPacket(false));
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        while (BCKeys.COMBAT_STYLE.consumeClick()) BCNetwork.sendToServer(new CombatInputPacket(true));
+        long now = mc.level.getGameTime();
+        PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.ticks + 2);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        PLAYING.clear();
+        style = CombatStyle.FISTS;
+    }
+
+    public static void receive(CombatPosePacket packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        if (packet.step() == -2) {
+            style = packet.style();
+            return;
+        }
+        if (packet.step() == -1) {
+            PLAYING.remove(packet.entityId());
+            return;
+        }
+        Entity entity = mc.level.getEntity(packet.entityId());
+        if (entity == null || packet.step() < 0 || packet.step() >= CombatStyle.COMBO_LENGTH
+                || packet.impactTick() <= 0 || packet.impactTick() >= packet.ticks()) return;
+        long now = mc.level.getGameTime();
+        if (!packet.hit()) {
+            Playing previous = PLAYING.get(packet.entityId());
+            boolean linked = previous != null && previous.entity == entity && previous.style == packet.style()
+                    && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
+                    && now <= previous.start + previous.ticks + 1;
+            PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
+                    packet.ticks(), packet.impactTick(), linked));
+        } else {
+            Playing playing = PLAYING.get(packet.entityId());
+            if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
+                playing.hitstop = Math.min(BCConfig.COMBAT_HITSTOP.get(), playing.ticks - playing.impact - 1);
+            }
+        }
+    }
+
+    public static Frame frame(Entity entity, float partialTick) {
+        Playing playing = PLAYING.get(entity.getId());
+        if (playing == null || playing.entity != entity) return null;
+        float elapsed = entity.level().getGameTime() - playing.start + partialTick;
+        if (elapsed >= playing.ticks + 2) return null;
+        float progress;
+        if (elapsed <= playing.impact) {
+            progress = 0.5f * Mth.clamp(elapsed / playing.impact, 0, 1);
+        } else {
+            float recovery = (elapsed - playing.impact - playing.hitstop) / (playing.ticks - playing.impact - playing.hitstop);
+            progress = .5f + .5f * Mth.clamp(recovery, 0, 1);
+        }
+        float enter = playing.linked ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
+        float exit = Mth.clamp((playing.ticks + 2 - elapsed) * 0.5f, 0, 1);
+        float blend = Math.min(enter, exit);
+        return new Frame(playing.style, playing.step, progress, blend);
+    }
+
+    public record Frame(CombatStyle style, int step, float progress, float blend) {}
+
+    private static final class Playing {
+        final Entity entity;
+        final CombatStyle style;
+        final int step;
+        final long start;
+        final int ticks;
+        final int impact;
+        final boolean linked;
+        int hitstop;
+
+        private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, boolean linked) {
+            this.entity = entity;
+            this.style = style;
+            this.step = step;
+            this.start = start;
+            this.ticks = ticks;
+            this.impact = impact;
+            this.linked = linked;
+        }
+    }
+}

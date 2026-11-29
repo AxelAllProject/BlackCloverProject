@@ -10,7 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -33,6 +33,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(ScreenFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ScreenFxPacket::encode).decoder(ScreenFxPacket::new)
                 .consumerMainThread(ScreenFxPacket::handle).add();
+        CHANNEL.messageBuilder(CombatInputPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(CombatInputPacket::encode).decoder(CombatInputPacket::new)
+                .consumerMainThread(CombatInputPacket::handle).add();
+        CHANNEL.messageBuilder(CombatPosePacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(CombatPosePacket::encode).decoder(CombatPosePacket::new)
+                .consumerMainThread(CombatPosePacket::handle).add();
     }
 
     public static void syncMana(ServerPlayer player, ManaData data) {

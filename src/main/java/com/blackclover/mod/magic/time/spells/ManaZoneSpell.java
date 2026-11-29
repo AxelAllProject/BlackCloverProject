@@ -23,7 +23,7 @@ import net.minecraft.sounds.SoundEvents;
  * {@link TimeState#MANA_ZONE_FREEZE} fois plus longtemps.</p>
  */
 public class ManaZoneSpell extends Spell {
-    public static final float RADIUS = 6f;
+    public static final float RADIUS = 7.5f;
 
     public ManaZoneSpell(Builder b) { super(b); }
 
@@ -35,11 +35,10 @@ public class ManaZoneSpell extends Spell {
 
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.MANA_ZONE,
                 caster.getX(), caster.getY() + 0.03, caster.getZ(), RADIUS, duration).attachTo(caster, 0.03f);
-        SpellUtil.ring(level, ModParticles.TIME_SPARK.get(), caster.position().add(0, 0.1, 0), RADIUS, 64, 0);
-        SpellUtil.ring(level, ModParticles.TIME_STREAK.get(), caster.position().add(0, 1.2, 0), RADIUS * 0.5, 32, 0);
-        SpellUtil.sound(level, caster.position(), SoundEvents.BEACON_POWER_SELECT, 1.2f, 0.7f);
-        SpellUtil.sound(level, caster.position(), SoundEvents.BELL_RESONATE, 0.8f, 0.9f);
-        SpellUtil.screenFx(caster, 0.5f, 8, 0.15f, 0);
+        SpellUtil.ring(level, ModParticles.CHRONO_STREAK.get(), caster.position().add(0, 0.15, 0), RADIUS * 0.34, 24, 0.08);
+        SpellUtil.sound(level, caster.position(), SoundEvents.BEACON_ACTIVATE, 1.5f, 0.63f);
+        SpellUtil.sound(level, caster.position(), SoundEvents.BELL_RESONATE, 1.15f, 0.82f);
+        SpellUtil.screenFx(level, caster.position(), 14, 1.65f, 12, 0.23f, 0, 0xBBEDFF);
         caster.displayClientMessage(Component.translatable("message.blackclover.mana_zone", duration / 20)
                 .withStyle(ChatFormatting.GOLD), true);
         return true;

@@ -15,7 +15,8 @@ public final class TimeState {
     public static final int HISTORY_TICKS = 100; // 5 secondes
 
     /** Mana Zone : puissance des sorts pendant que la zone est ouverte. */
-    public static final float MANA_ZONE_POWER = 1.35f;
+    public static final float MANA_ZONE_POWER = 1.6f;
+    public static final double MANA_ZONE_SHOT_SPEED = 1.2;
     /** Mana Zone : portee de visee pendant que la zone est ouverte. */
     public static final float MANA_ZONE_RANGE = 1.5f;
     /** Mana Zone : duree des gels de Chrono Stasis pendant que la zone est ouverte. */

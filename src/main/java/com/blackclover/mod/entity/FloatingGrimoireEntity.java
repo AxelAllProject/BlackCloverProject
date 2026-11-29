@@ -78,8 +78,9 @@ public class FloatingGrimoireEntity extends Entity implements GeoEntity {
     /** A cote de l'epaule droite du porteur, avec un leger flottement. */
     public Vec3 targetPos(Player owner, float partialTick) {
         float yaw = Mth.lerp(partialTick, owner.yBodyRotO, owner.yBodyRot) * Mth.DEG_TO_RAD;
-        // Ferme : un peu en retrait ; ouvert : il passe devant, a hauteur de main
-        double side = 0.75, back = isOpen() ? 0.45 : -0.2;
+        // Ouvert, le livre reste en dehors du visage et des sphères montrées dans les mains.
+        double side = isOpen() ? 1.02 : 0.75;
+        double back = isOpen() ? 0.06 : -0.2;
         double x = -Math.cos(yaw) * side - Math.sin(yaw) * back;
         double z = -Math.sin(yaw) * side + Math.cos(yaw) * back;
         double bob = Math.sin((tickCount + partialTick) * 0.1) * 0.08;

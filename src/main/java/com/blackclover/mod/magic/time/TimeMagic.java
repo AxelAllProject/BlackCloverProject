@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
@@ -8,11 +9,12 @@ import com.blackclover.mod.magic.time.spells.AcceleratedAgingSpell;
 import com.blackclover.mod.magic.time.spells.AcceleratedReturnSpell;
 import com.blackclover.mod.magic.time.spells.ChronoAnastasisSpell;
 import com.blackclover.mod.magic.time.spells.ChronoStasisSpell;
-import com.blackclover.mod.magic.time.spells.CondensedTimeSpell;
+import com.blackclover.mod.magic.time.spells.OffensiveTimeSpell;
 import com.blackclover.mod.magic.time.spells.GrigoraSpell;
 import com.blackclover.mod.magic.time.spells.ManaZoneSpell;
 import com.blackclover.mod.magic.time.spells.TimeAccelerationSpell;
 import com.blackclover.mod.magic.time.spells.TimeReversalSpell;
+import com.blackclover.mod.magic.time.spells.TimeStopSpell;
 import com.blackclover.mod.magic.time.spells.UltimateAnastasisSpell;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,8 +42,12 @@ public class TimeMagic extends MagicAttribute {
                 new TimeReversalSpell(Spell.builder("time_reversal").mana(20).storedTime(20).cooldown(200)),
                 new ChronoAnastasisSpell(Spell.builder("chrono_anastasis").mana(80).cooldown(600).charge(40)),
                 new ManaZoneSpell(Spell.builder("mana_zone").mana(50).cooldown(500)),
-                new CondensedTimeSpell(Spell.builder("condensed_time").mana(45).storedTime(15).cooldown(160).charge(30)),
-                new UltimateAnastasisSpell(Spell.builder("chrono_anastasis_ultimate").mana(150).storedTime(100).cooldown(6000).charge(60).ultimate())
+                new OffensiveTimeSpell(Spell.builder("condensed_time").mana(42).storedTime(10).cooldown(120).charge(24), Attack.BARRAGE),
+                new UltimateAnastasisSpell(Spell.builder("chrono_anastasis_ultimate").mana(150).storedTime(100).cooldown(6000).charge(60).ultimate()),
+                new OffensiveTimeSpell(Spell.builder("chrono_blast").mana(18).cooldown(32).charge(12), Attack.BLAST),
+                new OffensiveTimeSpell(Spell.builder("chrono_burst").mana(30).cooldown(80), Attack.BURST),
+                new TimeStopSpell(Spell.builder("time_stop").mana(45).cooldown(260)),
+                new OffensiveTimeSpell(Spell.builder("chrono_cataclysm").mana(95).storedTime(55).cooldown(900).charge(55).ultimate(), Attack.CATACLYSM)
         ));
     }
 

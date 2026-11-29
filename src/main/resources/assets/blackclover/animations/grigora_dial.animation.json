@@ -1,151 +1,112 @@
 {
-	"format_version": "1.8.0",
-	"animations": {
-		"animation.spin": {
-			"loop": true,
-			"animation_length": 2,
-			"bones": {
-				"hand_second": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
-						],
-						"2.0": [
-							0,
-							1440,
-							0
-						]
-					}
-				},
-				"hand_minute": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
-						],
-						"2.0": [
-							0,
-							360,
-							0
-						]
-					}
-				},
-				"hand_hour": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
-						],
-						"2.0": [
-							0,
-							30,
-							0
-						]
-					}
-				},
-				"ring": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
-						],
-						"2.0": [
-							0,
-							-90,
-							0
-						]
-					}
-				}
-			}
-		},
-		"animation.appear": {
-			"loop": "hold_on_last_frame",
-			"animation_length": 0.5,
-			"bones": {
-				"root": {
-					"rotation": {
-						"0.0": [
-							0,
-							-120,
-							0
-						],
-						"0.35": [
-							0,
-							8,
-							0
-						],
-						"0.5": [
-							0,
-							0,
-							0
-						]
-					},
-					"scale": {
-						"0.0": [
-							0,
-							1,
-							0
-						],
-						"0.35": [
-							1.1,
-							1,
-							1.1
-						],
-						"0.5": [
-							1,
-							1,
-							1
-						]
-					}
-				}
-			}
-		},
-		"animation.vanish": {
-			"loop": "hold_on_last_frame",
-			"animation_length": 0.4,
-			"bones": {
-				"root": {
-					"rotation": {
-						"0.0": [
-							0,
-							0,
-							0
-						],
-						"0.1": [
-							0,
-							-8,
-							0
-						],
-						"0.4": [
-							0,
-							120,
-							0
-						]
-					},
-					"scale": {
-						"0.0": [
-							1,
-							1,
-							1
-						],
-						"0.1": [
-							1.08,
-							1,
-							1.08
-						],
-						"0.4": [
-							0,
-							1,
-							0
-						]
-					}
-				}
-			}
-		}
-	}
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.appear": {
+      "animation_length": 0.18,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": [
+              0.6,
+              0.6,
+              0.6
+            ],
+            "0.2": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    "animation.spin": {
+      "loop": true,
+      "animation_length": 3,
+      "bones": {
+        "hour_hand": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "3.0": [
+              0,
+              -30,
+              0
+            ]
+          }
+        },
+        "minute_hand": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "3.0": [
+              0,
+              -360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.rewind": {
+      "loop": true,
+      "animation_length": 2,
+      "bones": {
+        "hour_hand": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "2.0": [
+              0,
+              30,
+              0
+            ]
+          }
+        },
+        "minute_hand": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "2.0": [
+              0,
+              360,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "animation.vanish": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 0.22,
+      "bones": {
+        "root": {
+          "scale": {
+            "0.0": [
+              1,
+              1,
+              1
+            ],
+            "0.2": [
+              0.87,
+              0.87,
+              0.87
+            ]
+          }
+        }
+      }
+    }
+  }
 }

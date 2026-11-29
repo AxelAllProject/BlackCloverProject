@@ -44,7 +44,7 @@ Windows PowerShell :
 
 Les noms suivent `mod_version` dans `gradle.properties`. La compilation et la présence du JAR ne prouvent pas son chargement dans une instance distribuée.
 
-## Lancer les huit GameTests
+## Lancer les GameTests
 
 ```sh
 ./gradlew runGameTestServer --console=plain
@@ -54,9 +54,11 @@ Sous Windows, utiliser `gradlew.bat` avec les mêmes arguments.
 
 La tâche prépare automatiquement `tools/srg-to-official.srg` avant le lancement. Elle utilise l'outil existant `MakeMixinRemap.java` et les deux mappings du même cache MCP. La table est locale et ignorée par Git.
 
-Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d'exécution des huit GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Les logs des lancements sont dans `run/logs/`.
+Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d'exécution des seize GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Les logs des lancements sont dans `run/logs/`.
 
-Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel du boss et séparation entre dégâts magiques et renforcement de mêlée. Les tests appellent principalement `Spell.cast` directement : ils ne valident pas les coûts et refus de `SpellCaster`, le rendu ou la persistance.
+Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel du boss et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, Time Stop et la destruction de Cataclysm suivie d’Anastasis. Les tests appellent principalement `Spell.cast` directement : ils ne valident pas les coûts et refus de `SpellCaster`, le rendu ou la persistance.
+
+Les trois GameTests de mêlée vérifient les cinq impacts mis en mémoire et la projection, le blocage par un mur, puis le balayage et la durabilité de l’épée. En client, exécuter les deux styles en première et troisième personne dans un monde de test. Vérifier `B`, le clic gauche, la charge avec `R`, le minage et un changement de main ou de style au milieu d’un combo.
 
 ## Client de développement
 
@@ -103,7 +105,7 @@ Le critère de lancement est le message serveur `Done`, puis un arrêt propre av
 Utiliser un monde jetable. Tester aux niveaux 1, 10 et 50, en survie puis en créatif :
 
 1. Recevoir et lier le grimoire ; contrôler objet en main, inventaire, flottement et ouverture.
-2. Faire défiler les dix sorts avec V/G, lancer et charger avec R.
+2. Faire défiler les quatorze sorts avec V/G, lancer et charger avec R.
 3. Vérifier mana insuffisant, recharge et absence de grimoire sur le parcours normal.
 4. Vérifier chaque sort sur cibles vivantes et projectiles ; observer sons, sphères, anneaux, sépia et disparition.
 5. Vérifier Mana Zone et ultime ; tester la destruction activée et désactivée.

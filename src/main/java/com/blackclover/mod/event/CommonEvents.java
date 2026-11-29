@@ -56,7 +56,12 @@ public final class CommonEvents {
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) { sync(event.getEntity()); }
 
     @SubscribeEvent
-    public static void onChangeDim(PlayerEvent.PlayerChangedDimensionEvent event) { sync(event.getEntity()); }
+    public static void onChangeDim(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ManaCapability.get(player).ifPresent(ManaData::cancelCharge);
+        }
+        sync(event.getEntity());
+    }
 
     private static void sync(Player player) {
         if (player instanceof ServerPlayer sp) ManaCapability.get(sp).ifPresent(d -> BCNetwork.syncMana(sp, d));

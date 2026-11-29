@@ -16,5 +16,8 @@ public final class BCKeys {
     public static final KeyMapping PREVIOUS = new KeyMapping("key.blackclover.previous",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
 
+    public static final KeyMapping COMBAT_STYLE = new KeyMapping("key.blackclover.combat_style",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
+
     private BCKeys() {}
 }

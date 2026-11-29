@@ -6,18 +6,22 @@ public final class ScreenFx {
     static int shakeTicks;
     static int shakeTotal;
     static float flash;
+    static int flashColor = 0xC7EFFF;
     static int hitstopTicks;
     static int hitstopTotal;
 
     private ScreenFx() {}
 
-    public static void trigger(float intensity, int ticks, float flashAlpha, int hitstop) {
+    public static void trigger(float intensity, int ticks, float flashAlpha, int hitstop, int color) {
         if (intensity > 0 && ticks > 0 && (intensity >= shake * shakeTicks / Math.max(1f, shakeTotal))) {
             shake = intensity;
             shakeTicks = ticks;
             shakeTotal = ticks;
         }
-        if (flashAlpha > flash) flash = Math.min(1f, flashAlpha);
+        if (flashAlpha > flash) {
+            flash = Math.min(1f, flashAlpha);
+            flashColor = color & 0xFFFFFF;
+        }
         if (hitstop > hitstopTicks) {
             hitstopTicks = hitstop;
             hitstopTotal = hitstop;

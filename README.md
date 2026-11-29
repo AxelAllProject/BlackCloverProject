@@ -1,6 +1,6 @@
 # Black Clover: Grimoires
 
-Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, grimoires, sorts à charger et à enchaîner, boss. Le système de compétences s'inspire de Jujutsu Craft. Premier attribut : la **Magie du Temps de Julius Novachrono**, fidèle au manga.
+Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, grimoires, sorts à charger et à enchaîner, boss. Le système de compétences s'inspire de Jujutsu Craft. Premier attribut : la **Magie du Temps de Julius Novachrono**, inspirée du manga avec des adaptations pour Minecraft.
 
 > Projet de fan, non officiel, sans lien avec Yūki Tabata, Shueisha ou Mojang.
 
@@ -12,17 +12,12 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 
 ## Fonctionnalités
 
+- **Combat** : combos universels aux poings et à l’épée, cinq coups animés, projection au dernier coup et enchaînement avec les sorts.
 - **Mana** : barre, régénération et progression jusqu'au niveau 50. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
 - **Grimoire** : il choisit son porteur, flotte à côté de lui et s'ouvre quand il lance un sort (modèle 3D Blockbench et GeckoLib).
-- **Magie du Temps** : 9 sorts, un ultime et un passif, sourcés dans le manga (sauf mention contraire) :
-  - Chrono Stasis, Chrono Stasis Grigora, Renvoi accéléré, Accélération temporelle ;
-  - Vieillissement accéléré, Inversion temporelle, Chrono Anastasis ;
-  - Mana Zone : amplifie la puissance, la portée et la durée des gels ;
-  - Sphères de temps condensé (adaptation) : une sphère par main, une par adversaire, qui explosent ;
-  - Chrono Anastasis Ultime ;
-  - Résurrection temporelle.
+- **Magie du Temps** : 14 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
 - **Boss Julius Novachrono** : animé, avec une IA qui utilise ses vrais sorts et une barre de boss.
-- **Effets visuels** : cadrans d'horloge dorés, ennemis figés en sépia, particules arrêtées dans le temps, tremblement d'écran.
+- **Effets visuels** : sphères cyan, cadrans à plat, ennemis figés en bleu froid et tremblement d’écran.
 - **Destruction** activable ou non (gamerule `bcSpellDestruction` et config).
 
 ## Installation (joueur)
@@ -36,6 +31,8 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 
 | Touche / commande | Effet |
 |---|---|
+| **B** | Alterner entre poings et épée |
+| **Clic gauche** | Enchaîner le combo du style choisi. Main principale vide aux poings, épée équipée pour le style à la lame |
 | **R** (maintenir) | Charger puis lancer le sort sélectionné |
 | **V** / **G** | Sort suivant / précédent |
 | `/blackclover grimoire <joueur> blackclover:time` | Donner un grimoire de la Magie du Temps |

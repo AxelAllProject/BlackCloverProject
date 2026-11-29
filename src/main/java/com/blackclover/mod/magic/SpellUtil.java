@@ -109,11 +109,15 @@ public final class SpellUtil {
 
     /** Tremblement d'ecran / flash / arret sur image pour les joueurs proches, attenue avec la distance. */
     public static void screenFx(ServerLevel level, Vec3 center, double radius, float shake, int ticks, float flash, int hitstop) {
+        screenFx(level, center, radius, shake, ticks, flash, hitstop, 0xC7EFFF);
+    }
+
+    public static void screenFx(ServerLevel level, Vec3 center, double radius, float shake, int ticks, float flash, int hitstop, int color) {
         for (ServerPlayer p : level.players()) {
             double d = p.position().distanceTo(center);
             if (d > radius) continue;
             float k = (float) (1 - d / radius);
-            BCNetwork.sendTo(p, new ScreenFxPacket(shake * k, ticks, flash * k, k > 0.5f ? hitstop : 0));
+            BCNetwork.sendTo(p, new ScreenFxPacket(shake * k, ticks, flash * k, k > 0.5f ? hitstop : 0, color));
         }
     }
 

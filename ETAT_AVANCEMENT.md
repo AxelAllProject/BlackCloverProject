@@ -3,6 +3,7 @@
 *Mis à jour le 27/11/2026*
 
 > Ce document conserve l'historique des lots. La référence de validation du 28/11/2026 est suivie dans [docs/BASELINE.md](docs/BASELINE.md), avec les limites de chaque contrôle. Les captures ajoutées dans `capture/` montrent désormais plusieurs rendus en jeu ; elles ne valident pas tous les comportements.
+> Le lot offensif porte Julius à 14 sorts actifs. Voir [l'arsenal et ses réglages](docs/JULIUS_OFFENSIF.md) pour l'état actuel.
 
 Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences de Jujutsu Craft dans l'univers de **Black Clover**. Premier personnage : **Julius Novachrono** (Magie du Temps). Deuxième personnage prévu : **Nacht Faust** (Magie de l'Ombre).
 

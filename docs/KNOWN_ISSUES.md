@@ -8,9 +8,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 | Résurrection | Sa recharge est dans `TimeState`, supprimé à la déconnexion | Définir puis tester sa persistance |
 | Zones | `TimeState.Zone` ne porte pas de dimension | Prévenir l'application dans le monde courant après une transition |
 | Retrait d'attribut | Aucun nettoyage complet des états temporels ; retrait du bonus d'attaque effectué par le tick de l'attribut | Tester reset/changement pendant l'accélération |
-| Sphères | Déplacement par `setPos`, sans collision de bloc ; cible référencée directement | Valider la règle de collision et les transitions de monde |
-| Zone des sphères | Sélection par AABB sans rejet hors rayon ; explosion suivie de dégâts magiques | Valider forme et cumul, puis tester |
-| Restauration | Pas de compensation des objets produits par les blocs explosés | Définir une règle contre la duplication |
+| Restauration | Les explosions vanilla, dont celles du Renvoi accéléré, peuvent produire des objets avant restauration | Définir une règle contre la duplication |
 | Collections statiques | Historique, gels et tâches différées sans nettoyage global complet à l'arrêt | Tester deux mondes successifs dans la même JVM |
 | Boss | Soin relançable après 900 ticks ; commentaire indiquant « une fois » | Confirmer le gameplay attendu |
 | Renvoi | Propriétaire filtré pour les vivants gelés, pas pour les projectiles | Confirmer si la récupération doit être exclusive |
@@ -22,7 +20,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 
 ## Limites de couverture
 
-Les huit GameTests appellent principalement `Spell.cast` directement. Ils ne couvrent pas le paiement et les refus de `SpellCaster`, les sauvegardes, les interruptions et le rendu. Le test de vieillissement prouve une perte de vie ou la mort, pas spécifiquement le seuil d'exécution.
+Les treize GameTests appellent principalement `Spell.cast` directement. Le test de Barrage exerce aussi `SpellCaster` du début de charge au tir. Les refus, les sauvegardes et le rendu restent hors de leur couverture. Le test de vieillissement prouve une perte de vie ou la mort, pas spécifiquement le seuil d'exécution.
 
 Les captures existantes attestent de rendus en jeu à un instant donné, sans valider l'ensemble du mod.
 

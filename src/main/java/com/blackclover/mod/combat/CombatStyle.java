@@ -1,0 +1,40 @@
+package com.blackclover.mod.combat;
+
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraftforge.common.ToolActions;
+
+public enum CombatStyle {
+    FISTS("fists",
+            new Strike("jab", 6, 2, 3.5, 2.8, 24, 0.12),     // Direct
+            new Strike("hook", 6, 2, 4.0, 2.9, 40, 0.16),     // Crochet
+            new Strike("kick", 6, 3, 4.5, 3.2, 28, 0.19),     // Coup de pied
+            new Strike("uppercut", 6, 2, 5.0, 2.8, 32, 0.23),     // Uppercut
+            new Strike("finisher", 8, 3, 8.0, 3.3, 43, 1.45)),
+    SWORD("sword",
+            new Strike("horizontal", 6, 2, 4.3, 3.4, 46, 0.13),
+            new Strike("reverse", 6, 2, 4.6, 3.5, 48, 0.16),
+            new Strike("diagonal", 6, 3, 5.2, 3.6, 27, 0.19),
+            new Strike("circular", 6, 2, 5.6, 3.7, 76, 0.27),
+            new Strike("cleave", 8, 3, 9.0, 3.85, 38, 1.65));   // Coup final
+
+    public static final int COMBO_LENGTH = 5;
+    private final String id;
+    private final Strike[] strikes;
+
+    CombatStyle(String id, Strike... strikes) {
+        this.id = id;
+        this.strikes = strikes;
+    }
+
+    public String id() { return id; }
+    public Strike strike(int step) { return strikes[step]; }
+
+    public boolean matches(ItemStack item) {
+        return this == FISTS ? item.isEmpty() : item.getItem() instanceof SwordItem || item.canPerformAction(ToolActions.SWORD_SWEEP);
+    }
+
+    public int targetLimit(int step) { return this == SWORD && step == 3 ? 3 : 1; }
+
+    public record Strike(String animation, int ticks, int impactTick, double damage, double reach, double halfAngle, double knockback) {}
+}

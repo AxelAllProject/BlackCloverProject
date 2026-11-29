@@ -4,23 +4,23 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 
-/** Enveloppe un MultiBufferSource pour teinter en gris/sepia tout ce qui y est dessine (entites figees). */
-public record SepiaBufferSource(MultiBufferSource delegate) implements MultiBufferSource {
+/** Désature et refroidit la couleur des entités figées. */
+public record FrozenTintBufferSource(MultiBufferSource delegate) implements MultiBufferSource {
     @Override
     public VertexConsumer getBuffer(RenderType type) {
-        return new Sepia(delegate.getBuffer(type));
+        return new FrozenTint(delegate.getBuffer(type));
     }
 
-    private record Sepia(VertexConsumer d) implements VertexConsumer {
+    private record FrozenTint(VertexConsumer d) implements VertexConsumer {
         @Override
         public VertexConsumer vertex(double x, double y, double z) { d.vertex(x, y, z); return this; }
 
         @Override
         public VertexConsumer color(int r, int g, int b, int a) {
             float gray = 0.30f * r + 0.59f * g + 0.11f * b;
-            int sr = Math.min(255, (int) (gray * 1.02f + 18));
-            int sg = Math.min(255, (int) (gray * 0.92f + 8));
-            int sb = Math.min(255, (int) (gray * 0.72f));
+            int sr = (int) (gray * 0.75f);
+            int sg = Math.min(255, (int) (gray * 0.95f + 10));
+            int sb = Math.min(255, (int) (gray * 1.05f + 17));
             d.color(sr, sg, sb, a);
             return this;
         }

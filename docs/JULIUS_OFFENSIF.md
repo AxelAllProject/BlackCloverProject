@@ -1,0 +1,49 @@
+# Julius · Arsenal offensif
+
+Julius dispose de 14 sorts actifs. Chrono Barrage, Chrono Step et Chrono Recovery gardent les identifiants `condensed_time`, `time_acceleration` et `time_reversal`. Les quatre nouveaux sorts suivent les dix emplacements d'origine, ce qui préserve le sort sélectionné dans les anciennes sauvegardes.
+
+| Sort | Utilisation | Coût |
+|---|---|---|
+| Chrono Blast | Maintenir R forme une sphère dans la main principale. Relâcher pour tirer vers le viseur. | 18 mana |
+| Chrono Barrage | Maintenir R forme une sphère dans chaque main. Au relâchement, la première paire part ensemble et deux tirs suivent. Sans cible, la salve couvre un cône. | 42 mana, 10 temps stocké |
+| Chrono Burst | Onde immédiate centrée sur Julius, avec fort recul. | 30 mana |
+| Time Stop | Immobilise les créatures hostiles et les projectiles hostiles déjà présents dans la zone. Le gel des créatures se brise au premier dégât comme dans Chrono Stasis. | 45 mana |
+| Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose au contact ou à l’arrivée. | 95 mana, 55 temps stocké |
+
+Le boss emploie Burst à courte distance, Blast à distance et Barrage à distance sous la moitié de sa vie. Ses tirs sont annoncés par son animation de lancement et ses dégâts de base valent 55 % de ceux du joueur.
+
+Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Mana Zone augmente les dégâts de 60 % et la vitesse de ces orbes de 20 % pendant son effet. Son ouverture déclenche deux ondes au sol, puis des anneaux montent autour du lanceur.
+
+## Réglages
+
+Forge ajoute les valeurs dans `config/blackclover-common.toml` au premier lancement de cette version. `[julius.blast]`, `[julius.barrage]`, `[julius.burst]` et `[julius.cataclysm]` contiennent les mêmes options.
+
+Le tableau indique les valeurs d’une nouvelle configuration. Pour activer les cratères de Burst sur une ancienne configuration, régler `julius.burst.destroysBlocks = true`.
+
+| Attaque | Rayon | Dégâts de base | Recul | Destruction | Résistance | Rayon × profondeur du cratère |
+|---|---:|---:|---:|---|---:|---:|
+| Blast | 4,5 | 16 | 1,25 | Oui | 8 | 3 × 2 |
+| Barrage | 3,5 | 11 par orbe | 0,85 | Oui | 6 | 2 × 2 |
+| Burst | 7 | 20 | 2 | Oui | 5 | 4 × 2 |
+| Cataclysm | 23 | 48 | 3,2 | Oui | 12 | 18 × 8 |
+
+- `radius`, `damage` et `knockback` pilotent l'impact sur les entités. `julius.attackDamageMultiplier` applique un bonus de 35 % par défaut aux dégâts du tableau. Les obstacles bloquent le souffle et les dégâts diminuent avec la distance. Le niveau, la charge et Mana Zone amplifient les dégâts du joueur. Les tirs successifs respectent le délai normal de protection après un coup.
+- `destroysBlocks`, `blockResistance`, `craterRadius` et `craterDepth` pilotent le terrain. La résistance admissible diminue vers le bord du cratère. La destruction exige aussi `effects.spellDestruction` et `/gamerule bcSpellDestruction true`. `julius.bossDestruction` vaut `false` par défaut.
+- `effects.particleIntensity` règle localement la quantité de traînées et de fragments des explosions. `effects.shakeIntensity` règle la secousse et le zoom de 0 à 2. `effects.screenShake = false` désactive les deux.
+
+Les cratères se forment dans le tick de l’impact, sur les chunks chargés. Le volume examiné est limité à 2 304 positions par impact et 4 096 par dimension par tick. L’impact réduit les dimensions du cratère selon le budget restant, puis renonce à la destruction si le budget est épuisé. Les blocs avec inventaire, les fluides et les blocs incassables sont épargnés. Les protections Forge peuvent refuser la suppression. Les blocs retirés sont enregistrés sans produire d’objet et peuvent être restaurés immédiatement avec Anastasis.
+
+## Reprendre le développement
+
+- `TimeMagic` et `OffensiveTimeSpell` branchent les compétences sur le gestionnaire de mana, de charge et de recharge existant. `TimeOffense` pilote les tirs, les impacts et le budget de destruction par dimension. `TimeCrater` applique les destructions au moment de l’impact et les enregistre dans `BlockHistory`.
+- Les orbes en main et en vol ont chacun un fichier `.bbmodel` dans `blockbench/`. Après une retouche, lancer `python3 tools/export_time_orbs.py` pour régénérer les maillages dans `assets/blackclover/time_orbs/` et les textures dans `assets/blackclover/textures/entity/`. `TimeOrbModel` charge ces exports côté client. `TimeHandOrbLayer` place l’orbe dans la main, puis `TimeEffectRenderer` oriente le sillage selon le déplacement de l’orbe en vol. Le cadran `grigora_dial` reste un modèle GeckoLib. La cage de Stasis, les ondes et les dômes utilisent leur rendu existant.
+- Le protocole réseau `3` inclut l’affichage des sphères en main. Utiliser la même version du mod côté client et serveur.
+- Vérifier avec `./gradlew build renameJar runGameTestServer`. Tester les attaques en créatif dans un monde jetable avec `/blackclover grimoire @s blackclover:time` et `/blackclover mana @s`. Enchaîner les quatre attaques, vérifier les réglages à zéro, puis invoquer le boss et répéter en survie.
+
+## Validation du lot offensif initial
+
+Le build Java 17, le remappage du JAR et les 12 GameTests ont réussi. Dans le test de Cataclysm, la gamerule désactivée a conservé le bloc visé. Après réactivation, le cratère a épargné le coffre et Anastasis a restauré 2 272 blocs. Ce test utilise les réglages par défaut dans un monde de test et ne mesure pas les FPS. Le client de développement a chargé un monde solo avec le mod. Le rendu et le son en combat restent à vérifier directement.
+
+## Validation de la refonte visuelle
+
+Le test de Barrage contrôle les deux sphères pendant la charge et leur départ au relâchement. Un essai dans une copie du monde de développement a vérifié en jeu les sphères dans les mains en première et troisième personne, les effets au départ du tir, la lisibilité de la cage de Stasis et l’orientation du cadran de Grigora. Les captures locales sont dans `build/reports/julius/spheres/`.
