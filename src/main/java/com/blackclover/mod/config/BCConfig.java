@@ -16,6 +16,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.BooleanValue SPELL_DESTRUCTION;
     public static final ForgeConfigSpec.DoubleValue DESTRUCTION_SCALE;
     public static final ForgeConfigSpec.IntValue DESTRUCTION_BUDGET;
+    public static final ForgeConfigSpec.DoubleValue DESTRUCTION_MILLIS;
     public static final ForgeConfigSpec.BooleanValue SCREEN_SHAKE;
     public static final ForgeConfigSpec.DoubleValue SHAKE_INTENSITY;
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
@@ -68,10 +69,16 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
     public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
-    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_RADIUS;
-    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_DAMAGE_CAP;
-    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_BLOCK_BUDGET;
-    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_CRATER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_DAMAGE_CAP;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_FINISHER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_DAMAGE_TAKEN;
+    public static final ForgeConfigSpec.IntValue LIGHT_JUDGMENT_ARROW_CRATERS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_ARROW_CRATER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
+    public static final ForgeConfigSpec.BooleanValue CINEMATIC_CAMERA;
+    public static final ForgeConfigSpec.BooleanValue CINEMATIC_POST;
     public static final ForgeConfigSpec.BooleanValue LIGHT_BEAM_TRENCH;
     public static final ForgeConfigSpec.DoubleValue LIGHT_BLOCK_RESISTANCE;
     public enum Attack { BLAST, BARRAGE, BURST, CATACLYSM }
@@ -100,7 +107,13 @@ public final class BCConfig {
                 .defineInRange("destructionScale", 1.0, 0, 4);
         DESTRUCTION_BUDGET = b.comment("Blocs retires au maximum par tick et par monde : un gros cratere s'ouvre en plusieurs vagues")
                 .defineInRange("destructionBlocksPerTick", 1600, 64, 20000);
+        DESTRUCTION_MILLIS = b.comment("Temps de calcul maximal par tick pour les crateres d'ultime et de projectiles, en millisecondes (un tick en dure 50) ; le reste est creuse aux ticks suivants")
+                .defineInRange("destructionMillisPerTick", 8.0, 1, 40);
         SCREEN_SHAKE = b.comment("Tremblement d'ecran lors des impacts").define("screenShake", true);
+        CINEMATIC_CAMERA = b.comment("Plans de camera scriptes pendant un ultime lance par le joueur (cote client ; Accroupi pour passer)")
+                .define("cinematicCamera", true);
+        CINEMATIC_POST = b.comment("Etalonnage, eclairage et halo lumineux des ultimes (cote client ; a couper avec un pack de shaders)")
+                .define("cinematicPostEffects", true);
         SHAKE_INTENSITY = b.comment("Intensite locale du tremblement (0 : desactive)").defineInRange("shakeIntensity", 1.0, 0, 2);
         PARTICLE_INTENSITY = b.comment("Densite locale des fragments et etincelles des impacts de Julius")
                 .defineInRange("particleIntensity", 1.0, 0, 2);
@@ -213,12 +226,23 @@ public final class BCConfig {
                 .defineInRange("dashCooldownTicks", 15, 8, 120);
         b.pop();
         b.push("light");
-        LIGHT_RAIN_RADIUS = b.defineInRange("rainRadius", 10.0, 4, 18);
-        LIGHT_RAIN_DAMAGE_CAP = b.defineInRange("rainDamageCap", 42.0, 1, 100);
-        LIGHT_RAIN_BLOCK_BUDGET = b.comment("Impacts de la Pluie de jugement qui peuvent ouvrir un cratere")
-                .defineInRange("rainBlockBudget", 24, 0, 64);
-        LIGHT_RAIN_CRATER = b.comment("Rayon du cratere ouvert par un impact de la Pluie de jugement (0 : aucun)")
-                .defineInRange("rainCraterRadius", 2, 0, 8);
+        // Fleches du jugement (ultime). Les anciennes cles rain* sont remplacees : la pluie est devenue une cinematique.
+        LIGHT_JUDGMENT_RADIUS = b.comment("Rayon de la pluie des Fleches du jugement, en blocs ; a l'echelle d'un royaume, comme dans le manga")
+                .defineInRange("judgmentRadius", 150.0, 8, 256);
+        LIGHT_JUDGMENT_DAMAGE_CAP = b.comment("Degats maximum qu'une cible peut subir d'un meme Jugement")
+                .defineInRange("judgmentDamageCap", 120.0, 1, 400);
+        LIGHT_JUDGMENT_FINISHER = b.comment("Degats de la fleche colossale au centre, avant niveau du lanceur ; 45 % a 40 blocs, rien au-dela")
+                .defineInRange("judgmentFinisherDamage", 44.0, 0, 400);
+        LIGHT_JUDGMENT_DAMAGE_TAKEN = b.comment("Part des degats encaissee par le lanceur pendant le Jugement, qui ne peut pas etre interrompu")
+                .defineInRange("judgmentDamageTaken", 0.4, 0, 1);
+        LIGHT_JUDGMENT_ARROW_CRATERS = b.comment("Fleches de la pluie qui creusent un cratere a leur impact (0 : aucune ; environ 15 000 au rayon 150)")
+                .defineInRange("judgmentArrowCraters", 20000, 0, 40000);
+        LIGHT_JUDGMENT_ARROW_CRATER = b.comment("Rayon du cratere d'une fleche de la pluie, en blocs ; presque double pour les fleches lourdes")
+                .defineInRange("judgmentArrowCraterRadius", 1.8, 0, 6);
+        LIGHT_JUDGMENT_CRATER_RADIUS = b.comment("Rayon du cratere de la fleche colossale (0 : aucun)")
+                .defineInRange("judgmentCraterRadius", 30.0, 0, 64);
+        LIGHT_JUDGMENT_CRATER_DEPTH = b.comment("Profondeur du cratere de la fleche colossale")
+                .defineInRange("judgmentCraterDepth", 16.0, 1, 40);
         LIGHT_BEAM_TRENCH = b.comment("Le Rayon du jugement divin creuse une tranchee dans le terrain")
                 .define("beamTrench", true);
         LIGHT_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs detruits par la lumiere")

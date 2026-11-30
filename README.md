@@ -112,3 +112,5 @@ Le [modèle de personnage à copier](examples/character/README.md) contient une 
 3. Ajouter les traductions dans `assets/blackclover/lang/`.
 
 Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Déclare le personnage dans `RpgCharacters` pour lui donner son propre nom dans la sélection. Le [guide RPG](docs/RPG.md) détaille les réglages et le branchement d’un PNJ.
+
+Guides de production (ultimes cinématiques, combat dynamique) : [docs/GUIDES.md](docs/GUIDES.md).

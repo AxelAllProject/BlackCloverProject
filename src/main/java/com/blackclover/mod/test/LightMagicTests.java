@@ -8,6 +8,7 @@ import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.item.ModItems;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellCaster;
+import com.blackclover.mod.magic.light.JudgmentTimeline;
 import com.blackclover.mod.magic.light.LightCombat;
 import com.blackclover.mod.registry.ModEntities;
 import com.mojang.authlib.GameProfile;
@@ -101,19 +102,44 @@ public final class LightMagicTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "light_rain", timeoutTicks = 90)
-    public static void judgmentRainRisesAndCapsDamage(GameTestHelper h) {
+    @GameTest(template = "platform", batch = "light_rain", timeoutTicks = 240)
+    public static void judgmentRisesResistsInterruptionAndCapsDamage(GameTestHelper h) {
+        // Les GameTests tournent en parallele dans des structures voisines : a l'echelle d'un royaume,
+        // l'ultime blesserait leurs PNJ et creuserait leurs plateformes. Le test le confine.
+        double radius = BCConfig.LIGHT_JUDGMENT_RADIUS.get();
+        double crater = BCConfig.LIGHT_JUDGMENT_CRATER_RADIUS.get();
+        double arrowCrater = BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.get();
+        BCConfig.LIGHT_JUDGMENT_RADIUS.set(8.0);
+        BCConfig.LIGHT_JUDGMENT_CRATER_RADIUS.set(3.0);
+        BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.set(0.0);
+        Runnable restore = () -> {
+            BCConfig.LIGHT_JUDGMENT_RADIUS.set(radius);
+            BCConfig.LIGHT_JUDGMENT_CRATER_RADIUS.set(crater);
+            BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.set(arrowCrater);
+        };
         var pair = opponents(h, 7);
         pair.caster.setHealth(85);
         float health = pair.target.getHealth();
         double ground = pair.caster.getY();
         cast(h, pair, "arrows_of_judgment");
-        h.runAfterDelay(7, () -> h.assertTrue(pair.caster.getY() > ground + 1.5, "The caster must rise first"));
-        h.runAfterDelay(24, () -> h.assertTrue(pair.target.getHealth() == health, "The formation must precede impact"));
-        h.runAfterDelay(70, () -> {
+        h.runAfterDelay(14, () -> h.assertTrue(pair.caster.getY() > ground + 3, "The caster must rise first"));
+        h.runAfterDelay(30, () -> {
+            float before = pair.caster.getHealth();
+            pair.caster.hurt(pair.caster.damageSources().mobAttack(pair.target), 10);
+            h.assertTrue(LightCombat.committed(pair.caster), "The ultimate must not be interrupted by damage");
+            h.assertTrue(before - pair.caster.getHealth() < 10 * BCConfig.LIGHT_JUDGMENT_DAMAGE_TAKEN.get() + .01,
+                    "The caster must take reduced damage during the ultimate");
+        });
+        h.runAfterDelay(JudgmentTimeline.RAIN + 4, () -> h.assertTrue(pair.target.getHealth() == health,
+                "The firmament must form before any arrow lands"));
+        h.runAfterDelay(JudgmentTimeline.IMPACT + 3, () -> {
             float damage = health - pair.target.getHealth();
-            h.assertTrue(damage > 0 && damage <= BCConfig.LIGHT_RAIN_DAMAGE_CAP.get() + .01,
-                    "The rain must hit the target within its per-target cap, actual damage " + damage);
+            h.assertTrue(damage > 0 && damage <= BCConfig.LIGHT_JUDGMENT_DAMAGE_CAP.get() + .01,
+                    "The judgment must hit the target within its per-target cap, actual damage " + damage);
+        });
+        h.runAfterDelay(1, restore);
+        h.runAfterDelay(JudgmentTimeline.RELEASE + 2, () -> {
+            h.assertTrue(!LightCombat.committed(pair.caster), "The caster must be released after the judgment");
             finish(h, pair);
         });
     }

@@ -171,5 +171,13 @@
   "rpg.blackclover.achievement.explorer.detail": "Découvrir douze biomes différents.",
   "rpg.blackclover.achievement.trusted": "Allié de confiance",
   "rpg.blackclover.achievement.trusted.detail": "Atteindre 50 de réputation dans un royaume.",
-  "rpg.blackclover.achievement.root.detail": "Développer ton personnage dans Black Clover."
+  "rpg.blackclover.achievement.root.detail": "Développer ton personnage dans Black Clover.",
+  "subtitles.blackclover.judgment.ascend": "Licht s'élève",
+  "subtitles.blackclover.judgment.firmament": "Le firmament se fige",
+  "subtitles.blackclover.judgment.inhale": "Silence",
+  "subtitles.blackclover.judgment.release": "Le jugement tombe",
+  "subtitles.blackclover.judgment.strike": "Flèche de lumière",
+  "subtitles.blackclover.judgment.colossus_fall": "Une flèche colossale descend",
+  "subtitles.blackclover.judgment.colossus_impact": "Impact du jugement",
+  "subtitles.blackclover.judgment.closure": "Le sceau se referme"
 }

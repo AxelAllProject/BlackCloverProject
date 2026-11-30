@@ -137,6 +137,24 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Flèches du jugement, ultime cinématique du 30 novembre 2026
+
+- **Environnement.** macOS, Forge 47.4.29, Java 17 par toolchain, Blender 5.3 pour les assets.
+- **Compilation.** `./gradlew build renameJar --console=plain` réussit et produit `build/libs/blackclover-0.1.0.jar`.
+- **GameTests.** `./gradlew runGameTestServer --console=plain` : 61 tests requis passés sur trois exécutions. Dans l'une d'elles, deux tests sans rapport avec la lumière ont échoué (`juliusengagesanenemypatrol`, `perfectparrycancelsthehitandopenstheattacker`), puis sont repassés à la relance suivante sans changement de code. Le test `judgmentrisesresistsinterruptionandcapsdamage` couvre la montée, l'absence d'interruption, les dégâts réduits du lanceur, l'absence de dégâts avant la pluie, le plafond par cible et la libération.
+- **Client de développement.** Six lancements de `./gradlew runClient`, dans une copie du monde (`JudgmentTest`, supprimée ensuite), avec un harnais de capture temporaire retiré avant livraison. Le joueur lance l'ultime, puis Patry le lance en PNJ contre Julius (`SpellCaster.castNpc`, accepté). Aucune erreur de shader ni d'exécution dans les journaux. Les captures finales sont dans `build/reports/judgment/`. Corrections tirées des captures :
+  - sceau placé au-dessus du lanceur ;
+  - nuages masqués ;
+  - caméra au-dessus de la canopée ;
+  - éclairage de la pluie et flash d'impact réduits ;
+  - fissures limitées aux surfaces horizontales.
+- **Échelle royaume (rayon 150).** Un lancement client de plus avec le même protocole : 6 974 flèches, sceau à 68 blocs du sol. 83 images par seconde en fin de sort, image la plus lente à 83 ms, sur un Mac en résolution 2560x1440. Puis `./gradlew build renameJar runGameTestServer --console=plain` : 61 tests requis passés.
+- **Flèches physiques.** Deux lancements client de plus. Le premier a pris 2 s de retard serveur (« Can't keep up ») en creusant environ 7 000 cratères. Après passage des petits cratères sans mise à jour des voisins, rayon de 1,8 et budget partagé : plus aucun retard signalé, 70 images par seconde, image la plus lente à 78 ms. Les journaux de dégâts montrent des impacts réels sur toute la zone : cochons, poules, vaches, moutons, zombies, villageois, abeilles, le PNJ Licht et Julius (84,6 à 50,9 PV). La vue aérienne montre le terrain criblé et le grand cratère central.
+- **Version longue et destruction instantanée.** Pluie de 3,6 s (environ 14 000 flèches), cratères creusés à l'impact, grand cratère ouvert en six ticks, plan aérien final. Trois lancements client : le plan aérien montre la zone criblée en plein jour. Le serveur intégré signale environ 2 s de retard cumulé (« Can't keep up ») : c'est le coût assumé d'environ 150 000 blocs détruits presque instantanément.
+- **Destruction sans retard serveur.** Le budget de destruction est passé du nombre de blocs au temps de calcul (8 ms par tick, jamais au-delà de 35 ms écoulées dans le tick, anneaux interruptibles). Mesures prises dans le serveur intégré, avec une sonde temporaire retirée ensuite : logique du sort 0,2 à 0,4 s en tout sur 12 s, destruction environ 1 s en tout. Sur une machine saturée par des tâches Maestro en parallèle (charge 11 à 14 pour 10 cœurs), les pires ticks restent bruités (50 à 100 ms ponctuellement). Au repos, on mesure déjà 15 à 18 ticks au-dessus de 50 ms sur 300. Dernier essai : aucune alerte « Can't keep up », 30 ms par tick en moyenne. À remesurer sur une machine au calme ou sur un serveur dédié.
+- **GameTests et parallélisme.** Les GameTests tournent en parallèle. À pleine échelle, l'ultime blessait les PNJ des tests voisins et creusait leurs plateformes : le test de l'ultime ramène désormais rayon et cratères à 8, 3 et 0 le temps de son exécution. Sur trois exécutions consécutives, `juliusengagesanenemypatrol` a encore échoué une fois. Il avait déjà échoué avant l'agrandissement de la zone : il est instable.
+- **Limites.** Rien n'a été écouté : le mixage des sons reste à juger en jeu. Pas de serveur dédié, ni de second joueur témoin, ni de pack de shaders. Le placement de Patry par le harnais a parfois échoué faute de ligne de vue sur Julius, comme le prévoit la règle de `castNpc`.
+
 ### Conflit d'espace de noms d'animations Epic Fight du 30 novembre 2026
 
 - **Symptôme.** Au démarrage du client, `common_setup` échouait sur `IllegalArgumentException: Animation builder namespace 'blackclover' already exists!` : `anim/PhysicalAnimationLibrary` et `mobility/EpicFightMobilityAnimations` ouvraient chacun un `AnimationBuilder` pour `blackclover`, alors qu'Epic Fight n'en accepte qu'un par espace de noms.

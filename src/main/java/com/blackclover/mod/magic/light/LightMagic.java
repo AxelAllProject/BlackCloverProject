@@ -29,7 +29,7 @@ public final class LightMagic extends MagicAttribute {
         FLASH("heaven_splitting_flash", 40, 70, 13, Spell.NpcRole.RANGED, 5, 38),
         SHAFT("light_shaft_of_divine_punishment", 75, 180, 38, Spell.NpcRole.RANGED, 9, 40),
         HEAL("healing_ray_of_light", 54, 440, 27, Spell.NpcRole.HEAL, 0, 48),
-        RAIN("arrows_of_judgment", 115, 440, 15, Spell.NpcRole.AREA, 5, 26);
+        RAIN("arrows_of_judgment", 160, 900, 15, Spell.NpcRole.AREA, 5, 30);
 
         final String id;
         final int mana, cooldown;
@@ -81,8 +81,9 @@ public final class LightMagic extends MagicAttribute {
             if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
             if (technique != Technique.HEAL && !caster.hasLineOfSight(target)) return false;
             if (technique == Technique.HEAL && distance < 6 && caster.hasLineOfSight(target)) return false;
+            // L'ultime se garde pour un combat engage : PNJ entame, ou plusieurs adversaires groupes.
             if (technique == Technique.RAIN && caster.getHealth() > caster.getMaxHealth() * .72f
-                    && caster.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(7),
+                    && caster.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(12),
                     caster::mayFight).size() < 2) return false;
             return LightCombat.begin(caster, target.getBoundingBox().getCenter(), technique, technique.damage);
         }

@@ -429,6 +429,7 @@ animations = [
     motion("healing_ray_of_light", 1.75, {
         "arm_left": ([-36, -16, 23], [-38, -16, 26]), "body": ([8, 0, 0], [11, 0, 0]),
         "head": ([17, 0, 0], [10, 0, 0])}),
+    # Clip provisoire : tools/cinematic/judgment_poses.py ecrit la choregraphie de l'ultime. Le relancer apres ce script.
     ("arrows_of_judgment", False, 3.25, [
         rotation("arm_left", (0, zero), (.34, [-160, 0, -14]), (1.2, [-117, 0, -56]), (1.58, [-76, 0, -65]), (3.25, zero)),
         rotation("arm_right", (0, zero), (.34, [-146, 0, 18]), (1.2, [-108, 0, 56]), (1.58, [-66, 0, 65]), (3.25, zero)),

@@ -1,0 +1,106 @@
+# Flèches du jugement : l'ultime cinématique de la lumière
+
+`arrows_of_judgment`, dernier sort de la magie de lumière, est devenu une cinématique d'environ douze secondes. Licht s'élève et un sceau s'ouvre dans le ciel. Le ciel s'éteint et un plafond de pointes se forme. Tout se fige, puis la pluie tombe sur un cercle de 150 blocs de rayon, à l'échelle d'un royaume comme dans le manga. Une flèche colossale frappe ensuite le centre, et le sceau se referme.
+
+Références : l'épisode de Black Clover (Patry au-dessus de la capitale, 1:20 à 2:01 de la vidéo fournie) et le portail céleste d'un mod de démonstration (12:53 à 13:50). Les deux vidéos sont dans les téléchargements de l'utilisateur, elles ne sont pas versionnées.
+
+Pour refaire ce travail sur un autre ultime, voir [GUIDE_01_ULTIMES_CINEMATIQUES.md](GUIDE_01_ULTIMES_CINEMATIQUES.md).
+
+## Déroulé
+
+Tous les temps viennent de `magic/light/JudgmentTimeline`, partagé par le serveur, le client et la prévisualisation Blender.
+
+| Tick | Phase | Serveur | Client |
+|---|---|---|---|
+| 0 | Ascension | Le lanceur monte de 15 blocs, moins s'il y a un plafond | Plan en contre-plongée qui tourne autour de lui, trois cercles sous ses pieds, ciel ambré |
+| 24 | Firmament | — | Plan large en contre-plongée (48 blocs du centre au plus), sceau d'un rayon de 1,45 fois celui de la pluie qui couvre tout le ciel, glyphe projeté sur le relief, jusqu'à 3 200 pointes |
+| 56 | Silence | — | Gros plan, image désaturée, son coupé |
+| 64 | Pluie (3,6 s) | Chaque flèche frappe là où elle tombe : dégâts dans 4 blocs (6 pour les lourdes) et un cratère creusé à l'instant de l'impact | Environ 14 000 flèches 3D, traînées et colonnes de lumière, éclats d'impact, blocs arrachés. Plan large derrière Licht, presque horizontal : les flèches tombent droit jusqu'à l'horizon |
+| 136 | Flèche colossale | — | Elle sort du sceau ; plan extérieur |
+| 156 | Impact | Dégâts finaux dégressifs sur 40 blocs, projection, grand cratère ouvert en six ticks environ | Dôme, onde de choc au sol, fissures incandescentes, souffle de débris ; le jour revient |
+| 168 | Fermeture | — | Le sceau se résorbe en un point ; plan aérien qui s'élève au-dessus de la zone ravagée |
+| 210 | Libération | Le sort se termine, chute ralentie | Retour de la caméra |
+| 236 | Fin | — | Derniers effets |
+
+Les flèches sont physiques : chacune a un point d'impact réel, le même chez le serveur et chez les clients, tiré de la même graine (`JudgmentTimeline.strikes`). Ce point est le premier obstacle sous le sceau selon la carte des hauteurs (`JudgmentTimeline.ground`), feuillage et toits compris. Ce ne sont pas des entités vanilla, car des milliers de projectiles écraseraient le serveur : leur chute est simulée à l'identique des deux côtés.
+
+## Règles de jeu
+
+- **Coût** : 160 de mana et 45 s de recharge (auparavant 115 et 22 s). Il faut le niveau 5 pour avoir assez de mana.
+- **Ininterruptible** : un coup ne l'arrête pas, et le lanceur ne subit que `judgmentDamageTaken` des dégâts (40 % par défaut). Le gel temporel de Julius ne l'arrête pas non plus. La mort ou le retrait de l'attribut l'interrompent, et les clients effacent alors le spectacle en douze ticks.
+- **Dégâts** :
+  - pluie : chaque flèche blesse ce qui se trouve à 4 blocs de son impact (35 % des dégâts de base ; 6 blocs et 70 % pour une lourde) et jusqu'à 4 blocs au-dessus, une flèche par cible et par tick. Un toit arrête la flèche, donc protège ;
+  - flèche colossale : `judgmentFinisherDamage` au centre, 45 % à 40 blocs, rien au-delà ;
+  - le tout plafonné par cible à `judgmentDamageCap` (120) ;
+  - le niveau et la puissance du lanceur s'appliquent.
+- **Destruction** : `magic/Destruction`, donc soumise à la règle de jeu de destruction, à `bossDestruction` pour les PNJ et à l'historique d'Anastasis.
+  - Le cratère central fait 30 blocs de rayon et 16 de profondeur (`judgmentCraterRadius`, `judgmentCraterDepth`).
+  - Chaque flèche creuse un petit cratère à l'instant de son impact (`Destruction.pitNow`, `judgmentArrowCraterRadius` 1,8 bloc, presque double pour les lourdes), dans la limite de `judgmentArrowCraters`. Ces cratères sont creusés sans mise à jour des voisins : le sable ne tombe pas et l'eau ne coule pas aussitôt.
+  - Le grand cratère s'ouvre en vague, environ un bloc de rayon par tick, en un peu plus d'une seconde (`Destruction.burst`).
+  - **Budget en temps, pas en blocs.** Ces deux destructions ne prennent que le temps libre du tick : au plus `[effects] destructionMillisPerTick` (8 ms), et jamais une fois 35 ms écoulées dans le tick. Le surplus attend le tick suivant, et un anneau de grand cratère interrompu reprend tel quel. Un serveur occupé fait donc attendre les cratères au lieu d'être ralenti par eux.
+  - Environ 150 000 blocs détruits au total, pour environ 1 s de calcul étalée sur les 12 s du sort. Les blocs projetés sont purement visuels : aucune entité, aucun objet, rien à dupliquer.
+- **PNJ** : Patry lance l'ultime par `castNpc` quand elle est entamée ou face à plusieurs adversaires dans un rayon de 12 blocs. Elle vole, joue la chorégraphie GeckoLib, et les joueurs proches voient tout sauf les plans de caméra.
+
+Les anciennes clés `rainRadius`, `rainDamageCap`, `rainBlockBudget`, `rainCraterRadius` et `judgmentStrikeCraters` sont remplacées par les clés `judgment*` de la section `[light]`.
+
+## Échelle
+
+`judgmentRadius` vaut 150 par défaut (8 à 256). La densité de flèches suit la surface jusqu'à 26 fois celle d'un cercle de 24 blocs, puis la pluie s'éclaircit plutôt que de surcharger le client. Pour tenir à cette échelle :
+- le sol des flèches est lu sur la carte des hauteurs, sans lancer de rayon ;
+- le client dessine les flèches en maillage 3D à moins de 96 blocs, en plans croisés fixes au-delà, et plus rien après 230 blocs ;
+- particules et débris n'apparaissent qu'à moins de 72 blocs ;
+- seules les deux flèches les plus proches de l'auditeur sifflent à chaque tick.
+
+La grosse flèche reste au centre : son souffle (40 blocs) et son dôme ne grandissent pas avec la pluie.
+
+## Client
+
+| Classe | Rôle |
+|---|---|
+| `client/judgment/JudgmentClient` | Jugements en cours, sons, particules vanilla, débris visuels, vol du joueur lanceur et neutralisation de ses déplacements |
+| `client/judgment/JudgmentCamera` | Six plans scriptés enchaînés en coupes franches (ascension, firmament, silence, pluie, flèche colossale, plan aérien), puis retour en fondu à la vue du joueur. Position posée par `Camera.setPosition`, trouvée par signature (seule méthode à prendre un unique `Vec3`) |
+| `client/judgment/JudgmentRenderer` | Lumière additive (sceaux, pointes, flèches, flèche colossale, dôme), bandes noires, masquage de l'interface pendant les plans, débris |
+| `client/judgment/JudgmentPost` | Copie couleur et profondeur, étalonnage, halo lumineux en quart de résolution |
+| `client/judgment/JudgmentPlayerAnimation` | Couche Player Animator (priorité 60) qui joue `judgment_player.animation.json` |
+
+Le sceau est placé au-dessus du sol visé à 0,45 fois le rayon (40 blocs au minimum, 67 pour 150), et toujours au moins 12 blocs au-dessus de Licht en vol. Les nuages vanilla sont retirés pendant le Jugement, et le réglage du joueur est restauré à la fin ou à la déconnexion. Les caméras scriptées montent au-dessus du plus haut relief voisin, feuillage compris. Le plan du firmament se rapproche si le relief l'oblige à monter, pour garder le sceau vu de dessous.
+
+L'étalonnage (`shaders/core/judgment_grade.fsh`) reconstruit la position de chaque pixel depuis la profondeur. Cela permet de remplacer le ciel par une nuit étoilée et d'éclairer le terrain avec quatre lumières : le sceau, la main de Licht, la flèche colossale et le cœur de la pluie. Le glyphe, l'onde de choc et les fissures sont projetés sur le relief réel. Sans shaders (`cinematicPostEffects = false`, ou en cas d'échec de compilation), un voile multiplicatif garde le ciel sombre.
+
+Réglages côté client dans `[effects]` :
+- `cinematicCamera` : coupe les plans scriptés ;
+- `cinematicPostEffects` : coupe l'étalonnage et le halo, à couper avec un pack de shaders type Oculus.
+
+Pendant un plan, Accroupi rend la caméra au joueur.
+
+## Assets
+
+Tout est produit par script, sans fichier tiers :
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/cinematic/build_judgment_assets.py
+```
+
+```sh
+python3 tools/cinematic/judgment_poses.py
+```
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/cinematic/previz_judgment.py -- output/previz/jugement.mp4
+```
+
+- `build_judgment_assets.py` produit :
+  - les textures `textures/cinematic/` : trois anneaux du sceau, pointe, colonne, halo, éclat, poussière, plume ;
+  - la flèche colossale `cinematic/judgment_colossus.json` et la flèche de pluie `cinematic/judgment_arrow.json` (pointe cristalline, hampe, trois ailerons), avec leurs sources `.blend` dans `blockbench/blender/` ;
+  - les dix sons `.ogg` de `sounds/judgment/`, synthétisés (chœur, cloches, sifflements, impacts).
+- `judgment_poses.py` écrit la chorégraphie de Patry (`patry.animation.json` et `blockbench/patry.bbmodel`) et celle du joueur. Le relancer après `tools/create_patry_assets.py`, qui réécrit un clip provisoire.
+- `previz_judgment.py` rend la prévisualisation de la première version (8 s). Le minutage a depuis été allongé et la caméra recadrée en jeu : la vidéo ne reflète plus la version actuelle.
+
+## Limites connues
+
+- L'étalonnage est conçu pour le rendu vanilla. Avec un pack de shaders, couper `cinematicPostEffects`.
+- Un joueur qui rejoint pendant un Jugement ne le voit pas : le paquet n'est envoyé qu'au lancement.
+- Le vol du joueur repose sur son client (comme tout déplacement de joueur). La lévitation masquée évite l'expulsion pour vol sur un serveur dédié, mais ce cas n'a pas été testé sur un serveur dédié.
+- Les sons sont synthétiques. Ils sont faits pour être remplacés par des enregistrements sous les mêmes noms.
+- Le cadrage du plan du firmament dépend du relief. Sur un terrain très accidenté, le sceau peut être coupé en haut de l'image.
+- Les nuages masqués passent par l'option vanilla. Si le jeu plante en plein Jugement, ils peuvent rester désactivés jusqu'à ce que le joueur les réactive.

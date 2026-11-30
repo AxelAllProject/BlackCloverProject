@@ -1,0 +1,233 @@
+# Guide 02 : combat dynamique (mêlée, épée, katana, vol, IA)
+
+Comment rendre le combat de corps à corps aussi impressionnant que les ultimes : des animations vives, de la vitesse, du vol, des duels de PNJ qui durent plusieurs minutes, et un combat joueur contre PNJ exigeant mais juste. Ce guide est une **proposition de conception**. Il complète [COMBAT_DYNAMICS.md](COMBAT_DYNAMICS.md) (lots A et B déjà faits), [ANIMATION_LIBRARIES.md](ANIMATION_LIBRARIES.md) et [GUIDE_01_ULTIMES_CINEMATIQUES.md](GUIDE_01_ULTIMES_CINEMATIQUES.md). Les arbitrages de gameplay se valident avant le code, comme le demande `AGENTS.md`.
+
+## 1. Pourquoi les animations actuelles manquent de dynamisme
+
+L'existant est solide côté moteur : combos de cinq coups, Tempo, clash, parade parfaite, branches de combo, juggle, dashs Epic Fight, chaîne Blender, reciblage Mixamo, courbe de temps. Ce qui manque est ailleurs :
+
+| Cause | Effet à l'écran | Levier |
+|---|---|---|
+| **6 ticks par coup** (0,3 s, combo de 32 ticks) | Pas la place pour une anticipation, une frappe et une sortie lisibles. La chaîne bassin → épaule → poing retombe à zéro au tick près (mesuré dans `ANIMATION_LIBRARIES.md`) | Rythme inégal : coups légers de 8 à 10 ticks, lourds de 16 à 24, avec annulation juste après le contact |
+| **Modèle vanilla sans coudes ni genoux** | Bras et jambes en bâtons, pas de garde crédible, pas de fente | Armature articulée : celle d'Epic Fight pour le joueur et les PNJ humanoïdes, ou des rigs GeckoLib à articulations pour les PNJ |
+| **Pas de déplacement dans les coups** | Le corps frappe sur place, aucune poussée | Avancée intégrée à chaque coup (*root motion*, déplacement porté par l'animation) appliquée par le serveur, fentes, sauts, traversées |
+| **Lecture linéaire** | Mouvement « mou », sans claquement | Courbe de temps (`snap`, voir `ANIMATION_LIBRARIES.md` §4 bis), poses tenues, dépassement (*overshoot*) |
+| **Aucune mise en scène** | Un combat de jeu vidéo, pas d'anime | Grammaire anime : rafale puis arrêt net, téléportation éclair, clash de lames, image d'impact, caméra réactive |
+| **IA coup par coup** | Combat haché, sans phrases ni intention | IA par phrases et directeur de duel (section 6) |
+| **Pas de combat aérien réel** | La poursuite s'arrête au sol | État aérien : vol de combat, dash aérien, poursuite après projection (section 4) |
+| **PV et dégâts plats** | Un combat long devient un sac de PV qu'on tape | Barre de posture (section 6) : on gagne en brisant l'adversaire, pas en le grignotant |
+
+## 2. La grammaire visée
+
+D'après le duel Julius/Patry relevé dans `COMBAT_DYNAMICS.md` et les vidéos de l'anime :
+- **Contraste** : une explosion de vitesse, puis un arrêt net sur une pose. Jamais une vitesse constante.
+- **Téléportation éclair** : le corps disparaît, un trait de lumière ou d'ombre traverse l'écran, il réapparaît derrière ou au-dessus.
+- **Clash** : les lames se bloquent, une onde, des étincelles, un silence d'une demi-seconde, puis la rupture.
+- **Échanges à trois hauteurs** : au sol, sur les murs et les toits, en l'air.
+- **Magie mêlée aux coups** : lame de lumière qui prolonge le katana, poing chargé de temps, coup de grimoire. Black Clover, c'est la magie **dans** le corps à corps, pas à côté.
+- **Le décor souffre** : sol fendu, murs percés, arbres couchés, tout restaurable par Anastasis.
+
+## 3. Produire de belles animations : le meilleur rapport qualité / effort
+
+### 3.1 Choisir le bon rig
+
+| Usage | Rig recommandé | Pourquoi |
+|---|---|---|
+| Joueur | **Armature Epic Fight** (`Armatures.BIPED`, déjà utilisée pour les dashs) | Coudes, genoux, flexion du buste, lecture synchronisée serveur-client, couches d'animation. Le moteur est déjà une dépendance |
+| PNJ humanoïdes (Julius, Licht, Patry, gardes) | Epic Fight si leur patch de mob le permet (à vérifier sur la version 20.14.17), **sinon** rigs GeckoLib avec avant-bras et tibias séparés | Mêmes clips que le joueur dans le premier cas. Contrôle total du modèle et des effets dans le second |
+| Créatures, invocations, ultimes | GeckoLib (Blockbench) | Formes libres |
+
+Licence : Epic Fight s'utilise comme **moteur**. Ses **animations** sont « tous droits réservés » et ne doivent être ni copiées ni rejouées (voir `ANIMATION_LIBRARIES.md`). Toutes les poses doivent être les nôtres.
+
+### 3.2 Les sources de mouvement, par ordre d'efficacité
+
+1. **Captation vidéo par IA, puis nettoyage dans Blender.**
+   - Filmer soi-même les gestes (un manche à balai pour le katana suffit), ou utiliser des vidéos de référence libres.
+   - Passer par un service de captation de mouvement depuis une vidéo : il en existe plusieurs, gratuits ou payants. Vérifier les conditions d'usage avant publication.
+   - Recibler ensuite sur notre armature : la chaîne existe déjà pour Mixamo (`tools/anim/mixamo_to_epicfight.py`, `mixamo_to_bedrock.py`).
+   - C'est la façon la plus rapide d'obtenir des appuis et des transferts de poids crédibles.
+2. **Mixamo** pour les bases : courses, sauts, réceptions, coups de pied. Déjà branché, en respectant ses conditions de rediffusion.
+3. **Animation à la main dans Blender**, indispensable pour tout ce qui est « anime » : pose d'iai, téléportation, clash, finisher. Le réel ne sait pas le faire.
+4. **Battle Arts** (CC-BY-SA, `ANIMATION_LIBRARIES.md`) comme base de travail, au cas par cas, avec attribution et partage à l'identique.
+
+**Sans se filmer soi-même.** Inutile de savoir faire les gestes. Par ordre de préférence :
+- **Bibliothèques de mouvements captés sur des pratiquants**, aux licences connues :
+  - Mixamo : plusieurs packs d'épée, d'arts martiaux et de combat, déjà branché sur notre chaîne ;
+  - base de captation de mouvement de Carnegie Mellon (CMU) : coups de poing, coups de pied, mouvements athlétiques.
+  - Vérifier la licence de chaque source avant publication : certaines bases sont réservées à un usage non commercial.
+- **Vidéos de vrais pratiquants comme référence visuelle** : démonstrations d'iaido et de kenjutsu pour le katana, AMHE (escrime européenne historique) pour l'épée, boxe, muay-thaï ou karaté pour les poings. On ne capte pas le mouvement de ces vidéos de tiers. On les utilise pour **animer à la main par-dessus** (rotoscopie dans Blender) : la vidéo en fond, nos poses calées dessus. Le mouvement est réaliste, et le clip est le nôtre.
+- **Un proche qui pratique** un art martial, filmé selon les consignes de cadrage ci-dessous, si l'occasion se présente.
+
+Cadrage, si l'on filme : un geste par vidéo, 3 à 8 s, téléphone fixe à hauteur de hanche, corps entier visible, profil ou trois-quarts, bonne lumière, fond dégagé.
+
+### 3.3 Règles d'animation qui font la différence
+
+- **Budget par coup** :
+  - léger : 8 à 10 ticks, contact au tick 3 ou 4 ;
+  - moyen : 12 à 14 ticks ;
+  - lourd : 16 à 24 ticks, avec 6 ticks de télégraphe ;
+  - garder une annulation possible deux ticks après le contact.
+- **Trois temps** : anticipation (contre-mouvement, épaule en arrière), frappe (deux ou trois images, *smear*), sortie (poids qui continue, puis retour en garde). Lecture avec `snap = 2,5`.
+- **Le mouvement part du bassin** : pied d'appui planté, hanche, épaule, coude, poignet, lame. Décaler chaque maillon d'un ou deux ticks.
+- **La lame change de plan à chaque coup** : horizontal, diagonal montant, vertical, estoc. Arc de lame propre, sans tremblement.
+- **Poses tenues** : 2 à 4 ticks figés sur la pose de fin d'un coup lourd ou d'une parade. C'est l'« arrêt net » de l'anime.
+- **Silhouette** : chaque pose clé doit se lire en ombre chinoise, de profil et de trois-quarts.
+- **Avancée intégrée** : chaque coup avance (0,5 à 3 blocs) ou recule, appliquée par le serveur avec `GroundMotion`, sans traverser les murs.
+- **Os secondaires** : manteau, cheveux, fourreau suivent avec retard, en procédural (ressort) ou avec des clés décalées.
+
+### 3.4 Chaîne de production concrète
+
+1. **Blender** : `physical_combat.blend` avec les marqueurs `Action`, `Contact` et `Sortie`, et une convention de noms `style_action_variante` (`katana_iai_draw`, `fists_hook_left`).
+2. **Contrôle sans lancer le jeu** : planche contact rendue en mode headless (profil, face, trois-quarts) à l'anticipation, au contact et à la sortie. Mesures de vitesse et de contraste avec `tools/anim/compare_clips.py`.
+3. **Export** : scripts existants, vers Epic Fight pour le joueur, Bedrock et GeckoLib pour les PNJ, avec recadrage sur le budget en ticks du coup.
+4. **Blockbench (MCP)** : vérifier les clips GeckoLib sur le vrai modèle du PNJ, retoucher une pose à la main, modéliser les traînées et les ondes.
+5. **En jeu** : harnais de capture (`GUIDE_01`, section 8) sur un duel scripté. On juge sur la planche, pas sur la timeline.
+
+### 3.5 Bibliothèque de mouvements à viser
+
+| Famille | Katana / épée | Poings / pieds |
+|---|---|---|
+| Combo de base | 4 ou 5 coups à plans changeants : horizontal, montant, descendant, estoc, finisher tournant | jab, cross, crochet, uppercut, coup de pied circulaire |
+| Techniques (arts) | dégainé éclair (*iai*), coupe traversante en téléportation, rafale de 7 coupes, coupe montante qui projette, plongée verticale, onde de lame à distance | rafale de poings, coup de paume qui repousse, genou sauté, talon descendant, frappe au sol en cratère |
+| Aérien | lanceur, combo aérien en 3 coups, coupe plongeante, coupe en vrille | lanceur uppercut, enchaînement aérien, smash vers le sol |
+| Mobilité | téléportation éclair au sol et en l'air, course sur mur, saut de mur, réception roulée, glissade | les mêmes |
+| Défense | garde, parade parfaite (déviation de lame), esquive latérale, contre après parade | garde haute, esquive par le buste, contre |
+| Réactions | recul, déséquilibre, brise-garde, projection, rebond au mur, chute, relevé rapide | les mêmes |
+| Clash | lames bloquées (poussée réciproque), rupture | poings contre poings, onde |
+| Finisher | mini-cinématique de 1 à 2 s (caméra du `GUIDE_01`) | les mêmes |
+
+## 4. Vitesse, vol et poursuite
+
+- **Téléportation éclair** : le dash à Tempo élevé se résout en 2 ou 3 ticks.
+  - Le corps est masqué pendant le trajet, remplacé par un trait (maillage étiré fixe dans le monde) et des images rémanentes.
+  - Réapparition sur une pose d'arrêt nette.
+  - Variantes : derrière la cible, au-dessus, en contournement.
+- **Combat aérien** : l'état `LAUNCHED` devient un vrai mode aérien.
+  - Gravité réduite tant que l'un des deux frappe, dash aérien à recharge séparée.
+  - Poursuite : téléportation au-dessus de la cible projetée, puis smash vers le sol avec cratère.
+- **Vol de combat** : un vol magique de combat débloqué par la progression (grimoire ou magie propre : vent, lumière, temps) ; Asta sur son balai est l'image de référence.
+  - Vol stationnaire, accélérations brèves, freinage net.
+  - Mêmes coups en l'air, avec des variantes aériennes.
+  - Côté PNJ : vol simulé par le serveur, comme pour l'ultime de Licht.
+- **Caméra de combat** :
+  - verrouillage de cible optionnel ;
+  - troisième personne dynamique qui recule quand la distance augmente ;
+  - petites poussées de champ de vision sur les dashs, zoom bref et pause d'impact sur les coups lourds.
+- **Image d'impact** : sur un coup décisif, une ou deux images en contraste extrême (silhouettes noires sur fond blanc). C'est un effet signature d'anime, faisable avec le post-traitement du `GUIDE_01`.
+
+## 5. Techniques de combat : faut-il des « compétences » de mêlée ?
+
+**Oui**, sans créer de second système de compétences (règle d'`AGENTS.md`) :
+- **Combo de base** : clic, comme aujourd'hui, avec ses branches directionnelles.
+- **Arts martiaux** : 2 ou 3 techniques par style d'arme, débloquées par la progression RPG. Ce sont des `CombatAction` plus riches, avec coût en endurance ou en mana, recharge, télégraphe et animation dédiée. Elles s'utilisent au clavier, comme la technique actuelle.
+- **Fusion magie et arme** : quand un personnage a une magie, ses arts prennent la variante magique. Le katana de Licht prolonge sa lame en lumière, le poing de Julius frappe deux fois grâce au temps. C'est le cœur de Black Clover : un même geste, une signature par personnage.
+- **Sorts** : ils restent des `Spell` et peuvent s'enchaîner après un coup. On peut annuler la récupération d'un coup pour lancer un sort.
+
+Chaque PNJ reçoit les mêmes briques, avec un profil (style, arts connus, sorts) déjà porté par `RpgNpcDefinition`.
+
+## 6. IA : des duels qui durent et qui impressionnent
+
+### 6.1 Des phrases plutôt que des coups
+
+Remplacer la décision coup par coup de `NpcCombatGoal` par des **phrases** de 2 à 4 actions :
+- approche éclair, combo court, sortie latérale ;
+- feinte, garde, contre ;
+- lanceur, poursuite aérienne, smash ;
+- distance, sort, téléportation dans l'ouverture.
+
+La phrase est choisie par une **IA à scores** (on note chaque option selon la distance, la vie, la posture, le Tempo adverse, le terrain, les recharges et le profil du PNJ). Elle peut être abandonnée si elle est contrée (parade, clash). C'est ce qui donne une chorégraphie.
+
+### 6.2 La posture, clé des combats longs
+
+Ajouter une **barre de posture** (équilibre), en plus des PV :
+- Elle se remplit quand on encaisse ou qu'on pare mal, et se vide vite quand on ne subit rien.
+- Une parade parfaite remplit la posture de l'attaquant.
+- Posture pleine : **brise-garde**, c'est-à-dire 2 s d'ouverture et des dégâts amplifiés. C'est la vraie manière de gagner un échange.
+- Les PV des grands PNJ montent nettement, mais les dégâts n'arrivent vraiment qu'après un brise-garde.
+
+Un duel devient alors une suite de manches : neutre, pression, brise-garde, punition, retour au neutre.
+
+### 6.3 Durées visées
+
+| Combat | Durée | Moyens |
+|---|---|---|
+| PNJ légendaire contre PNJ légendaire (Julius contre Licht) | 2 à 5 min | PV élevés, posture, phases (100 / 70 / 40 / 15 %), régénération lente hors combat, ultimes rares (une fois par phase finale) |
+| Joueur contre PNJ légendaire | 2 à 4 min | Même structure. Le niveau RPG et les statistiques du joueur jouent sur les dégâts, la fenêtre de parade et l'endurance : il faut progresser pour gagner, mais un joueur habile peut le faire plus tôt |
+| Joueur contre PNJ ordinaire | 10 à 40 s | Peu de phases, télégraphes longs |
+
+Régler par la configuration, par définition de PNJ : PV, multiplicateur de posture, agressivité, fenêtre de parade accordée au joueur.
+
+### 6.4 Le directeur de duel
+
+Un petit **directeur de duel** observe chaque combat entre combattants de haut rang et injecte des temps forts :
+- forcer un clash quand deux attaques se croisent ;
+- déclencher une séparation à distance, suivie d'un échange de sorts ;
+- changer de terrain (vers les toits, en l'air) ;
+- marquer un silence de 1 à 2 s, face à face, avant la phase suivante.
+
+Il impose une cadence : pas deux temps forts à moins de 10 s d'écart, et un ultime seulement en phase finale. Entre deux PNJ, c'est ce qui donne un spectacle digne de l'anime au lieu d'un échange de coups.
+
+### 6.5 Un combat juste contre le joueur
+
+- Chaque attaque lourde et chaque art est télégraphié : pose plus lueur, 6 ticks minimum.
+- Le PNJ laisse des **ouvertures volontaires** après certaines phrases, et ce sont celles-là qu'il faut apprendre.
+- Il lit le Tempo du joueur (déjà proposé) et change de posture si le joueur abuse d'une même attaque.
+- La difficulté passe par le rang, le niveau et la configuration, jamais par des coups invisibles.
+
+### 6.6 Performance
+
+L'IA décide au plus tous les 2 à 4 ticks, et entre deux décisions elle exécute la phrase en cours. Les calculs coûteux (trajectoires, recherche de position, vol) se répartissent sur plusieurs ticks. Comme pour la destruction des ultimes, on mesure avec une sonde temporaire, au repos puis en combat.
+
+## 7. Effets et sensations
+
+- **Traînées de lame** : maillages en arc, fixes dans le monde et de la couleur de la magie, plutôt que des particules.
+- **Clash** : onde annulaire au sol, gerbe d'étincelles, pause d'impact de 8 ticks, son en couches (métal, basse, silence).
+- **Pause d'impact proportionnelle** (déjà en place) et secousse indexée sur les dégâts.
+- **Images rémanentes posées** : avec Epic Fight, rejouer la pose des membres, pas seulement la position.
+- **Décor** : coups lourds, projections contre les murs et smashes passent par `Destruction`, sous budget en temps.
+- **Son** : préparation (souffle), contact (craquement), coup lourd (basse), clash (cloche et silence).
+
+## 8. Ordre de travail (priorités validées)
+
+Priorité décidée : **d'abord les techniques de combat, communes à tous les personnages ; ensuite les IA, avec un même code pour tous les PNJ.** Une technique faite une fois sert au joueur et à tous les PNJ ; la variante magique et la palette d'effets sont les seules parties propres à un personnage.
+
+**Phase 1 : bibliothèque de techniques partagée**
+1. **Socle technique**. Une technique est une donnée, pas une classe par personnage :
+   - style (katana, épée, poings) et clip ;
+   - budget en ticks, ticks de contact, avancée ;
+   - portée, angle, dégâts, posture infligée ;
+   - télégraphe, annulation, variantes aérienne et magique.
+
+   Le joueur et les PNJ les exécutent par le même `CombatEngine`.
+2. **Rig articulé** commun au joueur et aux PNJ humanoïdes, et premier lot de clips au katana (combo de 4, 2 arts, parade, clash, téléportation, réactions), à partir de tes gestes filmés.
+3. **Poings** : mêmes briques (combo, arts, parade, réactions).
+4. **Aérien et vitesse** : lanceur, combo aérien, smash, téléportation éclair, vol de combat.
+5. **Variantes magiques** : une couche d'effets par personnage (lumière, temps, épée, ténèbres) branchée sur les mêmes techniques.
+6. **Posture et brise-garde**, qui servent ensuite de base à l'IA.
+
+**Phase 2 : IA commune**
+7. **IA par phrases** construite sur la bibliothèque : chaque PNJ choisit parmi les techniques qu'il connaît. Un seul code, des profils différents (agressif, défensif, à distance) via `RpgNpcDefinition`.
+8. **Résistance et durée** : PV, posture, phases, ouvertures volontaires, réglages par PNJ ; duels de 2 à 5 min.
+9. **Directeur de duel** pour les combats entre PNJ de haut rang.
+10. **Équilibrage RPG** : déblocage des techniques par la progression, difficulté selon le rang.
+
+Chaque étape se vérifie par GameTests (logique), par captures en jeu et, en phase 2, par la durée mesurée d'un duel entre PNJ (nombre de clashs, de brise-garde, ticks d'inactivité).
+
+## 9. Prompt modèle
+
+```text
+Lis docs/GUIDE_02_COMBAT_DYNAMIQUE.md, docs/COMBAT_DYNAMICS.md et docs/ANIMATION_LIBRARIES.md.
+Réalise l'étape <N> de la section 8 : <intitulé>, pour <style : katana / poings>.
+Les techniques sont communes au joueur et à tous les PNJ ; seule la variante magique est propre au personnage.
+
+Décisions déjà prises :
+- Rig : <Epic Fight / GeckoLib articulé>. Clips à produire : <liste>, budgets en ticks : <...>.
+- Source des mouvements : <captation vidéo IA de mes vidéos dans <dossier> / Mixamo / à la main>.
+- Posture : remplissage <...>, brise-garde <2 s>, PV du PNJ <...>, durée visée <2 à 5 min>.
+- IA : phrases <liste>, télégraphe minimum 6 ticks, ouvertures volontaires après <...>.
+- Vitesse : téléportation éclair en <3> ticks, état aérien <oui/non>.
+- Pas de retard serveur (sonde temporaire, mesure au repos puis en combat).
+
+Vérifie en jeu avec un harnais de capture (duel <PNJ> contre <PNJ ou joueur>), envoie la planche
+et la durée mesurée du duel. GameTests pour la logique. Pas de commit.
+```

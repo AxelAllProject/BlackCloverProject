@@ -1,0 +1,82 @@
+{
+  "judgment.ascend": {
+    "subtitle": "subtitles.blackclover.judgment.ascend",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/ascend",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.firmament": {
+    "subtitle": "subtitles.blackclover.judgment.firmament",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/firmament",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.inhale": {
+    "subtitle": "subtitles.blackclover.judgment.inhale",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/inhale",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.release": {
+    "subtitle": "subtitles.blackclover.judgment.release",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/release",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.colossus_fall": {
+    "subtitle": "subtitles.blackclover.judgment.colossus_fall",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/colossus_fall",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.colossus_impact": {
+    "subtitle": "subtitles.blackclover.judgment.colossus_impact",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/colossus_impact",
+        "attenuation_distance": 192
+      }
+    ]
+  },
+  "judgment.closure": {
+    "subtitle": "subtitles.blackclover.judgment.closure",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/closure",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "judgment.strike": {
+    "subtitle": "subtitles.blackclover.judgment.strike",
+    "sounds": [
+      {
+        "name": "blackclover:judgment/strike1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "blackclover:judgment/strike2",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "blackclover:judgment/strike3",
+        "attenuation_distance": 64
+      }
+    ]
+  }
+}

@@ -10,8 +10,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    // 10 : les axes de direction accompagnent l'attaque et TempoPacket publie le palier de Tempo.
-    private static final String PROTOCOL = "10";
+    // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
+    private static final String PROTOCOL = "11";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -55,9 +55,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(LightFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(LightFxPacket::encode).decoder(LightFxPacket::new)
                 .consumerMainThread(LightFxPacket::handle).add();
-        CHANNEL.messageBuilder(TempoPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(TempoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(TempoPacket::encode).decoder(TempoPacket::new)
                 .consumerMainThread(TempoPacket::handle).add();
+        CHANNEL.messageBuilder(JudgmentPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(JudgmentPacket::encode).decoder(JudgmentPacket::new)
+                .consumerMainThread(JudgmentPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {
