@@ -178,6 +178,7 @@ public class RpgNpcEntity extends PathfinderMob {
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }
     public void onSpellCast(Spell spell) { swing(InteractionHand.MAIN_HAND); }
     public void onCombatDash(Vec3 heading) {}
+    public boolean isCommittedToSpell() { return com.blackclover.mod.magic.light.LightCombat.committed(this); }
 
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType type,

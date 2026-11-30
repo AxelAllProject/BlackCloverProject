@@ -85,8 +85,15 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
             case ANASTASIS_DOME -> {
                 pose.translate(0, 0.05, 0);
                 VertexConsumer vc = fx(buffers);
-                ring(pose.last().pose(), vc, r, 0.065f, BLUE, 0.55f * fade, 0.002f);
-                ring(pose.last().pose(), vc, r * 0.90f, 0.032f, CYAN, 0.44f * fade, 0.006f);
+                Matrix4f matrix = pose.last().pose();
+                ring(matrix, vc, r, 0.065f, BLUE, 0.55f * fade, 0.002f);
+                ring(matrix, vc, r * 0.90f, 0.032f, CYAN, 0.44f * fade, 0.006f);
+                for (int mark = 0; mark < 12; mark++) {
+                    radial(matrix, vc, mark * Mth.TWO_PI / 12, r * .83f, r * .90f,
+                            r * .009f, DIAL_PALE, .65f * fade, .009f);
+                }
+                radial(matrix, vc, -time * .16f, 0, r * .84f, r * .012f, WHITE, .58f * fade, .012f);
+                radial(matrix, vc, -time * .037f, 0, r * .56f, r * .020f, CYAN, .54f * fade, .015f);
                 renderDome(pose, vc, r, time, 0.64f * fade);
             }
             case ULTIMATE_CLOCK -> {
@@ -94,8 +101,19 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
                 renderGeoDial(e, partialTick, pose, buffers, Math.min(9f, e.radius() * 0.48f), false);
                 renderGear(pose, fx(buffers), r * 0.48f, 24, -time * 0.3f, 0.35f * fade, 0.05f);
             }
-            case CAST_CIRCLE, AGING_DIAL, REVERSAL_DIAL ->
-                    renderGeoDial(e, partialTick, pose, buffers, Math.min(e.radius(), 1.35f), true);
+            case CAST_CIRCLE -> renderGeoDial(e, partialTick, pose, buffers, Math.min(e.radius(), 1.35f), true);
+            case AGING_DIAL, REVERSAL_DIAL -> {
+                float dial = Math.min(r, 1.35f);
+                renderGeoDial(e, partialTick, pose, buffers, dial, true);
+                pose.mulPose(entityRenderDispatcher.cameraOrientation());
+                pose.mulPose(Axis.XP.rotationDegrees(90));
+                Matrix4f matrix = pose.last().pose();
+                VertexConsumer vc = fx(buffers);
+                float spin = e.kind() == TimeEffectEntity.Kind.AGING_DIAL ? time * .46f : -time * .27f;
+                ring(matrix, vc, dial * .80f, dial * .028f, CYAN, .42f * fade, .010f);
+                radial(matrix, vc, spin, 0, dial * .79f, dial * .036f, WHITE, .86f * fade, .013f);
+                radial(matrix, vc, spin * .19f, 0, dial * .51f, dial * .051f, CYAN, .69f * fade, .014f);
+            }
         }
         pose.popPose();
         super.render(e, yaw, partialTick, pose, buffers, light);
@@ -225,6 +243,11 @@ public class TimeEffectRenderer extends EntityRenderer<TimeEffectEntity> {
         }
         ring(matrix, vc, outer, radius * 0.012f, CYAN, 0.70f * fade, halfHeight);
         ring(matrix, vc, outer, radius * 0.012f, CYAN, 0.65f * fade, -halfHeight);
+        pose.popPose();
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(-time * 1.6f));
+        pose.mulPose(Axis.ZP.rotationDegrees(-54));
+        ring(pose.last().pose(), vc, radius * 1.075f, radius * .018f, DIAL_PALE, .52f * fade, 0);
         pose.popPose();
     }
 

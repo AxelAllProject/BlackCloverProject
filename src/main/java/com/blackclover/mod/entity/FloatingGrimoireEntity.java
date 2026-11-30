@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
@@ -46,7 +46,7 @@ public class FloatingGrimoireEntity extends Entity implements GeoEntity {
         this.noPhysics = true;
     }
 
-    public static FloatingGrimoireEntity create(Player owner, MagicAttribute attribute) {
+    public static FloatingGrimoireEntity create(LivingEntity owner, MagicAttribute attribute) {
         FloatingGrimoireEntity e = new FloatingGrimoireEntity(ModEntities.FLOATING_GRIMOIRE.get(), owner.level());
         e.entityData.set(OWNER, owner.getId());
         e.entityData.set(ATTRIBUTE, attribute.id().toString());
@@ -76,7 +76,7 @@ public class FloatingGrimoireEntity extends Entity implements GeoEntity {
     }
 
     /** A cote de l'epaule droite du porteur, avec un leger flottement. */
-    public Vec3 targetPos(Player owner, float partialTick) {
+    public Vec3 targetPos(LivingEntity owner, float partialTick) {
         float yaw = Mth.lerp(partialTick, owner.yBodyRotO, owner.yBodyRot) * Mth.DEG_TO_RAD;
         // Ouvert, le livre reste en dehors du visage et des sphères montrées dans les mains.
         double side = isOpen() ? 1.02 : 0.75;
@@ -92,7 +92,7 @@ public class FloatingGrimoireEntity extends Entity implements GeoEntity {
     public void tick() {
         super.tick();
         Entity e = level().getEntity(ownerId());
-        if (!(e instanceof Player owner) || !owner.isAlive()) {
+        if (!(e instanceof LivingEntity owner) || !owner.isAlive()) {
             if (!level().isClientSide) discard();
             return;
         }

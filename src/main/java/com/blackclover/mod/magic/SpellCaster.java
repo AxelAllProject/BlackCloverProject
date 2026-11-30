@@ -17,6 +17,7 @@ public final class SpellCaster {
 
     /** Touche de lancement enfoncee. */
     public static void onCastPressed(ServerPlayer player) {
+        if (com.blackclover.mod.magic.light.LightCombat.committed(player)) return;
         ManaData data = ManaCapability.get(player).orElse(null);
         if (data == null) return;
         Spell spell = data.selectedSpell();
@@ -105,7 +106,7 @@ public final class SpellCaster {
     }
 
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
-        if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || TimeStop.isFrozen(npc)
+        if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || npc.isCommittedToSpell() || TimeStop.isFrozen(npc)
                 || !target.isAlive() || !npc.mayFight(target) || !npc.definition().knowsSpell(spellId)) return false;
         MagicAttribute magic = MagicAttributes.get(npc.definition().magic());
         if (magic == null) return false;

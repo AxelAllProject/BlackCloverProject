@@ -5,6 +5,9 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.magic.Spell;
+import com.blackclover.mod.magic.time.spells.ChronoAnastasisSpell;
+import com.blackclover.mod.magic.time.spells.TimeAccelerationSpell;
+import com.blackclover.mod.registry.ModParticles;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -16,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -36,10 +40,19 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
     private static final RawAnimation CAST = RawAnimation.begin().thenPlay("animation.cast");
     private static final RawAnimation TELEPORT = RawAnimation.begin().thenPlay("animation.teleport");
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("animation.attack");
+    private static final RawAnimation AIR = RawAnimation.begin().thenLoop("animation.air");
+    private static final RawAnimation MAJOR_CAST = RawAnimation.begin().thenPlay("animation.major_cast");
+    private static final int MAX_STORED_TIME = 60;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private final List<Projectile> caught = new ArrayList<>(8);
+    private int storedTime = 18;
+    private long nextInterception;
+    private int dashTrailTicks;
+    private Vec3 trailOrigin;
+    private Vec3 anastasisCenter;
+    private long anastasisUntil;
 
     public JuliusBossEntity(EntityType<? extends JuliusBossEntity> type, Level level) {
         super(type, level, RpgNpcDefinition.JULIUS);
@@ -59,33 +72,90 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        if (getTarget() == null || !definition().knowsSpell("accelerated_return")
-                || (tickCount + getId()) % 4 != 0) return;
         ServerLevel level = (ServerLevel) level();
+        long now = level.getGameTime();
+        if (anastasisCenter != null) {
+            if (now >= anastasisUntil) anastasisCenter = null;
+            else ChronoAnastasisSpell.dissolveNpcProjectiles(this, anastasisCenter);
+        }
+        if (TimeStop.isFrozen(this)) {
+            dashTrailTicks = 0;
+            return;
+        }
+        if (dashTrailTicks > 0) {
+            if (trailOrigin.distanceToSqr(position()) > .05) {
+                TimeAccelerationSpell.trail(level, trailOrigin, position());
+            }
+            trailOrigin = position();
+            dashTrailTicks--;
+        }
+        if (now < nextInterception || getTarget() == null || !definition().knowsSpell("accelerated_return")
+                || isCommittedToSpell()) return;
         caught.removeIf(shot -> shot.isRemoved() || !TimeStop.isFrozen(shot));
         if (caught.size() >= 8) return;
 
-        for (Projectile shot : level.getEntitiesOfClass(Projectile.class, getBoundingBox().inflate(6),
+        AABB interceptBox = getBoundingBox().inflate(.2);
+        Projectile imminent = null;
+        double soonest = 3;
+        for (Projectile shot : level.getEntitiesOfClass(Projectile.class, getBoundingBox().inflate(8),
                 candidate -> candidate.getOwner() instanceof LivingEntity owner && mayFight(owner)
                         && !TimeStop.isFrozen(candidate))) {
-            Vec3 incoming = shot.getDeltaMovement();
-            if (incoming.lengthSqr() < .01 || incoming.normalize().dot(position().subtract(shot.position()).normalize()) < .3) continue;
-            if (TimeStop.freezeNpcProjectile(shot, 200, this) <= 0) continue;
-            TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE,
-                    shot.getX(), shot.getY(), shot.getZ(), .6f, 40).attachTo(shot, .1f);
-            SpellUtil.sound(level, shot.position(), SoundEvents.AMETHYST_BLOCK_HIT, 1, 1.8f);
-            caught.add(shot);
-            if (caught.size() >= 8) break;
+            Vec3 velocity = shot.getDeltaMovement();
+            if (velocity.lengthSqr() < .04) continue;
+            var intersection = interceptBox.clip(shot.position(), shot.position().add(velocity.scale(soonest)));
+            if (intersection.isEmpty() || !hasLineOfSight(shot)) continue;
+            imminent = shot;
+            soonest = shot.position().distanceTo(intersection.get()) / velocity.length();
         }
+        if (imminent == null) return;
+        int hold = TimeStop.freezeNpcProjectile(imminent, 90, this);
+        if (hold <= 0) return;
+        nextInterception = now + 18;
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE,
+                imminent.getX(), imminent.getY(), imminent.getZ(), .6f, hold).attachTo(imminent, .1f);
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.GRIGORA_DIAL, getX(), getY() + .05, getZ(), 2.8f, 12);
+        SpellUtil.sound(level, imminent.position(), SoundEvents.AMETHYST_BLOCK_HIT, 1, 1.8f);
+        storeTime(2);
+        caught.add(imminent);
+    }
+
+    public void storeTime(int amount) {
+        storedTime = Math.min(MAX_STORED_TIME, storedTime + amount);
+    }
+
+    public boolean spendTime(int amount) {
+        if (!hasStoredTime(amount)) return false;
+        storedTime -= amount;
+        return true;
+    }
+
+    public boolean hasStoredTime(int amount) { return storedTime >= amount; }
+
+    public void openAnastasis(Vec3 center, long until) {
+        anastasisCenter = center;
+        anastasisUntil = until;
     }
 
     @Override
     public void onSpellCast(Spell spell) {
-        triggerAnim("actions", spell.id().equals("time_acceleration") ? "teleport" : "cast");
+        String animation = switch (spell.id()) {
+            case "time_acceleration" -> "teleport";
+            case "chrono_anastasis", "chrono_cataclysm", "chrono_burst" -> "major_cast";
+            default -> "cast";
+        };
+        triggerAnim("actions", animation);
     }
 
     @Override
-    public void onCombatDash(Vec3 heading) { triggerAnim("actions", "teleport"); }
+    public void onCombatDash(Vec3 heading) {
+        triggerAnim("actions", "teleport");
+        if (level() instanceof ServerLevel server) {
+            trailOrigin = position();
+            dashTrailTicks = 7;
+            server.sendParticles(ModParticles.CHRONO_STREAK.get(), getX(), getY(.5), getZ(), 8, .22, .42, .22, .04);
+            SpellUtil.sound(server, position(), SoundEvents.AMETHYST_BLOCK_CHIME, .65f, 1.65f);
+        }
+    }
 
     @Override
     public void onCombatSwing() { triggerAnim("actions", "attack"); }
@@ -110,10 +180,12 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 5, state -> {
             if (isDeadOrDying()) return state.setAndContinue(DEATH);
+            if (!onGround()) return state.setAndContinue(AIR);
             return state.setAndContinue(state.isMoving() ? WALK : IDLE);
         }));
         controllers.add(new AnimationController<>(this, "actions", 2, state -> PlayState.STOP)
                 .triggerableAnim("cast", CAST)
+                .triggerableAnim("major_cast", MAJOR_CAST)
                 .triggerableAnim("teleport", TELEPORT)
                 .triggerableAnim("attack", ATTACK));
     }

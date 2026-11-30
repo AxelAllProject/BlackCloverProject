@@ -10,7 +10,7 @@ Julius dispose de 14 sorts actifs. Chrono Barrage, Chrono Step et Chrono Recover
 | Time Stop | Immobilise les créatures hostiles et les projectiles hostiles déjà présents dans la zone. Le gel des créatures se brise au premier dégât comme dans Chrono Stasis. | 45 mana |
 | Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose au contact ou à l’arrivée. | 95 mana, 55 temps stocké |
 
-Le PNJ Julius emploie Burst à courte distance, Blast à distance et Barrage à distance sous la moitié de sa vie. Ses tirs sont annoncés par son animation de lancement. Le coefficient de base du PNJ est de 55 % avant ses statistiques RPG.
+Le profil de Julius choisit Burst à courte portée, Blast et Barrage à distance, ainsi que ses sorts tactiques selon le danger, le mana et les recharges. Le coefficient de dégâts de base du PNJ est de 55 % avant ses statistiques RPG.
 
 Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Mana Zone augmente les dégâts de 60 % et la vitesse de ces orbes de 20 % pendant son effet. Son ouverture déclenche deux ondes au sol, puis des anneaux montent autour du lanceur.
 
@@ -39,6 +39,29 @@ Les cratères se forment dans le tick de l’impact, sur les chunks chargés. Le
 - Les orbes en main et en vol ont chacun un fichier `.bbmodel` dans `blockbench/`. Après une retouche, lancer `python3 tools/export_time_orbs.py` pour régénérer les maillages dans `assets/blackclover/time_orbs/` et les textures dans `assets/blackclover/textures/entity/`. `TimeOrbModel` charge ces exports côté client. `TimeHandOrbLayer` place l’orbe dans la main, puis `TimeEffectRenderer` oriente le sillage selon le déplacement de l’orbe en vol. Le cadran `grigora_dial` reste un modèle GeckoLib. La cage de Stasis, les ondes et les dômes utilisent leur rendu existant.
 - Le protocole réseau `3` inclut l’affichage des sphères en main. Utiliser la même version du mod côté client et serveur.
 - Vérifier avec `./gradlew build renameJar runGameTestServer`. Tester les attaques en créatif dans un monde jetable avec `/blackclover grimoire @s blackclover:time` et `/blackclover mana @s`. Enchaîner les quatre attaques, vérifier les réglages à zéro, puis invoquer Julius et répéter en survie après l’avoir provoqué.
+
+## Refonte du PNJ
+
+Dans les épisodes 92 et 93, Grigora et Chrono Stasis servent à anticiper et à immobiliser. Julius accélère son temps, emmagasine le temps volé et rembobine sa blessure. Chrono Anastasis annule les Flèches du Jugement à l’échelle du royaume. [Guide officiel de TV Tokyo](https://www.tv-tokyo.co.jp/anime/bclover_1st/episodes/index_8.html) · [Extrait officiel du duel](https://www.youtube.com/watch?v=ND2BKOS7-GA) · [Chapitre 145 chez VIZ](https://www.viz.com/shonenjump/black-clover-chapter-145/chapter/16489)
+
+- **Chrono Step** vise un flanc et anticipe légèrement la vitesse de la cible. La trajectoire est limitée à dix blocs et vérifiée sur tout le trajet, y compris en hauteur. Les ruées du profil commun émettent aussi une traînée temporelle.
+- **Stasis et perception du futur**. Stasis immobilise jusqu’à 42 ticks les créatures et 28 ticks les joueurs, avant les réductions du système de gel. Julius intercepte un projectile hostile visible dont la trajectoire rencontre sa silhouette à moins de trois ticks, puis attend 18 ticks avant une nouvelle interception. Le Renvoi accéléré du profil peut reprendre le projectile retenu.
+- **Temps stocké**. Le PNJ commence avec 18 unités, gagne 8 par Stasis et 2 par interception, avec un plafond de 60. Son soin consomme 18 unités. Cette réserve dure tant que l’entité est chargée.
+- **Anastasis** ouvre un dôme de dix blocs pendant 50 ticks sous la moitié de la vie. L’ouverture ralentit et suspend brièvement les ennemis visibles. Le dôme dissout les entités de type projectile des adversaires pendant sa durée. Les techniques lumineuses qui utilisent un tracé instantané demandent un point d’intégration dans la Magie de Lumière. Pour le joueur, le point du viseur prend en compte la portée amplifiée par Mana Zone.
+- **Cataclysm** est une adaptation Minecraft. Pour l’autoriser chez le PNJ, ajouter `chrono_cataclysm` à `spells` dans `[rpg.npcs.julius_novachrono]`. Julius dépense 28 unités, annonce la frappe pendant 16 ticks, puis tire vers la position visée à l’incantation. Le rayon d’impact PNJ est plafonné à 11 blocs. Les règles de cratère et leur budget sont ceux de la Magie du Temps.
+
+Les cinq clips du PNJ sont disponibles dans la scène `blockbench/blender/julius_temporal_combat.blend` et dans le projet `blockbench/julius_novachrono.bbmodel`. Le fichier GeckoLib reprend les rotations de ce dernier.
+
+### Vérification du 30 novembre 2026
+
+`./gradlew.bat build renameJar runGameTestServer --offline --console=plain --no-daemon` a produit le JAR remappé sous Java 17 et Forge 47.4.29. Les 54 GameTests ont réussi, dont les tests de collision de Chrono Step, de réserve, d’interception, d’Anastasis et de préparation de Cataclysm. Les tests de la Magie du Temps couvrent aussi la gamerule de destruction et la restauration des blocs.
+
+| Duel autonome de 240 ticks | Ticks avec perte de vie, Julius / Patry | Ticks en l’air, Julius / Patry |
+|---|---:|---:|
+| Départ au sol, graines 421 / 719 | 23 / 23 | 43 / 93 |
+| Patry en hauteur, graines 823 / 947 | 22 / 21 | 95 / 85 |
+
+Les cinq clips ont les mêmes clés de rotation dans Blockbench et GeckoLib. Le rendu et le mixage sonore de cette version restent à contrôler en client. Le journal local est dans `build/reports/julius-rework/validation.log`.
 
 ## Validation du lot offensif initial
 

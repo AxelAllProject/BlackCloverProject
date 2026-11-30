@@ -207,6 +207,7 @@ public final class CombatTests {
 
     @GameTest(template = "platform", batch = "physical_autonomous_duel", timeoutTicks = 170)
     public static void cloverAndSpadeDuelWithoutPlayerTargeting(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
         var knight = h.spawn(ModEntities.CLOVER_KNIGHT.get(), new BlockPos(3, 2, 3));
         var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(7, 2, 3));
         knight.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
@@ -217,6 +218,8 @@ public final class CombatTests {
                     "The basic faction NPCs must acquire each other directly");
             h.assertTrue(knight.getHealth() < knightHealth && scout.getHealth() < scoutHealth,
                     "Both factions must land physical hits without player input");
+            knight.discard();
+            scout.discard();
         });
     }
 

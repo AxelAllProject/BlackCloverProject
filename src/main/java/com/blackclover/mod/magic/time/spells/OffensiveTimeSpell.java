@@ -44,7 +44,7 @@ public final class OffensiveTimeSpell extends Spell {
             case BLAST -> new NpcUse(NpcRole.RANGED, 3.0, 34);
             case BARRAGE -> new NpcUse(NpcRole.RANGED, 5.0, 30);
             case BURST -> new NpcUse(NpcRole.AREA, 0, BCConfig.impact(attack).radius().get());
-            case CATACLYSM -> null;
+            case CATACLYSM -> new NpcUse(NpcRole.AREA, 7, 22);
         };
     }
 

@@ -28,7 +28,7 @@ ClientEvents / BCKeys
 
 `CommonEvents` gère attachement, clone, connexion, tick et renforcement de mêlée. `SyncManaPacket` fournit un snapshot à `ClientManaData`, utilisé par `ManaHud`. Le client avance localement les compteurs entre synchronisations ; il ne décide pas du lancement.
 
-`BCNetwork` utilise le protocole `8`. Le paquet de dash transporte deux axes entiers entre -1 et 1. Les entrées physiques envoient une intention et le serveur détermine la technique. `SyncRpgPacket` publie la progression et `RpgActionPacket` transporte la création et l’investissement d’un point.
+`BCNetwork` utilise le protocole `9`. Le paquet de dash transporte deux axes entiers entre -1 et 1. Les entrées physiques envoient une intention et le serveur détermine la technique. `SyncRpgPacket` publie la progression et `RpgActionPacket` transporte la création et l’investissement d’un point. `LightFxPacket` décrit les formes de lumière aux clients, qui placent les particules selon leurs réglages.
 
 ## Combat de mêlée
 
@@ -97,6 +97,8 @@ Chaque clip de 0,60 seconde est échantillonné à 120 i/s. Le script écrit les
 
 ## Client et ressources
 
+`LightMagic` déclare les six sorts de lumière. `LightCombat` traite leurs phases et collisions côté serveur. `LightBeamEvent` intervient à la libération du rayon divin, avant le calcul de collision, pour permettre une future réflexion. Les sources du personnage et du grimoire sont dans `blockbench/`. Le script `tools/create_patry_assets.py` régénère leurs ressources et leurs sources éditables.
+
 `ManaHud` reste l’overlay de mana. `RpgCreationScreen` présente la création initiale et `RpgScreen` affiche l’identité, la progression et la réputation via la touche `J`.
 
 `TimeClientEvents` enregistre les rendus et particules et applique une teinte froide, un flash, une secousse et un zoom. `TimeEffectEntity` synchronise ses paramètres avec `SynchedEntityData` ; `TimeEffectRenderer` combine GeckoLib et formes procédurales. `BCGeoModel` résout les fichiers de géométrie, texture et animation.
@@ -109,7 +111,9 @@ Les exports sont dans `src/main/resources/assets/blackclover/{geo,animations,tex
 
 `RpgNpcDefinition` regroupe les profils et les règles d’apparition. `RpgDiplomacy` combine la relation bilatérale entre royaumes, la réputation individuelle et les réactions à l’agression. `RpgNpcSpawns` vérifie les emplacements près des joueurs et enregistre les réservations d’apparition unique dans les données persistantes du monde. Les animations 3D de Julius restent pilotées par GeckoLib. Les PNJ génériques réutilisent le rig et les poses de mêlée du joueur. Voir le [guide RPG](RPG.md).
 
-`NpcCombatGoal` combine distance, visibilité, fenêtre d’attaque adverse, mana, profil et rang. À courte distance, la cadence de décision augmente et une fin de dash déclenche une nouvelle décision. La poursuite accélère lorsqu’un adversaire visible sort de portée. Un PNJ peut amorcer un nouveau combo six ticks après la fin de son cinquième coup. Les profils expérimentés échantillonnent aussi les projectiles proches selon un délai décalé. Le chevalier de Clover et le bandit des routes sont des profils ordinaires du même registre.
+`NpcCombatGoal` combine distance, visibilité, fenêtre d’attaque adverse, mana, profil et rang. Les PNJ gardent leurs appuis mobiles entre les attaques. La récupération d’un lancer limite les nouvelles attaques et laisse la navigation active. Chaque sort conserve son coût et sa propre recharge. Un PNJ peut amorcer un nouveau combo six ticks après la fin de son cinquième coup.
+
+À partir du rang Capitaine, les PNJ décident plus souvent, esquivent latéralement au sol ou en l’air et peuvent contre-attaquer à la sortie du dash. Ils anticipent les projectiles de Minecraft et les tirs actifs de `TimeOffense`. Après le dernier contact d’une attaque qui projette, la poursuite peut commencer pendant les quatre derniers ticks de récupération. L’impulsion suit la cible pendant cinq ticks au maximum. Le terrain et les interruptions restent évalués côté serveur. L’esquive et la poursuite partagent la recharge de dash du profil.
 
 ## Ajouter du contenu à partir d’un exemple
 

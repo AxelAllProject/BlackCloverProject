@@ -70,6 +70,18 @@ public class TimeMagic extends MagicAttribute {
     public String grimoireModel() { return "julius_grimoire"; }
 
     @Override
+    public void onUnequipped(ServerPlayer player) {
+        TimeState state = TimeState.of(player.getUUID());
+        state.accelerationUntil = 0;
+        state.grigoraUntil = 0;
+        state.manaZoneUntil = 0;
+        state.zones.clear();
+        state.historyIndex = 0;
+        state.historyFilled = false;
+        TimeAccelerationSpell.tickAcceleration(player, state);
+    }
+
+    @Override
     public void onPlayerTick(ServerPlayer player, ManaData data) {
         TimeState state = TimeState.of(player.getUUID());
         state.recordHealth(player.getHealth());

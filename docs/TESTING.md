@@ -151,6 +151,17 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 Pour chaque lot, noter date, environnement, commande, résultat, couverture et limites. Séparer : inspection statique, compilation, GameTests, lancement client/serveur et validation visuelle. Consigner les tests bloqués avec leur cause exacte.
 
+### Pression et poursuite aérienne des PNJ du 30 novembre 2026
+
+- **Forge 47.4.29, Java 17, Windows.** `./gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 36 GameTests, dont l’interception d’une cible en hauteur et l’arrêt du dash devant un mur ajouté en cours de déplacement.
+- **Duels autonomes.** Sur 120 ticks en arènes fermées avec les mêmes positions de départ et graines par combattant, Julius–Licht est passé de 91 à 4 ticks cumulés d’arrêt hors gel et de 15 à 22 ticks avec perte de vie. Le premier dégât est arrivé au tick 26 contre 10 avant le changement. Le duel Clover–Spade est passé de 7 à 8 ticks avec perte de vie et a conservé ses deux premiers impacts aux ticks 13 et 15.
+- **Limites.** Les journaux sont dans `build/reports/combat-tempo/`. Le test d’interception échoue sur le moteur de référence. Un test de faction a aussi échoué ponctuellement en arène ouverte. Le rendu des effets et le mixage sonore restent à vérifier en client.
+
+### Magie de la lumière et Patry du 30 novembre 2026
+
+- Sous Windows avec Forge 47.4.29 et Java 17, `./gradlew.bat build renameJar runGameTestServer --offline --console=plain` a validé les 52 GameTests, dont les six sorts, la charge du rayon côté joueur, son interruption, un mur et deux duels autonomes Patry–Julius. Les deux duels ont produit des dégâts réciproques au tick 18. Le journal est dans `build/patry-final.log`.
+- Blockbench MCP a importé les 9 os et les 10 animations de Patry ainsi que le grimoire. Blender MCP a enregistré la scène du fouet et de la pluie de lames. Le client a chargé le monde isolé, mais la fonction de démonstration a été rejetée à cause d’un sélecteur de joueur. Le sélecteur a été corrigé après ce lancement. Le rendu en jeu, l’audio et une session sur serveur distant restent à vérifier.
+
 Références : [prérequis Forge 1.20.1](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) et [compatibilité Java/Gradle](https://docs.gradle.org/current/userguide/compatibility.html).
 
 ### Résultats RPG du 29 novembre 2026

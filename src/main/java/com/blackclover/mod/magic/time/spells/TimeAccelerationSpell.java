@@ -5,6 +5,7 @@ import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeState;
+import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.registry.ModParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -34,43 +35,67 @@ public class TimeAccelerationSpell extends Spell {
     public TimeAccelerationSpell(Builder b) { super(b); }
 
     @Override
-    public NpcUse npcUse() { return new NpcUse(NpcRole.MOBILITY, 5, 24); }
+    public NpcUse npcUse() { return new NpcUse(NpcRole.MOBILITY, 4, 24); }
 
     @Override
-    public int npcCooldownTicks() { return 120; }
+    public int npcCooldownTicks() { return 74; }
 
     @Override
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
-        if (!caster.onGround() || !caster.hasLineOfSight(target) || Math.abs(caster.getY() - target.getY()) > 1) return false;
+        if (!caster.hasLineOfSight(target) || caster.isPassenger() || caster.onClimbable()
+                || caster.isInWaterOrBubble() || caster.isInLava()) return false;
         ServerLevel level = (ServerLevel) caster.level();
         Vec3 start = caster.position();
-        Vec3 delta = target.position().subtract(start).multiply(1, 0, 1);
-        Vec3 heading = delta.normalize();
-        Vec3 side = new Vec3(-heading.z, 0, heading.x).scale(caster.getRandom().nextBoolean() ? 1.7 : -1.7);
-        Vec3 desired = delta.subtract(heading.scale(2.6)).add(side);
-        Vec3 direction = desired.normalize();
-        Vec3 end = start;
-        AABB box = caster.getBoundingBox();
-        for (double distance = .5; distance <= Math.min(DASH_DISTANCE, desired.length()); distance += .5) {
-            Vec3 offset = direction.scale(distance);
-            AABB destination = box.move(offset);
-            if (!level.hasChunksAt(BlockPos.containing(destination.minX, destination.minY, destination.minZ),
-                    BlockPos.containing(destination.maxX, destination.maxY, destination.maxZ))
-                    || !level.getWorldBorder().isWithinBounds(destination) || !level.noCollision(caster, destination)
-                    || !level.getBlockCollisions(caster, destination.move(0, -.35, 0)).iterator().hasNext()) break;
-            end = start.add(offset);
-        }
-        Vec3 path = end.subtract(start);
+        Vec3 lead = target.getDeltaMovement().multiply(1.5, 0, 1.5);
+        if (lead.lengthSqr() > 2.25) lead = lead.normalize().scale(1.5);
+        Vec3 delta = target.position().add(lead).subtract(start);
+        Vec3 heading = delta.multiply(1, 0, 1).normalize();
+        if (heading.lengthSqr() == 0) heading = Vec3.directionFromRotation(0, caster.getYRot());
+        Vec3 side = new Vec3(-heading.z, 0, heading.x).scale(caster.getRandom().nextBoolean() ? 2.5 : -2.5);
+        Vec3 flank = delta.subtract(heading.scale(1.25));
+        flank = new Vec3(flank.x, Math.max(-4, Math.min(4, flank.y)), flank.z);
+        Vec3 first = npcStep(caster, flank.add(side));
+        Vec3 second = npcStep(caster, flank.subtract(side));
+        Vec3 path = first.lengthSqr() >= second.lengthSqr() - .01 ? first : second;
         if (path.lengthSqr() < 2.25) return false;
-        for (int i = 0; i <= 12; i++) {
-            Vec3 point = start.add(path.scale(i / 12.0));
-            level.sendParticles(ModParticles.TIME_STREAK.get(), point.x, point.y + 1, point.z, 3, .2, .5, .2, 0);
-        }
+        Vec3 end = start.add(path);
+        caster.getNavigation().stop();
         caster.teleportTo(end.x, end.y, end.z);
+        caster.setDeltaMovement(heading.scale(.26).add(0, Math.abs(path.y) > .7 ? .12 : caster.getDeltaMovement().y, 0));
+        caster.fallDistance = 0;
         caster.lookAt(target, 360, 360);
-        caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 2, false, false));
-        SpellUtil.sound(level, end, SoundEvents.ENDERMAN_TELEPORT, 1f, 1.7f);
+        caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 36, 1, false, false));
+        trail(level, start, end);
+        for (Vec3 echo : new Vec3[] {start, end}) {
+            level.sendParticles(ModParticles.TIME_SPARK.get(), echo.x, echo.y + 1, echo.z, 12, .23, .55, .23, .02);
+        }
+        SpellUtil.sound(level, start, SoundEvents.AMETHYST_BLOCK_CHIME, .8f, 1.6f);
+        SpellUtil.sound(level, end, SoundEvents.BELL_BLOCK, .55f, 1.9f);
         return true;
+    }
+
+    private static Vec3 npcStep(RpgNpcEntity caster, Vec3 desired) {
+        if (desired.lengthSqr() > DASH_DISTANCE * DASH_DISTANCE) desired = desired.normalize().scale(DASH_DISTANCE);
+        // Check the swept volume, then sample the actual diagonal rather than trusting axis clipping alone.
+        Vec3 clipped = GroundMotion.clipStep(caster, desired, false);
+        AABB start = caster.getBoundingBox();
+        int steps = (int) Math.ceil(clipped.length() * 4);
+        Vec3 last = Vec3.ZERO;
+        for (int i = 1; i <= steps; i++) {
+            Vec3 next = clipped.scale(i / (double) steps);
+            AABB box = start.move(next);
+            if (!caster.level().noCollision(caster, box)) break;
+            last = next;
+        }
+        return last;
+    }
+
+    public static void trail(ServerLevel level, Vec3 start, Vec3 end) {
+        int steps = Math.min(18, Math.max(1, (int) Math.ceil(start.distanceTo(end) * 2)));
+        for (int i = 0; i <= steps; i++) {
+            Vec3 point = start.lerp(end, i / (double) steps);
+            level.sendParticles(ModParticles.CHRONO_STREAK.get(), point.x, point.y + 1, point.z, 2, .12, .32, .12, .01);
+        }
     }
 
     @Override

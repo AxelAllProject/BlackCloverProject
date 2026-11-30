@@ -86,6 +86,18 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
         tag.putString(TAG_OWNER_NAME, player.getGameProfile().getName());
     }
 
+    /** Rewrites the held item in place and refuses an item bound to another player. */
+    public static boolean rebindHeld(ServerPlayer player, MagicAttribute attribute) {
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof GrimoireItem)) return false;
+        UUID owner = ownerOf(stack);
+        if (owner != null && !owner.equals(player.getUUID())) return false;
+        stack.getOrCreateTag().putString(TAG_ATTRIBUTE, attribute.id().toString());
+        bind(stack, player);
+        player.getInventory().setChanged();
+        return true;
+    }
+
     @Nullable
     public static MagicAttribute attributeOf(ItemStack stack) {
         CompoundTag tag = stack.getTag();
@@ -135,6 +147,18 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
         if (data == null) return InteractionResultHolder.fail(stack);
 
         if (attr.id().equals(data.attributeId()) && owner != null) {
+            if (attr == MagicAttributes.LIGHT && sp.isShiftKeyDown() && hand == InteractionHand.OFF_HAND
+                    && sp.getMainHandItem().isEmpty() && !data.isCharging() && !sp.getCooldowns().isOnCooldown(this)) {
+                if (sp.getInventory().contains(new ItemStack(ModItems.LIGHT_SWORD.get()))) return InteractionResultHolder.pass(stack);
+                if (!sp.isCreative() && data.mana() < 18) return InteractionResultHolder.fail(stack);
+                if (!sp.isCreative()) {
+                    data.addMana(-18);
+                    com.blackclover.mod.rpg.RpgProgression.manaSpent(sp, data, 18);
+                }
+                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.LIGHT_SWORD.get()));
+                sp.getCooldowns().addCooldown(this, 60);
+                return InteractionResultHolder.consume(stack);
+            }
             return InteractionResultHolder.pass(stack);
         }
         if (data.attributeId() != null && !attr.id().equals(data.attributeId())) {

@@ -43,10 +43,18 @@ public class ManaData {
     public ResourceLocation attributeId() { return attributeId; }
 
     public void setAttribute(ResourceLocation id) {
+        changeAttribute(id);
+        cooldownEnds.clear();
+    }
+
+    public void rebindAttribute(ResourceLocation id) {
+        if (!java.util.Objects.equals(attributeId, id)) changeAttribute(id);
+    }
+
+    private void changeAttribute(ResourceLocation id) {
         this.attributeId = id;
         rpg.markDirty();
         this.selected = 0;
-        this.cooldownEnds.clear();
         cancelCharge();
         dirty = true;
     }

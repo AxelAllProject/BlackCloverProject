@@ -3,6 +3,7 @@ package com.blackclover.mod.magic.time;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.registry.ModParticles;
@@ -103,8 +104,25 @@ public final class TimeOffense {
                     shot(caster, target, aim, InteractionHand.OFF_HAND, 14, impact),
                     shot(caster, target, aim, InteractionHand.MAIN_HAND, 21, impact)));
             case BURST -> burst(caster, impact);
-            case CATACLYSM -> false;
+            case CATACLYSM -> npcCataclysm(caster, target, aim, impact);
         };
+    }
+
+    private static boolean npcCataclysm(RpgNpcEntity caster, LivingEntity target, Vec3 aim, Impact impact) {
+        int cost = 28;
+        if (!(caster instanceof JuliusBossEntity julius) || !julius.hasStoredTime(cost)
+                || !caster.hasLineOfSight(target) || caster.distanceToSqr(target) < 49 || caster.distanceToSqr(target) > 484) return false;
+        Impact bounded = new Impact(Attack.CATACLYSM, Math.min(impact.radius(), 11), impact.damage(),
+                impact.knockback(), impact.speedFactor());
+        Vec3 center = target.getBoundingBox().getCenter();
+        ServerLevel level = (ServerLevel) caster.level();
+        if (!queue(caster, List.of(new Shot(caster.getUUID(), null, aim, InteractionHand.MAIN_HAND, center,
+                level.getGameTime() + 16, bounded)))) return false;
+        julius.spendTime(cost);
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.CHRONO_CHARGE, caster.getX(), caster.getY() + .05,
+                caster.getZ(), 3.2f, 16).attachTo(caster, .05f);
+        SpellUtil.sound(level, caster.position(), SoundEvents.BEACON_POWER_SELECT, 1.2f, .65f);
+        return true;
     }
 
     private static Shot shot(LivingEntity caster, @Nullable LivingEntity target, Vec3 direction,
@@ -180,6 +198,26 @@ public final class TimeOffense {
         if (caster instanceof RpgNpcEntity npc && !npc.mayFight(target)) return false;
         if (target instanceof OwnableEntity ownable && caster.getUUID().equals(ownable.getOwnerUUID())) return false;
         return !(caster instanceof ServerPlayer p && target instanceof ServerPlayer other) || p.canHarmPlayer(other);
+    }
+
+    @Nullable
+    public static Vec3 incomingDirection(RpgNpcEntity npc) {
+        if (!(npc.level() instanceof ServerLevel level)) return null;
+        Combat combat = BY_LEVEL.get(level);
+        if (combat == null) return null;
+        Vec3 center = npc.getBoundingBox().getCenter();
+        for (Flight flight : combat.flights) {
+            if (level.getGameTime() < flight.pausedUntil
+                    || !(level.getEntity(flight.effect) instanceof TimeEffectEntity effect)
+                    || !(level.getEntity(flight.shot.caster()) instanceof LivingEntity owner)
+                    || !npc.mayFight(owner) || !canHit(owner, npc)) continue;
+            Vec3 relative = center.subtract(effect.position());
+            double ahead = relative.dot(flight.direction);
+            if (ahead > 0 && ahead <= Math.min(16, flight.distanceLeft)
+                    && relative.subtract(flight.direction.scale(ahead)).lengthSqr() < 2.25
+                    && npc.hasLineOfSight(effect)) return flight.direction;
+        }
+        return null;
     }
 
     public static void freezeShots(ServerPlayer caster, double radius, int duration) {

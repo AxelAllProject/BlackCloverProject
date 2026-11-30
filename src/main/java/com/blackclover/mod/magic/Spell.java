@@ -67,6 +67,8 @@ public abstract class Spell {
 
     public int npcCooldownTicks() { return cooldownTicks(); }
 
+    public boolean interruptibleCharge() { return false; }
+
     /** Appele une fois lorsque le serveur autorise la charge. */
     public void startCharge(ServerPlayer caster) {}
 

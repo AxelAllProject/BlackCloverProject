@@ -46,6 +46,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** Séquence et impacts de mêlée. Tout état d'attaque est transitoire et appartient au serveur. */
@@ -117,6 +118,30 @@ public final class CombatEngine {
         return combo != null && entity.level().getGameTime() < combo.ends;
     }
 
+    public static boolean canPursueDuringRecovery(RpgNpcEntity npc) {
+        Combo combo = COMBOS.get(npc);
+        return combo != null && !combo.remainingContacts() && combo.action != CombatAction.GUARD
+                && !combo.buffered && combo.ends - npc.level().getGameTime() <= 4;
+    }
+
+    public static boolean launchedBy(LivingEntity target, RpgNpcEntity attacker) {
+        Projection projection = PROJECTIONS.get(target);
+        return projection != null && target.level().getGameTime() < projection.expires
+                && attacker.getUUID().equals(projection.attacker);
+    }
+
+    public static void trackNpcBarrage(RpgNpcEntity npc, LivingEntity target) {
+        Combo combo = COMBOS.get(npc);
+        if (combo == null || combo.action != CombatAction.BARRAGE || !npc.onGround()) return;
+        Vec3 delta = target.position().subtract(npc.position()).multiply(1, 0, 1);
+        double advance = Mth.clamp((delta.horizontalDistance() - 2.1) * .22, 0, .26);
+        if (advance <= .025 || npc.getDeltaMovement().horizontalDistance() > .28) return;
+        Vec3 step = GroundMotion.clipStep(npc, delta.normalize().scale(advance), true);
+        if (step.lengthSqr() == 0) return;
+        npc.setDeltaMovement(step.x, npc.getDeltaMovement().y, step.z);
+        npc.hurtMarked = true;
+    }
+
     public static void onDashStart(ServerPlayer player, int dashTicks) {
         Combo combo = COMBOS.get(player);
         long now = player.level().getGameTime();
@@ -125,13 +150,14 @@ public final class CombatEngine {
         broadcast(player, new CombatPosePacket(player.getId(), combo.style, -1, 0, 0, false));
     }
 
-    public static void pressNpc(RpgNpcEntity npc) {
+    public static boolean pressNpc(RpgNpcEntity npc) {
         CombatStyle style = npc.definition().style();
         Combo previous = COMBOS.get(npc);
         if (previous != null && previous.finisher()
-                && npc.level().getGameTime() < previous.ends + NPC_FINISHER_RECOVERY_TICKS) return;
+                && npc.level().getGameTime() < previous.ends + NPC_FINISHER_RECOVERY_TICKS) return false;
         npc.setYRot(npc.getYHeadRot());
         press(npc, style);
+        return hasActiveStrike(npc);
     }
 
     public static boolean canBufferNpcStrike(RpgNpcEntity npc) {
@@ -169,7 +195,7 @@ public final class CombatEngine {
 
     private static boolean canAttack(LivingEntity player) {
         return player.isAlive() && !player.isSpectator() && !player.isUsingItem() && !player.isSleeping()
-                && !TimeStop.isFrozen(player)
+                && !TimeStop.isFrozen(player) && !com.blackclover.mod.magic.light.LightCombat.committed(player)
                 && (!(player instanceof Player p) || !ManaCapability.get(p).map(ManaData::isCharging).orElse(false))
                 && (!(player instanceof RpgNpcEntity npc) || npc.getTarget() != null && npc.mayFight(npc.getTarget()));
     }
@@ -293,7 +319,8 @@ public final class CombatEngine {
         for (LivingEntity target : targets) {
             if (!hurt(player, target, combo, strike, weapon)) continue;
             react(player, target, action);
-            CombatEffects.hit(player, target, combo.style, heavy);
+            int barrageContact = player instanceof RpgNpcEntity && action == CombatAction.BARRAGE ? combo.contactIndex : -1;
+            CombatEffects.hit(player, target, combo.style, heavy, barrageContact);
             if (primary == null) primary = target;
             if (--limit == 0) break;
         }
@@ -318,7 +345,7 @@ public final class CombatEngine {
             target.hurtMarked = true;
             if (target instanceof ServerPlayer || target instanceof RpgNpcEntity) {
                 clear(target);
-                PROJECTIONS.put(target, new Projection(target.level().getGameTime() + 28));
+                PROJECTIONS.put(target, new Projection(target.level().getGameTime() + 28, attacker.getUUID()));
                 reaction(target, Reaction.LAUNCHED);
             }
         } else if (!hasActiveStrike(target)) {
@@ -540,9 +567,13 @@ public final class CombatEngine {
 
     private static final class Projection {
         final long expires;
+        final UUID attacker;
         boolean airborne;
 
-        Projection(long expires) { this.expires = expires; }
+        Projection(long expires, UUID attacker) {
+            this.expires = expires;
+            this.attacker = attacker;
+        }
     }
 
     private static final class Combo {

@@ -314,8 +314,9 @@ public final class RpgTests {
 
     @GameTest(template = "platform", batch = "rpg_npc_mobility", timeoutTicks = 65)
     public static void npcDashStopsAtNewObstacle(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
         var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(2, 2, 4));
-        var target = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(8, 2, 4));
+        var target = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(7, 2, 4));
         Vec3 start = scout.position();
         Vec3 direction = target.position().subtract(start).multiply(1, 0, 1).normalize();
         boolean[] dashed = {false};
@@ -335,6 +336,8 @@ public final class RpgTests {
         h.runAfterDelay(30, () -> {
             h.assertTrue(dashed[0], "The NPC must use an engagement dash. Observed speed: " + maxSpeed[0] + ", target: " + scout.getTarget());
             h.assertTrue(scout.position().subtract(start).dot(direction) < 1.52, "The dash must stop on its side of the wall");
+            scout.discard();
+            target.discard();
             h.succeed();
         });
     }

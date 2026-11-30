@@ -3,6 +3,7 @@ package com.blackclover.mod.command;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.item.GrimoireItem;
+import com.blackclover.mod.magic.GrimoireFamiliars;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.network.BCNetwork;
@@ -26,6 +27,7 @@ import java.util.function.Consumer;
 /**
  * /blackclover grimoire <joueur> <attribut>  : donne un grimoire (non lie)
  * /blackclover attribute <joueur> <attribut> : attribue directement l'attribut
+ * /blackclover rebind <joueur> <attribut>    : convertit le grimoire tenu et change l'attribut
  * /blackclover reset <joueur>                : retire l'attribut
  * /blackclover mana <joueur>                 : remplit le mana et le temps stocke, remet les recharges a zero
  * /blackclover level <joueur> <niveau>
@@ -33,6 +35,8 @@ import java.util.function.Consumer;
 public final class BCCommands {
     private static final SimpleCommandExceptionType UNKNOWN = new SimpleCommandExceptionType(
             Component.translatable("command.blackclover.unknown_attribute"));
+    private static final SimpleCommandExceptionType HELD_GRIMOIRE = new SimpleCommandExceptionType(
+            Component.translatable("command.blackclover.rebind_held"));
     private static final SuggestionProvider<CommandSourceStack> ATTRIBUTES = (ctx, b) ->
             SharedSuggestionProvider.suggestResource(MagicAttributes.all().stream()
                     .filter(MagicAttribute::offeredToPlayers).map(MagicAttribute::id), b);
@@ -56,6 +60,9 @@ public final class BCCommands {
                                     MagicAttribute attr = attribute(ctx);
                                     return edit(ctx, d2 -> { d2.setAttribute(attr.id()); d2.setMana(d2.maxMana()); });
                                 }))))
+                .then(Commands.literal("rebind").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("attribute", ResourceLocationArgument.id()).suggests(ATTRIBUTES)
+                                .executes(BCCommands::rebind))))
                 .then(Commands.literal("reset").then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> edit(ctx, d2 -> d2.setAttribute(null)))))
                 .then(Commands.literal("mana").then(Commands.argument("player", EntityArgument.player())
@@ -77,6 +84,24 @@ public final class BCCommands {
         MagicAttribute attr = MagicAttributes.get(id);
         if (attr == null || !attr.offeredToPlayers()) throw UNKNOWN.create();
         return attr;
+    }
+
+    private static int rebind(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+        MagicAttribute replacement = attribute(ctx);
+        ManaData data = ManaCapability.get(player).orElse(null);
+        if (data == null) return 0;
+        if (!GrimoireItem.rebindHeld(player, replacement)) throw HELD_GRIMOIRE.create();
+        MagicAttribute previous = data.attribute();
+        if (previous != replacement) {
+            if (previous != null) previous.onUnequipped(player);
+            data.rebindAttribute(replacement.id());
+        }
+        BCNetwork.syncMana(player, data);
+        GrimoireFamiliars.remove(player);
+        ctx.getSource().sendSuccess(() -> Component.translatable("command.blackclover.rebound",
+                player.getDisplayName(), replacement.displayName()), true);
+        return 1;
     }
 
     private static int edit(CommandContext<CommandSourceStack> ctx, Consumer<ManaData> action) throws CommandSyntaxException {

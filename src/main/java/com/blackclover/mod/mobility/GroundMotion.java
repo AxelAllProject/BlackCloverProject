@@ -19,7 +19,7 @@ public final class GroundMotion {
         return distance * (TRAVEL[lower] + (TRAVEL[upper] - TRAVEL[lower]) * (phase - lower));
     }
 
-    /** Clip the complete horizontal vector and keep its direction at a corner. */
+    /** Clip the complete vector and keep its direction at a corner. */
     public static Vec3 clipStep(Entity entity, Vec3 step, boolean requireFooting) {
         var level = entity.level();
         var box = entity.getBoundingBox();
@@ -30,6 +30,7 @@ public final class GroundMotion {
         var clipped = Entity.collideBoundingBox(entity, step, box, level, level.getEntityCollisions(entity, swept));
         double fraction = 1;
         if (Math.abs(step.x) > 1e-6) fraction = Math.min(fraction, clipped.x / step.x);
+        if (Math.abs(step.y) > 1e-6) fraction = Math.min(fraction, clipped.y / step.y);
         if (Math.abs(step.z) > 1e-6) fraction = Math.min(fraction, clipped.z / step.z);
         Vec3 allowed = step.scale(Math.max(0, fraction));
         if (requireFooting && !level.getBlockCollisions(entity, box.move(allowed).move(0, -.35, 0)).iterator().hasNext()) {

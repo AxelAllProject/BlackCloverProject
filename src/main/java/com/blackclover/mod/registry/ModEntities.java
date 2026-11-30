@@ -5,6 +5,7 @@ import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -43,6 +44,9 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_KNIGHT = npc(RpgNpcDefinition.CLOVER_KNIGHT);
     public static final RegistryObject<EntityType<RpgNpcEntity>> BANDIT = npc(RpgNpcDefinition.BANDIT);
     public static final RegistryObject<EntityType<RpgNpcEntity>> LICHT = npc(RpgNpcDefinition.LICHT);
+    public static final RegistryObject<EntityType<PatryEntity>> PATRY = ENTITIES.register("patry",
+            () -> EntityType.Builder.of(PatryEntity::new, MobCategory.CREATURE)
+                    .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":patry"));
 
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
@@ -69,5 +73,9 @@ public final class ModEntities {
                 .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, .55).build());
+        event.put(PATRY.get(), RpgNpcEntity.createAttributes()
+                .add(Attributes.MAX_HEALTH, 271).add(Attributes.ARMOR, 8).add(Attributes.ATTACK_DAMAGE, 7.5)
+                .add(Attributes.MOVEMENT_SPEED, .39).add(Attributes.FOLLOW_RANGE, 48)
+                .add(Attributes.KNOCKBACK_RESISTANCE, .47).build());
     }
 }

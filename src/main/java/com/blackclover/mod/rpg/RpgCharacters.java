@@ -16,6 +16,7 @@ public final class RpgCharacters {
 
     private static final Map<ResourceLocation, Character> REGISTERED = new LinkedHashMap<>();
     public static final Character JULIUS = register("julius_novachrono", MagicAttributes.TIME);
+    public static final Character PATRY = register("patry", MagicAttributes.LIGHT);
 
     private RpgCharacters() {}
 

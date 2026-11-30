@@ -6,6 +6,9 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.magic.time.TimeStop;
+import com.blackclover.mod.magic.MagicAttributes;
+import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.magic.light.LightCombat;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.ScreenFxPacket;
 import com.blackclover.mod.rpg.RpgStat;
@@ -77,10 +80,16 @@ public final class GroundDash {
     }
 
     private static boolean eligible(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && player.onGround() && !player.isPassenger()
+        return player.isAlive() && !player.isSpectator() && (player.onGround() || usesLight(player))
+                && !player.isPassenger() && !LightCombat.committed(player)
                 && !player.getAbilities().flying && !player.isInWaterOrBubble() && !player.isInLava()
                 && !player.isSleeping() && !player.isUsingItem() && !TimeStop.isFrozen(player)
                 && !ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
+    }
+
+    private static boolean usesLight(ServerPlayer player) {
+        return SpellUtil.attributeOf(player) == MagicAttributes.LIGHT
+                && com.blackclover.mod.item.GrimoireItem.hasOwnGrimoire(player, MagicAttributes.LIGHT.id());
     }
 
     private static void start(ServerPlayer player, State state, Intent intent) {
@@ -91,7 +100,8 @@ public final class GroundDash {
 
         Vec3 heading = DashDirection.heading(player.getYRot(), intent.forward, intent.left);
         double agility = 1 + RpgStats.bonus(player, RpgStat.AGILITY);
-        double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility);
+        boolean light = usesLight(player);
+        double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility * (light ? 1.24 : 1));
         Motion motion = new Motion(player.level(), player.position(), heading, distance, clip);
         if (GroundMotion.clipStep(player, heading.scale(GroundMotion.distanceAt(distance, 0)), false)
                 .horizontalDistance() <= .025) return;
@@ -100,6 +110,10 @@ public final class GroundDash {
         state.readyAt = player.tickCount + BCConfig.DASH_COOLDOWN.get();
         CombatEngine.onDashStart(player, CLIP_TICKS);
         patch.playAnimationSynchronized(clip, 0);
+        if (light) {
+            if (!player.onGround()) player.setDeltaMovement(0, Math.max(.10, player.getDeltaMovement().y), 0);
+            LightCombat.dashTrail(player, heading);
+        }
         trail(player, heading, true);
         var level = player.serverLevel();
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, .65f, 1.20f);

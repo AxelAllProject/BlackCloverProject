@@ -29,6 +29,9 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
     public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_DAMAGE_CAP;
+    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_BLOCK_BUDGET;
     public enum Attack { BLAST, BARRAGE, BURST, CATACLYSM }
 
     public record Impact(ForgeConfigSpec.DoubleValue radius, ForgeConfigSpec.DoubleValue damage,
@@ -83,6 +86,11 @@ public final class BCConfig {
                 .defineInRange("dashDistance", 6.4, 2.0, 9.0);
         DASH_COOLDOWN = b.comment("Délai entre deux dashs en ticks")
                 .defineInRange("dashCooldownTicks", 15, 8, 120);
+        b.pop();
+        b.push("light");
+        LIGHT_RAIN_RADIUS = b.defineInRange("rainRadius", 10.0, 4, 18);
+        LIGHT_RAIN_DAMAGE_CAP = b.defineInRange("rainDamageCap", 42.0, 1, 100);
+        LIGHT_RAIN_BLOCK_BUDGET = b.defineInRange("rainBlockBudget", 0, 0, 36);
         b.pop();
         com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();

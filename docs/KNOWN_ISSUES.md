@@ -12,7 +12,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 | Collections statiques | Historique, gels et tâches différées sans nettoyage global complet à l'arrêt | Tester deux mondes successifs dans la même JVM |
 | Julius | Soin relançable après 900 ticks ; commentaire indiquant « une fois » | Confirmer le gameplay attendu |
 | Renvoi | Propriétaire filtré pour les vivants gelés, pas pour les projectiles | Confirmer si la récupération doit être exclusive |
-| Grimoire en main | Renderer fixé au modèle Julius | Adapter lors de l'ajout d'un second attribut |
+| Grimoire en main | Les grimoires du Temps et de la lumière ont chacun leur rendu | Étendre la sélection du modèle lors de l’ajout d’un autre grimoire |
 | Anastasis | Portée amplifiée puis comparaison fixe à 32 blocs | Tester le placement sous Mana Zone |
 | HUD et pause | Compteurs client avancés sans garde de pause dans `ClientEvents` | Reproduire sur serveur intégré |
 | Capability | `LazyOptional` du fournisseur sans invalidation dédiée | Compléter le cycle de vie Forge avec test approprié |

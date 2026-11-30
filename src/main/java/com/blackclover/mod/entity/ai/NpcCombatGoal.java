@@ -6,8 +6,10 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellCaster;
+import com.blackclover.mod.magic.time.TimeOffense;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.rpg.RpgNpcDefinition.CombatProfile;
+import com.blackclover.mod.rpg.RpgRank;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -28,11 +30,15 @@ public final class NpcCombatGoal extends Goal {
     private LivingEntity opponent;
     private long nextDecision;
     private long nextSpell;
+    private long nextSpellCheck;
     private long nextPath;
     private long nextProjectileScan;
     private long castingUntil;
+    private long counterUntil;
     private long lastSeen;
+    private boolean dodging;
     private boolean opened;
+    private int flank;
 
     public NpcCombatGoal(RpgNpcEntity npc) {
         this.npc = npc;
@@ -53,18 +59,23 @@ public final class NpcCombatGoal extends Goal {
         dash.stop(npc);
         npc.getNavigation().stop();
         opponent = null;
+        dodging = false;
+        counterUntil = 0;
     }
 
     @Override
     public void tick() {
         LivingEntity target = npc.getTarget();
-        if (target == null || !npc.mayFight(target)) return;
+        if (target == null || !npc.mayFight(target) || TimeStop.isFrozen(npc)) return;
         long now = npc.level().getGameTime();
         if (target != opponent) {
             opponent = target;
             lastSeen = now;
             nextDecision = nextPath = now;
             opened = false;
+            dodging = false;
+            counterUntil = 0;
+            flank = npc.getRandom().nextBoolean() ? 1 : -1;
             dash.stop(npc);
         }
         double distance = npc.distanceTo(target);
@@ -74,101 +85,144 @@ public final class NpcCombatGoal extends Goal {
             return;
         }
         npc.getLookControl().setLookAt(target, 40, 30);
+        if (npc.isCommittedToSpell()) {
+            dash.stop(npc);
+            npc.getNavigation().stop();
+            return;
+        }
         if (dash.active()) {
             dash.tick(npc);
             if (dash.active()) return;
-            nextDecision = now;
+            if (dodging && dash.completed()) counterUntil = now + 10;
+            dodging = false;
+            nextDecision = nextPath = now;
         }
-        if (now < castingUntil) return;
 
         var definition = npc.definition();
         CombatProfile profile = definition.combatProfile();
+        int rank = definition.rank().ordinal();
+        boolean elite = rank >= RpgRank.CAPTAIN.ordinal();
         double combatSpeed = profile.speed * definition.combatMobility();
+        Vec3 delta = target.position().subtract(npc.position());
+        double horizontal = delta.horizontalDistance();
+        double height = Math.abs(delta.y);
+        Vec3 towards = delta.multiply(1, 0, 1).normalize();
         double reach = CombatEngine.npcReach(npc);
-        boolean close = distance <= reach && Math.abs(target.getY() - npc.getY()) < 1.5;
+        boolean close = distance <= reach && height < 1.45;
         boolean retreat = npc.getHealth() < npc.getMaxHealth() * profile.retreatHealth;
-        if (CombatEngine.hasActiveStrike(npc)) {
+        boolean striking = CombatEngine.hasActiveStrike(npc);
+        boolean sees = npc.getSensing().hasLineOfSight(target);
+        if (sees) lastSeen = now;
+        boolean launch = elite && CombatEngine.launchedBy(target, npc) && !TimeStop.isFrozen(target);
+        if (launch && sees && !retreat && horizontal <= reach + 4
+                && (!striking || CombatEngine.canPursueDuringRecovery(npc))
+                && (!target.onGround() || target.getDeltaMovement().y > .05 || horizontal > reach * .8)
+                && dash.intercept(npc, target, reach)) return;
+        if (striking) {
             nextDecision = Math.min(nextDecision, now + 1);
-            if (!retreat && close && CombatEngine.canBufferNpcStrike(npc) && npc.getSensing().hasLineOfSight(target)) {
-                lastSeen = now;
+            if (sees && elite && horizontal < reach + 1 && CombatEngine.isWindingUp(npc)) {
+                face(target);
+                CombatEngine.trackNpcBarrage(npc, target);
+            }
+            if (!retreat && close && sees && CombatEngine.canBufferNpcStrike(npc)) {
                 face(target);
                 CombatEngine.pressNpc(npc);
             }
             return;
         }
-        if (now < nextDecision) return;
-        boolean sees = npc.getSensing().hasLineOfSight(target);
-        if (sees) lastSeen = now;
         boolean inReach = sees && close;
-        int rank = definition.rank().ordinal();
-        nextDecision = sees && distance <= reach + 3
-                ? now + Math.max(2, 5 - rank / 2) + npc.getRandom().nextInt(2)
-                : now + Math.max(3, 10 - rank) + npc.getRandom().nextInt(4);
-        boolean ranged = profile == CombatProfile.RANGED && definition.magic() != null && npc.hasManaReserve()
+        boolean caster = profile == CombatProfile.RANGED && definition.magic() != null && npc.hasManaReserve()
                 && (!definition.spells().isEmpty() || !definition.tacticalSpells().isEmpty());
-        boolean pressure = distance < reach + .45 && CombatEngine.isWindingUp(target);
-        boolean projectile = false;
-        if (rank >= 3 && (ranged || profile == CombatProfile.DEFENSIVE || rank >= 5) && now >= nextProjectileScan) {
-            nextProjectileScan = now + 14 + npc.getRandom().nextInt(9);
-            projectile = incomingProjectile();
+        boolean counter = now < counterUntil;
+        boolean ranged = caster && !counter && (now >= nextSpell || distance > reach + 1.5);
+        boolean pressure = sees && distance < reach + .45 && CombatEngine.isWindingUp(target);
+        Vec3 incoming = null;
+        if ((elite || rank >= 3 && (caster || profile == CombatProfile.DEFENSIVE)) && now >= nextProjectileScan) {
+            nextProjectileScan = now + (elite ? 2 : 9);
+            incoming = incomingProjectile();
+            if (incoming == null && elite) incoming = TimeOffense.incomingDirection(npc);
         }
-        if ((pressure && sees || projectile) && wantsGuard(profile, rank) && use(CombatAction.GUARD, target)) return;
-        if (now >= nextSpell) {
-            nextSpell = now + 8;
-            if (trySpell(target, profile, rank, distance, sees, retreat, pressure, inReach)) {
-                castingUntil = now + 10;
-                nextSpell = now + Math.max(26, 59 - rank * 4) + npc.getRandom().nextInt(12);
-                npc.getNavigation().stop();
-                return;
+        boolean projectile = incoming != null;
+        boolean danger = pressure || projectile;
+        if (now >= nextDecision || projectile) {
+            nextDecision = now + (elite ? (distance <= reach + 3 ? 1 : 3)
+                    : (distance <= reach + 3 ? 4 : 7) + npc.getRandom().nextInt(3));
+            if (danger && elite && !counter && (projectile || npc.getRandom().nextInt(10) < rank - 3)) {
+                Vec3 threat = projectile ? incoming : towards;
+                Vec3 side = new Vec3(threat.z, 0, -threat.x).normalize().scale(flank);
+                if (dash.evade(npc, side, 2.65) || dash.evade(npc, side.scale(-1), 2.65)) {
+                    dodging = true;
+                    flank = -flank;
+                    return;
+                }
+            }
+            if (now >= castingUntil) {
+                if (danger && !counter && wantsGuard(profile, rank) && use(CombatAction.GUARD, target)) return;
+                if (now >= nextSpell && (counter || now >= nextSpellCheck)) {
+                    nextSpellCheck = now + (elite ? 4 : 8);
+                    if (trySpell(target, profile, rank, distance, sees, retreat, danger, inReach, counter)) {
+                        castingUntil = now + (elite ? 3 : 6);
+                        nextSpell = now + Math.max(16, 47 - rank * 4) + npc.getRandom().nextInt(6);
+                        counterUntil = 0;
+                        return;
+                    }
+                }
+                boolean canAirStrike = sees && !npc.onGround() && horizontal < reach && height < 2.2;
+                if (canAirStrike && !retreat
+                        && use(npc.getDeltaMovement().y < -.18 && delta.y < -.5 ? CombatAction.DIVE : CombatAction.AIR, target)) return;
+                if (inReach && !retreat && (!ranged || distance < 2.2)
+                        && attackClose(target, profile, rank, pressure, counter)) return;
+                if (sees && !retreat && !ranged && height < 1 && horizontal > reach && horizontal <= reach + 1.8
+                        && (elite || !opened && rank >= 2 || npc.getRandom().nextInt(12) < 4 + rank / 2)
+                        && use(CombatAction.RUSH, target)) {
+                    opened = true;
+                    return;
+                }
             }
         }
 
-        Vec3 towards = target.position().subtract(npc.position()).multiply(1, 0, 1).normalize();
-        double far = ranged ? profile.far : Math.min(profile.far, reach * .92);
-        if (sees && (retreat || ranged && distance < profile.near)) {
-            if (distance < profile.near + 2 && dash.start(npc, towards.scale(-1), profile.near + 2 - distance)) return;
-            if (distance < far + 1) {
-                retreatFrom(target, now, combatSpeed);
-                return;
-            }
+        if (sees && elite && !retreat && (!npc.onGround() || delta.y > 1.2)
+                && height > 1.2 && height <= 5 && horizontal <= reach + 4
+                && dash.intercept(npc, target, reach)) return;
+        double near = ranged && elite ? 2.2 : profile.near;
+        double far = ranged ? (elite ? 6.0 : profile.far) : Math.min(profile.far, reach * .92);
+        if (sees && retreat && distance < Math.max(far + 1, profile.near + 2)) {
+            if (distance < near + 1.8 && dash.start(npc, towards.scale(-1), near + 2 - distance)) return;
+            retreatFrom(target, now, combatSpeed);
+            return;
         }
-        if (sees && (pressure || projectile) && rank >= 5 && npc.getRandom().nextInt(10) < rank - 3) {
-            Vec3 side = new Vec3(towards.z, 0, -towards.x).scale(npc.getRandom().nextBoolean() ? 1 : -1);
-            if (dash.start(npc, side, 2.8) || dash.start(npc, side.scale(-1), 2.8)) return;
-        }
-        if (inReach && (!ranged || distance < 1.6)) {
-            int variation = npc.getRandom().nextInt(20);
-            if (!npc.onGround() && variation < rank + 1
-                    && use(npc.getDeltaMovement().y < -.18 ? CombatAction.DIVE : CombatAction.AIR, target)) return;
-            if (!opened && rank >= 2 && profile != CombatProfile.RANGED && !pressure && npc.onGround()) {
-                opened = true;
-                CombatAction opener = profile == CombatProfile.MELEE && variation >= 7
-                        ? CombatAction.BARRAGE : CombatAction.HEAVY;
-                if (use(opener, target)) return;
-            }
-            if (variation < 4 + rank / 2 && use(CombatAction.HEAVY, target)) return;
-            if (variation >= 14 && rank >= 2 && !pressure && use(CombatAction.BARRAGE, target)) return;
-            npc.getNavigation().stop();
-            face(target);
-            CombatEngine.pressNpc(npc);
-        } else if (!sees || distance > far) {
-            if (sees && !retreat && !ranged && distance <= reach + 1.8 && Math.abs(target.getY() - npc.getY()) < 1.1
-                    && (!opened && rank >= 2 || npc.getRandom().nextInt(12) < 4 + rank / 2)
-                    && use(CombatAction.RUSH, target)) {
-                opened = true;
-                return;
-            }
-            if (sees && !retreat && Math.abs(target.getY() - npc.getY()) < .8
-                    && distance > far + 1.9 && distance < far + 7
+        if (!sees || distance > far) {
+            if (sees && !retreat && height < .8 && distance > far + 1.5 && distance < far + 8
                     && dash.start(npc, towards, distance - far + .35)) return;
             if (now >= nextPath) {
-                double speed = sees && !ranged && !retreat ? combatSpeed * 1.24 : combatSpeed;
+                double speed = sees && !retreat ? combatSpeed * (elite ? 1.38 : 1.24) : combatSpeed;
                 npc.getNavigation().moveTo(target, speed);
-                nextPath = now + 10 + npc.getRandom().nextInt(7);
+                nextPath = now + (elite ? 5 : 9) + npc.getRandom().nextInt(4);
             }
-        } else {
+        } else if (npc.onGround()) {
             npc.getNavigation().stop();
+            face(target);
+            npc.getMoveControl().strafe(distance < near ? -.35f : distance > reach ? .58f : .22f, flank * .72f);
         }
+    }
+
+    private boolean attackClose(LivingEntity target, CombatProfile profile, int rank, boolean pressure, boolean counter) {
+        int variation = npc.getRandom().nextInt(20);
+        if (!opened && rank >= 2 && profile != CombatProfile.RANGED && !pressure && npc.onGround()) {
+            opened = true;
+            CombatAction opener = profile == CombatProfile.MELEE && variation >= 9 ? CombatAction.BARRAGE : CombatAction.HEAVY;
+            if (use(opener, target)) return true;
+        }
+        if ((counter || variation < 4 + rank / 2) && use(CombatAction.HEAVY, target)) {
+            counterUntil = 0;
+            return true;
+        }
+        if (variation >= 13 && rank >= 2 && !pressure && use(CombatAction.BARRAGE, target)) return true;
+        face(target);
+        if (!CombatEngine.pressNpc(npc)) return false;
+        npc.getNavigation().stop();
+        counterUntil = 0;
+        return true;
     }
 
     private boolean use(CombatAction action, LivingEntity target) {
@@ -187,15 +241,17 @@ public final class NpcCombatGoal extends Goal {
         return npc.getRandom().nextInt(16) < tendency + rank / 2;
     }
 
-    private boolean incomingProjectile() {
+    private Vec3 incomingProjectile() {
         for (Projectile shot : npc.level().getEntitiesOfClass(Projectile.class, npc.getBoundingBox().inflate(5.5),
                 p -> p.getOwner() instanceof LivingEntity owner && npc.mayFight(owner))) {
             Vec3 velocity = shot.getDeltaMovement();
+            if (velocity.lengthSqr() < .04) continue;
             Vec3 toNpc = npc.getBoundingBox().getCenter().subtract(shot.position());
-            if (velocity.lengthSqr() > .22 && velocity.normalize().dot(toNpc.normalize()) > .92
-                    && npc.hasLineOfSight(shot)) return true;
+            double arrival = toNpc.dot(velocity) / velocity.lengthSqr();
+            if (arrival > 0 && arrival <= 5 && toNpc.subtract(velocity.scale(arrival)).lengthSqr() < 1.25
+                    && npc.hasLineOfSight(shot)) return velocity;
         }
-        return false;
+        return null;
     }
 
     private void retreatFrom(LivingEntity target, long now, double speed) {
@@ -211,7 +267,7 @@ public final class NpcCombatGoal extends Goal {
     }
 
     private boolean trySpell(LivingEntity target, CombatProfile profile, int rank, double distance,
-                             boolean sees, boolean retreat, boolean pressure, boolean inReach) {
+                             boolean sees, boolean retreat, boolean pressure, boolean inReach, boolean counter) {
         var definition = npc.definition();
         var magic = MagicAttributes.get(definition.magic());
         if (magic == null) return false;
@@ -225,10 +281,10 @@ public final class NpcCombatGoal extends Goal {
             boolean lowMana = npc.manaAfter(spell) < reserve;
             int score = switch (use.role()) {
                 case HEAL -> npc.getHealth() < npc.getMaxHealth() * .5f ? 90 : 0;
-                case CONTROL -> TimeStop.isFrozen(target) ? 0 : (pressure || retreat ? 75 : 38 + rank * 3);
+                case CONTROL -> TimeStop.isFrozen(target) ? 0 : (pressure || retreat || counter ? 75 : 38 + rank * 3);
                 case COUNTER -> 98;
-                case AREA -> lowMana && !pressure ? 0 : (distance < 2.8 ? 62 : 46);
-                case RANGED -> lowMana ? 0 : (profile == CombatProfile.RANGED ? 55 : inReach ? 12 : 37);
+                case AREA -> lowMana && !pressure ? 0 : (distance < 2.8 || counter ? 62 : 46);
+                case RANGED -> lowMana ? 0 : (profile == CombatProfile.RANGED || counter ? 55 : inReach ? 12 : 37);
                 case MOBILITY -> lowMana || retreat || distance <= profile.far ? 0 : (profile == CombatProfile.RANGED ? 28 : 54);
             };
             if (score >= (inReach ? 30 : 15)) choices.add(new Choice(spell, score + npc.getRandom().nextInt(18)));

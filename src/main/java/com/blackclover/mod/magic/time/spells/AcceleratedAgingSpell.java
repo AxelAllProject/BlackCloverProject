@@ -55,10 +55,13 @@ public class AcceleratedAgingSpell extends Spell {
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
         if (caster.distanceToSqr(target) > 64 || !caster.hasLineOfSight(target) || target.hasEffect(ModEffects.AGING.get())) return false;
         applyAging(caster, target, 2.5f);
-        TimeEffectEntity.spawn((ServerLevel) caster.level(), TimeEffectEntity.Kind.AGING_DIAL,
+        ServerLevel level = (ServerLevel) caster.level();
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.AGING_DIAL,
                 target.getX(), target.getY(), target.getZ(), .9f, DURATION)
                 .attachTo(target, target.getBbHeight() + .7f);
-        SpellUtil.sound((ServerLevel) caster.level(), target.position(), SoundEvents.WITHER_SHOOT, .4f, .8f);
+        ChronoStasisSpell.beam(level, caster.getEyePosition().add(0, -.35, 0), target.getBoundingBox().getCenter());
+        level.sendParticles(ModParticles.AGE_DUST.get(), target.getX(), target.getY(.5), target.getZ(), 14, .23, .5, .23, .02);
+        SpellUtil.sound(level, target.position(), SoundEvents.SAND_BREAK, .9f, .6f);
         return true;
     }
 

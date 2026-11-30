@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.time.spells;
 
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
@@ -42,12 +43,15 @@ public class ChronoStasisSpell extends Spell {
     @Override
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
         if (TimeStop.isFrozen(target) || caster.distanceToSqr(target) > 400 || !caster.hasLineOfSight(target)) return false;
-        int ticks = TimeStop.freeze(target, target instanceof ServerPlayer ? 40 : 60, null);
+        int ticks = TimeStop.freeze(target, target instanceof ServerPlayer ? 28 : 42, null);
         if (ticks <= 0) return false;
         ServerLevel level = (ServerLevel) caster.level();
         float radius = Math.max(target.getBbWidth(), target.getBbHeight()) * 0.7f + 0.35f;
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE, target.getX(), target.getY(), target.getZ(), radius, ticks)
                 .attachTo(target, target.getBbHeight() / 2f);
+        Vec3 hand = caster.getEyePosition().add(caster.getLookAngle().scale(.65)).add(0, -.3, 0);
+        beam(level, hand, target.getBoundingBox().getCenter());
+        if (caster instanceof JuliusBossEntity julius) julius.storeTime(8);
         SpellUtil.sound(level, caster.position(), SoundEvents.BELL_BLOCK, 1f, 0.55f);
         if (target instanceof ServerPlayer player) SpellUtil.screenFx(player, 1f, 8, 0.25f, 2);
         return true;

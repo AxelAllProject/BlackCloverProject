@@ -32,6 +32,10 @@ public final class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.LICHT, 0xECE6D2, 0xCB9B47, new Item.Properties()));
     public static final RegistryObject<SwordItem> LICHT_SWORD = ITEMS.register("licht_sword",
             () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
+    public static final RegistryObject<Item> PATRY_EGG = ITEMS.register("patry_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.PATRY, 0xEEE9DF, 0xF8C945, new Item.Properties()));
+    public static final RegistryObject<SwordItem> LIGHT_SWORD = ITEMS.register("light_sword",
+            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
 
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.blackclover"))
@@ -44,6 +48,8 @@ public final class ModItems {
                 output.accept(CLOVER_KNIGHT_EGG.get());
                 output.accept(SPADE_SCOUT_EGG.get());
                 output.accept(LICHT_EGG.get());
+                output.accept(PATRY_EGG.get());
+                output.accept(LIGHT_SWORD.get());
             })
             .build());
 

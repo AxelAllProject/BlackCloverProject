@@ -60,6 +60,9 @@ public abstract class MagicAttribute {
     /** Point d'accroche : appele chaque tick serveur pour un joueur de cet attribut. */
     public void onPlayerTick(ServerPlayer player, ManaData data) {}
 
+    /** End ongoing effects that require this attribute to stay equipped. */
+    public void onUnequipped(ServerPlayer player) {}
+
     /** Point d'accroche : un coup de poing ou d'arme renforce au mana vient de toucher. */
     public void onReinforcedHit(ServerPlayer player, LivingEntity target, ManaData data) {}
 }
