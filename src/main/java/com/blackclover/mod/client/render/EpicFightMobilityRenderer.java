@@ -1,6 +1,7 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.anim.PhysicalAnimationLibrary;
 import com.blackclover.mod.client.ClientManaData;
 import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.mobility.EpicFightMobilityAnimations;
@@ -33,7 +34,9 @@ public final class EpicFightMobilityRenderer {
         var patch = event.getPlayerPatch();
         var player = patch.getOriginal();
         boolean charging = player == Minecraft.getInstance().player && ClientManaData.charging();
+        var animator = patch.getAnimator();
         event.setShouldRender(!charging && CombatClient.frame(player, 0) == null
-                && EpicFightMobilityAnimations.isPlaying(patch.getAnimator()));
+                && (EpicFightMobilityAnimations.isPlaying(animator)
+                        || PhysicalAnimationLibrary.isPlaying(animator)));
     }
 }

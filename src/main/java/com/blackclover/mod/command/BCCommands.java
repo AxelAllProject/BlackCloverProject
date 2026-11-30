@@ -31,6 +31,7 @@ import java.util.function.Consumer;
  * /blackclover reset <joueur>                : retire l'attribut
  * /blackclover mana <joueur>                 : remplit le mana et le temps stocke, remet les recharges a zero
  * /blackclover level <joueur> <niveau>
+ * /blackclover anim <joueur> <slot>          : joue un clip de la bibliotheque physique (test)
  */
 public final class BCCommands {
     private static final SimpleCommandExceptionType UNKNOWN = new SimpleCommandExceptionType(
@@ -76,7 +77,8 @@ public final class BCCommands {
                                 .executes(ctx -> {
                                     int lvl = IntegerArgumentType.getInteger(ctx, "level");
                                     return edit(ctx, d2 -> { d2.setLevel(lvl); d2.setMana(d2.maxMana()); });
-                                })))));
+                                }))))
+                .then(AnimCommand.node()));
     }
 
     private static MagicAttribute attribute(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

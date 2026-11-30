@@ -1,5 +1,6 @@
 package com.blackclover.mod.client;
 
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
 import net.minecraft.client.Minecraft;
@@ -24,11 +25,16 @@ public class ManaHud implements IGuiOverlay {
     private static final int TIME_A = 0xFFB8862B;
     private static final int TIME_B = 0xFFF5DC8C;
     private static final int CHARGE = 0xFFFFFFFF;
+    private static final int TEMPO_PIP = 4;
+    private static final int TEMPO_ON = 0xFFF5B942;
+    private static final int TEMPO_OFF = 0xFF2A2A33;
 
     @Override
     public void render(ForgeGui gui, GuiGraphics g, float partialTick, int screenWidth, int screenHeight) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.player.isSpectator()) return;
+        // Les paliers de Tempo sont rendus avant le panneau : ils existent aussi sans grimoire.
+        tempo(g, screenHeight);
         MagicAttribute attr = ClientManaData.attribute();
         if (attr == null) return;
         Spell spell = ClientManaData.selectedSpell();
@@ -93,6 +99,20 @@ public class ManaHud implements IGuiOverlay {
             String t = ClientManaData.storedTime() + "/" + ClientManaData.maxStoredTime();
             g.drawString(font, Component.translatable("hud.blackclover.stored_time"), tx, ty + BAR_H + 1, 0xFFF5DC8C, false);
             g.drawString(font, t, x + WIDTH - 5 - font.width(t), ty + BAR_H + 1, 0xFFF5DC8C, false);
+        }
+    }
+
+    /** Paliers de Tempo : points discrets a droite du panneau, masques quand la jauge est vide. */
+    private static void tempo(GuiGraphics g, int screenHeight) {
+        int tier = ClientTempo.tier();
+        if (tier <= 0) return;
+        int max = Math.max(tier, BCConfig.TEMPO_TIERS.get());
+        int x = 6 + WIDTH + 4;
+        int y = screenHeight - 12;
+        for (int i = 0; i < max; i++) {
+            int left = x + i * (TEMPO_PIP + 2);
+            g.fill(left - 1, y - 1, left + TEMPO_PIP + 1, y + TEMPO_PIP + 1, 0xAA000000);
+            g.fill(left, y, left + TEMPO_PIP, y + TEMPO_PIP, i < tier ? TEMPO_ON : TEMPO_OFF);
         }
     }
 

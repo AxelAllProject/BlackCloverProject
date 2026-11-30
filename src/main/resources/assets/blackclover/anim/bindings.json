@@ -1,0 +1,35 @@
+{
+  "_comment": "Table slot -> clip Epic Fight. Genere par tools/anim/make_prototype_clips.py.",
+  "bindings": [
+    {
+      "slot": "fists.guard",
+      "clip": "biped/combat/guard",
+      "ticks": 12
+    },
+    {
+      "slot": "sword.guard",
+      "clip": "biped/combat/guard",
+      "ticks": 12
+    },
+    {
+      "slot": "fists.recoil",
+      "clip": "biped/combat/recoil",
+      "ticks": 5
+    },
+    {
+      "slot": "sword.recoil",
+      "clip": "biped/combat/recoil",
+      "ticks": 5
+    },
+    {
+      "slot": "fists.launched",
+      "clip": "biped/combat/launched",
+      "ticks": 10
+    },
+    {
+      "slot": "sword.launched",
+      "clip": "biped/combat/launched",
+      "ticks": 10
+    }
+  ]
+}

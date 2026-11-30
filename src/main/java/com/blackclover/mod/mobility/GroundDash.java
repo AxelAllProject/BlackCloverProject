@@ -2,6 +2,7 @@ package com.blackclover.mod.mobility;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatEngine;
+import com.blackclover.mod.combat.CombatTempo;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
@@ -72,7 +73,8 @@ public final class GroundDash {
             Intent intent = state.queued;
             if (player.tickCount > intent.expires) {
                 state.queued = null;
-            } else if (!CombatEngine.hasActiveStrike(player)) {
+            } else if (!CombatEngine.hasActiveStrike(player) || CombatEngine.canCancelRecovery(player)) {
+                // Annulation en recuperation : le dash prend la suite du coup des que ses contacts sont resolus.
                 state.queued = null;
                 start(player, state, intent);
             }
@@ -81,7 +83,7 @@ public final class GroundDash {
 
     private static boolean eligible(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && (player.onGround() || usesLight(player))
-                && !player.isPassenger() && !LightCombat.committed(player)
+                && !player.isPassenger() && !LightCombat.committed(player) && !CombatEngine.isStunned(player)
                 && !player.getAbilities().flying && !player.isInWaterOrBubble() && !player.isInLava()
                 && !player.isSleeping() && !player.isUsingItem() && !TimeStop.isFrozen(player)
                 && !ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
@@ -101,13 +103,15 @@ public final class GroundDash {
         Vec3 heading = DashDirection.heading(player.getYRot(), intent.forward, intent.left);
         double agility = 1 + RpgStats.bonus(player, RpgStat.AGILITY);
         boolean light = usesLight(player);
-        double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility * (light ? 1.24 : 1));
+        // Le Tempo allonge le dash et raccourcit sa recharge, sans jamais passer sous le plancher.
+        double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility
+                * (light ? 1.24 : 1) * CombatTempo.dashDistance(player));
         Motion motion = new Motion(player.level(), player.position(), heading, distance, clip);
         if (GroundMotion.clipStep(player, heading.scale(GroundMotion.distanceAt(distance, 0)), false)
                 .horizontalDistance() <= .025) return;
 
         state.motion = motion;
-        state.readyAt = player.tickCount + BCConfig.DASH_COOLDOWN.get();
+        state.readyAt = player.tickCount + CombatTempo.dashCooldown(player, BCConfig.DASH_COOLDOWN.get());
         CombatEngine.onDashStart(player, CLIP_TICKS);
         patch.playAnimationSynchronized(clip, 0);
         if (light) {
@@ -185,7 +189,8 @@ public final class GroundDash {
     }
 
     private static void trail(ServerPlayer player, Vec3 heading, boolean launch) {
-        int particles = (int) Math.round((launch ? 10 : 4) * BCConfig.PARTICLE_INTENSITY.get());
+        int particles = (int) Math.round((launch ? 10 : 4) * BCConfig.PARTICLE_INTENSITY.get()
+                * CombatTempo.trail(player));
         if (particles <= 0) return;
         var level = player.serverLevel();
         Vec3 wake = player.position().subtract(heading.scale(.45));
