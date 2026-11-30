@@ -1,5 +1,6 @@
 package com.blackclover.mod.combat;
 
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
 import net.minecraftforge.common.ToolActions;
@@ -21,14 +22,40 @@ public enum CombatStyle {
     public static final int COMBO_LENGTH = 5;
     private final String id;
     private final Strike[] strikes;
+    private final double lightest;
+    private final double heaviest;
 
     CombatStyle(String id, Strike... strikes) {
         this.id = id;
         this.strikes = strikes;
+        double min = strikes[0].damage();
+        double max = strikes[0].damage();
+        for (Strike strike : strikes) {
+            min = Math.min(min, strike.damage());
+            max = Math.max(max, strike.damage());
+        }
+        this.lightest = min;
+        this.heaviest = max;
     }
 
     public String id() { return id; }
     public Strike strike(int step) { return strikes[step]; }
+
+    /**
+     * Poids d'un impact sur l'echelle du style : 0 pour son coup le plus leger, 1 pour le plus lourd.
+     * Echelle commune a la pause visuelle et a l'intensite de la secousse.
+     */
+    /** Poids moyen des etapes qui peuvent brancher, c'est-a-dire toutes sauf le coup final. */
+    public float branchWeight() {
+        double total = 0;
+        for (int step = 0; step < COMBO_LENGTH - 1; step++) total += strikes[step].damage();
+        return impactWeight(total / (COMBO_LENGTH - 1));
+    }
+
+    public float impactWeight(double damage) {
+        if (heaviest - lightest < 1.0e-4) return 1;
+        return (float) Mth.clamp((damage - lightest) / (heaviest - lightest), 0, 1);
+    }
 
     public boolean matches(ItemStack item) {
         return this == FISTS ? item.isEmpty() : item.getItem() instanceof SwordItem || item.canPerformAction(ToolActions.SWORD_SWEEP);

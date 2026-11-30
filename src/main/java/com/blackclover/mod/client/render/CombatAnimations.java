@@ -23,6 +23,8 @@ final class CombatAnimations {
     private static final ResourceLocation FILE = new ResourceLocation(BlackClover.MODID, "animations/humanoid_combat.animation.json");
     private static final ResourceLocation BLENDER_FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_blender.animation.json");
     private static final ResourceLocation BLENDER_COMBAT = new ResourceLocation(BlackClover.MODID, "animations/physical_combat.animation.json");
+    // Clips de la grammaire de combat : clash, parade, encaissement et branches de combo.
+    private static final ResourceLocation GRAMMAR = new ResourceLocation(BlackClover.MODID, "animations/grammar_combat.animation.json");
     private static Map<String, Clip> clips = Map.of();
 
     private CombatAnimations() {}
@@ -37,6 +39,10 @@ final class CombatAnimations {
         if (manager.getResource(BLENDER_COMBAT).isPresent()) {
             Map<String, Clip> combat = read(manager, BLENDER_COMBAT, true);
             if (combat != null) loaded.putAll(combat);
+        }
+        if (manager.getResource(GRAMMAR).isPresent()) {
+            Map<String, Clip> grammar = read(manager, GRAMMAR, true);
+            if (grammar != null) loaded.putAll(grammar);
         }
         clips = Map.copyOf(loaded);
     }

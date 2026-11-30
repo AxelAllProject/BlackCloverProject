@@ -37,7 +37,10 @@ public final class CombatClient {
                 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
-        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK));
+        // La direction tenue au clic ouvre une variante : le serveur n'a pas les axes d'un joueur.
+        int forward = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+        int left = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK, forward, left));
     }
 
     @SubscribeEvent
@@ -53,7 +56,7 @@ public final class CombatClient {
             if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.GUARD));
         }
         long now = mc.level.getGameTime();
-        PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.ticks + 2);
+        PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.tail());
     }
 
     @SubscribeEvent
@@ -93,20 +96,31 @@ public final class CombatClient {
                     float holdStart = Math.max(playing.impact, elapsed);
                     playing.heldProgress = playing.progress(holdStart);
                     playing.hitAt = holdStart;
-                    playing.hitstop = Math.max(0, Math.min(BCConfig.COMBAT_HITSTOP.get(), playing.ticks - playing.hitAt - 1));
+                    playing.hitstop = hitstop(playing.style, playing.step);
                 }
             }
         }
+    }
+
+    /**
+     * Pause visuelle du coup, proportionnelle a ses degats : la valeur de la config du coup le plus leger
+     * du style jusqu'a celle du plus lourd. La pause reste declenchee par la confirmation serveur.
+     */
+    private static float hitstop(CombatStyle style, int step) {
+        int light = BCConfig.COMBAT_HITSTOP.get();
+        int heavy = BCConfig.COMBAT_HITSTOP_HEAVY.get();
+        return Math.max(0, Math.round(Mth.lerp(CombatAction.impactWeight(style, step), light, heavy)));
     }
 
     public static Frame frame(Entity entity, float partialTick) {
         Playing playing = PLAYING.get(entity.getId());
         if (playing == null || playing.entity != entity) return null;
         float elapsed = entity.level().getGameTime() - playing.start + partialTick;
-        if (elapsed >= playing.ticks + 2) return null;
+        float tail = playing.tail();
+        if (elapsed >= tail) return null;
         float progress = playing.progress(elapsed);
         float enter = playing.linked ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
-        float exit = Mth.clamp((playing.ticks + 2 - elapsed) * 0.5f, 0, 1);
+        float exit = Mth.clamp((tail - elapsed) * 0.5f, 0, 1);
         float blend = Math.min(enter, exit);
         blend = blend * blend * (3 - 2 * blend);
         return new Frame(playing.style, playing.step, progress, blend);
@@ -126,12 +140,16 @@ public final class CombatClient {
         float hitAt = -1;
         float heldProgress;
 
+        /** Duree visible du clip : la pause retarde sa fin sans toucher aux timings serveur. */
+        float tail() { return ticks + hitstop + 2; }
+
         float progress(float elapsed) {
             if (elapsed <= impact) return .5f * Mth.clamp(elapsed / impact, 0, 1);
             if (hitAt < 0 || elapsed < hitAt) {
                 return .5f + .5f * Mth.clamp((elapsed - impact) / (ticks - impact), 0, 1);
             }
-            float remaining = Math.max(.001f, ticks - hitAt - hitstop);
+            // Rattrapage : la pause part de la progression deja affichee, puis la sortie reprend son allure.
+            float remaining = Math.max(.001f, ticks - hitAt);
             return heldProgress + (1 - heldProgress) * Mth.clamp((elapsed - hitAt - hitstop) / remaining, 0, 1);
         }
 

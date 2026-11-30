@@ -166,6 +166,31 @@ Références : [prérequis Forge 1.20.1](https://docs.minecraftforge.net/en/1.20
 
 ### Résultats RPG du 29 novembre 2026
 
+### Clips de la grammaire de combat du 30 novembre 2026
+
+- **Sources.** Douze FBX Mixamo, tous dumpés sans articulation manquante : 23 articulations, 60 images par seconde. Huit alimentent un créneau du lot B, trois étaient déjà pris par le combo de base, un reste en réserve.
+- **Correction d'outil.** `tools/anim/mixamo_to_bedrock.py` bornait la fenêtre utile en remontant depuis l'image de contact. À l'extension maximale le geste a déjà décéléré, donc la boucle sortait à la première comparaison et rendait une fenêtre de deux images, soit 0,03 s. Trois fichiers sur douze s'effondraient ainsi, dont un qui désignait le pied gauche comme effecteur d'un blocage d'épée. La remontée part désormais du pic de vitesse. Vérifié sur les douze : les neuf fenêtres déjà correctes sont identiques au tick près, seules les trois effondrées changent. Les clips déjà produits par le lot de reciblage ne sont pas affectés.
+- **Production.** Douze clips écrits dans `animations/grammar_combat.animation.json`, aux budgets du moteur : 10 ticks pour le clash, 8 pour la parade, 6 pour les branches. Quatre créneaux sans source reprennent une pose existante, à rendu identique à ce que le moteur empruntait.
+- **Limites.** **Aucune validation visuelle.** Le reciblage est géométrique : il garantit les durées, l'instant de contact et des amplitudes plausibles, pas la lisibilité d'une pose. Les douze clips, et en particulier le clash issu d'un direct et la parade d'épée issue d'un blocage au bouclier, demandent une passe en client avant d'être retenus.
+
+### Lot B de la grammaire de combat du 30 novembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper.
+- **Protocole.** `BCNetwork` passe de `9` à `10` : l'attaque transporte les deux axes de direction et `TempoPacket` publie le palier. Client et serveur doivent être du même build.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 61 tests requis, bilan `All 61 required tests passed :)`, sur le dépôt comme dans une copie isolée contenant `HEAD` plus les seuls fichiers de ce lot. La copie isolée a servi aux premières exécutions, le dépôt ne compilant pas à ce moment-là à cause d'une tâche en cours sur les bibliothèques d'animation. Cinq tests ajoutés : montée et remise à zéro de la jauge, clash symétrique sans dégât, coup lourd qui annule le coup léger, parade parfaite qui annule l'attaque et ouvre son auteur, branche arrière qui recule et conserve les dégâts de son étape.
+- **Duels autonomes.** Sur 120 ticks, les deux duels de `CombatTempoTests` produisent toujours des dégâts réciproques avec la jauge, le clash et la parade actifs. Ces relevés varient d'une exécution à l'autre et ne mesurent pas l'équilibrage.
+- **Tests de référence ajustés.** L'accélération par le Tempo avance le contact du dernier coup : `fistComboBuffersFiveImpactsAndLaunches`, `swordComboSweepsAndKeepsWeaponDurability` et `npcSwordUsesSharedFiveHitSequence` vérifiaient le recul de projection à un tick fixe. Ils retiennent désormais le recul le plus fort du combo. Les cumuls de dégâts par étape sont inchangés : le Tempo avance un contact, il ne le retarde jamais.
+- **Limites.** Aucune validation visuelle : les points de Tempo du HUD, les étincelles de clash, la parade et le replacement du pareur, et les clips empruntés par les branches n'ont pas été observés en client. L'équilibrage des quatre arbitrages n'est pas mesuré en jeu. Le clash n'est couvert qu'entre PNJ, et la branche avant enchaînant `AIR` depuis le sol n'a pas de GameTest.
+
+### Lot A du ressenti de combat du 30 novembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper.
+- **Compilation.** `.\gradlew.bat compileJava --offline --console=plain` réussit sur le dépôt, avec les huit avertissements de dépréciation déjà connus et aucun nouveau.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` ne démarre pas le serveur sur le dépôt tel quel : une tâche en cours non suivie par Git, le paquet `com.blackclover.mod.anim`, enregistre le même espace de noms d'animations Epic Fight que `EpicFightMobilityAnimations`, ce qui fait échouer l'événement `CONSTRUCT`. Ce conflit est antérieur et étranger à ce lot. Noter que `runGameTestServer` renvoie malgré tout `BUILD SUCCESSFUL` dans ce cas : lire le bilan des tests, pas seulement le code de sortie.
+- **GameTests en copie isolée.** La même commande dans une copie du dépôt contenant `HEAD` plus les seuls changements de ce lot a validé les 56 tests requis, bilan `All 56 required tests passed :)`, dont `CombatTests` et `CombatTempoTests`. Journaux dans le répertoire temporaire de la session, non versionnés.
+- **Tempo des duels.** Sur 120 ticks, les deux duels autonomes produisent toujours des dégâts réciproques avec le télégraphe des attaques lourdes. Les relevés varient d'une exécution à l'autre ; ils ne sont pas une mesure d'équilibrage.
+- **Limites.** Aucune validation visuelle : la pause proportionnelle, les images rémanentes, le flou de bordure, le zoom d'impact et la charge visible des PNJ n'ont pas été observés en client. L'annulation en récupération par le dash et la garde n'est pas couverte par un GameTest. Les images rémanentes ne s'appliquent pas aux entités rendues par GeckoLib et rejouent la position et l'orientation passées, pas la pose des membres.
+
 - **Build et tests automatisés**. Sur macOS Apple Silicon, `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon` a produit le JAR remappé et validé les 24 GameTests requis.
 - **Client intégré**. Une copie du monde de développement a repris le niveau 11, les 44 XP, la Magie du Temps et les 20 points de migration. Création, investissement, écrans français, mort, respawn et reconnexion ont été vérifiés. Le test a vidé le Temps stocké avant la mort pour permettre le respawn normal.
 - **PNJ**. Une probabilité forcée dans la copie du monde a produit naturellement un Julius et un éclaireur. Julius était toujours unique après redémarrage. Les quatre PNJ ont été affichés côté client et la liste de barres de boss était vide.

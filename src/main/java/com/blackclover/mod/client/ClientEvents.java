@@ -34,6 +34,9 @@ public final class ClientEvents {
         @SubscribeEvent
         public static void registerOverlays(RegisterGuiOverlaysEvent event) {
             event.registerAboveAll("mana_hud", new ManaHud());
+            // Sous le HUD : c'est un effet de camera, il ne doit pas masquer les jauges.
+            event.registerBelowAll("dash_blur", (gui, graphics, partialTick, width, height) ->
+                    DashFx.renderBlur(graphics, partialTick, width, height));
         }
     }
 
@@ -71,6 +74,7 @@ public final class ClientEvents {
         public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
             ClientManaData.reset();
             ClientRpgData.reset();
+            ClientTempo.reset();
             castWasDown = false;
         }
     }

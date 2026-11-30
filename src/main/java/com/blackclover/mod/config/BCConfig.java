@@ -28,6 +28,33 @@ public final class BCConfig {
     public static final ForgeConfigSpec.IntValue COMBAT_HITSTOP;
     public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
+    public static final ForgeConfigSpec.IntValue COMBAT_HITSTOP_HEAVY;
+    public static final ForgeConfigSpec.IntValue COMBAT_RECOVERY_CANCEL;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_LIGHT;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_HEAVY;
+    public static final ForgeConfigSpec.IntValue COMBAT_IMPACT_ZOOM;
+    public static final ForgeConfigSpec.IntValue COMBAT_TELEGRAPH;
+    public static final ForgeConfigSpec.IntValue TEMPO_TIERS;
+    public static final ForgeConfigSpec.IntValue TEMPO_DECAY;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_SPEED;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_DASH_DISTANCE;
+    public static final ForgeConfigSpec.IntValue TEMPO_DASH_COOLDOWN;
+    public static final ForgeConfigSpec.IntValue TEMPO_DASH_FLOOR;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_TRAIL;
+    public static final ForgeConfigSpec.IntValue CLASH_WINDOW;
+    public static final ForgeConfigSpec.DoubleValue CLASH_GAP;
+    public static final ForgeConfigSpec.DoubleValue CLASH_RECOIL;
+    public static final ForgeConfigSpec.IntValue CLASH_HITSTOP;
+    public static final ForgeConfigSpec.IntValue PARRY_WINDOW;
+    public static final ForgeConfigSpec.IntValue PARRY_STUN;
+    public static final ForgeConfigSpec.DoubleValue PARRY_STEP;
+    public static final ForgeConfigSpec.BooleanValue COMBO_BRANCHES;
+    public static final ForgeConfigSpec.DoubleValue BRANCH_STEP;
+    public static final ForgeConfigSpec.DoubleValue BRANCH_AIR_LIFT;
+    public static final ForgeConfigSpec.BooleanValue DASH_AFTERIMAGES;
+    public static final ForgeConfigSpec.DoubleValue DASH_AFTERIMAGE_ALPHA;
+    public static final ForgeConfigSpec.DoubleValue DASH_BLUR;
+    public static final ForgeConfigSpec.DoubleValue DASH_FX_SPEED;
     public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
     public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_RADIUS;
     public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_DAMAGE_CAP;
@@ -67,6 +94,14 @@ public final class BCConfig {
         impact(b, Attack.BLAST, "blast", 4.5, 16, 1.25, true, 8, 3, 2);
         impact(b, Attack.BARRAGE, "barrage", 3.5, 11, 0.85, true, 6, 2, 2);
         impact(b, Attack.BURST, "burst", 7, 20, 2, true, 5, 4, 2);
+        DASH_AFTERIMAGES = b.comment("Images remanentes rendues pendant les dashs (rendu client uniquement)")
+                .define("dashAfterimages", true);
+        DASH_AFTERIMAGE_ALPHA = b.comment("Opacite de la premiere image remanente ; la seconde est deux fois plus faible")
+                .defineInRange("dashAfterimageAlpha", 0.42, 0, 1);
+        DASH_BLUR = b.comment("Intensite du flou radial pendant le dash, approxime par un degrade de bordure (0 : desactive)")
+                .defineInRange("dashBlurIntensity", 1.0, 0, 2);
+        DASH_FX_SPEED = b.comment("Vitesse horizontale en blocs par tick au-dela de laquelle le client traite un deplacement comme un dash")
+                .defineInRange("dashFxSpeed", 0.55, 0.2, 1.5);
         impact(b, Attack.CATACLYSM, "cataclysm", 23, 48, 3.2, true, 12, 18, 8);
         b.pop();
         b.push("combat");
@@ -77,7 +112,54 @@ public final class BCConfig {
         COMBAT_REACH = b.defineInRange("reachMultiplier", 1.0, .5, 1.6);
         COMBAT_KNOCKBACK = b.defineInRange("knockbackMultiplier", 1.0, 0, 3);
         COMBAT_EFFECTS = b.defineInRange("particleIntensity", 1.0, 0, 2);
-        COMBAT_HITSTOP = b.comment("Pause visuelle en ticks à l'impact (0 : désactivée)").defineInRange("hitstopTicks", 1, 0, 3);
+        COMBAT_HITSTOP = b.comment("Pause visuelle en ticks sur le coup le plus léger du style (0 : désactivée)")
+                .defineInRange("hitstopTicks", 1, 0, 8);
+        COMBAT_HITSTOP_HEAVY = b.comment("Pause visuelle en ticks sur le coup le plus lourd du style (finisher, cleave)")
+                .defineInRange("hitstopHeavyTicks", 6, 0, 8);
+        COMBAT_RECOVERY_CANCEL = b.comment("Ticks après le dernier contact à partir desquels le dash et la garde annulent la récupération ; au-delà de la durée d'un coup, l'annulation ne se produit jamais")
+                .defineInRange("recoveryCancelTicks", 2, 0, 40);
+        COMBAT_SHAKE_LIGHT = b.comment("Secousse d'écran du coup le plus léger du style")
+                .defineInRange("impactShakeLight", 0.48, 0, 8);
+        COMBAT_SHAKE_HEAVY = b.comment("Secousse d'écran du coup le plus lourd du style")
+                .defineInRange("impactShakeHeavy", 2.2, 0, 8);
+        COMBAT_IMPACT_ZOOM = b.comment("Durée en ticks du zoom de caméra sur un impact lourd (0 : désactivé)")
+                .defineInRange("impactZoomTicks", 3, 0, 10);
+        COMBAT_TELEGRAPH = b.comment("Ticks de charge visible avant les attaques lourdes des PNJ (0 : désactivé)")
+                .defineInRange("npcTelegraphTicks", 6, 0, 20);
+        TEMPO_TIERS = b.comment("Paliers maximum de la jauge de Tempo ; un palier par contact confirmé et par parade parfaite (0 : jauge désactivée)")
+                .defineInRange("tempoTiers", 5, 0, 10);
+        TEMPO_DECAY = b.comment("Ticks sans contact confirmé après lesquels la jauge de Tempo revient à zéro")
+                .defineInRange("tempoDecayTicks", 40, 10, 200);
+        TEMPO_SPEED = b.comment("Accélération des coups par palier de Tempo ; 0.04 raccourcit le combo de 32 à 26 ticks à cinq paliers")
+                .defineInRange("tempoSpeedPerTier", 0.04, 0, 0.2);
+        TEMPO_DASH_DISTANCE = b.comment("Distance de dash gagnée par palier de Tempo")
+                .defineInRange("tempoDashDistancePerTier", 0.03, 0, 0.2);
+        TEMPO_DASH_COOLDOWN = b.comment("Ticks de recharge de dash retirés par palier de Tempo")
+                .defineInRange("tempoDashCooldownPerTier", 2, 0, 8);
+        TEMPO_DASH_FLOOR = b.comment("Recharge de dash minimale quel que soit le Tempo ; borne le cumul avec l'annulation en récupération")
+                .defineInRange("tempoDashCooldownFloor", 8, 1, 120);
+        TEMPO_TRAIL = b.comment("Densité de traînée de dash gagnée par palier de Tempo")
+                .defineInRange("tempoTrailPerTier", 0.15, 0, 1);
+        CLASH_WINDOW = b.comment("Fenêtre en ticks pendant laquelle deux impacts adverses se résolvent en clash (0 : désactivé)")
+                .defineInRange("clashWindowTicks", 2, 0, 6);
+        CLASH_GAP = b.comment("Écart de poids d'impact au-delà duquel le coup le plus lourd gagne au lieu de produire un clash symétrique")
+                .defineInRange("clashWeightGap", 0.35, 0, 1);
+        CLASH_RECOIL = b.comment("Recul mutuel d'un clash symétrique, en blocs par tick")
+                .defineInRange("clashRecoil", 0.55, 0, 3);
+        CLASH_HITSTOP = b.comment("Pause visuelle d'écran sur un clash")
+                .defineInRange("clashHitstopTicks", 8, 0, 12);
+        PARRY_WINDOW = b.comment("Premiers ticks de la garde qui annulent les dégâts et ouvrent l'attaquant (0 : parade parfaite désactivée)")
+                .defineInRange("parryWindowTicks", 4, 0, 8);
+        PARRY_STUN = b.comment("Ticks d'étourdissement de l'attaquant après une parade parfaite ; il ne peut plus attaquer ni dasher, son déplacement reste libre")
+                .defineInRange("parryStunTicks", 10, 0, 40);
+        PARRY_STEP = b.comment("Pas latéral du pareur après une parade parfaite, en blocs")
+                .defineInRange("parryStepBlocks", 0.85, 0, 3);
+        COMBO_BRANCHES = b.comment("Variantes de combo ouvertes par une direction maintenue au clic")
+                .define("comboBranches", true);
+        BRANCH_STEP = b.comment("Déplacement d'une branche arrière ou latérale, en blocs ; il remplace l'avancée habituelle du coup")
+                .defineInRange("branchStepBlocks", 0.8, 0, 3);
+        BRANCH_AIR_LIFT = b.comment("Élévation donnée au coup aérien enchaîné depuis une branche avant (0 : enchaînement au sol désactivé)")
+                .defineInRange("branchAirLift", 0.42, 0, 1);
         b.pop();
         b.push("mobility");
         DASH_SPEED = b.comment("Vitesse horizontale maximale du dash en blocs par tick")

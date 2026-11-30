@@ -209,27 +209,37 @@ public final class RpgTests {
         Vec3 origin = target.position();
         long first = h.getTick() + 1;
         float[] previous = {100};
+        // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort du combo.
+        double[] peakRecoil = {0};
+        int[] finisherEnd = {-1};
         for (int t = 0; t <= 40; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 // The mob has already ticked when the GameTest callback runs.
                 double recoil = target.getDeltaMovement().horizontalDistance();
+                peakRecoil[0] = Math.max(peakRecoil[0], recoil);
                 target.setPos(origin);
                 target.setDeltaMovement(Vec3.ZERO);
                 if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.pressNpc(guard);
-                if (elapsed == 37 || elapsed == 38) {
+                // Le Tempo raccourcit le combo : la fin du finisher est relevee au lieu d'etre figee.
+                if (finisherEnd[0] < 0 && elapsed >= 27 && !CombatEngine.hasActiveStrike(guard)) {
+                    finisherEnd[0] = elapsed;
+                }
+                if (finisherEnd[0] > 0 && (elapsed == finisherEnd[0] + 5 || elapsed == finisherEnd[0] + 6)) {
                     CombatEngine.pressNpc(guard);
-                    h.assertTrue(CombatEngine.hasActiveStrike(guard) == (elapsed == 38),
-                            "The NPC can restart exactly six ticks after the finisher");
+                    h.assertTrue(CombatEngine.hasActiveStrike(guard) == (elapsed == finisherEnd[0] + 6),
+                            "The NPC can restart exactly six ticks after the finisher, tried at "
+                                    + (elapsed - finisherEnd[0]) + " ticks");
                 }
                 if (elapsed == 2 || elapsed == 8 || elapsed == 15 || elapsed == 20 || elapsed == 27 || elapsed == 40) {
                     h.assertTrue(target.getHealth() < previous[0], "NPC combo impact missing at tick " + elapsed);
                     previous[0] = target.getHealth();
-                    if (elapsed == 27) {
-                        h.assertTrue(recoil > 1, "NPC finisher launches the target, recoil was " + recoil);
-                    }
                 }
-                if (elapsed == 40) h.succeed();
+                if (elapsed == 40) {
+                    h.assertTrue(peakRecoil[0] > 1,
+                            "NPC finisher launches the target, peak recoil was " + peakRecoil[0]);
+                    h.succeed();
+                }
             });
         }
     }
