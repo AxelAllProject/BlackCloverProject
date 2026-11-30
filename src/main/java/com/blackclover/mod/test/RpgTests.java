@@ -209,7 +209,7 @@ public final class RpgTests {
         h.succeed();
     }
 
-    @GameTest(template = "platform", batch = "rpg_npc_melee", timeoutTicks = 55)
+    @GameTest(template = "platform", batch = "rpg_npc_melee", timeoutTicks = 75)
     public static void npcSwordUsesSharedFiveHitSequence(GameTestHelper h) {
         var guard = h.spawnWithNoFreeWill(ModEntities.GUARD.get(), new BlockPos(4, 2, 2));
         var target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
@@ -226,7 +226,10 @@ public final class RpgTests {
         // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort du combo.
         double[] peakRecoil = {0};
         int[] finisherEnd = {-1};
-        for (int t = 0; t <= 40; t++) {
+        // Contacts a 4, 10, 17, 24 puis 33 : chaque coup en attente part deux ticks apres le contact du
+        // precedent. Le coup final dure jusqu'au tick 43, pose tenue comprise, et le combo repart six ticks plus
+        // tard ; son premier contact est verifie au tick 58.
+        for (int t = 0; t <= 58; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 // The mob has already ticked when the GameTest callback runs.
@@ -236,7 +239,7 @@ public final class RpgTests {
                 target.setDeltaMovement(Vec3.ZERO);
                 if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.pressNpc(guard);
                 // Le Tempo raccourcit le combo : la fin du finisher est relevee au lieu d'etre figee.
-                if (finisherEnd[0] < 0 && elapsed >= 27 && !CombatEngine.hasActiveStrike(guard)) {
+                if (finisherEnd[0] < 0 && elapsed >= 34 && !CombatEngine.hasActiveStrike(guard)) {
                     finisherEnd[0] = elapsed;
                 }
                 if (finisherEnd[0] > 0 && (elapsed == finisherEnd[0] + 5 || elapsed == finisherEnd[0] + 6)) {
@@ -245,11 +248,11 @@ public final class RpgTests {
                             "The NPC can restart exactly six ticks after the finisher, tried at "
                                     + (elapsed - finisherEnd[0]) + " ticks");
                 }
-                if (elapsed == 2 || elapsed == 8 || elapsed == 15 || elapsed == 20 || elapsed == 27 || elapsed == 40) {
+                if (elapsed == 4 || elapsed == 10 || elapsed == 17 || elapsed == 24 || elapsed == 33 || elapsed == 58) {
                     h.assertTrue(target.getHealth() < previous[0], "NPC combo impact missing at tick " + elapsed);
                     previous[0] = target.getHealth();
                 }
-                if (elapsed == 40) {
+                if (elapsed == 58) {
                     h.assertTrue(peakRecoil[0] > 1,
                             "NPC finisher launches the target, peak recoil was " + peakRecoil[0]);
                     h.succeed();

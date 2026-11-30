@@ -142,10 +142,7 @@ La vitesse moyenne ne bouge pas (10,4 → 10,2 ; 14,3 → 14,6) : le mouvement p
 chemin dans le même temps, mais la frappe se détache de ce qui l'entoure. `snap = 2.5` est la
 valeur retenue par défaut dans `make_prototype_clips.py`.
 
-Les quatre autres leviers du dynamisme ne sont pas outillés : rythme inégal entre les coups
-(les dix coups durent aujourd'hui 6, 6, 6, 6, 8 ticks dans les deux styles), départ du
-mouvement au bassin avec un pied planté, changement de plan à chaque coup, et fenêtre
-d'annulation calée juste après le contact.
+Depuis le socle de techniques (`ARCHITECTURE.md`, « Combat de mêlée »), le rythme inégal entre les coups et la fenêtre d'annulation calée juste après le contact sont en place, et le client applique cette courbe aux clips écrits à la main (`[combat] animationSnap`). Les clips reciblés par `mixamo_to_bedrock.py` ont déjà leur courbe cuite et portent `time_snap: 1` pour ne pas la recevoir deux fois. Restent non outillés le départ du mouvement au bassin avec un pied planté et le changement de plan à chaque coup, qui relèvent des clips eux-mêmes.
 
 ## 4 ter. Reciblage Mixamo vers le modèle vanilla
 

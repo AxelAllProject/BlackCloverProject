@@ -1,40 +1,44 @@
 package com.blackclover.mod.combat;
 
-import com.blackclover.mod.combat.CombatStyle.Strike;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /** Server timings and presentation slots shared by player and NPC actions. */
 public enum CombatAction {
-    HEAVY("heavy", 14, 52, 4, 3.7, 44, 1.35, 8.4, 6),
-    BARRAGE("barrage", 17, 75, 3, 3.1, 36, .22, 2.5, 4, 8, 12),
-    RUSH("rush", 12, 46, 0, 3.85, 36, .8, 6.1, 5),
-    AIR("air", 12, 38, 2, 3.7, 48, .75, 6.4, 5),
-    DIVE("dive", 16, 64, 4, 4.1, 54, 1.05, 7.2, 7),
-    GUARD("guard", 12, 42, 0, 0, 0, 0, 0);
+    // animation, mouvement, pose tenue, recharge, arc de traînee, portee, angle, recul, degats, avancee, contacts
+    HEAVY("heavy", 16, 4, 52, 4, 3.7, 44, 1.35, 8.4, 1.0, 7),
+    BARRAGE("barrage", 18, 2, 75, 3, 3.1, 36, .22, 2.5, 0, 4, 8, 12),
+    RUSH("rush", 12, 2, 46, 0, 3.85, 36, .8, 6.1, 0, 5),
+    AIR("air", 12, 2, 38, 2, 3.7, 48, .75, 6.4, 0, 5),
+    DIVE("dive", 16, 3, 64, 4, 4.1, 54, 1.05, 7.2, 0, 7),
+    GUARD("guard", 12, 0, 42, 0, 0, 0, 0, 0, 0);
 
     private static final CombatAction[] SLOTS = values();
     private static final Reaction[] REACTIONS = Reaction.values();
     private final String animation;
     private final int ticks;
+    private final int hold;
     private final int cooldown;
     private final int arc;
     private final double reach;
     private final double angle;
     private final double recoil;
     private final double damage;
+    private final double advance;
     private final int[] contacts;
 
-    CombatAction(String animation, int ticks, int cooldown, int arc, double reach, double angle, double recoil,
-                 double damage, int... contacts) {
+    CombatAction(String animation, int ticks, int hold, int cooldown, int arc, double reach, double angle, double recoil,
+                 double damage, double advance, int... contacts) {
         this.animation = animation;
         this.ticks = ticks;
+        this.hold = hold;
         this.cooldown = cooldown;
         this.arc = arc;
         this.reach = reach;
         this.angle = angle;
         this.recoil = recoil;
         this.damage = damage;
+        this.advance = advance;
         this.contacts = contacts;
     }
 
@@ -65,7 +69,7 @@ public enum CombatAction {
         if (slot >= BRANCH_BASE) return style.branchWeight();
         double damage = slot < CombatStyle.COMBO_LENGTH
                 ? style.strike(slot).damage()
-                : SLOTS[slot - CombatStyle.COMBO_LENGTH].strike(style).damage();
+                : SLOTS[slot - CombatStyle.COMBO_LENGTH].technique(style).damage();
         return style.impactWeight(damage);
     }
 
@@ -92,18 +96,21 @@ public enum CombatAction {
     }
 
     int cooldown() { return cooldown; }
-    int ticks() { return ticks; }
     int arc() { return arc; }
     int contactCount() { return contacts.length; }
-    int contact(int index) { return contacts[index]; }
 
-    Strike strike(CombatStyle style) {
-        return new Strike(animation, ticks, contacts.length > 0 ? contacts[0] : 2,
-                damage * (style == CombatStyle.SWORD ? 1.1 : 1), reach, angle, recoil);
+    /**
+     * La technique de l'action pour ce style. La garde n'a aucun contact : son tick 2 marque seulement le
+     * debut de la protection.
+     */
+    public Technique technique(CombatStyle style) {
+        return new Technique(animation, ticks, contacts.length > 0 ? contacts : new int[]{2}, hold,
+                damage * (style == CombatStyle.SWORD ? 1.1 : 1), reach, angle, verticalReach(), recoil, lift(),
+                advance, this == DIVE ? 2 : 1);
     }
 
-    double verticalReach() { return this == DIVE ? 3.5 : this == AIR ? 2.65 : 1.45; }
-    double lift() { return this == HEAVY ? .43 : this == DIVE ? .24 : 0; }
+    private double verticalReach() { return this == DIVE ? 3.5 : this == AIR ? 2.65 : 1.45; }
+    private double lift() { return this == HEAVY ? .43 : this == DIVE ? .24 : 0; }
     boolean heavyImpact() { return this == HEAVY || this == DIVE; }
 
     public enum Reaction {

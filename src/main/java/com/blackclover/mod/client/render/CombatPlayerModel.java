@@ -33,6 +33,15 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         // PlayerRenderer passe des zéros quand il rend séparément la main de première personne.
         if (age == 0) return;
         CombatClient.Frame frame = CombatClient.frame(player, Minecraft.getInstance().getFrameTime());
+        poseFrame(player, frame);
+        if (frame != null && frame.origin() != null) {
+            blendFrom(frame.origin(), frame.originWeight());
+            copySkinLayers();
+        }
+        CombatClient.storePose(player, capturePose());
+    }
+
+    private void poseFrame(T player, CombatClient.Frame frame) {
         if (frame == null) return;
         CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
         if (clip == null) return;
@@ -82,6 +91,43 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         pose(rightLeg, mirror(clip.sample(mirror ? "leg_left" : "leg_right", time), mirror), root, weight);
         pose(leftLeg, mirror(clip.sample(mirror ? "leg_right" : "leg_left", time), mirror), root, weight);
         copySkinLayers();
+    }
+
+    private ModelPart[] posedParts() {
+        return new ModelPart[]{body, head, rightArm, leftArm, rightLeg, leftLeg};
+    }
+
+    /** Pose finale des six os, rotation puis position. */
+    private float[] capturePose() {
+        ModelPart[] parts = posedParts();
+        float[] pose = new float[parts.length * 6];
+        for (int i = 0; i < parts.length; i++) {
+            ModelPart part = parts[i];
+            int o = i * 6;
+            pose[o] = part.xRot;
+            pose[o + 1] = part.yRot;
+            pose[o + 2] = part.zRot;
+            pose[o + 3] = part.x;
+            pose[o + 4] = part.y;
+            pose[o + 5] = part.z;
+        }
+        return pose;
+    }
+
+    /** Fondu depuis la pose affichee au moment ou un coup en a coupe un autre. */
+    private void blendFrom(float[] origin, float weight) {
+        ModelPart[] parts = posedParts();
+        if (origin.length != parts.length * 6) return;
+        for (int i = 0; i < parts.length; i++) {
+            ModelPart part = parts[i];
+            int o = i * 6;
+            part.xRot += Mth.wrapDegrees((origin[o] - part.xRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
+            part.yRot += Mth.wrapDegrees((origin[o + 1] - part.yRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
+            part.zRot += Mth.wrapDegrees((origin[o + 2] - part.zRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
+            part.x = Mth.lerp(weight, part.x, origin[o + 3]);
+            part.y = Mth.lerp(weight, part.y, origin[o + 4]);
+            part.z = Mth.lerp(weight, part.z, origin[o + 5]);
+        }
     }
 
     private void copySkinLayers() {

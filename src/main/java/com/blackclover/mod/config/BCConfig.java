@@ -35,6 +35,10 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_HEAVY;
     public static final ForgeConfigSpec.IntValue COMBAT_IMPACT_ZOOM;
     public static final ForgeConfigSpec.IntValue COMBAT_TELEGRAPH;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_HOLD;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_ADVANCE;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
+    public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
     public static final ForgeConfigSpec.IntValue TEMPO_TIERS;
     public static final ForgeConfigSpec.IntValue TEMPO_DECAY;
     public static final ForgeConfigSpec.DoubleValue TEMPO_SPEED;
@@ -158,6 +162,14 @@ public final class BCConfig {
                 .defineInRange("impactZoomTicks", 3, 0, 10);
         COMBAT_TELEGRAPH = b.comment("Ticks de charge visible avant les attaques lourdes des PNJ (0 : désactivé)")
                 .defineInRange("npcTelegraphTicks", 6, 0, 20);
+        COMBAT_HOLD = b.comment("Multiplie la pose tenue en fin de coup, l'arret net apres la sortie ; un coup enchaine la coupe (0 : aucune pose tenue)")
+                .defineInRange("poseHoldMultiplier", 1.0, 0, 3);
+        COMBAT_ADVANCE = b.comment("Multiplie l'avancee du corps pendant l'anticipation des coups, bornee par le terrain et la cible (0 : frappe sur place)")
+                .defineInRange("advanceMultiplier", 1.0, 0, 3);
+        COMBAT_SNAP = b.comment("Courbe de temps des clips de combat ecrits a la main (cote client) : depart lent puis frappe seche, sortie freinee (1 : lecture lineaire)")
+                .defineInRange("animationSnap", 1.8, 1, 4);
+        COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
+                .defineInRange("animationBlendTicks", 2, 0, 6);
         TEMPO_TIERS = b.comment("Paliers maximum de la jauge de Tempo ; un palier par contact confirmé et par parade parfaite (0 : jauge désactivée)")
                 .defineInRange("tempoTiers", 5, 0, 10);
         TEMPO_DECAY = b.comment("Ticks sans contact confirmé après lesquels la jauge de Tempo revient à zéro")

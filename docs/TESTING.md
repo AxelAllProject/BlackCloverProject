@@ -137,6 +137,15 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Socle de techniques et dynamisme du combat du 30 novembre 2026
+
+- **Compilation.** `./gradlew compileJava` réussit sur macOS, Java 17 cible, sans nouvel avertissement.
+- **GameTests.** `./gradlew runGameTestServer --console=plain` : 64 tests requis passés, à deux exécutions sur trois. Quatre tests encodaient les anciens temps de coup et ont été recalés sur les nouveaux budgets : `fistcombobuffersfiveimpactsandlaunches`, `swordcombosweepsandkeepsweapondurability`, `npcswordusessharedfivehitsequence` et `theheavierstrikewinstheexchange`. `CombatTechniqueTests` ajoute trois tests : budgets du GUIDE_02, pose tenue d'un coup seul et enchaînement qui la coupe, avancée qui s'arrête devant la cible.
+- **Test instable.** À la première exécution, `guardprotectsonlythefront` a échoué une fois (la garde n'a réduit aucun des deux coups). Il est passé aux deux exécutions suivantes, dont une avec une sonde qui vérifiait que la garde était bien active. Cause non trouvée, à surveiller.
+- **Client.** Trois séquences filmées tick par tick dans une arène plate, avec un harnais temporaire retiré ensuite (GUIDE_01, section 8) : un chevalier enchaîne le combo à l'épée, puis une attaque lourde ; un éclaireur enchaîne le combo aux poings. Le journal des dégâts confirme les contacts aux ticks 3, 9, 16, 23 et 32 à l'épée, 71 pour l'attaque lourde (après six ticks de charge), et 102 à 128 aux poings. Les planches montrent l'avancée du corps vers la cible, les quatre coups rapides, puis le coup final et sa pose tenue. Planches dans `build/reports/combat-dynamisme/`.
+- **Correction issue du client.** Le chevalier finissait collé à sa cible, la lame traversant le corps : l'avancée s'arrête désormais à la moitié de la portée du coup (1,7 bloc à l'épée), et au moins à 1,35 bloc.
+- **Limites.** Seuls des PNJ ont été filmés. Le joueur passe par le même moteur et le même modèle, mais son épée est animée par Player Animator : le fondu entre deux coups y est appliqué au même endroit, sans avoir été regardé. Les captures sont prises au rythme du client, qui prend du retard pendant l'enregistrement : leurs numéros de tick sont approximatifs. Le ressenti manette en main, la courbe de temps par défaut (1,8) et les budgets restent à juger en jouant.
+
 ### Flèches du jugement, ultime cinématique du 30 novembre 2026
 
 - **Environnement.** macOS, Forge 47.4.29, Java 17 par toolchain, Blender 5.3 pour les assets.

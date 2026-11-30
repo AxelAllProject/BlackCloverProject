@@ -77,6 +77,7 @@ Cadrage, si l'on filme : un geste par vidéo, 3 à 8 s, téléphone fixe à haut
 
 ### 3.4 Chaîne de production concrète
 
+0. **Références** : vidéos dans `references/combat/` (local, hors git), découpées par étape dans `extraits/` avec `tools/cinematic/video_cut.swift` et indexées dans `references/combat/INDEX.md`.
 1. **Blender** : `physical_combat.blend` avec les marqueurs `Action`, `Contact` et `Sortie`, et une convention de noms `style_action_variante` (`katana_iai_draw`, `fists_hook_left`).
 2. **Contrôle sans lancer le jeu** : planche contact rendue en mode headless (profil, face, trois-quarts) à l'anticipation, au contact et à la sortie. Mesures de vitesse et de contraste avec `tools/anim/compare_clips.py`.
 3. **Export** : scripts existants, vers Epic Fight pour le joueur, Bedrock et GeckoLib pour les PNJ, avec recadrage sur le budget en ticks du coup.
@@ -199,6 +200,8 @@ Priorité décidée : **d'abord les techniques de combat, communes à tous les p
    - télégraphe, annulation, variantes aérienne et magique.
 
    Le joueur et les PNJ les exécutent par le même `CombatEngine`.
+
+   **Fait le 30 novembre 2026** (branche `combat-dynamisme`) : `combat/Technique`, budgets de la section 3.3, pose tenue, enchaînement qui coupe la sortie deux ticks après le contact, avancée intégrée, courbe de temps et fondu entre deux coups côté client. Voir `ARCHITECTURE.md`, section « Combat de mêlée ». Restent pour les étapes suivantes : la posture infligée (étape 6) et les variantes aérienne et magique (étapes 4 et 5).
 2. **Rig articulé** commun au joueur et aux PNJ humanoïdes, et premier lot de clips au katana (combo de 4, 2 arts, parade, clash, téléportation, réactions), à partir de tes gestes filmés.
 3. **Poings** : mêmes briques (combo, arts, parade, réactions).
 4. **Aérien et vitesse** : lanceur, combo aérien, smash, téléportation éclair, vol de combat.

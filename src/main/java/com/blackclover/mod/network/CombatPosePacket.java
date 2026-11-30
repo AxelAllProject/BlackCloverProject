@@ -9,11 +9,15 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** step -1 efface la pose, step -2 synchronise uniquement le style sélectionné. */
-public record CombatPosePacket(int entityId, CombatStyle style, int step, int ticks, int impactTick, boolean hit) {
+/**
+ * step -1 efface la pose, step -2 synchronise uniquement le style sélectionné. {@code ticks} couvre tout le
+ * coup, pose tenue comprise ; {@code hold} en donne les derniers ticks de pose tenue avant le retour en garde.
+ */
+public record CombatPosePacket(int entityId, CombatStyle style, int step, int ticks, int impactTick, int hold,
+                               boolean hit) {
     public CombatPosePacket(FriendlyByteBuf buf) {
         this(buf.readVarInt(), buf.readEnum(CombatStyle.class), buf.readByte(), buf.readUnsignedByte(),
-                buf.readUnsignedByte(), buf.readBoolean());
+                buf.readUnsignedByte(), buf.readUnsignedByte(), buf.readBoolean());
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -22,6 +26,7 @@ public record CombatPosePacket(int entityId, CombatStyle style, int step, int ti
         buf.writeByte(step);
         buf.writeByte(ticks);
         buf.writeByte(impactTick);
+        buf.writeByte(hold);
         buf.writeBoolean(hit);
     }
 

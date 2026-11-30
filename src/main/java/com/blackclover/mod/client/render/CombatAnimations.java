@@ -3,6 +3,7 @@ package com.blackclover.mod.client.render;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.config.BCConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -19,7 +20,9 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 
 /** Échantillonne les animations de combat sur les os du modèle de joueur. */
-final class CombatAnimations {
+public final class CombatAnimations {
+    /** Part de la sortie, après le contact, à laquelle le coup marque sa pose tenue. */
+    private static final float DEFAULT_HOLD = .25f;
     private static final ResourceLocation FILE = new ResourceLocation(BlackClover.MODID, "animations/humanoid_combat.animation.json");
     private static final ResourceLocation BLENDER_FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_blender.animation.json");
     private static final ResourceLocation BLENDER_COMBAT = new ResourceLocation(BlackClover.MODID, "animations/physical_combat.animation.json");
@@ -72,8 +75,14 @@ final class CombatAnimations {
                 }
                 float length = animation.get("animation_length").getAsFloat();
                 float impact = baked ? animation.get("impact_progress").getAsFloat() : .5f;
-                if (!(length > 0 && impact > 0 && impact < 1)) throw new IllegalArgumentException(entry.getKey());
-                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact));
+                // hold_progress : instant de la pose tenue dans la sortie. time_snap : courbe deja cuite dans le
+                // clip (1 pour une captation recadree par tools/anim/mixamo_to_bedrock.py) ; absent, la config.
+                float hold = animation.has("hold_progress") ? animation.get("hold_progress").getAsFloat() : DEFAULT_HOLD;
+                float snap = animation.has("time_snap") ? animation.get("time_snap").getAsFloat() : 0;
+                if (!(length > 0 && impact > 0 && impact < 1 && hold > 0 && hold < 1 && snap >= 0)) {
+                    throw new IllegalArgumentException(entry.getKey());
+                }
+                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact, hold, snap));
             }
         } catch (IOException | RuntimeException e) {
             BlackClover.LOGGER.error("Cannot load combat animation {}", file, e);
@@ -105,8 +114,19 @@ final class CombatAnimations {
         return clips.get("animation.combat." + style.id() + "." + CombatAction.animation(style, index));
     }
 
+    /** Rythme de lecture d'un créneau : instant de la pose tenue et courbe de temps. */
+    public static Timing timing(CombatStyle style, int index) {
+        Clip clip = clip(style, index);
+        float global = BCConfig.COMBAT_SNAP.get().floatValue();
+        if (clip == null) return new Timing(DEFAULT_HOLD, global);
+        return new Timing(clip.hold(), clip.snap() > 0 ? clip.snap() : global);
+    }
+
+    public record Timing(float hold, float snap) {}
+
     record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,
-                Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact) {
+                Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact, float hold,
+                float snap) {
         Vector3f sample(String bone, float progress) {
             return sampleTrack(channels.get(bone), progress, !bone.equals("root"));
         }
