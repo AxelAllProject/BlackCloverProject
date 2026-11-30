@@ -1,0 +1,193 @@
+# Maestro : orchestration d'agents sur le dépôt
+
+[Maestro](https://docs.runmaestro.ai/) est une application de bureau qui pilote
+des agents de code (Claude Code, Codex, OpenCode, Factory Droid, …). Elle ne
+fait pas partie de la chaîne de build : elle ne touche ni Gradle, ni les
+dépendances, ni le gameplay. Le dépôt n'en dépend pas, et un développeur qui ne
+l'utilise pas n'a rien à installer.
+
+Ce document décrit ce qui est versionné dans `.maestro/` et comment le brancher.
+
+## État de l'installation
+
+Maestro est installé dans `%LOCALAPPDATA%\Programs\Maestro` et tourne sur ce
+poste. Le dépôt y est branché par onze agents Claude Code, tous à la racine
+`C:\Users\axel\Desktop\BlackCloverProject`, avec `.maestro/playbooks` comme
+dossier Auto Run :
+
+- **Black Clover Mod**, l'agent de travail courant et le propriétaire déclaré
+  des déclencheurs Cue ;
+- le groupe **BLACK CLOVER - PIPELINE**, de `BC 00 Cadrage` à
+  `BC 09 Validation PM`, un agent par rôle.
+
+Aucun n'a encore exécuté de pipeline : la configuration est posée, pas
+éprouvée.
+
+**Un piège rencontré, à connaître.** Chaque agent dont la racine contient
+`.maestro/cue.yaml` lance sa propre instance du moteur Cue. Avec onze agents
+sur le même dossier, un déclencheur sans propriétaire apparaissait onze fois.
+D'où le bloc `settings.owner_agent_id` en tête du fichier : les souscriptions
+sans `agent_id` reviennent au seul agent nommé là. Une souscription qui doit
+tourner ailleurs porte son propre `agent_id`.
+
+Mise à jour de l'application : remplacer le binaire par le nouveau. Les données
+restent dans le dossier de configuration.
+
+## Brancher le dépôt
+
+Dans Maestro, un projet est porté par un **agent** dont le répertoire de travail
+est la racine du dépôt.
+
+1. **New Agent** (en bas de la barre latérale, ou `Ctrl+N`).
+2. **Manual Setup**, puis choisir l'agent de code et le répertoire
+   `C:\Users\axel\Desktop\BlackCloverProject`. Maestro détecte le dépôt Git et
+   active diffs, journaux et worktrees.
+3. Onglet **Auto Run** (`Ctrl+Shift+1`) : sélectionner le dossier
+   `.maestro/playbooks`. Chaque `.md` y devient un document exécutable.
+
+Prérequis : au moins un agent de code installé et authentifié. `gh` authentifié
+n'est nécessaire que pour les déclencheurs `github.*` de Cue.
+
+## Ce que contient `.maestro/`
+
+| Chemin | Rôle |
+| --- | --- |
+| `.maestro/cue.yaml` | Déclencheurs automatiques (Maestro Cue) |
+| `.maestro/playbooks/` | Documents Auto Run, une case à cocher par tâche |
+| `.maestro/roles/` | Prompts de rôle du pipeline, réutilisables d’un lot à l’autre |
+| `.maestro/lots/` | Un dossier par lot : cahier des charges et passages de relais |
+| `.maestro/playbooks/runs/` | Copies de travail créées par Maestro, ignorées par Git |
+| `.maestro/playbooks/images/` | Images collées dans les documents, ignorées par Git |
+
+### Documents Auto Run
+
+Un document est une liste de cases à cocher ; **chaque tâche s'exécute dans une
+session neuve, sans mémoire des précédentes**. Une tâche doit donc se suffire à
+elle-même : elle redonne son contexte et nomme ses fichiers. Maestro coche
+`- [x]` au fur et à mesure, ce qui modifie le fichier versionné.
+
+- `pipeline-lot.md` : la chaîne de production complète, du cahier des
+  charges à la validation finale. Se duplique par lot (voir plus bas).
+- `verification-complete.md` : la chaîne de `TESTING.md`, de la compilation au
+  bilan écrit, avec la liste finale de ce qui reste à valider en client.
+- `nouveau-sort.md` : gabarit d'ajout d'un sort à une magie existante. À
+  dupliquer et à remplir — les marqueurs `<SORT>` et `<MAGIE>` arrêtent la
+  première tâche tant qu'ils sont présents.
+
+## Pipeline de production
+
+Le pipeline reprend une chaîne de production classique :
+
+    PM → Blockbench ∥ Skills Designer → Animation ∥ VFX
+       → Développeur Java → QA → correctifs → validation finale du PM
+
+**Il ne vise pas que les personnages.** Un lot peut être un sort, un système de
+combat, un boss, un écran, un outil, un correctif ou un travail d'équilibrage.
+Le PM décide à la première étape quels rôles sont concernés ; les autres
+écrivent « non applicable » dans leur document et passent la main. Un lot
+d'équilibrage traverse ainsi le pipeline en trois étapes utiles.
+
+### Les deux pièces
+
+- `.maestro/roles/` : un prompt par rôle, indépendant du lot, plus
+  `00-cadrage.md` qui rédige le pipeline lui-même. On les corrige
+  une fois, tous les lots en profitent.
+- `.maestro/lots/<lot>/` : la mémoire du lot. Chaque rôle tourne dans une
+  session neuve et ne sait que ce qu'il lit là. Le relais passe par des
+  fichiers numérotés, de `00-cahier-des-charges.md` à `50-validation.md`.
+  C'est ce qui fait tenir une chaîne dont chaque maillon oublie le précédent.
+
+### Lancer un lot
+
+Le plus simple est de laisser le rôle de cadrage le faire : ouvrir un agent sur
+le dépôt, lui coller `.maestro/roles/00-cadrage.md` suivi de la demande. Il pose
+les questions manquantes, nomme le lot, crée son dossier et écrit
+`.maestro/playbooks/pipeline-<lot>.md`. Ce rôle ne passe pas par Auto Run : une
+tâche Auto Run tourne sans personne en face, et lui a besoin de réponses.
+
+À la main, c'est trois gestes :
+
+1. Copier `.maestro/lots/_gabarit/` sous un nom court en minuscules avec
+   tirets, et y décrire la demande.
+2. Dupliquer `.maestro/playbooks/pipeline-lot.md`, remplacer `<LOT>` par ce nom.
+3. Onglet **Auto Run**, sélectionner le document, lancer.
+
+Chaque case cochée est une étape franchie, et le fichier coché est versionné :
+l'avancement se lit dans `git diff`.
+
+### Variante multi-agents
+
+Le playbook enchaîne les rôles en séquence dans un seul agent. Les dix agents
+du groupe **BLACK CLOVER - PIPELINE** permettent l'autre approche : un agent
+par rôle, chaînés par l'événement `agent.completed`.
+
+Les huit souscriptions de cette chaîne sont écrites en fin de `cue.yaml`, en
+pause (`enabled: false`). Avant d'en activer une :
+
+1. remplacer `<LOT>` par le nom du lot dans ses prompts ;
+2. renseigner son `agent_id`, l'UUID de l'agent qui exécute l'étape — sans
+   lui, la souscription revient à l'agent propriétaire et toute la chaîne
+   tournerait sur « Black Clover Mod ».
+
+`source_session` attend le **nom affiché** de l'agent amont, pas un
+identifiant ; les UUID vont dans `source_session_ids`. Chaque étape porte
+aussi son `model`, ce qui évite de changer le modèle à la main entre deux
+rôles.
+
+Trois réserves. Une chaîne active enchaîne des sessions payantes sans
+supervision. Les agents partagent un dossier de travail : il faut un worktree
+Git pour les deux paires parallèles, sinon un seul écrivain à la fois. Enfin
+la documentation ne dit pas si un `source_session` à deux noms déclenche au
+premier agent terminé ou aux deux, ce qui concerne l'étape d'intégration.
+
+### Ce que le pipeline ne fait pas
+
+Aucun rôle ne commite. La validation finale rend un verdict, pas une mise en
+production. Les rôles QA et PM listent systématiquement ce qui reste à voir en
+client — rendu, animation, audio, multijoueur, équilibrage — parce qu'aucune
+étape automatique ne le couvre.
+
+## Maestro Cue
+
+`.maestro/cue.yaml` déclare les déclencheurs. Le moteur recharge le fichier à
+chaud. Un seul est actif : un contrôle de compilation après modification d'un
+`.java`, en lecture seule. Les déclencheurs coûteux (build complet et GameTests
+planifiés, rappel de documentation) sont écrits mais commentés.
+
+Couper Cue entièrement : **Settings > Plugins > Maestro Cue**. Couper un seul
+déclencheur : lui ajouter `enabled: false`, qui le met en pause sans le
+supprimer.
+
+## Règles
+
+Un agent déclenché par Maestro est soumis à `AGENTS.md` comme un agent lancé à
+la main. Les points qui comptent ici :
+
+- **Pas de commit automatique.** Aucun prompt de `.maestro/` ne demande de
+  commiter ou de publier.
+- **Pas d'élargissement du lot.** Les prompts de vérification sont en lecture
+  seule et ne corrigent rien d'eux-mêmes.
+- **Pas de test annoncé sans exécution.** Les prompts rappellent de lire le
+  bilan des GameTests et non le seul code de sortie, et de signaler un test
+  bloqué comme bloqué.
+- **Exécutions parallèles.** Deux agents qui écrivent dans le même dépôt se
+  marchent dessus. Utiliser les worktrees Git de Maestro, ou un seul agent
+  écrivain à la fois.
+- **Coût.** Un déclencheur sur `file.changed` lance une session à chaque
+  enregistrement. Surveiller la consommation avant d'en activer d'autres.
+
+## Ligne de commande (facultatif)
+
+`maestro-cli` est fourni avec l'application et doit tourner sous son binaire
+Electron. L'installer depuis **Settings > General > Maestro CLI > Install /
+Update CLI** : le raccourci est écrit dans `%USERPROFILE%\.local\bin` et ce
+dossier est ajouté au `PATH`. La version portable ne peut pas servir de support
+au raccourci.
+
+Quelques commandes : `maestro-cli list agents`, `maestro-cli send <agent-id>
+"message"`, `maestro-cli auto-run <doc.md> --agent <id>`, `maestro-cli playbook
+<playbook-id> --wait`. Codes de sortie : `0` succès, `3` application non
+lancée, `5` délai dépassé.
+
+Référence : [documentation Maestro](https://docs.runmaestro.ai/),
+[Maestro Cue](https://docs.runmaestro.ai/maestro-cue).

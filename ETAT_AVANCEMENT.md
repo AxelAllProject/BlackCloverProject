@@ -140,8 +140,17 @@ Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib
 | Grimoire de Licht (`sword_grimoire`, cadre d'acier, lames) | ✅ | ✅ | ✅ | ✅ via `SwordMagic` | `idle`, `open`, `pages`, `close` |
 | Grimoire de Nacht (sacoche des Taureaux Noirs, 4 reliques) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
 | Grimoire de Zenon (pique, côtes d'os, cornes de démon) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
+| Yami Sukehiro (modèle joueur) | ✅ | ✅ | ✅ | ⬜ pas de système d'apparence | `idle`, `walk`, `air`, `dash` |
+| Licht (`licht_player`, modèle joueur) | ✅ | ✅ | ✅ | ⬜ pas de système d'apparence | `idle`, `walk`, `air`, `dash` |
+| Nacht Faust (modèle joueur) | ✅ | ✅ | ✅ | ⬜ pas de système d'apparence | `idle`, `walk`, `air`, `dash` |
+| Nacht — Unite Mode: Canis | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura d'ombre animée |
+| Nacht — Unite Mode: Equus | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura d'ombre animée |
+| Nacht — Unite Mode: Felis | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura d'ombre animée |
+| Nacht — Unite Mode: Gallus | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura, ailes et queue animées |
+| Zenon Zogratis (modèle joueur) | ✅ | ✅ | ✅ | ⬜ pas de système d'apparence | `idle`, `walk`, `air`, `dash` |
+| Zenon — forme démon (cage thoracique, ailes d'os) | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura et ailes animées |
 | Animations du joueur (cast, charge, dash, ultime) | ⬜ | ⬜ | ⬜ | ⬜ | demandent playerAnimator |
-| Nacht Faust, ses 4 démons, armes et effets | ⬜ | ⬜ | ⬜ | ⬜ | après validation de sa liste |
+| Nacht Faust, ses 4 démons, armes et effets | 🟡 | 🟡 | 🟡 | ⬜ | Nacht et ses 4 tenues Unite sont faits ci-dessus ; les démons, armes et effets restent |
 
 ---
 

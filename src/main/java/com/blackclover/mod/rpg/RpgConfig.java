@@ -13,6 +13,7 @@ public final class RpgConfig {
     private static final Map<RpgStat, Stat> STATS = new EnumMap<>(RpgStat.class);
     public static ForgeConfigSpec.IntValue XP_BASE;
     public static ForgeConfigSpec.IntValue XP_STEP;
+    public static ForgeConfigSpec.BooleanValue MANUAL_POINTS;
     public static ForgeConfigSpec.IntValue POINTS_PER_LEVEL;
     public static ForgeConfigSpec.IntValue MAX_INVESTMENT;
     public static ForgeConfigSpec.IntValue TRAIN_BASE;
@@ -37,6 +38,10 @@ public final class RpgConfig {
         builder.push("rpg");
         XP_BASE = builder.defineInRange("xpBase", 100, 1, 100_000);
         XP_STEP = builder.defineInRange("xpPerLevel", 50, 0, 100_000);
+        MANUAL_POINTS = builder.comment("Laisse le joueur répartir des points de statistique à la main.",
+                        "Désactivé, la progression ne vient plus que de la pratique, du rang et des exploits :",
+                        "les points déjà gagnés et déjà investis sont conservés, simplement plus dépensables.")
+                .define("manualPoints", false);
         POINTS_PER_LEVEL = builder.defineInRange("pointsPerLevel", 2, 0, 10);
         MAX_INVESTMENT = builder.defineInRange("maxInvestedPerStat", 40, 1, 1000);
         COMBAT_XP = builder.comment("Set to zero to disable combat XP").defineInRange("combatXp", 24, 0, 1000);

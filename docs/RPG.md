@@ -22,6 +22,8 @@ Dans `J`, **Statistiques** affiche l’XP, les bonus et l’entraînement. Chaqu
 
 Les victoires contre les créatures hostiles et les PNJ donnent de l’XP. À partir de 12 niveaux d’écart avec un adversaire faible, la récompense baisse. Les PNJ créés avec un œuf ou une commande servent par défaut aux essais et leur origine est sauvegardée. Régler ces règles avec `[rpg].trivialVictoryLevelGap` et `[rpg].manualNpcRewards`. La progression de combat et d’entraînement ignore le mode créatif et spectateur. Les marques d’entraînement ont un délai serveur par statistique, un coût croissant à chaque point et un plafond. Les personnages, les magies et les styles partagent le même niveau, du niveau 1 au niveau 50. Les bonus proviennent des points investis, de l’entraînement, de la race et du rang.
 
+La répartition manuelle est **coupée par défaut** : `[rpg] manualPoints` vaut `false`, le serveur refuse toute dépense et l’écran masque ses boutons. La progression ne vient alors que de la pratique, du rang et des exploits. Les points déjà gagnés et déjà investis restent en base et continuent de compter dans le calcul : remettre la clé à `true` les rend dépensables tels quels, sans conversion ni perte. Le refus est appliqué côté serveur, pas seulement dans l’écran.
+
 Les niveaux et les profils survivent à la mort. La réserve courante de mana conserve la règle précédente de régénération à la moitié du maximum au retour en jeu. Les points sont acquis au niveau supérieur et via certains exploits. Les promotions réclament un niveau et les exploits indiqués. Les récompenses sont inscrites dans la sauvegarde du joueur et synchronisées avec les progrès correspondants.
 
 ## Réglages

@@ -27,4 +27,5 @@
 
 ## Références
 
-`README.md` est le point d'entrée utilisateur. `docs/ARCHITECTURE.md` décrit le code actuel ; `docs/ROADMAP.md` décrit les évolutions proposées. Les anciens prompts et notes de lore sont historiques et ne remplacent pas les instructions actuelles.
+`README.md` est le point d'entrée utilisateur. `docs/ARCHITECTURE.md` décrit le code actuel ; `docs/ROADMAP.md` décrit les évolutions proposées. Les anciens prompts et notes de lore sont historiques et ne remplacent pas les instructions actuelles. Le pipeline de production par lots et les
+prompts de rôle sont décrits dans [docs/MAESTRO.md](docs/MAESTRO.md).

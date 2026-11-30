@@ -7,6 +7,7 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.magic.time.TimeStop;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.light.LightCombat;
@@ -14,6 +15,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.ScreenFxPacket;
 import com.blackclover.mod.rpg.RpgStat;
 import com.blackclover.mod.rpg.RpgStats;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
@@ -82,7 +84,9 @@ public final class GroundDash {
     }
 
     private static boolean eligible(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && (player.onGround() || usesLight(player))
+        // Un corps projete peut encore dasher pendant la fenetre de reprise : c'est la sortie de juggle.
+        return player.isAlive() && !player.isSpectator()
+                && (player.onGround() || usesLight(player) || CombatEngine.canEscapeProjection(player))
                 && !player.isPassenger() && !LightCombat.committed(player) && !CombatEngine.isStunned(player)
                 && !player.getAbilities().flying && !player.isInWaterOrBubble() && !player.isInLava()
                 && !player.isSleeping() && !player.isUsingItem() && !TimeStop.isFrozen(player)
@@ -112,6 +116,7 @@ public final class GroundDash {
 
         state.motion = motion;
         state.readyAt = player.tickCount + CombatTempo.dashCooldown(player, BCConfig.DASH_COOLDOWN.get());
+        CombatEngine.escapeProjection(player);
         CombatEngine.onDashStart(player, CLIP_TICKS);
         patch.playAnimationSynchronized(clip, 0);
         if (light) {
@@ -150,11 +155,22 @@ public final class GroundDash {
         }
         Vec3 allowed = GroundMotion.clipStep(player, motion.heading.scale(step), false);
         if (allowed.horizontalDistance() <= .025) {
+            // Une ruee lancee qui bute sur un mur en arrache la surface, par le service partage.
+            if (phase < GroundMotion.TRAVEL_TICKS / 2) smash(player, motion);
             brake(player, motion);
             return;
         }
         setHorizontal(player, allowed);
         if (phase == 3 || phase == 6) trail(player, motion.heading, false);
+    }
+
+    /** Surface arrachee par une ruee stoppee net : meme file, meme budget et meme historique que les sorts. */
+    private static void smash(ServerPlayer player, Motion motion) {
+        double radius = BCConfig.DASH_IMPACT_RADIUS.get();
+        if (radius <= 0) return;
+        Vec3 wall = player.position().add(0, player.getBbHeight() * .5, 0).add(motion.heading.scale(.8));
+        Destruction.crater(player.serverLevel(), player, BlockPos.containing(wall.x, wall.y, wall.z),
+                radius, Math.max(1, radius * .7), BCConfig.MELEE_RESISTANCE.get());
     }
 
     private static void brake(ServerPlayer player, Motion motion) {

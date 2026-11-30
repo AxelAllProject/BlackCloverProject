@@ -51,6 +51,16 @@ public final class BCConfig {
     public static final ForgeConfigSpec.BooleanValue COMBO_BRANCHES;
     public static final ForgeConfigSpec.DoubleValue BRANCH_STEP;
     public static final ForgeConfigSpec.DoubleValue BRANCH_AIR_LIFT;
+    public static final ForgeConfigSpec.DoubleValue MELEE_MIN_WEIGHT;
+    public static final ForgeConfigSpec.DoubleValue MELEE_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue MELEE_DEPTH;
+    public static final ForgeConfigSpec.DoubleValue MELEE_RESISTANCE;
+    public static final ForgeConfigSpec.DoubleValue DASH_IMPACT_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue PROJECTION_MIN_KNOCKBACK;
+    public static final ForgeConfigSpec.DoubleValue PROJECTION_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue PROJECTION_DAMAGE;
+    public static final ForgeConfigSpec.IntValue JUGGLE_WINDOW;
+    public static final ForgeConfigSpec.IntValue JUGGLE_ESCAPE;
     public static final ForgeConfigSpec.BooleanValue DASH_AFTERIMAGES;
     public static final ForgeConfigSpec.DoubleValue DASH_AFTERIMAGE_ALPHA;
     public static final ForgeConfigSpec.DoubleValue DASH_BLUR;
@@ -169,6 +179,30 @@ public final class BCConfig {
                 .defineInRange("branchStepBlocks", 0.8, 0, 3);
         BRANCH_AIR_LIFT = b.comment("Élévation donnée au coup aérien enchaîné depuis une branche avant (0 : enchaînement au sol désactivé)")
                 .defineInRange("branchAirLift", 0.42, 0, 1);
+        JUGGLE_WINDOW = b.comment("Ticks pendant lesquels une cible projetée reste relançable en l'air (0 : pas de juggle)")
+                .defineInRange("juggleWindowTicks", 28, 0, 120);
+        JUGGLE_ESCAPE = b.comment("Ticks après une projection pendant lesquels un dash l'annule et consomme sa recharge")
+                .defineInRange("juggleEscapeTicks", 6, 0, 40);
+        b.pop();
+        // Destruction de mêlée. Le budget global et l'échelle des cratères de sorts restent dans
+        // [effects] : les déplacer remettrait à zéro les réglages des configurations déjà écrites.
+        b.push("destruction");
+        MELEE_MIN_WEIGHT = b.comment("Poids d'impact minimal pour qu'un coup creuse le sol ; 1 réserve la destruction au coup final et aux attaques lourdes")
+                .defineInRange("meleeMinWeight", 0.75, 0, 1);
+        MELEE_RADIUS = b.comment("Rayon du cratère d'un coup de poids maximal, en blocs (0 : mêlée sans destruction)")
+                .defineInRange("meleeRadius", 2.0, 0, 8);
+        MELEE_DEPTH = b.comment("Profondeur du cratère d'un coup de poids maximal, en blocs")
+                .defineInRange("meleeDepth", 1.0, 0, 6);
+        MELEE_RESISTANCE = b.comment("Résistance maximale des blocs cassés par la mêlée ; la pierre vaut 6")
+                .defineInRange("meleeResistance", 4.0, 0, 100);
+        DASH_IMPACT_RADIUS = b.comment("Rayon de la surface arrachée quand une ruée percute un mur (0 : désactivé)")
+                .defineInRange("dashImpactRadius", 1.5, 0, 6);
+        PROJECTION_MIN_KNOCKBACK = b.comment("Projection minimale pour qu'un corps projeté casse le mur qu'il percute")
+                .defineInRange("projectionMinKnockback", 1.0, 0, 4);
+        PROJECTION_RADIUS = b.comment("Rayon de la surface arrachée par un corps projeté contre un mur (0 : désactivé)")
+                .defineInRange("projectionRadius", 1.5, 0, 6);
+        PROJECTION_DAMAGE = b.comment("Dégâts d'impact subis par un corps projeté contre un mur")
+                .defineInRange("projectionDamage", 4.0, 0, 40);
         b.pop();
         b.push("mobility");
         DASH_SPEED = b.comment("Vitesse horizontale maximale du dash en blocs par tick")

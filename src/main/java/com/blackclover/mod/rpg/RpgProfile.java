@@ -122,8 +122,13 @@ public final class RpgProfile {
         }
     }
 
+    /**
+     * La repartition manuelle peut etre coupee par {@code [rpg] manualPoints}. Les points deja gagnes
+     * et deja investis restent en base : reactiver la cle les rend depensables tels quels.
+     */
     public boolean canInvest(RpgStat stat) {
-        return stat != null && points > 0 && invested(stat) < RpgConfig.MAX_INVESTMENT.get();
+        return RpgConfig.MANUAL_POINTS.get() && stat != null && points > 0
+                && invested(stat) < RpgConfig.MAX_INVESTMENT.get();
     }
 
     public boolean invest(RpgStat stat) {

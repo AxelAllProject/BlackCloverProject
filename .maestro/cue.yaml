@@ -1,0 +1,190 @@
+# Maestro Cue — déclencheurs d'agents pour BlackCloverProject
+#
+# Maestro lit ce fichier à la racine du projet et le recharge à chaud.
+# Documentation : https://docs.runmaestro.ai/maestro-cue
+#
+# Un agent déclenché par Cue consomme des jetons sans supervision. Les règles
+# du dépôt (AGENTS.md) s'appliquent à lui comme à un agent lancé à la main :
+# ne pas élargir le lot demandé, ne pas commiter, ne pas annoncer un test
+# non exécuté comme réussi.
+#
+# Pour tout couper : Settings > Plugins > Maestro Cue.
+# Pour couper un seul déclencheur : lui ajouter `enabled: false`.
+
+# Plusieurs agents Maestro partagent ce dépôt (un par rôle). Les déclencheurs
+# sans `agent_id` reviennent à celui-ci : « Black Clover Mod ».
+settings:
+  owner_agent_id: 'efca02d9-4200-406c-8a91-114fe7c51195'
+
+subscriptions:
+  # Contrôle de compilation après une modification Java. Lecture seule :
+  # l'agent compile et rapporte, il ne corrige rien de lui-même.
+  - name: compilation-apres-java
+    agent_id: 'efca02d9-4200-406c-8a91-114fe7c51195'
+    event: file.changed
+    watch: 'src/main/java/**/*.java'
+    prompt: |
+      Le fichier {{CUE_FILE_PATH}} vient d'être modifié dans le mod Forge
+      BlackCloverProject (Minecraft 1.20.1, Java 17, Gradle par le wrapper).
+
+      Exécute exactement cette commande, depuis la racine du dépôt :
+
+          .\gradlew.bat compileJava --offline --console=plain
+
+      Puis rapporte, en trois lignes au plus :
+      1. succès ou échec, avec le code de sortie ;
+      2. les erreurs de compilation, fichier et ligne ;
+      3. les avertissements NOUVEAUX uniquement. Huit avertissements de
+         dépréciation sont connus et attendus (voir docs/TESTING.md).
+
+      Ne modifie aucun fichier. Ne corrige rien. Ne commite rien.
+      Si la commande échoue pour une raison d'environnement (réseau, cache
+      Gradle, toolchain absente), dis-le explicitement : un test bloqué
+      n'est pas un test réussi.
+
+  # Les déclencheurs ci-dessous sont volontairement inactifs : ils lancent
+  # des tâches longues ou coûteuses. Décommenter ceux qui sont utiles.
+  #
+  # Build complet et GameTests, chaque jour ouvré à 19 h. Compter plusieurs
+  # minutes par exécution, et un téléchargement au premier lancement.
+  # - name: gametests-quotidiens
+  #   event: time.scheduled
+  #   schedule_times: ['19:00']
+  #   schedule_days: ['mon', 'tue', 'wed', 'thu', 'fri']
+  #   prompt: |
+  #     Lance, depuis la racine du dépôt :
+  #
+  #         .\gradlew.bat build renameJar runGameTestServer --offline --console=plain
+  #
+  #     Lis le BILAN des GameTests, pas seulement le code de sortie :
+  #     `BUILD SUCCESSFUL` sans bilan ne prouve rien (docs/TESTING.md).
+  #     Rapporte le nombre de tests requis, ceux en échec et leur raison.
+  #     Ne modifie aucun fichier et ne commite rien.
+  #
+  # Rappel de documentation quand les contrats publics changent.
+  # - name: rappel-documentation
+  #   event: file.changed
+  #   watch: 'src/main/java/com/blackclover/mod/magic/**/*.java'
+  #   prompt: |
+  #     {{CUE_FILE_PATH}} a changé. Vérifie, sans rien modifier, si ce
+  #     changement touche un identifiant de registre, une clé NBT, un chemin
+  #     de ressource, l'ordre des sorts ou un paquet réseau. Si oui, signale
+  #     quels documents de docs/ sont désormais faux. Sinon, réponds « RAS ».
+
+  # ---------------------------------------------------------------------
+  # Variante multi-agents : un agent par rôle (groupe « BLACK CLOVER -
+  # PIPELINE »), chaînés par l'événement agent.completed.
+  #
+  # Ces souscriptions sont réelles mais en pause (`enabled: false`). Deux
+  # choses à renseigner avant de passer l'une d'elles à `true` :
+  #
+  #   1. <LOT> : le nom du lot, partout dans les prompts.
+  #   2. agent_id : l'UUID de l'agent qui EXÉCUTE l'étape. Sans lui, la
+  #      souscription revient à l'agent propriétaire déclaré plus haut, et
+  #      toute la chaîne tournerait sur « Black Clover Mod ».
+  #
+  # `source_session` attend le NOM affiché de l'agent amont, tel qu'il
+  # apparaît dans la barre latérale ; les UUID, eux, vont dans
+  # `source_session_ids`.
+  #
+  # Avertissements. Une chaîne active enchaîne des sessions payantes sans
+  # supervision. Les dix agents partagent un même dossier de travail :
+  # donner un worktree Git aux deux paires parallèles (Blockbench ∥ Skills,
+  # Animation ∥ VFX), sinon n'activer qu'un écrivain à la fois. Enfin, la
+  # documentation ne dit pas si un `source_session` à deux noms déclenche
+  # au premier agent terminé ou aux deux : à vérifier avant d'activer
+  # l'étape d'intégration.
+
+  - name: pipeline-pm-vers-blockbench
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 01 PM'
+    agent_id: '<uuid de BC 02 Blockbench>'
+    model: sonnet
+    prompt: |
+      Lis .maestro/roles/02-blockbench.md, puis
+      .maestro/lots/<LOT>/00-cahier-des-charges.md.
+      Si le PM t'a déclaré non applicable, écris-le en trois lignes dans
+      .maestro/lots/<LOT>/10-modele.md et arrête-toi.
+
+  - name: pipeline-pm-vers-skills
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 01 PM'
+    agent_id: '<uuid de BC 03 Skills Designer>'
+    model: opus
+    prompt: |
+      Lis .maestro/roles/03-skills-designer.md, puis
+      .maestro/lots/<LOT>/00-cahier-des-charges.md.
+      Produis 11-competences.md. Conception seulement : tu ne modifies
+      aucun fichier du mod.
+
+  - name: pipeline-skills-vers-animation
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 03 Skills Designer'
+    agent_id: '<uuid de BC 04 Animation>'
+    model: sonnet
+    prompt: |
+      Lis .maestro/roles/04-animation.md, puis 10-modele.md et
+      11-competences.md de .maestro/lots/<LOT>/. Produis 20-animations.md,
+      en disant ce qui n'a pas été observé en client.
+
+  - name: pipeline-skills-vers-vfx
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 03 Skills Designer'
+    agent_id: '<uuid de BC 05 VFX>'
+    model: sonnet
+    prompt: |
+      Lis .maestro/roles/05-vfx.md, puis 11-competences.md de
+      .maestro/lots/<LOT>/. Produis 21-vfx.md. Tout reste côté client et
+      n'arbitre rien.
+
+  - name: pipeline-vers-integration
+    enabled: false
+    event: agent.completed
+    source_session:
+      - 'BC 04 Animation'
+      - 'BC 05 VFX'
+    agent_id: '<uuid de BC 06 Dev Java>'
+    model: opus
+    prompt: |
+      Lis .maestro/roles/06-dev-java.md, puis tous les documents présents
+      dans .maestro/lots/<LOT>/. Vérifie qu'Animation et VFX ont bien rendu
+      leurs documents avant d'assembler ; s'il en manque un, arrête-toi et
+      dis lequel. Produis 30-integration.md.
+
+  - name: pipeline-vers-qa
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 06 Dev Java'
+    agent_id: '<uuid de BC 07 QA>'
+    model: sonnet
+    prompt: |
+      Lis .maestro/roles/07-qa.md, puis 00-cahier-des-charges.md et
+      30-integration.md de .maestro/lots/<LOT>/. Produis 40-qa.md avec ses
+      demandes de correction numérotées. Tu ne corriges rien.
+
+  - name: pipeline-vers-correctifs
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 07 QA'
+    agent_id: '<uuid de BC 08 Correctifs>'
+    model: sonnet
+    prompt: |
+      Lis .maestro/roles/08-correctifs.md, puis .maestro/lots/<LOT>/40-qa.md.
+      Traite uniquement les demandes numérotées, relance la commande de QA,
+      puis produis 41-correctifs.md. Aucune demande ? Écris-le et arrête-toi.
+
+  - name: pipeline-vers-validation
+    enabled: false
+    event: agent.completed
+    source_session: 'BC 08 Correctifs'
+    agent_id: '<uuid de BC 09 Validation PM>'
+    model: opus
+    prompt: |
+      Lis .maestro/roles/09-validation-pm.md, puis tous les documents de
+      .maestro/lots/<LOT>/. Confronte chaque critère d'acceptation à sa
+      preuve, produis 50-validation.md avec un verdict, et ajoute l'entrée
+      datée à la section « Consignation » de docs/TESTING.md.
