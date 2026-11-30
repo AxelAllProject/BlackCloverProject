@@ -38,6 +38,13 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
             blendFrom(frame.origin(), frame.originWeight());
             copySkinLayers();
         }
+        float[] ghost = CombatClient.ghostPose();
+        if (ghost != null) {
+            // Image remanente : le modele reprend toute la pose de ce tick-la, membres compris.
+            blendFrom(ghost, 1);
+            copySkinLayers();
+            return;
+        }
         CombatClient.storePose(player, capturePose());
     }
 

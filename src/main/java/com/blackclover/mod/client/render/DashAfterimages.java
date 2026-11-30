@@ -1,6 +1,7 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.DashFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -72,9 +73,15 @@ public final class DashAfterimages {
             model.attackTime = entity.getAttackAnim(partialTick);
             model.riding = entity.isPassenger();
             model.young = entity.isBaby();
-            model.setupAnim(entity, entity.walkAnimation.position(partialTick),
-                    entity.walkAnimation.speed(partialTick), entity.tickCount + partialTick,
-                    ghost.headYaw() - ghost.bodyYaw(), ghost.pitch());
+            // La pose memorisee de ce tick-la remplace celle de l'image courante : les membres suivent la trainee.
+            CombatClient.ghostPose(ghost.pose());
+            try {
+                model.setupAnim(entity, entity.walkAnimation.position(partialTick),
+                        entity.walkAnimation.speed(partialTick), entity.tickCount + partialTick,
+                        ghost.headYaw() - ghost.bodyYaw(), ghost.pitch());
+            } finally {
+                CombatClient.ghostPose(null);
+            }
             pose.pushPose();
             pose.translate(ghost.x() - camera.x, ghost.y() - camera.y, ghost.z() - camera.z);
             pose.mulPose(Axis.YP.rotationDegrees(180 - ghost.bodyYaw()));

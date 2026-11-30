@@ -202,6 +202,8 @@ Priorité décidée : **d'abord les techniques de combat, communes à tous les p
    Le joueur et les PNJ les exécutent par le même `CombatEngine`.
 
    **Fait le 30 novembre 2026** (branche `combat-dynamisme`) : `combat/Technique`, budgets de la section 3.3, pose tenue, enchaînement qui coupe la sortie deux ticks après le contact, avancée intégrée, courbe de temps et fondu entre deux coups côté client. Voir `ARCHITECTURE.md`, section « Combat de mêlée ». Restent pour les étapes suivantes : la posture infligée (étape 6) et les variantes aérienne et magique (étapes 4 et 5).
+
+   **Dynamisme ajouté le même jour** : contre-téléportation dans le dos de l'attaquant après une parade parfaite, avec fenêtre de riposte ; pas éclair à Tempo élevé (section 4) ; images rémanentes qui gardent la pose ; image d'impact sur les coups décisifs (section 4). Restent de la section 4 : les variantes de téléportation au-dessus et en contournement, le combat aérien, le vol et la caméra de combat.
 2. **Rig articulé** commun au joueur et aux PNJ humanoïdes, et premier lot de clips au katana (combo de 4, 2 arts, parade, clash, téléportation, réactions), à partir de tes gestes filmés.
 3. **Poings** : mêmes briques (combo, arts, parade, réactions).
 4. **Aérien et vitesse** : lanceur, combo aérien, smash, téléportation éclair, vol de combat.

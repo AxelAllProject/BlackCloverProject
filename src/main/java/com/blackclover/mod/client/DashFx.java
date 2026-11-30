@@ -124,8 +124,11 @@ public final class DashFx {
         }
     }
 
-    /** Position et orientation d'une entite a un tick donne. */
-    public record Snapshot(double x, double y, double z, float bodyYaw, float headYaw, float pitch) {}
+    /**
+     * Position, orientation et pose d'une entite a un tick donne. {@code pose} est celle du modele de combat
+     * (six os, rotation puis position), absente pour les entites qui n'en ont pas.
+     */
+    public record Snapshot(double x, double y, double z, float bodyYaw, float headYaw, float pitch, float[] pose) {}
 
     private static final class Trail {
         private final Snapshot[] frames = new Snapshot[HISTORY];
@@ -137,8 +140,9 @@ public final class DashFx {
         private void push(long tick, LivingEntity entity, double threshold) {
             last = tick;
             head = (head + 1) % HISTORY;
+            float[] pose = CombatClient.lastPose(entity);
             frames[head] = new Snapshot(entity.getX(), entity.getY(), entity.getZ(),
-                    entity.yBodyRot, entity.yHeadRot, entity.getXRot());
+                    entity.yBodyRot, entity.yHeadRot, entity.getXRot(), pose == null ? null : pose.clone());
             if (filled < HISTORY) filled++;
             Snapshot past = at(FIRST_LAG);
             Snapshot current = frames[head];

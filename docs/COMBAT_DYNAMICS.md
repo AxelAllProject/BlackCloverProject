@@ -112,6 +112,8 @@ géométrique : il garantit les durées, l'instant de contact et des amplitudes 
 la lisibilité d'une pose. Une passe client reste nécessaire, et les quatre reprises sont les
 premières à remplacer quand une source arrive.
 
+**Dynamisme du socle — implémenté.** La parade parfaite au corps à corps téléporte le pareur dans le dos de l’attaquant et ouvre une riposte ; le pas instantané ci-dessus est en place à partir de trois paliers ; les images rémanentes rejouent la pose des membres ; un coup final ou une riposte déclenche une image d’impact. Voir `ARCHITECTURE.md`.
+
 **Socle de techniques — implémenté.** Première étape de la phase 1 du [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) : chaque coup est une donnée `Technique`, avec un rythme inégal (8 à 20 ticks), une pose tenue sur les coups lourds, un enchaînement qui coupe la sortie, une avancée intégrée et une lecture client en trois temps. Le protocole réseau passe de 11 à 12 pour la pose tenue du paquet de pose. Aucune clé NBT ni identifiant de registre ne change.
 
 **Lot C, destruction et verticalité — partiellement implémenté.** Le service d'impact a été extrait par la refonte des sorts : `magic/Destruction` remplace `TimeCrater`, creuse en vagues sous un budget par tick et enregistre dans `BlockHistory`. La mêlée le consomme désormais à son tour, sous la section `[destruction]` : les coups lourds marquent le sol, une ruée arrêtée par un mur en arrache la surface, et un corps projeté qui percute un mur le casse et encaisse l'impact. Le juggle et la reprise après projection sont en place, réglés par `juggleWindowTicks` et `juggleEscapeTicks`. La liaison Anastasis est acquise, puisque tout passe par l'historique des blocs.

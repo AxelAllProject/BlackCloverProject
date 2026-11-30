@@ -9,11 +9,16 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** One visual event for a confirmed contact. Clients lay out particles locally. */
-public record CombatImpactPacket(Vec3 center, float yaw, boolean sword, boolean heavy, int density) {
+/**
+ * One visual event for a confirmed contact. Clients lay out particles locally. {@code decisive} marque un
+ * coup final ou une riposte apres parade : les clients proches y jouent l'image d'impact.
+ */
+public record CombatImpactPacket(Vec3 center, float yaw, boolean sword, boolean heavy, int density, boolean decisive,
+                                 double floor) {
     public CombatImpactPacket(FriendlyByteBuf buffer) {
         this(new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
-                buffer.readFloat(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUnsignedByte());
+                buffer.readFloat(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUnsignedByte(),
+                buffer.readBoolean(), buffer.readDouble());
     }
 
     public void encode(FriendlyByteBuf buffer) {
@@ -24,6 +29,8 @@ public record CombatImpactPacket(Vec3 center, float yaw, boolean sword, boolean 
         buffer.writeBoolean(sword);
         buffer.writeBoolean(heavy);
         buffer.writeByte(density);
+        buffer.writeBoolean(decisive);
+        buffer.writeDouble(floor);
     }
 
     public void handle(Supplier<NetworkEvent.Context> context) {

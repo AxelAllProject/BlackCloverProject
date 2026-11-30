@@ -10,7 +10,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    // 12 : CombatPosePacket porte la pose tenue de fin de coup.
+    // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
+    //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
     private static final String PROTOCOL = "12";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -59,6 +60,9 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(TempoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(TempoPacket::encode).decoder(TempoPacket::new)
                 .consumerMainThread(TempoPacket::handle).add();
+        CHANNEL.messageBuilder(FlashStepPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(FlashStepPacket::encode).decoder(FlashStepPacket::new)
+                .consumerMainThread(FlashStepPacket::handle).add();
         CHANNEL.messageBuilder(JudgmentPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(JudgmentPacket::encode).decoder(JudgmentPacket::new)
                 .consumerMainThread(JudgmentPacket::handle).add();

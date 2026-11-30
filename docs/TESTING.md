@@ -137,6 +137,18 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Contre-téléportation, pas éclair, images rémanentes posées et image d'impact du 30 novembre 2026
+
+- **GameTests.** `./gradlew runGameTestServer --console=plain` : 65 tests requis passés, deux exécutions de suite. `perfectparryblinksbehindandopensariposte` vérifie la téléportation dans le dos de l'attaquant, le pareur tourné vers lui, la fin de la garde et le rapport de 1,6 entre la riposte et un direct ordinaire.
+- **Duels autonomes.** `patroldueltempo` a échoué une fois : en 120 ticks, l'éclaireur n'avait jamais touché le chevalier. Les coups durant désormais 8 à 20 ticks au lieu de 6 à 8, un duel compte moins de contacts dans le même temps (3 ou 4 ticks avec perte de vie côté Clover–Spade). Un relevé des PV en fin de duel a montré la cause : l'éclaireur (44 PV) meurt en quatre coups d'épée d'environ 11 dégâts, et quand le chevalier touche le premier, il meurt sans avoir porté un coup. **Le duel ordinaire est trop court**, pas trop lent : il se joue en une à deux secondes après le premier contact. Le test mesure le rythme d'un échange, pas sa létalité : les deux duellistes y reçoivent quatre fois leurs PV, sur un échantillon de 160 ticks (les coups durent 8 à 20 ticks contre 6 à 8 avant). La durée des combats (PV, posture, phases) relève de la phase 2 du GUIDE_02. Le test `theheavierstrikewinstheexchange` a aussi échoué une fois, son attaquant n'étant pas encore posé au tick 5 : il attend désormais que celui-ci soit au sol.
+- **Client.** Trois passages filmés avec un harnais temporaire retiré ensuite (GUIDE_01, section 8) :
+  - joueur à l'épée vu de dos, par Player Animator : cinq contacts aux ticks 3, 9, 16, 23 et 32, élan et pose tenue lisibles ;
+  - parade parfaite d'un éclaireur sur un coup du chevalier : téléportation dans son dos, riposte de 2,8 contre 1,75 pour un direct ordinaire, image d'impact avec les seuls deux combattants en silhouette, images rémanentes posées à l'ancienne position ;
+  - pas éclair du joueur à quatre paliers : corps masqué, trait du départ jusqu'à l'arrivée ; puis dash ordinaire et ses images rémanentes.
+  Planches dans `build/reports/combat-dynamisme/`.
+- **Corrections issues du client.** Le trait du pas éclair dépassait le joueur : il était tracé sur le trajet prévu, plus long que celui parcouru par son client ; il part maintenant de la position atteinte, deux ticks plus tard. L'image d'impact noircissait un pan de mur : la silhouette ne retient plus que ce qui passe devant le décor. Un PNJ téléporté glissait sur trois ticks côté client : son corps est masqué pendant ce trajet.
+- **Limites.** L'ombre d'un corps masqué reste visible. Le pas éclair d'un PNJ n'a pas été filmé (il dépend de son IA). Rien n'a été vu avec un pack de shaders ni sur serveur dédié. Le ressenti en jouant reste à juger, notamment la durée de l'image d'impact (4 ticks) et la fenêtre de riposte (14 ticks).
+
 ### Socle de techniques et dynamisme du combat du 30 novembre 2026
 
 - **Compilation.** `./gradlew compileJava` réussit sur macOS, Java 17 cible, sans nouvel avertissement.

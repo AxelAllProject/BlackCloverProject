@@ -91,7 +91,7 @@ final class CombatEffects {
     }
 
     static void hit(LivingEntity player, LivingEntity target, CombatStyle style, boolean finisher, int barrageContact,
-                    float weight) {
+                    float weight, boolean decisive) {
         ServerLevel level = (ServerLevel) player.level();
         Vec3 center = target.position().add(0, Math.min(1.2, target.getBbHeight() * 0.65), 0);
         float pitch = finisher ? .58f : barrageContact >= 0 ? 1.02f + .13f * barrageContact : 1.07f;
@@ -103,10 +103,12 @@ final class CombatEffects {
             SpellUtil.screenFx(level, center, 12, shake(weight) * .36f, 5, 0, 0);
         }
         int density = (int) Math.round(BCConfig.COMBAT_EFFECTS.get() * 10);
-        if (density > 0) {
+        if (density > 0 || decisive) {
             var point = new PacketDistributor.TargetPoint(center.x, center.y, center.z, 36, level.dimension());
+            // Le sol sous les deux combattants borne les silhouettes de l'image d'impact.
+            double floor = Math.min(player.getY(), target.getY());
             BCNetwork.CHANNEL.send(PacketDistributor.NEAR.with(() -> point),
-                    new CombatImpactPacket(center, player.getYRot(), sword, finisher, density));
+                    new CombatImpactPacket(center, player.getYRot(), sword, finisher, density, decisive, floor));
         }
     }
 }

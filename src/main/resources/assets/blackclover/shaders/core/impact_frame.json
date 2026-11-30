@@ -1,0 +1,21 @@
+{
+  "vertex": "blackclover:judgment_screen",
+  "fragment": "blackclover:impact_frame",
+  "attributes": ["Position", "UV0"],
+  "samplers": [
+    {"name": "DiffuseSampler"},
+    {"name": "DepthSampler"},
+    {"name": "TerrainSampler"}
+  ],
+  "uniforms": [
+    {"name": "ProjInv", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ViewInv", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "Center", "type": "float", "count": 3, "values": [0, 0, 0]},
+    {"name": "Floor", "type": "float", "count": 1, "values": [0]},
+    {"name": "Radius", "type": "float", "count": 1, "values": [5]},
+    {"name": "Focus", "type": "float", "count": 2, "values": [0.5, 0.5]},
+    {"name": "Paper", "type": "float", "count": 3, "values": [1, 1, 1]},
+    {"name": "Strength", "type": "float", "count": 1, "values": [0]},
+    {"name": "Aspect", "type": "float", "count": 1, "values": [1.7]}
+  ]
+}

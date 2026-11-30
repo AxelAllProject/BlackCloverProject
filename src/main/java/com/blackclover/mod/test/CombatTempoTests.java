@@ -17,11 +17,17 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(BlackClover.MODID)
 @PrefixGameTestTemplate(false)
 public final class CombatTempoTests {
-    private static final int SAMPLE_TICKS = 120;
+    // Les coups durent 8 a 20 ticks depuis le socle de techniques, contre 6 a 8 avant : l'echantillon suit.
+    private static final int SAMPLE_TICKS = 160;
+    /**
+     * Les duellistes recoivent quatre fois leurs PV : ce test mesure le rythme d'un echange, pas sa letalite.
+     * Sans cela un eclaireur (44 PV) meurt en quatre coups d'epee et ne touche parfois jamais.
+     */
+    private static final float SAMPLE_HEALTH = 4;
 
     private CombatTempoTests() {}
 
-    @GameTest(template = "platform", batch = "tempo_legend", timeoutTicks = 150)
+    @GameTest(template = "platform", batch = "tempo_legend", timeoutTicks = 190)
     public static void legendaryDuelTempo(GameTestHelper h) {
         encloseArena(h);
         measure(h, "Julius/Licht",
@@ -29,7 +35,7 @@ public final class CombatTempoTests {
                 h.spawn(ModEntities.LICHT.get(), new BlockPos(7, 2, 4)));
     }
 
-    @GameTest(template = "platform", batch = "tempo_patrol", timeoutTicks = 150)
+    @GameTest(template = "platform", batch = "tempo_patrol", timeoutTicks = 190)
     public static void patrolDuelTempo(GameTestHelper h) {
         encloseArena(h);
         measure(h, "Clover/Spade",
@@ -73,6 +79,11 @@ public final class CombatTempoTests {
                 MobSpawnType.SPAWN_EGG, null, null);
         second.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(second.blockPosition()),
                 MobSpawnType.SPAWN_EGG, null, null);
+        for (RpgNpcEntity duellist : new RpgNpcEntity[]{first, second}) {
+            var health = duellist.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            health.setBaseValue(health.getBaseValue() * SAMPLE_HEALTH);
+            duellist.setHealth(duellist.getMaxHealth());
+        }
         first.getRandom().setSeed(421);
         second.getRandom().setSeed(719);
         Sample a = new Sample(first);
@@ -121,7 +132,9 @@ public final class CombatTempoTests {
         @Override
         public String toString() {
             return "firstDamage=" + firstHit + ", damageTicks=" + hitsTaken + ", idle=" + idle
-                    + ", rapid=" + rapid + ", air=" + air + ", frozen=" + frozen;
+                    + ", rapid=" + rapid + ", air=" + air + ", frozen=" + frozen
+                    + ", health=" + Math.round(npc.getHealth()) + "/" + Math.round(npc.getMaxHealth())
+                    + (npc.isAlive() ? "" : ", mort");
         }
     }
 }

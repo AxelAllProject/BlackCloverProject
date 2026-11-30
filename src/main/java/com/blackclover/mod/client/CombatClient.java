@@ -30,6 +30,8 @@ public final class CombatClient {
     private static final Map<Integer, Playing> PLAYING = new HashMap<>();
     /** Derniere pose rendue de chaque modele de combat, origine du fondu quand un coup en coupe un autre. */
     private static final Map<Entity, float[]> LAST_POSE = new WeakHashMap<>();
+    /** Tick de jeu de la derniere pose memorisee : une pose plus ancienne ne decrit plus l'entite. */
+    private static final Map<Entity, Long> LAST_POSE_TICK = new WeakHashMap<>();
 
     private CombatClient() {}
 
@@ -67,6 +69,7 @@ public final class CombatClient {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         PLAYING.clear();
         LAST_POSE.clear();
+        LAST_POSE_TICK.clear();
         style = CombatStyle.FISTS;
     }
 
@@ -96,7 +99,7 @@ public final class CombatClient {
                     && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
                     && now <= previous.start + previous.ticks + 1;
-            float[] origin = live ? LAST_POSE.get(entity) : null;
+            float[] origin = live ? lastPose(entity) : null;
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
                     packet.ticks(), packet.impactTick(), packet.hold(), linked,
                     origin == null ? null : origin.clone()));
@@ -143,9 +146,33 @@ public final class CombatClient {
                 originWeight > 0 ? playing.origin : null, originWeight);
     }
 
+    /** Pose imposee au modele le temps de dessiner une image remanente, ou {@code null}. */
+    private static float[] ghostPose;
+
     /** Memorise la pose finale du modele, pour un fondu si le prochain coup coupe celui-ci. */
     public static void storePose(Entity entity, float[] pose) {
+        if (ghostPose != null) return;
         LAST_POSE.put(entity, pose);
+        LAST_POSE_TICK.put(entity, entity.level().getGameTime());
+    }
+
+    /**
+     * Pose rendue a ce tick ou au precedent, ou {@code null} si l'entite n'a pas ete dessinee recemment par le
+     * modele de combat (corps masque par un pas eclair, rendu par Epic Fight pendant un dash, hors champ).
+     */
+    public static float[] lastPose(Entity entity) {
+        Long tick = LAST_POSE_TICK.get(entity);
+        if (tick == null || entity.level().getGameTime() - tick > 1) return null;
+        return LAST_POSE.get(entity);
+    }
+
+    /** Impose une pose memorisee au prochain rendu du modele : celle d'une image remanente. */
+    public static void ghostPose(float[] pose) {
+        ghostPose = pose;
+    }
+
+    public static float[] ghostPose() {
+        return ghostPose;
     }
 
     /**

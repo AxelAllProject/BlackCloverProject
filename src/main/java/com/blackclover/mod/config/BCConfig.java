@@ -39,6 +39,13 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_ADVANCE;
     public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
     public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
+    public static final ForgeConfigSpec.BooleanValue PARRY_COUNTER;
+    public static final ForgeConfigSpec.IntValue COUNTER_WINDOW;
+    public static final ForgeConfigSpec.DoubleValue COUNTER_DAMAGE;
+    public static final ForgeConfigSpec.IntValue FLASH_STEP_TIER;
+    public static final ForgeConfigSpec.IntValue FLASH_STEP_TICKS;
+    public static final ForgeConfigSpec.BooleanValue IMPACT_FRAMES;
+    public static final ForgeConfigSpec.IntValue IMPACT_FRAME_TICKS;
     public static final ForgeConfigSpec.IntValue TEMPO_TIERS;
     public static final ForgeConfigSpec.IntValue TEMPO_DECAY;
     public static final ForgeConfigSpec.DoubleValue TEMPO_SPEED;
@@ -118,6 +125,10 @@ public final class BCConfig {
                 .define("cinematicCamera", true);
         CINEMATIC_POST = b.comment("Etalonnage, eclairage et halo lumineux des ultimes (cote client ; a couper avec un pack de shaders)")
                 .define("cinematicPostEffects", true);
+        IMPACT_FRAMES = b.comment("Image d'impact sur les coups decisifs : silhouettes noires sur fond blanc puis rouge (cote client ; a couper avec un pack de shaders)")
+                .define("impactFrames", true);
+        IMPACT_FRAME_TICKS = b.comment("Duree de l'image d'impact, en ticks")
+                .defineInRange("impactFrameTicks", 4, 1, 10);
         SHAKE_INTENSITY = b.comment("Intensite locale du tremblement (0 : desactive)").defineInRange("shakeIntensity", 1.0, 0, 2);
         PARTICLE_INTENSITY = b.comment("Densite locale des fragments et etincelles des impacts de Julius")
                 .defineInRange("particleIntensity", 1.0, 0, 2);
@@ -170,6 +181,16 @@ public final class BCConfig {
                 .defineInRange("animationSnap", 1.8, 1, 4);
         COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
                 .defineInRange("animationBlendTicks", 2, 0, 6);
+        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
+                .define("parryCounterTeleport", true);
+        COUNTER_WINDOW = b.comment("Ticks apres une parade parfaite pendant lesquels le premier coup du pareur sur son attaquant est une riposte")
+                .defineInRange("counterWindowTicks", 14, 0, 40);
+        COUNTER_DAMAGE = b.comment("Multiplicateur de degats d'une riposte apres parade parfaite")
+                .defineInRange("counterDamageMultiplier", 1.6, 1, 4);
+        FLASH_STEP_TIER = b.comment("Palier de Tempo a partir duquel un dash au sol devient un pas eclair : corps masque, trait lumineux, trajet en quelques ticks (0 : jamais)")
+                .defineInRange("flashStepTier", 3, 0, 10);
+        FLASH_STEP_TICKS = b.comment("Duree du trajet d'un pas eclair, en ticks")
+                .defineInRange("flashStepTicks", 3, 2, 8);
         TEMPO_TIERS = b.comment("Paliers maximum de la jauge de Tempo ; un palier par contact confirmé et par parade parfaite (0 : jauge désactivée)")
                 .defineInRange("tempoTiers", 5, 0, 10);
         TEMPO_DECAY = b.comment("Ticks sans contact confirmé après lesquels la jauge de Tempo revient à zéro")

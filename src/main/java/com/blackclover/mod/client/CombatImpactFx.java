@@ -19,6 +19,7 @@ public final class CombatImpactFx {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         Vec3 center = packet.center();
+        if (packet.decisive()) ImpactFrame.trigger(center, packet.floor());
         double cameraDistance = mc.player.distanceToSqr(center);
         double quality = switch (mc.options.particles().get()) {
             case ALL -> 1;

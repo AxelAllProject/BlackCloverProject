@@ -130,6 +130,63 @@ public final class CombatTechniqueTests {
         h.succeed();
     }
 
+    /**
+     * Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, et
+     * son premier coup sur lui pendant la fenetre est une riposte aux degats multiplies.
+     */
+    @GameTest(template = "platform", batch = "technique_counter", timeoutTicks = 60)
+    public static void perfectParryBlinksBehindAndOpensARiposte(GameTestHelper h) {
+        var npc = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 2));
+        var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        npc.setYRot(0);
+        npc.setYHeadRot(0);
+        npc.yBodyRot = 0;
+        npc.setOnGround(true);
+        npc.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(6);
+        enemy.setYRot(180);
+        enemy.setYBodyRot(180);
+        enemy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        enemy.setHealth(100);
+        npc.setTarget(enemy);
+        h.assertTrue(CombatEngine.startNpcAction(npc, CombatAction.GUARD), "La garde doit partir au sol");
+        float[] riposte = {0};
+        Vec3[] enemyMark = {null};
+        h.runAfterDelay(2, () -> {
+            enemyMark[0] = enemy.position();
+            h.assertTrue(!npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "L'attaque doit etre paree");
+            Vec3 back = npc.position().subtract(enemy.position());
+            Vec3 facing = Vec3.directionFromRotation(0, enemy.getYRot());
+            h.assertTrue(back.dot(facing) < -.5, "Le pareur doit reapparaitre dans le dos de l'attaquant : " + back);
+            h.assertTrue(CombatEngine.hasCounterOn(npc, enemy), "La parade doit ouvrir une riposte");
+            Vec3 look = enemy.position().subtract(npc.position());
+            float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+            h.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(npc.getYRot() - yaw)) < 5,
+                    "Le pareur doit faire face a son attaquant");
+            h.assertTrue(CombatEngine.pressNpc(npc), "La garde s'acheve : le pareur frappe aussitot");
+        });
+        int jab = CombatStyle.FISTS.strike(0).impactTick();
+        h.runAfterDelay(3 + jab, () -> {
+            riposte[0] = 100 - enemy.getHealth();
+            h.assertTrue(riposte[0] > 0, "La riposte doit toucher");
+            h.assertTrue(!CombatEngine.hasCounterOn(npc, enemy), "La riposte se consomme au premier coup");
+        });
+        // Combo echu et invulnerabilite passee : un direct ordinaire sert de reference.
+        h.runAfterDelay(30, () -> {
+            enemy.setPos(enemyMark[0]);
+            enemy.setHealth(100);
+            enemy.invulnerableTime = 0;
+            h.assertTrue(CombatEngine.pressNpc(npc), "Le direct de reference doit partir");
+        });
+        h.runAfterDelay(31 + jab, () -> {
+            float plain = 100 - enemy.getHealth();
+            h.assertTrue(plain > 0, "Le direct de reference doit toucher");
+            double ratio = riposte[0] / plain;
+            h.assertTrue(Math.abs(ratio - BCConfig.COUNTER_DAMAGE.get()) < .05,
+                    "La riposte doit valoir " + BCConfig.COUNTER_DAMAGE.get() + " fois un coup ordinaire : " + ratio);
+            h.succeed();
+        });
+    }
+
     private static Cow target(GameTestHelper h, BlockPos pos) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, pos);
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
