@@ -4,6 +4,8 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
 import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.entity.LightEffectEntity;
+import com.blackclover.mod.entity.LightEffectEntity.Form;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.light.LightMagic.Technique;
@@ -154,7 +156,9 @@ public final class LightCombat {
         if (tick == 0) {
             for (int i = 0; i < 5; i++) {
                 Vec3 origin = formation(caster, cast.aim, i, 1.35);
-                fx(caster, Shape.BLADE, origin, origin.add(cast.aim.subtract(origin).normalize().scale(1.9)), .22f);
+                Vec3 heading = cast.aim.subtract(origin).normalize();
+                fx(caster, Shape.BLADE, origin, origin.add(heading.scale(1.9)), .22f);
+                LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, 14);
             }
         }
         if (tick >= 3 && (tick - 3) % 3 == 0) {
@@ -169,6 +173,10 @@ public final class LightCombat {
         Vec3 hand = hand(caster);
         Vec3 difference = cast.aim.subtract(hand);
         Vec3 direction = new Vec3(difference.x, 0, difference.z).normalize();
+        if (tick == 2) {
+            LightEffectEntity.spawn(level, Form.WHIP, hand, direction.yRot(.35f).add(0, .16, 0), 1,
+                    LightEffectEntity.stretchTo(Form.WHIP, 8.5), 6);
+        }
         double angle = (tick - 4) * .44;
         var hit = new java.util.HashSet<UUID>();
         Vec3 from = hand;
@@ -204,6 +212,7 @@ public final class LightCombat {
         for (int i = 0; i < 3; i++) {
             Vec3 origin = cast.flashOrigin.add(side.scale((i - 1) * 1.6)).add(0, i == 1 ? 1.75 : 1.0, 0);
             if (tick == 0 || tick == 4) fx(caster, Shape.ORB, origin, origin, tick == 0 ? .36f : .62f);
+            if (tick == 0) LightEffectEntity.spawn(level, Form.FLASH, origin, cast.aim.subtract(origin), 1.2f, 1, 16);
             if (tick == 7 + i * 5) {
                 Vec3 source = visible(level, caster, cast.flashOrigin, origin) ? origin : cast.flashOrigin;
                 beam(level, caster, cast, source, cast.aim, 36, .34, false);
@@ -223,6 +232,8 @@ public final class LightCombat {
             var launch = new LightBeamEvent(caster, origin, cast.aim.subtract(origin).normalize());
             if (!MinecraftForge.EVENT_BUS.post(launch)) {
                 beam(level, launch.source(), cast, launch.origin(), launch.origin().add(launch.direction()), 38, 1.2, false);
+                LightEffectEntity.spawn(level, Form.SHAFT, launch.origin(), launch.direction(), 1,
+                        LightEffectEntity.stretchTo(Form.SHAFT, 34), 10);
             }
             fx(caster, Shape.RING, origin, origin, 2.4f);
             SpellUtil.sound(level, origin, SoundEvents.GENERIC_EXPLODE, 1.55f, .77f);
@@ -232,6 +243,9 @@ public final class LightCombat {
     }
 
     private static boolean heal(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
+        if (tick == 0) {
+            LightEffectEntity.spawn(level, Form.HEAL, caster.position(), new Vec3(0, 0, 1), 1.15f, 1, 36);
+        }
         if (tick % 5 == 0) {
             Vec3 at = caster.position().add(0, .8, 0);
             fx(caster, Shape.ORB, at, at, 1.1f);
@@ -298,6 +312,8 @@ public final class LightCombat {
         if (block == null) return;
         Vec3 end = block.getLocation();
         fx(caster, Shape.TRAIL, origin, end, .18f);
+        LightEffectEntity.spawn(level, Form.ARROW, origin, end.subtract(origin), 1,
+                LightEffectEntity.stretchTo(Form.ARROW, Math.min(6, origin.distanceTo(end))), 7);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, end).inflate(1.8),
                 entity -> canHit(caster, entity))) {
             if (target.getBoundingBox().inflate(1.4).clip(origin, end).isEmpty()

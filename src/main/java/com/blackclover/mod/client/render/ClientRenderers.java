@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
+import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.client.CombatClient;
@@ -15,10 +16,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
 import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -77,6 +82,39 @@ public final class ClientRenderers {
                     case LICHT -> LICHT;
                     default -> SCOUT;
                 };
+            }
+        };
+    }
+
+    /**
+     * Modeles Blockbench des sorts de lumiere. Les geometries pointent vers -Z et l'entite ne tourne
+     * pas : l'orientation vient de la direction synchronisee, l'etirement allonge la lame ou le rayon
+     * jusqu'a sa portee reelle, et l'echelle finale ouvre puis referme l'effet.
+     */
+    public static GeoEntityRenderer<LightEffectEntity> lightEffect(EntityRendererProvider.Context ctx) {
+        return new GeoEntityRenderer<>(ctx, new BCGeoModel<LightEffectEntity>(LightEffectEntity::modelName, "entity", false)) {
+            @Override
+            public RenderType getRenderType(LightEffectEntity effect, ResourceLocation texture,
+                                            MultiBufferSource buffers, float partialTick) {
+                return RenderType.entityTranslucentEmissive(texture);
+            }
+
+            @Override
+            public void render(LightEffectEntity effect, float yaw, float partialTick, PoseStack pose,
+                               MultiBufferSource buffers, int light) {
+                float progress = effect.progress(partialTick);
+                // Apparition sur les 15 premiers pour cent, effacement sur les 25 derniers.
+                float grow = Math.min(1f, progress / .15f);
+                float fade = progress > .75f ? (1 - progress) / .25f : 1f;
+                float scale = effect.scale() * grow * Math.max(.05f, fade);
+                if (scale <= .01f) return;
+                Vec3 heading = effect.heading();
+                pose.pushPose();
+                pose.mulPose(new Quaternionf().rotationTo(0, 0, -1,
+                        (float) heading.x, (float) heading.y, (float) heading.z));
+                pose.scale(scale, scale, scale * effect.stretch());
+                super.render(effect, yaw, partialTick, pose, buffers, LightTexture.FULL_BRIGHT);
+                pose.popPose();
             }
         };
     }
