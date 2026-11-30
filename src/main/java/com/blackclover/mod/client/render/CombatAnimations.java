@@ -23,6 +23,11 @@ final class CombatAnimations {
     private static final ResourceLocation FILE = new ResourceLocation(BlackClover.MODID, "animations/humanoid_combat.animation.json");
     private static final ResourceLocation BLENDER_FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_blender.animation.json");
     private static final ResourceLocation BLENDER_COMBAT = new ResourceLocation(BlackClover.MODID, "animations/physical_combat.animation.json");
+    // Clips recibles depuis l'armature Epic Fight par tools/anim/retarget_ef_to_bedrock.py.
+    // Absent par defaut : la copie du fichier d'apercu dans les ressources suffit a l'activer.
+    private static final ResourceLocation RETARGETED = new ResourceLocation(BlackClover.MODID, "animations/retargeted.animation.json");
+    // Clips de la grammaire de combat : clash, parade, encaissement et branches de combo.
+    private static final ResourceLocation GRAMMAR = new ResourceLocation(BlackClover.MODID, "animations/grammar_combat.animation.json");
     private static Map<String, Clip> clips = Map.of();
 
     private CombatAnimations() {}
@@ -37,6 +42,14 @@ final class CombatAnimations {
         if (manager.getResource(BLENDER_COMBAT).isPresent()) {
             Map<String, Clip> combat = read(manager, BLENDER_COMBAT, true);
             if (combat != null) loaded.putAll(combat);
+        }
+        if (manager.getResource(RETARGETED).isPresent()) {
+            Map<String, Clip> retargeted = read(manager, RETARGETED, true);
+            if (retargeted != null) loaded.putAll(retargeted);
+        }
+        if (manager.getResource(GRAMMAR).isPresent()) {
+            Map<String, Clip> grammar = read(manager, GRAMMAR, true);
+            if (grammar != null) loaded.putAll(grammar);
         }
         clips = Map.copyOf(loaded);
     }

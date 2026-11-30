@@ -41,7 +41,10 @@ public final class CombatTests {
         ServerPlayer player = player(h, mark);
         long first = h.getTick() + 1;
         float[] expectedLoss = {3.5f, 7.5f, 12, 17, 25};
+        // La jauge de Tempo raccourcit les coups suivants : un contact peut arriver plus tot que ce
+        // tableau, jamais plus tard. Les seuils restent donc des cumuls atteints au plus tard a ce tick.
         int[] impactTimes = {2, 8, 15, 20, 27};
+        double[] peakRecoil = {0};
         for (int t = 0; t <= 32; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
@@ -50,14 +53,18 @@ public final class CombatTests {
                 if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.press(player);
                 // The FakePlayer is not attached to the level's player tick list.
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
+                double recoil = target.getDeltaMovement().horizontalDistance();
+                peakRecoil[0] = Math.max(peakRecoil[0], recoil);
                 for (int step = 0; step < impactTimes.length; step++) {
                     if (elapsed != impactTimes[step]) continue;
                     h.assertTrue(Math.abs(100 - target.getHealth() - expectedLoss[step]) < .01f,
                             "Combo damage at step " + (step + 1) + " was " + (100 - target.getHealth()));
-                    double recoil = target.getDeltaMovement().horizontalDistance();
-                    h.assertTrue(step == 4 ? recoil > 1 : recoil < .35, "Unexpected knockback at step " + (step + 1) + ": " + recoil);
+                    if (step < 4) h.assertTrue(recoil < .35, "Unexpected knockback at step " + (step + 1) + ": " + recoil);
                 }
-                if (elapsed == 32) h.succeed();
+                if (elapsed == 32) {
+                    h.assertTrue(peakRecoil[0] > 1, "The finisher must project the target: " + peakRecoil[0]);
+                    h.succeed();
+                }
             });
         }
     }
@@ -93,6 +100,7 @@ public final class CombatTests {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         player.setItemInHand(InteractionHand.MAIN_HAND, sword);
         long first = h.getTick() + 1;
+        double[] peakRecoil = {0};
         for (int t = 0; t <= 32; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
@@ -102,10 +110,12 @@ public final class CombatTests {
                 side.setDeltaMovement(Vec3.ZERO);
                 if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.press(player);
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
+                // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort.
+                peakRecoil[0] = Math.max(peakRecoil[0], main.getDeltaMovement().horizontalDistance());
                 if (elapsed == 19) h.assertTrue(side.getHealth() == 100, "First three strikes must be single-target");
                 if (elapsed == 20) h.assertTrue(side.getHealth() < 100, "The fourth strike must sweep the side target");
-                if (elapsed == 27) h.assertTrue(main.getDeltaMovement().horizontalDistance() > 1.25, "Sword finisher recoil was too small");
                 if (elapsed == 32) {
+                    h.assertTrue(peakRecoil[0] > 1.25, "Sword finisher recoil was too small: " + peakRecoil[0]);
                     h.assertTrue(sword.getDamageValue() == 5, "Durability cost must be one per strike: " + sword.getDamageValue());
                     h.succeed();
                 }

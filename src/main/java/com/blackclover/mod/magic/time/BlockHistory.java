@@ -40,14 +40,14 @@ public final class BlockHistory {
         }
     }
 
-    static void recordDestroyed(ServerLevel level, BlockPos pos, BlockState state) {
+    public static void recordDestroyed(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.isAir() || state.hasBlockEntity()) return;
         ArrayDeque<Entry> deque = HISTORY.computeIfAbsent(level, k -> new ArrayDeque<>());
         deque.addLast(new Entry(pos.immutable(), state, level.getGameTime()));
         while (deque.size() > MAX_ENTRIES) deque.removeFirst();
     }
 
-    static void unload(ServerLevel level) { HISTORY.remove(level); }
+    public static void unload(ServerLevel level) { HISTORY.remove(level); }
 
     /**
      * Restaure les blocs detruits depuis moins de `maxAgeTicks` dans un rayon. Renvoie les positions restaurees

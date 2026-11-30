@@ -5,6 +5,7 @@ import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.registry.ModParticles;
 import net.minecraft.core.BlockPos;
@@ -33,12 +34,10 @@ import java.util.UUID;
 /** Gameplay offensif commun au joueur et au boss. Les effets synchronises sont uniquement visuels. */
 public final class TimeOffense {
     private static final int MAX_SHOTS_PER_LEVEL = 96;
-    private static final int TERRAIN_BUDGET_PER_IMPACT = 2304;
-    private static final int TERRAIN_BUDGET_PER_TICK = 4096;
     private static final int FLIGHT_TICKS = 34;
     private static final Map<ServerLevel, Combat> BY_LEVEL = new HashMap<>();
 
-    private record Impact(Attack attack, double radius, float damage, double knockback, double speedFactor) {}
+    private record Impact(Attack attack, double radius, float damage, double knockback) {}
 
     private record Shot(UUID caster, @Nullable UUID target, Vec3 direction, InteractionHand hand,
                         @Nullable Vec3 destination, long launchAt,
@@ -61,8 +60,6 @@ public final class TimeOffense {
     private static final class Combat {
         final List<Shot> pending = new ArrayList<>();
         final List<Flight> flights = new ArrayList<>();
-        long terrainTick = Long.MIN_VALUE;
-        int terrainBudget;
     }
 
     private TimeOffense() {}
@@ -72,9 +69,7 @@ public final class TimeOffense {
     }
 
     public static boolean cast(ServerPlayer caster, Attack attack, float scaledDamage) {
-        boolean empowered = TimeState.manaZoneActive(caster.getUUID(), caster.level().getGameTime());
-        Impact impact = profile(attack, scaledDamage * SpellUtil.powerFactor(caster),
-                empowered ? TimeState.MANA_ZONE_SHOT_SPEED : 1);
+        Impact impact = profile(attack, scaledDamage * SpellUtil.powerFactor(caster));
         return switch (attack) {
             case BLAST -> {
                 Vec3 eye = caster.getEyePosition();
@@ -89,14 +84,14 @@ public final class TimeOffense {
         };
     }
 
-    private static Impact profile(Attack attack, float damage, double speedFactor) {
+    private static Impact profile(Attack attack, float damage) {
         BCConfig.Impact config = BCConfig.impact(attack);
-        return new Impact(attack, config.radius().get(), damage, config.knockback().get(), speedFactor);
+        return new Impact(attack, config.radius().get(), damage, config.knockback().get());
     }
 
     public static boolean castNpc(RpgNpcEntity caster, LivingEntity target, Attack attack) {
         if (!caster.mayFight(target)) return false;
-        Impact impact = profile(attack, baseDamage(attack) * 0.55f, 1);
+        Impact impact = profile(attack, baseDamage(attack) * 0.55f);
         Vec3 aim = target.getBoundingBox().getCenter().subtract(handOrigin(caster, InteractionHand.MAIN_HAND)).normalize();
         return switch (attack) {
             case BLAST -> queue(caster, List.of(shot(caster, null, aim, InteractionHand.MAIN_HAND, 7, impact)));
@@ -113,7 +108,7 @@ public final class TimeOffense {
         if (!(caster instanceof JuliusBossEntity julius) || !julius.hasStoredTime(cost)
                 || !caster.hasLineOfSight(target) || caster.distanceToSqr(target) < 49 || caster.distanceToSqr(target) > 484) return false;
         Impact bounded = new Impact(Attack.CATACLYSM, Math.min(impact.radius(), 11), impact.damage(),
-                impact.knockback(), impact.speedFactor());
+                impact.knockback());
         Vec3 center = target.getBoundingBox().getCenter();
         ServerLevel level = (ServerLevel) caster.level();
         if (!queue(caster, List.of(new Shot(caster.getUUID(), null, aim, InteractionHand.MAIN_HAND, center,
@@ -155,10 +150,13 @@ public final class TimeOffense {
                         first.getBoundingBox().inflate(12), e -> e != first && canHit(caster, e)
                                 && e.distanceToSqr(first) <= 144 && caster.hasLineOfSight(e))
                 .stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(first))).orElse(first);
-        return queue(caster, List.of(shot(caster, first, look.yRot(0.06f), InteractionHand.MAIN_HAND, 0, impact),
-                shot(caster, second, look.yRot(-0.06f), InteractionHand.OFF_HAND, 0, impact),
-                shot(caster, first, look.yRot(0.15f), InteractionHand.MAIN_HAND, 4, impact),
-                shot(caster, second, look.yRot(-0.15f), InteractionHand.OFF_HAND, 8, impact)));
+        // Salve de six orbes : deux volees par main, cadence serree pour un enchainement continu.
+        return queue(caster, List.of(shot(caster, first, look.yRot(0.05f), InteractionHand.MAIN_HAND, 0, impact),
+                shot(caster, second, look.yRot(-0.05f), InteractionHand.OFF_HAND, 0, impact),
+                shot(caster, first, look.yRot(0.13f), InteractionHand.MAIN_HAND, 3, impact),
+                shot(caster, second, look.yRot(-0.13f), InteractionHand.OFF_HAND, 6, impact),
+                shot(caster, first, look.yRot(0.22f), InteractionHand.MAIN_HAND, 9, impact),
+                shot(caster, second, look.yRot(-0.22f), InteractionHand.OFF_HAND, 12, impact)));
     }
 
     @Nullable
@@ -185,8 +183,15 @@ public final class TimeOffense {
         Vec3 end = start.add(caster.getViewVector(1).scale(34 * SpellUtil.rangeFactor(caster)));
         if (!loaded(caster.serverLevel(), start, end)) return false;
         Vec3 center = SpellUtil.aimPoint(caster, 34).subtract(caster.getViewVector(1).scale(0.10));
-        return queue(caster, List.of(new Shot(caster.getUUID(), null, caster.getViewVector(1),
-                InteractionHand.MAIN_HAND, center, caster.level().getGameTime(), impact)));
+        // Trois vagues decalees : le cratere s'agrandit sous les yeux du joueur.
+        List<Shot> waves = new ArrayList<>(3);
+        for (int i = 0; i < 3; i++) {
+            Impact wave = new Impact(Attack.CATACLYSM, impact.radius() * (0.62 + 0.19 * i),
+                    impact.damage() * (i == 0 ? 0.62f : 0.32f), impact.knockback());
+            waves.add(new Shot(caster.getUUID(), null, caster.getViewVector(1), InteractionHand.MAIN_HAND,
+                    center, caster.level().getGameTime() + i * 7L, wave));
+        }
+        return queue(caster, waves);
     }
 
     public static boolean canHit(LivingEntity caster, LivingEntity target) {
@@ -291,7 +296,7 @@ public final class TimeOffense {
                 case CATACLYSM -> 4.8;
                 default -> 3.9;
             };
-            speed = Math.min(flight.distanceLeft, speed * flight.shot.impact().speedFactor());
+            speed = Math.min(flight.distanceLeft, speed);
             Vec3 destination = flight.shot.destination();
             boolean arrived = destination != null && start.distanceToSqr(destination) <= speed * speed;
             Vec3 end = arrived ? destination : start.add(flight.direction.scale(speed));
@@ -324,9 +329,7 @@ public final class TimeOffense {
             }
         }
 
-        if (combat.pending.isEmpty() && combat.flights.isEmpty() && combat.terrainTick != level.getGameTime()) {
-            BY_LEVEL.remove(level);
-        }
+        if (combat.pending.isEmpty() && combat.flights.isEmpty()) BY_LEVEL.remove(level);
     }
 
     public static void unload(ServerLevel level) { BY_LEVEL.remove(level); }
@@ -372,17 +375,9 @@ public final class TimeOffense {
         SpellUtil.screenFx(level, center, Math.max(15, radius * 2.6), massive ? 4.8f : 1.65f,
                 massive ? 24 : 9, massive ? 0.36f : 0.19f, massive ? 4 : 0, 0xBBEDFF);
 
-        BCConfig.Impact config = BCConfig.impact(impact.attack());
-        if (TimeCrater.allowed(level, caster, config)) {
-            Combat combat = BY_LEVEL.computeIfAbsent(level, ignored -> new Combat());
-            if (combat.terrainTick != level.getGameTime()) {
-                combat.terrainTick = level.getGameTime();
-                combat.terrainBudget = TERRAIN_BUDGET_PER_TICK;
-            }
-            int budget = Math.min(TERRAIN_BUDGET_PER_IMPACT, combat.terrainBudget);
-            combat.terrainBudget -= budget;
-            BlockPos terrainCenter = hitBlock != null ? hitBlock : BlockPos.containing(center.x, center.y + 0.12, center.z);
-            combat.terrainBudget += budget - TimeCrater.destroy(level, caster, config, terrainCenter, budget);
-        }
+        BlockPos terrainCenter = hitBlock != null ? hitBlock : BlockPos.containing(center.x, center.y + 0.12, center.z);
+        // Le cratere s'ouvre en vagues sur plusieurs ticks (voir Destruction) ; sa taille suit le rayon de l'impact.
+        Destruction.crater(level, caster, BCConfig.impact(impact.attack()), terrainCenter,
+                impact.radius() / Math.max(0.1, BCConfig.impact(impact.attack()).radius().get()));
     }
 }

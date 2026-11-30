@@ -7,6 +7,7 @@ import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.LightEffectEntity.Form;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.light.LightMagic.Technique;
 import com.blackclover.mod.magic.time.TimeStop;
@@ -200,7 +201,11 @@ public final class LightCombat {
                     impact(level, caster, target.getBoundingBox().getCenter(), .65f);
                 }
             }
-            if (block.getType() != HitResult.Type.MISS) break;
+            if (block.getType() != HitResult.Type.MISS) {
+                // Le fouet laboure le decor a l'endroit ou il mord.
+                rupture(level, caster, end, 2.2, 1.6);
+                break;
+            }
             from = to;
         }
         return tick < 6;
@@ -234,12 +239,28 @@ public final class LightCombat {
                 beam(level, launch.source(), cast, launch.origin(), launch.origin().add(launch.direction()), 38, 1.2, false);
                 LightEffectEntity.spawn(level, Form.SHAFT, launch.origin(), launch.direction(), 1,
                         LightEffectEntity.stretchTo(Form.SHAFT, 34), 10);
+                // Le rayon ne s'arrete pas au decor : il creuse une tranchee jusqu'au point d'impact.
+                if (BCConfig.LIGHT_BEAM_TRENCH.get()) {
+                    Vec3 far = launch.origin().add(launch.direction().scale(38));
+                    BlockHitResult stop = clip(level, launch.source(), launch.origin(), far);
+                    Vec3 end = stop == null ? far : stop.getLocation();
+                    Destruction.trench(level, launch.source(), launch.origin(), end, 2.2, 2.4,
+                            BCConfig.LIGHT_BLOCK_RESISTANCE.get());
+                    rupture(level, launch.source(), end, 4.5, 3.5);
+                }
             }
             fx(caster, Shape.RING, origin, origin, 2.4f);
             SpellUtil.sound(level, origin, SoundEvents.GENERIC_EXPLODE, 1.55f, .77f);
-            SpellUtil.screenFx(level, origin, 24, 1.85f, 9, .28f, 0);
+            SpellUtil.screenFx(level, origin, 30, 2.6f, 12, .34f, 3);
         }
         return tick < release + 6;
+    }
+
+    /** Cratere de lumiere, confie au moteur de destruction partage (sans loot, restaurable). */
+    private static void rupture(ServerLevel level, LivingEntity caster, Vec3 point, double radius, double depth) {
+        Destruction.crater(level, caster, BlockPos.containing(point.x, point.y + .1, point.z),
+                radius * BCConfig.DESTRUCTION_SCALE.get(), depth * BCConfig.DESTRUCTION_SCALE.get(),
+                BCConfig.LIGHT_BLOCK_RESISTANCE.get());
     }
 
     private static boolean heal(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
@@ -322,8 +343,13 @@ public final class LightCombat {
             if (left > 0) applyRainDamage(caster, target, cast, left);
         }
         impact(level, caster, end, .55f);
-        if (block.getType() == HitResult.Type.BLOCK && cast.blocksLeft > 0 && BCGameRules.destructionAllowed(level)
-                && breakImpactBlock(level, caster, block.getBlockPos())) cast.blocksLeft--;
+        // Chaque fleche crible le sol tant que le budget de la pluie n'est pas epuise.
+        int crater = BCConfig.LIGHT_RAIN_CRATER.get();
+        if (block.getType() == HitResult.Type.BLOCK && cast.blocksLeft > 0 && crater > 0
+                && Destruction.allowed(level, caster)) {
+            cast.blocksLeft--;
+            rupture(level, caster, end, crater, Math.max(1, crater - 1));
+        }
     }
 
     private static void applyRainDamage(LivingEntity caster, LivingEntity target, Cast cast, float remaining) {
@@ -339,19 +365,6 @@ public final class LightCombat {
             if (previous == null) RAIN_HIT.remove();
             else RAIN_HIT.set(previous);
         }
-    }
-
-    private static boolean breakImpactBlock(ServerLevel level, LivingEntity caster, BlockPos pos) {
-        if (!level.getWorldBorder().isWithinBounds(pos) || !level.isLoaded(pos)) return false;
-        var state = level.getBlockState(pos);
-        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()
-                || state.getDestroySpeed(level, pos) < 0 || state.getBlock().getExplosionResistance() > 3
-                || !state.canEntityDestroy(level, pos, caster)) return false;
-        if (caster instanceof Player player) {
-            if (!level.mayInteract(player, pos) || !player.mayBuild()
-                    || MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player))) return false;
-        } else if (!ForgeEventFactory.onEntityDestroyBlock(caster, pos, state)) return false;
-        return level.removeBlock(pos, false);
     }
 
     private static void beam(ServerLevel level, LivingEntity caster, Cast cast, Vec3 origin, Vec3 aim,
@@ -377,7 +390,11 @@ public final class LightCombat {
         }
         fx(caster, blade ? Shape.TRAIL : Shape.RAY, origin, blade ? bladeEnd : end, (float) width);
         if (blade) fx(caster, Shape.BLADE, bladeEnd.subtract(direction.scale(1.7)), bladeEnd, .18f);
-        if (block.getType() == HitResult.Type.BLOCK && remaining > 0) impact(level, caster, end, (float) (.35 + width));
+        if (block.getType() == HitResult.Type.BLOCK && remaining > 0) {
+            impact(level, caster, end, (float) (.35 + width));
+            // Lames et eclairs percent le decor : petit cratere a l'endroit du choc.
+            rupture(level, caster, end, blade ? 1.8 : 2.6, blade ? 1.2 : 2);
+        }
         SpellUtil.sound(level, origin, SoundEvents.TRIDENT_THROW, .63f, blade ? 1.75f : 1.15f);
     }
 

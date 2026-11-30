@@ -1,18 +1,18 @@
 # Julius · Arsenal offensif
 
-Julius dispose de 14 sorts actifs. Chrono Barrage, Chrono Step et Chrono Recovery gardent les identifiants `condensed_time`, `time_acceleration` et `time_reversal`. Les quatre nouveaux sorts suivent les dix emplacements d'origine, ce qui préserve le sort sélectionné dans les anciennes sauvegardes.
+Julius dispose de 10 sorts actifs depuis la refonte ([prompt du lot](../PROMPT_refonte_julius_licht.md)). Chrono Barrage, Chrono Step et Chrono Recovery gardent les identifiants `condensed_time`, `time_acceleration` et `time_reversal`. Quatre emplacements ont été retirés : `mana_zone` (supprimée), `time_stop` (fondu dans Chrono Stasis chargé), `accelerated_return` (fusionné dans `chrono_stasis_grigora`) et `chrono_anastasis_ultimate` (fondu dans Chrono Anastasis à pleine charge). Une ancienne configuration de PNJ qui cite encore ces identifiants ne plante pas : `accelerated_return` vaut désormais `chrono_stasis_grigora` (le PNJ garde donc son interception et son renvoi sans toucher au fichier), et les autres sont ignorés. Pour que le PNJ lance aussi Cataclysm, ajouter `chrono_cataclysm` à `spells` dans `[rpg.npcs.julius_novachrono]` ou supprimer la section pour reprendre les valeurs par défaut.
 
 | Sort | Utilisation | Coût |
 |---|---|---|
 | Chrono Blast | Maintenir R forme une sphère dans la main principale. Relâcher pour tirer vers le viseur. | 18 mana |
-| Chrono Barrage | Maintenir R forme une sphère dans chaque main. Au relâchement, la première paire part ensemble et deux tirs suivent. Sans cible, la salve couvre un cône. | 42 mana, 10 temps stocké |
+| Chrono Barrage | Maintenir R forme une sphère dans chaque main. Au relâchement, six orbes partent par paires. Sans cible, la salve couvre un cône. | 42 mana, 10 temps stocké |
 | Chrono Burst | Onde immédiate centrée sur Julius, avec fort recul. | 30 mana |
-| Time Stop | Immobilise les créatures hostiles et les projectiles hostiles déjà présents dans la zone. Le gel des créatures se brise au premier dégât comme dans Chrono Stasis. | 45 mana |
-| Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose au contact ou à l’arrivée. | 95 mana, 55 temps stocké |
+| Grigora : Renvoi accéléré | Maintenir R ouvre la posture : les projectiles qui arrivent sont arrêtés net, leur sphère modélisée reste accrochée. Relâcher les renvoie accélérés vers le viseur, avec la salve d’orbes inversés. | 34 mana |
+| Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose en trois vagues décalées. | 95 mana, 55 temps stocké |
 
 Le profil de Julius choisit Burst à courte portée, Blast et Barrage à distance, ainsi que ses sorts tactiques selon le danger, le mana et les recharges. Le coefficient de dégâts de base du PNJ est de 55 % avant ses statistiques RPG.
 
-Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Mana Zone augmente les dégâts de 60 % et la vitesse de ces orbes de 20 % pendant son effet. Son ouverture déclenche deux ondes au sol, puis des anneaux montent autour du lanceur.
+Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Cataclysm envoie trois orbes à sept ticks d’écart vers le même point : la première vague fait 62 % des dégâts et 62 % du rayon, les deux suivantes élargissent le cratère.
 
 ## Réglages
 
@@ -22,20 +22,20 @@ Le tableau indique les valeurs d’une nouvelle configuration. Pour activer les 
 
 | Attaque | Rayon | Dégâts de base | Recul | Destruction | Résistance | Rayon × profondeur du cratère |
 |---|---:|---:|---:|---|---:|---:|
-| Blast | 4,5 | 16 | 1,25 | Oui | 8 | 3 × 2 |
-| Barrage | 3,5 | 11 par orbe | 0,85 | Oui | 6 | 2 × 2 |
-| Burst | 7 | 20 | 2 | Oui | 5 | 4 × 2 |
-| Cataclysm | 23 | 48 | 3,2 | Oui | 12 | 18 × 8 |
+| Blast | 5 | 19 | 1,45 | Oui | 9 | 5 × 3 |
+| Barrage | 4 | 13 par orbe | 1 | Oui | 7 | 4 × 2 |
+| Burst | 8,5 | 24 | 2,4 | Oui | 6 | 7 × 3 |
+| Cataclysm | 26 | 56 | 3,6 | Oui | 14 | 20 × 9 |
 
-- `radius`, `damage` et `knockback` pilotent l'impact sur les entités. `julius.attackDamageMultiplier` applique un bonus de 35 % par défaut aux dégâts du tableau. Les obstacles bloquent le souffle et les dégâts diminuent avec la distance. Le niveau, la charge et Mana Zone amplifient les dégâts du joueur. Les tirs successifs respectent le délai normal de protection après un coup.
+- `radius`, `damage` et `knockback` pilotent l'impact sur les entités. `julius.attackDamageMultiplier` applique un bonus de 35 % par défaut aux dégâts du tableau. Les obstacles bloquent le souffle et les dégâts diminuent avec la distance. Le niveau et la charge amplifient les dégâts du joueur. Les tirs successifs respectent le délai normal de protection après un coup.
 - `destroysBlocks`, `blockResistance`, `craterRadius` et `craterDepth` pilotent le terrain. La résistance admissible diminue vers le bord du cratère. La destruction exige aussi `effects.spellDestruction` et `/gamerule bcSpellDestruction true`. `julius.bossDestruction` vaut `false` par défaut.
 - `effects.particleIntensity` règle localement la quantité de traînées et de fragments des explosions. `effects.shakeIntensity` règle la secousse et le zoom de 0 à 2. `effects.screenShake = false` désactive les deux.
 
-Les cratères se forment dans le tick de l’impact, sur les chunks chargés. Le volume examiné est limité à 2 304 positions par impact et 4 096 par dimension par tick. L’impact réduit les dimensions du cratère selon le budget restant, puis renonce à la destruction si le budget est épuisé. Les blocs avec inventaire, les fluides et les blocs incassables sont épargnés. Les protections Forge peuvent refuser la suppression. Les blocs retirés sont enregistrés sans produire d’objet et peuvent être restaurés immédiatement avec Anastasis.
+Les cratères sont creusés par `magic/Destruction`, partagé avec la Magie de Lumière : l'impact met un cratère en file, puis le service l'ouvre **en vagues** par couronnes concentriques, deux blocs de rayon par tick, sous le budget `effects.destructionBlocksPerTick` (1 600 blocs par monde et par tick). `effects.destructionScale` multiplie le rayon et la profondeur de tous les cratères du mod, et `0` les désactive sans toucher au reste. Chaque vague lâche de la poussière, des éclats du bloc touché et un son d'effondrement. Les blocs avec inventaire, les fluides et les blocs incassables sont épargnés ; la résistance admissible diminue vers le bord. Les protections Forge peuvent refuser la suppression. Les blocs retirés ne produisent aucun objet et sont enregistrés dans `BlockHistory` : Anastasis peut tout rendre.
 
 ## Reprendre le développement
 
-- `TimeMagic` et `OffensiveTimeSpell` branchent les compétences sur le gestionnaire de mana, de charge et de recharge existant. `TimeOffense` pilote les tirs, les impacts et le budget de destruction par dimension. `TimeCrater` applique les destructions au moment de l’impact et les enregistre dans `BlockHistory`.
+- `TimeMagic` et `OffensiveTimeSpell` branchent les compétences sur le gestionnaire de mana, de charge et de recharge existant. `TimeOffense` pilote les tirs et les impacts. `magic/Destruction`, partagé avec la Magie de Lumière, creuse les cratères en vagues et les enregistre dans `BlockHistory`.
 - Les orbes en main et en vol ont chacun un fichier `.bbmodel` dans `blockbench/`. Après une retouche, lancer `python3 tools/export_time_orbs.py` pour régénérer les maillages dans `assets/blackclover/time_orbs/` et les textures dans `assets/blackclover/textures/entity/`. `TimeOrbModel` charge ces exports côté client. `TimeHandOrbLayer` place l’orbe dans la main, puis `TimeEffectRenderer` oriente le sillage selon le déplacement de l’orbe en vol. Le cadran `grigora_dial` reste un modèle GeckoLib. La cage de Stasis, les ondes et les dômes utilisent leur rendu existant.
 - Le protocole réseau `3` inclut l’affichage des sphères en main. Utiliser la même version du mod côté client et serveur.
 - Vérifier avec `./gradlew build renameJar runGameTestServer`. Tester les attaques en créatif dans un monde jetable avec `/blackclover grimoire @s blackclover:time` et `/blackclover mana @s`. Enchaîner les quatre attaques, vérifier les réglages à zéro, puis invoquer Julius et répéter en survie après l’avoir provoqué.
@@ -47,8 +47,8 @@ Dans les épisodes 92 et 93, Grigora et Chrono Stasis servent à anticiper et à
 - **Chrono Step** vise un flanc et anticipe légèrement la vitesse de la cible. La trajectoire est limitée à dix blocs et vérifiée sur tout le trajet, y compris en hauteur. Les ruées du profil commun émettent aussi une traînée temporelle.
 - **Stasis et perception du futur**. Stasis immobilise jusqu’à 42 ticks les créatures et 28 ticks les joueurs, avant les réductions du système de gel. Julius intercepte un projectile hostile visible dont la trajectoire rencontre sa silhouette à moins de trois ticks, puis attend 18 ticks avant une nouvelle interception. Le Renvoi accéléré du profil peut reprendre le projectile retenu.
 - **Temps stocké**. Le PNJ commence avec 18 unités, gagne 8 par Stasis et 2 par interception, avec un plafond de 60. Son soin consomme 18 unités. Cette réserve dure tant que l’entité est chargée.
-- **Anastasis** ouvre un dôme de dix blocs pendant 50 ticks sous la moitié de la vie. L’ouverture ralentit et suspend brièvement les ennemis visibles. Le dôme dissout les entités de type projectile des adversaires pendant sa durée. Les techniques lumineuses qui utilisent un tracé instantané demandent un point d’intégration dans la Magie de Lumière. Pour le joueur, le point du viseur prend en compte la portée amplifiée par Mana Zone.
-- **Cataclysm** est une adaptation Minecraft. Pour l’autoriser chez le PNJ, ajouter `chrono_cataclysm` à `spells` dans `[rpg.npcs.julius_novachrono]`. Julius dépense 28 unités, annonce la frappe pendant 16 ticks, puis tire vers la position visée à l’incantation. Le rayon d’impact PNJ est plafonné à 11 blocs. Les règles de cratère et leur budget sont ceux de la Magie du Temps.
+- **Anastasis** ouvre un dôme de dix blocs pendant 50 ticks sous la moitié de la vie. L’ouverture ralentit et suspend brièvement les ennemis visibles. Le dôme dissout les entités de type projectile des adversaires pendant sa durée. Les techniques lumineuses qui utilisent un tracé instantané demandent un point d’intégration dans la Magie de Lumière.
+- **Cataclysm** est une adaptation Minecraft. Il fait maintenant partie des `spells` par défaut de `[rpg.npcs.julius_novachrono]` ; l’IA le privilégie quand la cible est figée ou sous 40 % de vie. Ses cratères restent soumis à `julius.bossDestruction`, à `false` par défaut. Julius dépense 28 unités, annonce la frappe pendant 16 ticks, puis tire vers la position visée à l’incantation. Le rayon d’impact PNJ est plafonné à 11 blocs. Les règles de cratère et leur budget sont ceux de la Magie du Temps.
 
 Les cinq clips du PNJ sont disponibles dans la scène `blockbench/blender/julius_temporal_combat.blend` et dans le projet `blockbench/julius_novachrono.bbmodel`. Le fichier GeckoLib reprend les rotations de ce dernier.
 

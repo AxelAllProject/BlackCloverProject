@@ -8,14 +8,15 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.TimeEffectEntity;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.spells.AcceleratedAgingSpell;
-import com.blackclover.mod.magic.time.spells.AcceleratedReturnSpell;
-import com.blackclover.mod.magic.time.spells.GrigoraSpell;
+import com.blackclover.mod.magic.time.spells.GrigoraReturnSpell;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.registry.ModParticles;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -82,16 +83,16 @@ public final class TimeEvents {
 
         Entity direct = event.getSource().getDirectEntity();
         if (direct instanceof Projectile p && p.getOwner() != player) {
-            GrigoraSpell.catchProjectile(player, p);
+            GrigoraReturnSpell.catchProjectile(player, p);
             event.setCanceled(true);
             return;
         }
         Entity attacker = event.getSource().getEntity();
-        if (attacker instanceof LivingEntity l && attacker == direct && l.distanceTo(player) <= GrigoraSpell.RANGE) {
+        if (attacker instanceof LivingEntity l && attacker == direct && l.distanceTo(player) <= GrigoraReturnSpell.RANGE) {
             ManaData data = ManaCapability.get(player).orElse(null);
-            if (data == null || (!player.isCreative() && data.mana() < GrigoraSpell.MELEE_MANA_COST)) return;
-            if (!player.isCreative()) data.addMana(-GrigoraSpell.MELEE_MANA_COST);
-            int real = TimeStop.freeze(l, GrigoraSpell.MELEE_FREEZE_TICKS, player);
+            if (data == null || (!player.isCreative() && data.mana() < GrigoraReturnSpell.MELEE_MANA_COST)) return;
+            if (!player.isCreative()) data.addMana(-GrigoraReturnSpell.MELEE_MANA_COST);
+            int real = TimeStop.freeze(l, GrigoraReturnSpell.MELEE_FREEZE_TICKS, player);
             if (real > 0) {
                 TimeEffectEntity.spawn(player.serverLevel(), TimeEffectEntity.Kind.STASIS_SPHERE, l.getX(), l.getY(), l.getZ(),
                         Math.max(l.getBbWidth(), l.getBbHeight()) * 0.7f + 0.35f, real).attachTo(l, l.getBbHeight() / 2f);
@@ -121,19 +122,23 @@ public final class TimeEvents {
         Projectile p = event.getProjectile();
         if (p.level().isClientSide) return;
         CompoundTag tag = p.getPersistentData();
-        if (!tag.contains(AcceleratedReturnSpell.TAG_POWER)) return;
-        float power = tag.getFloat(AcceleratedReturnSpell.TAG_POWER);
-        tag.remove(AcceleratedReturnSpell.TAG_POWER);
+        if (!tag.contains(GrigoraReturnSpell.TAG_POWER)) return;
+        float power = tag.getFloat(GrigoraReturnSpell.TAG_POWER);
+        tag.remove(GrigoraReturnSpell.TAG_POWER);
         ServerLevel level = (ServerLevel) p.level();
-        ServerPlayer caster = tag.hasUUID(AcceleratedReturnSpell.TAG_BY) ? level.getServer().getPlayerList().getPlayer(tag.getUUID(AcceleratedReturnSpell.TAG_BY)) : null;
+        ServerPlayer caster = tag.hasUUID(GrigoraReturnSpell.TAG_BY) ? level.getServer().getPlayerList().getPlayer(tag.getUUID(GrigoraReturnSpell.TAG_BY)) : null;
         Vec3 at = event.getRayTraceResult().getLocation();
         LivingEntity owner = caster != null ? caster : p.getOwner() instanceof LivingEntity living ? living : null;
-        boolean destroys = BCGameRules.destructionAllowed(level)
-                && (!(owner instanceof RpgNpcEntity) || BCConfig.BOSS_DESTRUCTION.get());
-        Level.ExplosionInteraction mode = destroys ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE;
+        // L'onde de choc ne casse rien elle-meme : le cratere passe par Destruction (sans loot, restaurable).
+        Level.ExplosionInteraction mode = Level.ExplosionInteraction.NONE;
         if (owner == null) level.explode(p, at.x, at.y, at.z, power, false, mode);
         else RpgStats.spellExplosion(owner,
                 () -> level.explode(caster == null ? p : caster, at.x, at.y, at.z, power, false, mode));
+        if (owner != null) {
+            Destruction.crater(level, owner, BlockPos.containing(at.x, at.y + 0.12, at.z),
+                    power * 2.2 * BCConfig.DESTRUCTION_SCALE.get(), power * 1.3 * BCConfig.DESTRUCTION_SCALE.get(),
+                    BCConfig.impact(BCConfig.Attack.BLAST).blockResistance().get());
+        }
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.CHRONO_IMPACT, at.x, at.y, at.z, power + 1f, 18);
         level.sendParticles(ModParticles.TIME_SPARK.get(), at.x, at.y, at.z, 30, 0.8, 0.8, 0.8, 0);
         SpellUtil.screenFx(level, at, 24, 1.5f, 10, 0.15f, 3);

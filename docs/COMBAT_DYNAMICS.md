@@ -1,6 +1,6 @@
 # Dynamisation du combat
 
-Ce document est une proposition de gameplay. Rien n'y est implémenté. Il ne remplace pas `ARCHITECTURE.md`, qui décrit l'existant, ni `ROADMAP.md`, qui ordonne les lots déjà décidés. Les arbitrages listés en fin de document doivent être tranchés avant tout code, conformément à `AGENTS.md`.
+Ce document est une proposition de gameplay. Les **lots A et B sont implémentés** ; `ARCHITECTURE.md` en décrit la forme retenue et la configuration. Le lot C reste une proposition. Ce document ne remplace pas `ARCHITECTURE.md`, qui décrit l'existant, ni `ROADMAP.md`, qui ordonne les lots déjà décidés. Les arbitrages listés en fin de document doivent être tranchés avant tout code, conformément à `AGENTS.md`.
 
 ## Référence visuelle
 
@@ -34,9 +34,9 @@ La réaction `LAUNCHED` devient un véritable état aérien : la cible reste en 
 
 ## Destruction
 
-`TimeCrater` fournit déjà la partie difficile : destruction budgétée et enregistrement dans `BlockHistory`. Elle reste enfermée dans le temporel.
+Fait depuis la refonte des sorts : `magic/Destruction` remplace `TimeCrater` et sert de service d'impact partagé. Un cratère est mis en file puis creusé **en vagues**, par couronnes concentriques de deux blocs de rayon par tick, sous le budget `effects.destructionBlocksPerTick` ; `effects.destructionScale` règle rayon et profondeur pour tout le mod. Il est déjà consommé par `TimeOffense` (impacts et cratères en trois vagues de Cataclysm), par l'accélération inverse de Grigora, par `LightCombat` (tranchée du Rayon du châtiment divin, pluie de flèches, lames et fouet) et par `SwordMagic`.
 
-Extraire un service d'impact partagé, alimenté par `TimeCrater` et consommé par les coups lourds (`HEAVY`, `cleave`, `finisher`), les collisions de dash, les fins de `DIVE` et les rayons de `LightCombat`. Le budget par entité et par seconde est exposé dans une section `[destruction]` de la configuration commune, pour éviter la dégradation incontrôlée du monde.
+Reste à brancher : les coups lourds (`HEAVY`, `cleave`, `finisher`), les collisions de dash et les fins de `DIVE`, ainsi qu'un budget par entité et par seconde si la dégradation du monde devient gênante.
 
 Un corps projeté avec une projection supérieure ou égale à 1.0 qui percute un mur en casse la surface et subit des dégâts d'impact. C'est le plan de gravats de la référence, obtenu par la mécanique existante.
 
@@ -74,9 +74,43 @@ Fixer dès maintenant la convention de nommage des clips, `style_action_variante
 
 ## Ordre proposé
 
-**Lot A, ressenti sans contenu nouveau.** Pause visuelle proportionnelle, annulation en récupération, images rémanentes, caméra réactive, télégraphes des PNJ. Aucune nouvelle animation, aucun changement de registre ni de clé NBT.
+**Lot A, ressenti sans contenu nouveau — implémenté.** Pause visuelle proportionnelle, annulation en récupération, images rémanentes, caméra réactive, télégraphes des PNJ. Aucune nouvelle animation, aucun changement de registre ni de clé NBT. Le protocole réseau est resté inchangé. Les valeurs sont dans les sections `[combat]` et `[effects]` de la configuration commune ; le flou du dash est approché par un dégradé de bordure plutôt que par une passe de post-traitement, et les images rémanentes rejouent la position et l'orientation des ticks passés, pas la pose des membres.
 
-**Lot B, grammaire de combat.** Jauge de Tempo, clash, parade parfaite, branches de combo. Nouveaux clips Blender, nouvel état serveur à synchroniser, validation d'équilibrage requise.
+**Lot B, grammaire de combat — implémenté.** Jauge de Tempo, clash, parade parfaite, branches de combo. Arbitrages retenus : plancher de recharge de dash à huit ticks sur le barème du document, remise à zéro complète de la jauge, clash symétrique seulement à poids comparable, étourdissement de dix ticks sur PNJ comme sur joueur. Le protocole réseau passe de 9 à 10 pour les axes de direction au clic et la publication du palier. Le Tempo est transitoire : aucune clé NBT, remise à zéro à la mort, à la déconnexion, au changement de dimension et de personnage. Les douze créneaux ont leur clip, détaillés ci-dessous. L'équilibrage et le rendu des poses restent à valider en jeu.
+
+### Clips de la grammaire de combat
+
+Les douze créneaux du lot B ont leur clip, dans
+`animations/grammar_combat.animation.json`, chargé en dernier par `CombatAnimations`.
+Huit viennent de captations Mixamo reciblées sur les os du modèle vanilla par
+`tools/anim/mixamo_to_bedrock.py` ; quatre reprennent une pose déjà écrite à la main,
+faute de source, avec exactement le rendu que le moteur empruntait avant. Voir
+[ANIMATION_LIBRARIES.md](ANIMATION_LIBRARIES.md) pour le pipeline et les licences.
+
+| Créneau | Budget | Contact | Source |
+|---|---|---|---|
+| `fists.clash` | 10 | 0,30 | Cross Punch |
+| `sword.clash` | 10 | 0,30 | Sword And Shield Slash |
+| `fists.parry_perfect` | 8 | 0,25 | Body Block |
+| `sword.parry_perfect` | 8 | 0,25 | Sword And Shield Block |
+| `fists.branch_back` | 6 | 0,33 | Punching |
+| `fists.branch_side` | 6 | 0,50 | Mma Kick |
+| `fists.branch_forward` | 6 | 0,33 | Surprise Uppercut |
+| `sword.branch_side` | 6 | 0,50 | Great Sword High Spin Attack |
+| `sword.branch_back` | 6 | 0,33 | reprise de `sword.reverse` |
+| `sword.branch_forward` | 6 | 0,33 | reprise de `sword.circular` |
+| `fists.stagger`, `sword.stagger` | 10 | — | reprise de `launched` |
+
+Les créneaux de branche sont ajoutés **après** les réactions, et `CLASH` comme `PARRY`
+**en fin** de `Reaction` : aucun créneau existant n'est renuméroté et le paquet de pose est
+inchangé. Un créneau de branche ne porte pas les dégâts de l'étape qu'il remplace, donc la
+pause visuelle y prend le poids moyen des étapes qui branchent, ce qui évite un champ de plus
+dans le paquet.
+
+Les quatre reprises et les huit reciblages **n'ont pas été vus en jeu**. Le reciblage est
+géométrique : il garantit les durées, l'instant de contact et des amplitudes plausibles, pas
+la lisibilité d'une pose. Une passe client reste nécessaire, et les quatre reprises sont les
+premières à remplacer quand une source arrive.
 
 **Lot C, destruction et verticalité.** Extraction du service d'impact, destruction par projection, liaison Anastasis, juggle et aérien. Le lot le plus lourd, et celui qui touche aux questions ouvertes de `KNOWN_ISSUES.md`. À n'engager qu'après A et B.
 

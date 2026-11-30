@@ -6,7 +6,7 @@ L'objectif est un combat dynamique et spectaculaire : compétences faciles à s�
 
 ## Référence actuelle
 
-Julius Novachrono fournit le premier kit : quatorze sorts actifs, un passif de résurrection, un PNJ, un grimoire et des ressources Blockbench/GeckoLib. Les attaques explosives du joueur et du PNJ partagent `TimeOffense`. Le kit du joueur ne remplace pas son modèle par celui de Julius.
+Julius Novachrono fournit le premier kit : dix sorts actifs, un passif de résurrection, un PNJ, un grimoire et des ressources Blockbench/GeckoLib. Les attaques explosives du joueur et du PNJ partagent `TimeOffense`. Le kit du joueur ne remplace pas son modèle par celui de Julius.
 
 Le multijoueur n'est pas prioritaire ; les règles serveur et les synchronisations existantes restent à respecter.
 

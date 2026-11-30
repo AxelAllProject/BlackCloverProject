@@ -82,10 +82,6 @@ public final class TimeStop {
         if (target == by) return 0;
         if ((target.getType().is(Tags.EntityTypes.BOSSES) || target.getType().is(FREEZE_RESISTANT))) ticks /= 2;
         if (target instanceof Player p && (p.isCreative() || p.isSpectator())) return 0;
-        // Mana Zone : la boucle temporelle tient plus longtemps
-        if (by != null && TimeState.manaZoneActive(by.getUUID(), target.level().getGameTime())) {
-            ticks = (int) (ticks * TimeState.MANA_ZONE_FREEZE);
-        }
         long until = target.level().getGameTime() + ticks;
         Frozen existing = FROZEN.get(target);
         if (existing != null) {

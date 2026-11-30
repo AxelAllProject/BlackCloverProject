@@ -183,8 +183,9 @@ public class TimeMagicTests {
         });
     }
 
+    /** Chrono Stasis charge remplace l'ancien Time Stop : il fige la zone, cibles et projectiles. */
     @GameTest(template = "platform", batch = "time_stop", timeoutTicks = 100)
-    public static void timeStopFreezesEnemiesAndProjectiles(GameTestHelper h) {
+    public static void chargedStasisFreezesEnemiesAndProjectiles(GameTestHelper h) {
         ServerPlayer p = julius(h, new BlockPos(4, 2, 2));
         Zombie z = zombie(h, new BlockPos(4, 2, 6));
         var level = h.getLevel();
@@ -194,7 +195,7 @@ public class TimeMagicTests {
         arrow.setOwner(z);
         arrow.setDeltaMovement(0, 0, -0.8);
         level.addFreshEntity(arrow);
-        h.assertTrue(cast(p, "time_stop", 0f), "Time Stop doit partir");
+        h.assertTrue(cast(p, "chrono_stasis", 1f), "Chrono Stasis charge doit partir");
         h.assertTrue(TimeStop.isFrozen(z) && TimeStop.isFrozen(arrow), "La cible ou le projectile a echappe au gel");
         h.assertTrue(!TimeStop.isFrozen(p), "Le lanceur ne doit pas etre fige");
         h.runAfterDelay(12, () -> {
@@ -271,8 +272,9 @@ public class TimeMagicTests {
         h.succeed();
     }
 
+    /** Relachement du sort fusionne : la fleche attrapee repart vers la cible, accélérée. */
     @GameTest(template = "platform", timeoutTicks = 100)
-    public static void acceleratedReturnRelaunchesArrow(GameTestHelper h) {
+    public static void grigoraReleaseRelaunchesArrow(GameTestHelper h) {
         ServerPlayer p = julius(h, new BlockPos(4, 2, 1));
         Zombie z = zombie(h, new BlockPos(4, 2, 7));
         z.setNoAi(true);
@@ -283,19 +285,24 @@ public class TimeMagicTests {
         TimeStop.freeze(arrow, 200, p);
         h.assertTrue(TimeStop.isFrozen(arrow), "La fleche n'est pas figee");
         p.lookAt(EntityAnchorArgument.Anchor.EYES, z.getEyePosition());
-        h.assertTrue(cast(p, "accelerated_return", 1f), "Renvoi accelere n'a pas ete lance");
+        h.assertTrue(cast(p, "chrono_stasis_grigora", 1f), "L'accélération inverse n'a pas ete lancee");
         h.assertFalse(TimeStop.isFrozen(arrow), "La fleche est restee figee");
         h.assertTrue(arrow.getDeltaMovement().length() > 2.0, "Fleche trop lente : " + arrow.getDeltaMovement().length());
         h.assertTrue(arrow.getDeltaMovement().z > 0, "La fleche ne repart pas vers la cible");
         h.succeed();
     }
 
+    /** Maintien du sort fusionne : la posture de prevision attrape la fleche qui arrive. */
     @GameTest(template = "platform", timeoutTicks = 100)
-    public static void grigoraCatchesArrow(GameTestHelper h) {
+    public static void grigoraHoldCatchesArrow(GameTestHelper h) {
         ServerPlayer p = julius(h, new BlockPos(4, 2, 4));
-        h.assertTrue(cast(p, "chrono_stasis_grigora", 0f), "Grigora n'a pas ete lance");
-        // Le FakePlayer n'est pas tick par le monde : on appelle le tick de l'attribut a la main
-        h.onEachTick(() -> MagicAttributes.TIME.onPlayerTick(p, ManaCapability.get(p).orElseThrow()));
+        Spell grigora = spell("chrono_stasis_grigora");
+        grigora.startCharge(p);
+        // Le FakePlayer n'est pas tick par le monde : on appelle le tick de charge a la main
+        h.onEachTick(() -> {
+            ManaData data = ManaCapability.get(p).orElseThrow();
+            grigora.chargeTick(p, new SpellContext(data, .5f, data.level()));
+        });
         Level level = h.getLevel();
         Vec3 start = h.absoluteVec(new Vec3(4.5, 2.5, 8.0));
         Arrow arrow = new Arrow(level, start.x, start.y, start.z);
