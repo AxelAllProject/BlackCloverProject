@@ -3,7 +3,7 @@
 *Mis à jour le 27/11/2026*
 
 > Ce document conserve l'historique des lots. La référence de validation du 28/11/2026 est suivie dans [docs/BASELINE.md](docs/BASELINE.md), avec les limites de chaque contrôle. Les captures ajoutées dans `capture/` montrent désormais plusieurs rendus en jeu ; elles ne valident pas tous les comportements.
-> Le lot offensif porte Julius à 14 sorts actifs. Voir [l'arsenal et ses réglages](docs/JULIUS_OFFENSIF.md) pour l'état actuel.
+> Le lot de refonte resserre Julius à 10 sorts actifs (Mana Zone retirée, arrêt du temps fondu dans Chrono Stasis, Grigora et Renvoi accéléré fusionnés, horloge colossale fondue dans Anastasis). Voir [l'arsenal et ses réglages](docs/JULIUS_OFFENSIF.md) et [le prompt de refonte](PROMPT_refonte_julius_licht.md).
 
 Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences de Jujutsu Craft dans l'univers de **Black Clover**. Premier personnage : **Julius Novachrono** (Magie du Temps). Deuxième personnage prévu : **Nacht Faust** (Magie de l'Ombre).
 
@@ -69,16 +69,13 @@ Pour ajouter un personnage, il suffit de créer un `MagicAttribute` avec ses `Sp
 
 | # | Sort | Source lore | Ce qu'il fait en jeu | Test auto |
 |---|---|---|---|---|
-| 1 | Chrono Stasis | ch. 35 | Sphère à chiffres romains : la cible est figée (sépia, particules immobiles). Chargeable jusqu'à 5 cibles, marche aussi sur les projectiles. **Frapper une cible figée lui inflige les dégâts et brise la sphère.** | ✅ |
-| 2 | Chrono Stasis Grigora | ch. 143 | Posture : les projectiles qui arrivent sont figés en l'air et les attaquants au corps-à-corps sont bloqués. | ✅ |
-| 3 | Renvoi accéléré | ch. 144 (sans nom) | Renvoie les projectiles figés, beaucoup plus vite, avec une onde de choc à l'impact. Projeter les ennemis figés est une adaptation gameplay. | ✅ |
-| 4 | Accélération temporelle | ch. 35, 143 (sans nom) | Dash, puis vitesse extrême. Les coups font +50 % et s'enchaînent sans temps de récupération de la cible. | — |
-| 5 | Vieillissement accéléré | ch. 35, 37 (sans nom) | Vole le temps de la cible et inflige des dégâts sur 5 s. Sous 15 % de vie, elle tombe en poussière (sauf les boss). | ✅ |
-| 6 | Inversion temporelle | ch. 143 (sans nom) | Ramène la vie au niveau d'avant le coup et retire les effets néfastes. Coûte du temps stocké. | ✅ |
-| 7 | Chrono Anastasis | ch. 145 | Cadran géant : dissout les projectiles ennemis, ralentit les ennemis et restaure les blocs détruits par des explosions. | ✅ |
-| 8 | Mana Zone | ch. 143 | Ouvre la zone pendant `240 + 6 × niveau` ticks (12,3 s au niveau 1 ; 27 s au niveau 50) : ses sorts font +35 % de dégâts, visent 1,5× plus loin et figent 1,5× plus longtemps. | — |
-| 9 | Sphères de temps condensé | [ADAPTATION] | Une sphère dans chaque main, une par adversaire. Elles foncent sur leur cible et explosent : dégâts de zone et cratère. | — |
-| U | Chrono Anastasis Ultime | ch. 389 | Rayon 32 : terrain restauré, alliés soignés, ennemis figés 10 s. Coût adapté : un contrecoup de 30 s au lieu de la mort. | — |
+| 1 | Chrono Stasis | ch. 35 | Sphère à chiffres romains : la cible est figée (sépia, particules immobiles). Jusqu'à 5 cibles ; au-delà de la moitié de la charge, le sort devient l'**arrêt du temps de zone** (ancien Time Stop : tout ce qui est hostile, projectiles et orbes en vol compris). **Frapper une cible figée lui inflige les dégâts et brise la sphère.** | ✅ |
+| 2 | Grigora : Renvoi accéléré | ch. 143-144 | **Sort fusionné, maintien puis relâchement.** Maintien : posture de prévision, les projectiles qui arrivent sont arrêtés net avec leur sphère modélisée accrochée, les orbes de temps hostiles sont figés, un attaquant au corps-à-corps est figé et son coup annulé. Relâchement : accélération inverse, tout repart vers le point visé et explose, plus la salve d'orbes inversés de Julius. | ✅ |
+| 3 | Accélération temporelle | ch. 35, 143 (sans nom) | Dash, puis vitesse extrême. Les coups font +50 % et s'enchaînent sans temps de récupération de la cible. | — |
+| 4 | Vieillissement accéléré | ch. 35, 37 (sans nom) | Vole le temps de la cible et inflige des dégâts sur 5 s. Sous 15 % de vie, elle tombe en poussière (sauf les boss). | ✅ |
+| 5 | Inversion temporelle | ch. 143 (sans nom) | Ramène la vie au niveau d'avant le coup et retire les effets néfastes. Coûte du temps stocké. | ✅ |
+| 6 | Chrono Anastasis | ch. 145, 389 | Cadran géant : dissout les projectiles ennemis, ralentit les ennemis et restaure les blocs détruits. À pleine charge avec 60 de temps stocké, il devient l'**horloge colossale** (rayon 32, alliés soignés, ennemis figés 10 s, contrecoup de 30 s). | ✅ |
+| 7 | Sphères de temps condensé | [ADAPTATION] | Salve de six orbes, deux volées par main. Elles foncent sur leur cible et explosent : dégâts de zone et cratère en vagues. | — |
 | P | Résurrection temporelle | ch. 214 | Passif : si la jauge de temps stocké est pleine, le joueur revient à la vie à sa mort. Une fois toutes les 10 min. | — |
 
 Effets visuels : particules custom (éclats dorés figés, traînées, poussière), cadrans et anneaux de chiffres romains, teinte gris/sépia des entités figées, tremblement d'écran, flash doré et coup de zoom à l'impact.
@@ -89,7 +86,7 @@ Effets visuels : particules custom (éclats dorés figés, traînées, poussièr
 - **Grimoire en main** : affiché avec le modèle 3D.
 - **Boss Julius Novachrono** : 300 PV, barre de boss, œuf d'apparition. Il lâche un grimoire de la Magie du Temps à sa mort. Son IA utilise :
   - Chrono Stasis ;
-  - Grigora, puis Renvoi accéléré ;
+  - Grigora fusionné : il intercepte les projectiles puis les renvoie accélérés ;
   - Accélération (il réapparaît derrière sa cible) ;
   - Vieillissement accéléré ;
   - Inversion temporelle, une fois sous 50 % ;
@@ -104,8 +101,8 @@ Effets visuels : particules custom (éclats dorés figés, traînées, poussièr
 |---|---|
 | `chronoStasisFreezesTarget` | La cible est figée, ne bouge plus, et le temps stocké augmente |
 | `acceleratedAgingDamagesTarget` | Les dégâts s'appliquent, puis la cible tombe en poussière |
-| `acceleratedReturnRelaunchesArrow` | Une flèche figée repart vers la cible à plus de 2 blocs par tick |
-| `grigoraCatchesArrow` | Une flèche qui arrive est attrapée |
+| `grigoraReleaseRelaunchesArrow` | Au relâchement, une flèche attrapée repart vers la cible à plus de 2 blocs par tick |
+| `grigoraHoldCatchesArrow` | Pendant le maintien, une flèche qui arrive est arrêtée net |
 | `timeReversalHeals` | La vie passe de 4 à 20 |
 | `chronoAnastasisRestoresBlocks` | Un bloc détruit par une explosion est restauré |
 | `juliusBossFreezesItsTarget` | Le boss fige sa cible avec Chrono Stasis |
@@ -139,6 +136,10 @@ Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib
 | Cadran de Grigora | ✅ | ✅ | ✅ | ✅ | `appear`, `spin`, `vanish` |
 | Dôme de Chrono Anastasis | ✅ | 🟡 en attente de validation | ⬜ | ⬜ | 3 animations |
 | Horloge colossale de l'ultime | ⬜ | ⬜ | ⬜ | ⬜ | — |
+| Grimoire de Yami (cuir noir usé, trèfle à 3 feuilles, sangle) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
+| Grimoire de Licht (`sword_grimoire`, cadre d'acier, lames) | ✅ | ✅ | ✅ | ✅ via `SwordMagic` | `idle`, `open`, `pages`, `close` |
+| Grimoire de Nacht (sacoche des Taureaux Noirs, 4 reliques) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
+| Grimoire de Zenon (pique, côtes d'os, cornes de démon) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
 | Animations du joueur (cast, charge, dash, ultime) | ⬜ | ⬜ | ⬜ | ⬜ | demandent playerAnimator |
 | Nacht Faust, ses 4 démons, armes et effets | ⬜ | ⬜ | ⬜ | ⬜ | après validation de sa liste |
 

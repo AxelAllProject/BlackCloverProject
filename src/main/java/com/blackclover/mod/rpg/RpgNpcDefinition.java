@@ -128,7 +128,18 @@ public enum RpgNpcDefinition {
     public int lootCount() { return lootCount.get(); }
     public List<? extends String> spells() { return spells.get(); }
     public List<? extends String> tacticalSpells() { return tacticalSpells.get(); }
-    public boolean knowsSpell(String id) { return spells().contains(id) || tacticalSpells().contains(id); }
+    /**
+     * Sorts fusionnes : une configuration ecrite avant la refonte cite encore l'ancien identifiant.
+     * Il vaut son remplacant, sinon le PNJ perdrait la competence au prochain lancement.
+     */
+    private static final Map<String, String> MERGED_SPELLS = Map.of(
+            "chrono_stasis_grigora", "accelerated_return");
+
+    public boolean knowsSpell(String id) {
+        if (spells().contains(id) || tacticalSpells().contains(id)) return true;
+        String legacy = MERGED_SPELLS.get(id);
+        return legacy != null && (spells().contains(legacy) || tacticalSpells().contains(legacy));
+    }
     public Spawn spawn() { return spawn; }
 
     public double bonus(RpgStat stat) {
@@ -178,7 +189,7 @@ public enum RpgNpcDefinition {
                     && (id.isEmpty() || ResourceLocation.tryParse(id) != null));
             def.spells = builder.defineListAllowEmpty(List.of("spells"),
                     () -> switch (def) {
-                        case JULIUS -> List.of("chrono_blast", "condensed_time", "chrono_burst");
+                        case JULIUS -> List.of("chrono_blast", "condensed_time", "chrono_burst", "chrono_cataclysm");
                         case LICHT -> List.of("dawn_crescent", "crown_of_blades");
                         case PATRY -> List.of("light_sword_of_judgment", "bright_judgment_whip", "heaven_splitting_flash",
                                 "light_shaft_of_divine_punishment", "healing_ray_of_light", "arrows_of_judgment");
@@ -186,7 +197,7 @@ public enum RpgNpcDefinition {
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
             def.tacticalSpells = builder.defineListAllowEmpty(List.of("tacticalSpells"),
-                    () -> def == JULIUS ? List.of("chrono_stasis", "accelerated_return", "time_acceleration",
+                    () -> def == JULIUS ? List.of("chrono_stasis", "chrono_stasis_grigora", "time_acceleration",
                             "accelerated_aging", "time_reversal", "chrono_anastasis") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
             def.behavior = builder.defineEnum("behavior", def == BANDIT ? Temperament.HOSTILE : Temperament.DIPLOMATIC);

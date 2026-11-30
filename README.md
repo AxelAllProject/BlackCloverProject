@@ -16,7 +16,7 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 - **RPG** : niveau global jusqu’à 50, création du personnage, cinq races, quatre royaumes, entraînement, neuf rangs et exploits. Le [guide RPG](docs/RPG.md) décrit le menu, les réglages et les points d’extension.
 - **Mana** : barre et régénération. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
 - **Grimoire** : il choisit son porteur, flotte à côté de lui et s'ouvre quand il lance un sort (modèle 3D Blockbench et GeckoLib).
-- **Magie du Temps** : 14 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
+- **Magie du Temps** : 10 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
 - **PNJ** : Julius et trois mages génériques apparaissent selon les biomes, la rareté et la diplomatie. Ils utilisent le moteur de mêlée commun et les sorts compatibles.
 - **Effets visuels** : sphères cyan, cadrans à plat, ennemis figés en bleu froid et tremblement d’écran.
 - **Destruction** activable ou non (gamerule `bcSpellDestruction` et config).

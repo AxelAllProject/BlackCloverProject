@@ -24,12 +24,12 @@ public final class LightMagic extends MagicAttribute {
     }
 
     enum Technique {
-        SWORDS("light_sword_of_judgment", 22, 34, 7, Spell.NpcRole.RANGED, 3, 30),
-        WHIP("bright_judgment_whip", 26, 44, 12, Spell.NpcRole.AREA, 0, 10),
-        FLASH("heaven_splitting_flash", 40, 82, 10, Spell.NpcRole.RANGED, 5, 36),
-        SHAFT("light_shaft_of_divine_punishment", 75, 210, 31, Spell.NpcRole.RANGED, 9, 38),
+        SWORDS("light_sword_of_judgment", 22, 28, 9, Spell.NpcRole.RANGED, 3, 32),
+        WHIP("bright_judgment_whip", 26, 38, 14, Spell.NpcRole.AREA, 0, 11),
+        FLASH("heaven_splitting_flash", 40, 70, 13, Spell.NpcRole.RANGED, 5, 38),
+        SHAFT("light_shaft_of_divine_punishment", 75, 180, 38, Spell.NpcRole.RANGED, 9, 40),
         HEAL("healing_ray_of_light", 54, 440, 27, Spell.NpcRole.HEAL, 0, 48),
-        RAIN("arrows_of_judgment", 115, 500, 13, Spell.NpcRole.AREA, 5, 26);
+        RAIN("arrows_of_judgment", 115, 440, 15, Spell.NpcRole.AREA, 5, 26);
 
         final String id;
         final int mana, cooldown;

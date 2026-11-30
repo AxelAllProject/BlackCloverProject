@@ -1,10 +1,13 @@
 package com.blackclover.mod.magic.sword;
 
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -23,6 +26,8 @@ public final class SwordMagic extends MagicAttribute {
     private static final DustParticleOptions IVORY = new DustParticleOptions(new Vector3f(1f, .96f, .77f), .92f);
     private static final double CRESCENT_RANGE = 24;
     private static final double CROWN_RADIUS = 5.5;
+    /** Resistance maximale des blocs entailles par la Magie d'Epee. */
+    private static final double SWORD_RESISTANCE = 7.0;
 
     public SwordMagic() {
         super(ResourceLocation.fromNamespaceAndPath("blackclover", "sword"), 0xE9CD85, 4);
@@ -117,8 +122,11 @@ public final class SwordMagic extends MagicAttribute {
             if (i % 2 == 0) level.sendParticles(GOLD, point.x, point.y + .21, point.z, 2, .08, .10, .08, .025);
         }
         level.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 12, .2, .3, .2, .1);
+        // La lame entaille le decor sur toute la trajectoire du croissant.
+        Destruction.trench(level, caster, start, end, 1.6, 1.6, SWORD_RESISTANCE);
         SpellUtil.sound(level, start, SoundEvents.TRIDENT_THROW, .9f, 1.6f);
         SpellUtil.sound(level, end, SoundEvents.AMETHYST_BLOCK_RESONATE, 1f, 1.18f);
+        SpellUtil.screenFx(level, end, 16, .9f, 6, .08f, 0);
     }
 
     private static void drawCrown(LivingEntity caster) {
@@ -131,8 +139,11 @@ public final class SwordMagic extends MagicAttribute {
             Vec3 edge = pivot.add(Math.cos(angle) * 3.6, .8, Math.sin(angle) * 3.6);
             level.sendParticles(ParticleTypes.END_ROD, edge.x, edge.y, edge.z, 4, .2, .65, .2, .085);
         }
+        // La couronne souffle le sol autour de Licht.
+        Destruction.crater(level, caster, BlockPos.containing(pivot.x, pivot.y, pivot.z),
+                CROWN_RADIUS * BCConfig.DESTRUCTION_SCALE.get(), 2 * BCConfig.DESTRUCTION_SCALE.get(), SWORD_RESISTANCE);
         SpellUtil.sound(level, pivot, SoundEvents.TRIDENT_RIPTIDE_2, 1.15f, 1.38f);
         SpellUtil.sound(level, pivot, SoundEvents.BEACON_POWER_SELECT, .85f, 1.5f);
-        SpellUtil.screenFx(level, pivot, 18, 1.1f, 7, 0, 0);
+        SpellUtil.screenFx(level, pivot, 22, 1.9f, 9, .14f, 3);
     }
 }

@@ -6,6 +6,7 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.magic.time.TimeOffense;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.registry.ModParticles;
 import net.minecraft.ChatFormatting;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -60,6 +62,8 @@ public class ChronoStasisSpell extends Spell {
     @Override
     public boolean cast(ServerPlayer caster, SpellContext ctx) {
         ServerLevel level = caster.serverLevel();
+        // Au-dela de la moitie de la charge, la boucle temporelle couvre toute la zone (ancien Time Stop).
+        if (ctx.charge() >= 0.5f) return stopZone(caster, ctx);
         Entity primary = SpellUtil.raycastEntity(caster, 24, ChronoStasisSpell::canFreeze);
         if (primary == null || isOwnPet(primary, caster)) {
             caster.displayClientMessage(Component.translatable("message.blackclover.no_target").withStyle(ChatFormatting.RED), true);
@@ -100,6 +104,42 @@ public class ChronoStasisSpell extends Spell {
         SpellUtil.sound(level, caster.position(), SoundEvents.BELL_BLOCK, 0.8f, 0.55f);
         SpellUtil.sound(level, primary.position(), SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2f, 0.6f);
         SpellUtil.screenFx(caster, 0.6f, 6, 0.08f, 2);
+        return true;
+    }
+
+    /**
+     * Arret du temps de zone : tout ce qui est hostile autour de Julius est pris dans la meme boucle,
+     * projectiles et orbes de temps en vol compris. C'est la version chargee du sort.
+     */
+    private boolean stopZone(ServerPlayer caster, SpellContext ctx) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = caster.position();
+        float radius = (float) ((8 + 6 * ctx.charge() + 0.1f * ctx.level()) * SpellUtil.rangeFactor(caster));
+        int duration = (int) (55 + 55 * ctx.charge() + ctx.level());
+        int living = 0;
+        int caught = 0;
+        for (Entity entity : level.getEntities(caster, new AABB(center, center).inflate(radius), Entity::isAlive)) {
+            if (entity.position().distanceToSqr(center) > radius * radius || isOwnPet(entity, caster)) continue;
+            boolean hostile = entity instanceof LivingEntity target && TimeOffense.canHit(caster, target);
+            boolean shot = entity instanceof Projectile projectile
+                    && !(projectile.getOwner() instanceof LivingEntity owner && !TimeOffense.isHostileTo(caster, owner))
+                    && projectile.getDeltaMovement().lengthSqr() > 0.001;
+            if (!hostile && !shot) continue;
+            if (TimeStop.freeze(entity, duration, caster) <= 0) continue;
+            caught++;
+            float sphere = Math.max(entity.getBbWidth(), entity.getBbHeight()) * 0.7f + 0.35f;
+            TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE, entity.getX(), entity.getY(), entity.getZ(),
+                    sphere, duration).attachTo(entity, entity.getBbHeight() / 2f);
+            if (hostile) living++;
+        }
+        TimeOffense.freezeShots(caster, radius, duration);
+        TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STOP_DIAL, center.x, center.y + 0.05, center.z, radius, duration);
+        ctx.data().addStoredTime(living * STORED_TIME_PER_TARGET);
+        SpellUtil.sound(level, center, SoundEvents.BELL_RESONATE, 2f, 0.56f);
+        SpellUtil.sound(level, center, SoundEvents.BEACON_DEACTIVATE, 1.2f, 1.4f);
+        SpellUtil.screenFx(level, center, radius * 1.6, 0.8f, 10, 0.2f, 3);
+        com.blackclover.mod.BlackClover.LOGGER.info("[Diag] Chrono Stasis de zone : rayon {}, {} entites figees",
+                String.format("%.1f", radius), caught);
         return true;
     }
 

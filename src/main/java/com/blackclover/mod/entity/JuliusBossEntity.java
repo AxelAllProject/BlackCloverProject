@@ -89,7 +89,7 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
             trailOrigin = position();
             dashTrailTicks--;
         }
-        if (now < nextInterception || getTarget() == null || !definition().knowsSpell("accelerated_return")
+        if (now < nextInterception || getTarget() == null || !definition().knowsSpell("chrono_stasis_grigora")
                 || isCommittedToSpell()) return;
         caught.removeIf(shot -> shot.isRemoved() || !TimeStop.isFrozen(shot));
         if (caught.size() >= 8) return;

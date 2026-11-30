@@ -14,6 +14,8 @@ public final class BCConfig {
     public static final ForgeConfigSpec.IntValue REINFORCEMENT_COST;
     public static final ForgeConfigSpec.DoubleValue REINFORCEMENT_DAMAGE;
     public static final ForgeConfigSpec.BooleanValue SPELL_DESTRUCTION;
+    public static final ForgeConfigSpec.DoubleValue DESTRUCTION_SCALE;
+    public static final ForgeConfigSpec.IntValue DESTRUCTION_BUDGET;
     public static final ForgeConfigSpec.BooleanValue SCREEN_SHAKE;
     public static final ForgeConfigSpec.DoubleValue SHAKE_INTENSITY;
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
@@ -26,12 +28,42 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_KNOCKBACK;
     public static final ForgeConfigSpec.DoubleValue COMBAT_EFFECTS;
     public static final ForgeConfigSpec.IntValue COMBAT_HITSTOP;
+    public static final ForgeConfigSpec.IntValue COMBAT_HITSTOP_HEAVY;
+    public static final ForgeConfigSpec.IntValue COMBAT_RECOVERY_CANCEL;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_LIGHT;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_HEAVY;
+    public static final ForgeConfigSpec.IntValue COMBAT_IMPACT_ZOOM;
+    public static final ForgeConfigSpec.IntValue COMBAT_TELEGRAPH;
+    public static final ForgeConfigSpec.IntValue TEMPO_TIERS;
+    public static final ForgeConfigSpec.IntValue TEMPO_DECAY;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_SPEED;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_DASH_DISTANCE;
+    public static final ForgeConfigSpec.IntValue TEMPO_DASH_COOLDOWN;
+    public static final ForgeConfigSpec.IntValue TEMPO_DASH_FLOOR;
+    public static final ForgeConfigSpec.DoubleValue TEMPO_TRAIL;
+    public static final ForgeConfigSpec.IntValue CLASH_WINDOW;
+    public static final ForgeConfigSpec.DoubleValue CLASH_GAP;
+    public static final ForgeConfigSpec.DoubleValue CLASH_RECOIL;
+    public static final ForgeConfigSpec.IntValue CLASH_HITSTOP;
+    public static final ForgeConfigSpec.IntValue PARRY_WINDOW;
+    public static final ForgeConfigSpec.IntValue PARRY_STUN;
+    public static final ForgeConfigSpec.DoubleValue PARRY_STEP;
+    public static final ForgeConfigSpec.BooleanValue COMBO_BRANCHES;
+    public static final ForgeConfigSpec.DoubleValue BRANCH_STEP;
+    public static final ForgeConfigSpec.DoubleValue BRANCH_AIR_LIFT;
+    public static final ForgeConfigSpec.BooleanValue DASH_AFTERIMAGES;
+    public static final ForgeConfigSpec.DoubleValue DASH_AFTERIMAGE_ALPHA;
+    public static final ForgeConfigSpec.DoubleValue DASH_BLUR;
+    public static final ForgeConfigSpec.DoubleValue DASH_FX_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
     public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
     public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_RADIUS;
     public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_DAMAGE_CAP;
     public static final ForgeConfigSpec.IntValue LIGHT_RAIN_BLOCK_BUDGET;
+    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_CRATER;
+    public static final ForgeConfigSpec.BooleanValue LIGHT_BEAM_TRENCH;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_BLOCK_RESISTANCE;
     public enum Attack { BLAST, BARRAGE, BURST, CATACLYSM }
 
     public record Impact(ForgeConfigSpec.DoubleValue radius, ForgeConfigSpec.DoubleValue damage,
@@ -54,20 +86,32 @@ public final class BCConfig {
         b.pop();
         b.push("effects");
         SPELL_DESTRUCTION = b.comment("Autorise la destruction de blocs par les sorts (la gamerule bcSpellDestruction doit aussi etre active)").define("spellDestruction", true);
+        DESTRUCTION_SCALE = b.comment("Multiplie le rayon et la profondeur de tous les crateres des sorts (0 : crateres desactives)")
+                .defineInRange("destructionScale", 1.0, 0, 4);
+        DESTRUCTION_BUDGET = b.comment("Blocs retires au maximum par tick et par monde : un gros cratere s'ouvre en plusieurs vagues")
+                .defineInRange("destructionBlocksPerTick", 1600, 64, 20000);
         SCREEN_SHAKE = b.comment("Tremblement d'ecran lors des impacts").define("screenShake", true);
         SHAKE_INTENSITY = b.comment("Intensite locale du tremblement (0 : desactive)").defineInRange("shakeIntensity", 1.0, 0, 2);
         PARTICLE_INTENSITY = b.comment("Densite locale des fragments et etincelles des impacts de Julius")
                 .defineInRange("particleIntensity", 1.0, 0, 2);
+        DASH_AFTERIMAGES = b.comment("Images remanentes rendues pendant les dashs (rendu client uniquement)")
+                .define("dashAfterimages", true);
+        DASH_AFTERIMAGE_ALPHA = b.comment("Opacite de la premiere image remanente ; la seconde est deux fois plus faible")
+                .defineInRange("dashAfterimageAlpha", 0.42, 0, 1);
+        DASH_BLUR = b.comment("Intensite du flou radial pendant le dash, approxime par un degrade de bordure (0 : desactive)")
+                .defineInRange("dashBlurIntensity", 1.0, 0, 2);
+        DASH_FX_SPEED = b.comment("Vitesse horizontale en blocs par tick au-dela de laquelle le client traite un deplacement comme un dash")
+                .defineInRange("dashFxSpeed", 0.55, 0.2, 1.5);
         b.pop();
         b.push("julius");
         BOSS_DESTRUCTION = b.comment("Autorise le boss a detruire le terrain si les autres reglages le permettent")
                 .define("bossDestruction", false);
         JULIUS_DAMAGE_MULTIPLIER = b.comment("Multiplie les degats des attaques explosives de Julius")
                 .defineInRange("attackDamageMultiplier", 1.35, 0, 5);
-        impact(b, Attack.BLAST, "blast", 4.5, 16, 1.25, true, 8, 3, 2);
-        impact(b, Attack.BARRAGE, "barrage", 3.5, 11, 0.85, true, 6, 2, 2);
-        impact(b, Attack.BURST, "burst", 7, 20, 2, true, 5, 4, 2);
-        impact(b, Attack.CATACLYSM, "cataclysm", 23, 48, 3.2, true, 12, 18, 8);
+        impact(b, Attack.BLAST, "blast", 5.0, 19, 1.45, true, 9, 5, 3);
+        impact(b, Attack.BARRAGE, "barrage", 4.0, 13, 1.0, true, 7, 4, 2);
+        impact(b, Attack.BURST, "burst", 8.5, 24, 2.4, true, 6, 7, 3);
+        impact(b, Attack.CATACLYSM, "cataclysm", 26, 56, 3.6, true, 14, 20, 9);
         b.pop();
         b.push("combat");
         COMBAT_SPEED = b.comment("Vitesse des combos (1.0 : cadence par défaut)").defineInRange("speed", 1.0, .5, 2);
@@ -77,7 +121,54 @@ public final class BCConfig {
         COMBAT_REACH = b.defineInRange("reachMultiplier", 1.0, .5, 1.6);
         COMBAT_KNOCKBACK = b.defineInRange("knockbackMultiplier", 1.0, 0, 3);
         COMBAT_EFFECTS = b.defineInRange("particleIntensity", 1.0, 0, 2);
-        COMBAT_HITSTOP = b.comment("Pause visuelle en ticks à l'impact (0 : désactivée)").defineInRange("hitstopTicks", 1, 0, 3);
+        COMBAT_HITSTOP = b.comment("Pause visuelle en ticks sur le coup le plus léger du style (0 : désactivée)")
+                .defineInRange("hitstopTicks", 1, 0, 8);
+        COMBAT_HITSTOP_HEAVY = b.comment("Pause visuelle en ticks sur le coup le plus lourd du style (finisher, cleave)")
+                .defineInRange("hitstopHeavyTicks", 6, 0, 8);
+        COMBAT_RECOVERY_CANCEL = b.comment("Ticks après le dernier contact à partir desquels le dash et la garde annulent la récupération ; au-delà de la durée d'un coup, l'annulation ne se produit jamais")
+                .defineInRange("recoveryCancelTicks", 2, 0, 40);
+        COMBAT_SHAKE_LIGHT = b.comment("Secousse d'écran du coup le plus léger du style")
+                .defineInRange("impactShakeLight", 0.48, 0, 8);
+        COMBAT_SHAKE_HEAVY = b.comment("Secousse d'écran du coup le plus lourd du style")
+                .defineInRange("impactShakeHeavy", 2.2, 0, 8);
+        COMBAT_IMPACT_ZOOM = b.comment("Durée en ticks du zoom de caméra sur un impact lourd (0 : désactivé)")
+                .defineInRange("impactZoomTicks", 3, 0, 10);
+        COMBAT_TELEGRAPH = b.comment("Ticks de charge visible avant les attaques lourdes des PNJ (0 : désactivé)")
+                .defineInRange("npcTelegraphTicks", 6, 0, 20);
+        TEMPO_TIERS = b.comment("Paliers maximum de la jauge de Tempo ; un palier par contact confirmé et par parade parfaite (0 : jauge désactivée)")
+                .defineInRange("tempoTiers", 5, 0, 10);
+        TEMPO_DECAY = b.comment("Ticks sans contact confirmé après lesquels la jauge de Tempo revient à zéro")
+                .defineInRange("tempoDecayTicks", 40, 10, 200);
+        TEMPO_SPEED = b.comment("Accélération des coups par palier de Tempo ; 0.04 raccourcit le combo de 32 à 26 ticks à cinq paliers")
+                .defineInRange("tempoSpeedPerTier", 0.04, 0, 0.2);
+        TEMPO_DASH_DISTANCE = b.comment("Distance de dash gagnée par palier de Tempo")
+                .defineInRange("tempoDashDistancePerTier", 0.03, 0, 0.2);
+        TEMPO_DASH_COOLDOWN = b.comment("Ticks de recharge de dash retirés par palier de Tempo")
+                .defineInRange("tempoDashCooldownPerTier", 2, 0, 8);
+        TEMPO_DASH_FLOOR = b.comment("Recharge de dash minimale quel que soit le Tempo ; borne le cumul avec l'annulation en récupération")
+                .defineInRange("tempoDashCooldownFloor", 8, 1, 120);
+        TEMPO_TRAIL = b.comment("Densité de traînée de dash gagnée par palier de Tempo")
+                .defineInRange("tempoTrailPerTier", 0.15, 0, 1);
+        CLASH_WINDOW = b.comment("Fenêtre en ticks pendant laquelle deux impacts adverses se résolvent en clash (0 : désactivé)")
+                .defineInRange("clashWindowTicks", 2, 0, 6);
+        CLASH_GAP = b.comment("Écart de poids d'impact au-delà duquel le coup le plus lourd gagne au lieu de produire un clash symétrique")
+                .defineInRange("clashWeightGap", 0.35, 0, 1);
+        CLASH_RECOIL = b.comment("Recul mutuel d'un clash symétrique, en blocs par tick")
+                .defineInRange("clashRecoil", 0.55, 0, 3);
+        CLASH_HITSTOP = b.comment("Pause visuelle d'écran sur un clash")
+                .defineInRange("clashHitstopTicks", 8, 0, 12);
+        PARRY_WINDOW = b.comment("Premiers ticks de la garde qui annulent les dégâts et ouvrent l'attaquant (0 : parade parfaite désactivée)")
+                .defineInRange("parryWindowTicks", 4, 0, 8);
+        PARRY_STUN = b.comment("Ticks d'étourdissement de l'attaquant après une parade parfaite ; il ne peut plus attaquer ni dasher, son déplacement reste libre")
+                .defineInRange("parryStunTicks", 10, 0, 40);
+        PARRY_STEP = b.comment("Pas latéral du pareur après une parade parfaite, en blocs")
+                .defineInRange("parryStepBlocks", 0.85, 0, 3);
+        COMBO_BRANCHES = b.comment("Variantes de combo ouvertes par une direction maintenue au clic")
+                .define("comboBranches", true);
+        BRANCH_STEP = b.comment("Déplacement d'une branche arrière ou latérale, en blocs ; il remplace l'avancée habituelle du coup")
+                .defineInRange("branchStepBlocks", 0.8, 0, 3);
+        BRANCH_AIR_LIFT = b.comment("Élévation donnée au coup aérien enchaîné depuis une branche avant (0 : enchaînement au sol désactivé)")
+                .defineInRange("branchAirLift", 0.42, 0, 1);
         b.pop();
         b.push("mobility");
         DASH_SPEED = b.comment("Vitesse horizontale maximale du dash en blocs par tick")
@@ -90,7 +181,14 @@ public final class BCConfig {
         b.push("light");
         LIGHT_RAIN_RADIUS = b.defineInRange("rainRadius", 10.0, 4, 18);
         LIGHT_RAIN_DAMAGE_CAP = b.defineInRange("rainDamageCap", 42.0, 1, 100);
-        LIGHT_RAIN_BLOCK_BUDGET = b.defineInRange("rainBlockBudget", 0, 0, 36);
+        LIGHT_RAIN_BLOCK_BUDGET = b.comment("Impacts de la Pluie de jugement qui peuvent ouvrir un cratere")
+                .defineInRange("rainBlockBudget", 24, 0, 64);
+        LIGHT_RAIN_CRATER = b.comment("Rayon du cratere ouvert par un impact de la Pluie de jugement (0 : aucun)")
+                .defineInRange("rainCraterRadius", 2, 0, 8);
+        LIGHT_BEAM_TRENCH = b.comment("Le Rayon du jugement divin creuse une tranchee dans le terrain")
+                .define("beamTrench", true);
+        LIGHT_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs detruits par la lumiere")
+                .defineInRange("blockResistance", 9.0, 0, 100);
         b.pop();
         com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();

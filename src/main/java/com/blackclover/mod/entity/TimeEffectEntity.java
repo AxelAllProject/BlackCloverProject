@@ -70,7 +70,7 @@ public class TimeEffectEntity extends Entity implements software.bernie.geckolib
         ANASTASIS_DOME,  // grand cadran au sol + dome (Chrono Anastasis)
         ULTIMATE_CLOCK,  // horloge colossale dans le ciel (ultime)
         TIME_ORB,        // sphere de temps condense en vol (une par main)
-        MANA_ZONE,       // large cadran au sol : la Mana Zone ouverte
+        MANA_ZONE,       // [inutilise depuis le retrait de la Mana Zone ; garde l'ordre des valeurs synchronisees]
         OFFENSIVE_ORB,
         CHRONO_IMPACT,
         CHRONO_BURST,

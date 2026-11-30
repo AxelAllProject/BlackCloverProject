@@ -56,7 +56,7 @@ La tâche prépare automatiquement `tools/srg-to-official.srg` avant le lancemen
 
 Attendre le bilan final et le code de sortie. `BUILD SUCCESSFUL` sans bilan d’exécution des GameTests ne suffit pas à prouver leur réussite. Relever le nom et la raison de tout échec. Gradle affiche le bilan dans la console. Les lancements client utilisent `run/logs/` par défaut.
 
-Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel de Julius et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, Time Stop et la destruction de Cataclysm suivie d’Anastasis. Les tests temporels appellent principalement `Spell.cast` directement. Le test de Barrage couvre aussi la charge et le coût via `SpellCaster`.
+Couverture actuelle : gel, vieillissement, capture et renvoi de flèche, soin, restauration, gel de Julius et séparation entre dégâts magiques et renforcement de mêlée. Les tests offensifs vérifient la collision de Blast, le rayon de Burst, la charge et le relâchement de Barrage, l’arrêt du temps de zone de Chrono Stasis chargé, le maintien puis le relâchement de Grigora et la destruction de Cataclysm suivie d’Anastasis. Les tests temporels appellent principalement `Spell.cast` directement. Le test de Barrage couvre aussi la charge et le coût via `SpellCaster`.
 
 Les trois GameTests de mêlée vérifient les cinq impacts mis en mémoire et la projection, le blocage par un mur, puis le balayage et la durabilité de l’épée. En client, exécuter les deux styles en première et troisième personne dans un monde de test. Vérifier `B`, le clic gauche, la charge avec `R`, le minage et un changement de main ou de style au milieu d’un combo.
 
@@ -111,10 +111,10 @@ Le critère de lancement est le message serveur `Done`, puis un arrêt propre av
 Utiliser un monde jetable. Tester aux niveaux 1, 10 et 50, en survie puis en créatif :
 
 1. Recevoir et lier le grimoire ; contrôler objet en main, inventaire, flottement et ouverture.
-2. Faire défiler les quatorze sorts avec V/G, lancer et charger avec R.
+2. Faire défiler les dix sorts avec V/G, lancer et charger avec R.
 3. Vérifier mana insuffisant, recharge et absence de grimoire sur le parcours normal.
 4. Vérifier chaque sort sur cibles vivantes et projectiles ; observer sons, sphères, anneaux, sépia et disparition.
-5. Vérifier Mana Zone et ultime ; tester la destruction activée et désactivée.
+5. Vérifier le maintien puis le relâchement de Grigora, l'horloge colossale d'Anastasis et l'ultime ; tester la destruction activée et désactivée.
 6. Invoquer Julius avec son œuf. Vérifier sa disposition, ses animations, sa réaction à une attaque et son butin. Contrôler l’absence de barre de boss.
 7. Contrôler HUD à plusieurs résolutions et échelles GUI, ainsi qu'en pause.
 8. Examiner les transitions : mort, reconnexion, dimension et reset d'attribut. Les écarts connus sont dans `KNOWN_ISSUES.md`.
@@ -137,6 +137,15 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Conflit d'espace de noms d'animations Epic Fight du 30 novembre 2026
+
+- **Symptôme.** Au démarrage du client, `common_setup` échouait sur `IllegalArgumentException: Animation builder namespace 'blackclover' already exists!` : `anim/PhysicalAnimationLibrary` et `mobility/EpicFightMobilityAnimations` ouvraient chacun un `AnimationBuilder` pour `blackclover`, alors qu'Epic Fight n'en accepte qu'un par espace de noms.
+- **Correction.** `anim/EpicFightAnimationRegistry` est le seul abonné à `AnimationRegistryEvent` : il ouvre le builder une fois et le passe aux deux bibliothèques, dans un ordre fixe (table physique puis dashs) pour que les identifiants de `nextAccessor` restent identiques serveur et client.
+- **Compilation.** `.\gradlew.bat compileJava --offline --console=plain` réussit, avec les huit avertissements de dépréciation déjà connus et aucun nouveau.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` démarre désormais le serveur sur le dépôt tel quel : `CONSTRUCT` passe et les 56 tests s'exécutent. 4 tests requis échouent (`judgmentrainrisesandcapsdamage`, `npcswordusessharedfivehitsequence`, `fistcombobuffersfiveimpactsandlaunches`, `swordcombosweepsandkeepsweapondurability`), sur le recul et l'enchaînement de la mêlée.
+- **Origine des échecs.** Une seconde exécution avec `assets/blackclover/anim/bindings.json` mis de côté, donc sans clip de la bibliothèque physique, laisse les mêmes trois échecs de mêlée et en substitue un quatrième (`theheavierstrikewinstheexchange` au lieu de `judgmentrainrisesandcapsdamage`). Ces échecs appartiennent au travail de combat en cours et ne viennent pas de l'enregistrement des animations ; la liste varie d'une exécution à l'autre. Le fichier a été restauré à l'identique.
+- **Limites.** Aucun lancement du client dans cette session : le démarrage du client Forge et la lecture visuelle des clips restent à vérifier. Les 4 échecs de mêlée ne sont pas diagnostiqués ici.
+
 ### Combat physique et duel Clover–Spade
 
 - **Export Blender**. La bibliothèque physique contient 23 clips et le combo de poings retouché en contient 5. Les cinq contacts et les poses de raccord des poings correspondent à la version précédente. Blockbench MCP retrouve les huit groupes attendus pour les 23 clips.
@@ -156,6 +165,31 @@ Pour chaque lot, noter date, environnement, commande, résultat, couverture et l
 - **Forge 47.4.29, Java 17, Windows.** `./gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 36 GameTests, dont l’interception d’une cible en hauteur et l’arrêt du dash devant un mur ajouté en cours de déplacement.
 - **Duels autonomes.** Sur 120 ticks en arènes fermées avec les mêmes positions de départ et graines par combattant, Julius–Licht est passé de 91 à 4 ticks cumulés d’arrêt hors gel et de 15 à 22 ticks avec perte de vie. Le premier dégât est arrivé au tick 26 contre 10 avant le changement. Le duel Clover–Spade est passé de 7 à 8 ticks avec perte de vie et a conservé ses deux premiers impacts aux ticks 13 et 15.
 - **Limites.** Les journaux sont dans `build/reports/combat-tempo/`. Le test d’interception échoue sur le moteur de référence. Un test de faction a aussi échoué ponctuellement en arène ouverte. Le rendu des effets et le mixage sonore restent à vérifier en client.
+
+### Clips de la grammaire de combat du 30 novembre 2026
+
+- **Sources.** Douze FBX Mixamo, tous dumpés sans articulation manquante : 23 articulations, 60 images par seconde. Huit alimentent un créneau du lot B, trois étaient déjà pris par le combo de base, un reste en réserve.
+- **Correction d'outil.** `tools/anim/mixamo_to_bedrock.py` bornait la fenêtre utile en remontant depuis l'image de contact. À l'extension maximale le geste a déjà décéléré, donc la boucle sortait à la première comparaison et rendait une fenêtre de deux images, soit 0,03 s. Trois fichiers sur douze s'effondraient ainsi, dont un qui désignait le pied gauche comme effecteur d'un blocage d'épée. La remontée part désormais du pic de vitesse. Vérifié sur les douze : les neuf fenêtres déjà correctes sont identiques au tick près, seules les trois effondrées changent. Les clips déjà produits par le lot de reciblage ne sont pas affectés.
+- **Production.** Douze clips écrits dans `animations/grammar_combat.animation.json`, aux budgets du moteur : 10 ticks pour le clash, 8 pour la parade, 6 pour les branches. Quatre créneaux sans source reprennent une pose existante, à rendu identique à ce que le moteur empruntait.
+- **Limites.** **Aucune validation visuelle.** Le reciblage est géométrique : il garantit les durées, l'instant de contact et des amplitudes plausibles, pas la lisibilité d'une pose. Les douze clips, et en particulier le clash issu d'un direct et la parade d'épée issue d'un blocage au bouclier, demandent une passe en client avant d'être retenus.
+
+### Lot B de la grammaire de combat du 30 novembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper.
+- **Protocole.** `BCNetwork` passe de `9` à `10` : l'attaque transporte les deux axes de direction et `TempoPacket` publie le palier. Client et serveur doivent être du même build.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 61 tests requis, bilan `All 61 required tests passed :)`, sur le dépôt comme dans une copie isolée contenant `HEAD` plus les seuls fichiers de ce lot. La copie isolée a servi aux premières exécutions, le dépôt ne compilant pas à ce moment-là à cause d'une tâche en cours sur les bibliothèques d'animation. Cinq tests ajoutés : montée et remise à zéro de la jauge, clash symétrique sans dégât, coup lourd qui annule le coup léger, parade parfaite qui annule l'attaque et ouvre son auteur, branche arrière qui recule et conserve les dégâts de son étape.
+- **Duels autonomes.** Sur 120 ticks, les deux duels de `CombatTempoTests` produisent toujours des dégâts réciproques avec la jauge, le clash et la parade actifs. Ces relevés varient d'une exécution à l'autre et ne mesurent pas l'équilibrage.
+- **Tests de référence ajustés.** L'accélération par le Tempo avance le contact du dernier coup : `fistComboBuffersFiveImpactsAndLaunches`, `swordComboSweepsAndKeepsWeaponDurability` et `npcSwordUsesSharedFiveHitSequence` vérifiaient le recul de projection à un tick fixe. Ils retiennent désormais le recul le plus fort du combo. Les cumuls de dégâts par étape sont inchangés : le Tempo avance un contact, il ne le retarde jamais.
+- **Limites.** Aucune validation visuelle : les points de Tempo du HUD, les étincelles de clash, la parade et le replacement du pareur, et les clips empruntés par les branches n'ont pas été observés en client. L'équilibrage des quatre arbitrages n'est pas mesuré en jeu. Le clash n'est couvert qu'entre PNJ, et la branche avant enchaînant `AIR` depuis le sol n'a pas de GameTest.
+
+### Lot A du ressenti de combat du 30 novembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper.
+- **Compilation.** `.\gradlew.bat compileJava --offline --console=plain` réussit sur le dépôt, avec les huit avertissements de dépréciation déjà connus et aucun nouveau.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` ne démarre pas le serveur sur le dépôt tel quel : une tâche en cours non suivie par Git, le paquet `com.blackclover.mod.anim`, enregistre le même espace de noms d'animations Epic Fight que `EpicFightMobilityAnimations`, ce qui fait échouer l'événement `CONSTRUCT`. Ce conflit est antérieur et étranger à ce lot ; il est corrigé depuis par `anim/EpicFightAnimationRegistry` (entrée du 30 novembre 2026 sur le conflit d'espace de noms). Noter que `runGameTestServer` renvoie malgré tout `BUILD SUCCESSFUL` dans ce cas : lire le bilan des tests, pas seulement le code de sortie.
+- **GameTests en copie isolée.** La même commande dans une copie du dépôt contenant `HEAD` plus les seuls changements de ce lot a validé les 56 tests requis, bilan `All 56 required tests passed :)`, dont `CombatTests` et `CombatTempoTests`. Journaux dans le répertoire temporaire de la session, non versionnés.
+- **Tempo des duels.** Sur 120 ticks, les deux duels autonomes produisent toujours des dégâts réciproques avec le télégraphe des attaques lourdes. Les relevés varient d'une exécution à l'autre ; ils ne sont pas une mesure d'équilibrage.
+- **Limites.** Aucune validation visuelle : la pause proportionnelle, les images rémanentes, le flou de bordure, le zoom d'impact et la charge visible des PNJ n'ont pas été observés en client. L'annulation en récupération par le dash et la garde n'est pas couverte par un GameTest. Les images rémanentes ne s'appliquent pas aux entités rendues par GeckoLib et rejouent la position et l'orientation passées, pas la pose des membres.
 
 ### Magie de la lumière et Patry du 30 novembre 2026
 

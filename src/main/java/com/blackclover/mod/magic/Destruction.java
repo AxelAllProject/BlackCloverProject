@@ -1,0 +1,199 @@
+package com.blackclover.mod.magic;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.config.BCGameRules;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.time.BlockHistory;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Destruction partagee par la Magie du Temps et la Magie de Lumiere.
+ *
+ * <p>Un cratere n'est pas pose d'un coup : il est mis en file et creuse par couronnes concentriques
+ * sur plusieurs ticks, sous un budget de blocs par tick. L'impact s'ouvre donc en vagues (plus
+ * spectaculaire) et le serveur ne retire jamais des milliers de blocs dans le meme tick.</p>
+ *
+ * <p>Aucun bloc ne lache de loot et chaque retrait est enregistre dans {@link BlockHistory} : Chrono
+ * Anastasis peut encore tout restaurer.</p>
+ */
+@Mod.EventBusSubscriber(modid = BlackClover.MODID)
+public final class Destruction {
+    /** Avancee du rayon creuse par tick et par cratere, en blocs. */
+    private static final double RADIUS_PER_TICK = 2.0;
+    private static final int MAX_JOBS_PER_LEVEL = 48;
+    private static final Map<ServerLevel, List<Job>> JOBS = new HashMap<>();
+
+    private Destruction() {}
+
+    private static final class Job {
+        final UUID caster;
+        final BlockPos origin;
+        final double radius;
+        final double depth;
+        final double resistance;
+        double carved;
+
+        Job(UUID caster, BlockPos origin, double radius, double depth, double resistance) {
+            this.caster = caster;
+            this.origin = origin;
+            this.radius = radius;
+            this.depth = depth;
+            this.resistance = resistance;
+        }
+    }
+
+    /** La destruction est-elle autorisee ici, pour ce lanceur ? */
+    public static boolean allowed(ServerLevel level, LivingEntity caster) {
+        return BCGameRules.destructionAllowed(level)
+                && (!(caster instanceof RpgNpcEntity) || BCConfig.BOSS_DESTRUCTION.get());
+    }
+
+    /** Cratere en vagues decrit par la config d'une attaque (rayon, profondeur, resistance). */
+    public static void crater(ServerLevel level, LivingEntity caster, BCConfig.Impact config, BlockPos center, double scale) {
+        if (!config.destroysBlocks().get()) return;
+        double factor = BCConfig.DESTRUCTION_SCALE.get() * Math.max(0, scale);
+        crater(level, caster, center, config.craterRadius().get() * factor,
+                config.craterDepth().get() * factor, config.blockResistance().get());
+    }
+
+    /** Cratere en vagues : rayon et profondeur en blocs, resistance maximale des blocs au centre. */
+    public static void crater(ServerLevel level, LivingEntity caster, BlockPos center,
+                              double radius, double depth, double resistance) {
+        if (!allowed(level, caster) || radius < 1 || depth < 1 || caster == null) return;
+        List<Job> jobs = JOBS.computeIfAbsent(level, ignored -> new ArrayList<>());
+        if (jobs.size() >= MAX_JOBS_PER_LEVEL) return;
+        jobs.add(new Job(caster.getUUID(), center, radius, depth, resistance));
+    }
+
+    /**
+     * Tranchee le long d'un segment (faisceau de lumiere, onde de choc) : une suite de petits
+     * crateres espaces de deux blocs, creuses par le meme moteur.
+     */
+    public static void trench(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to,
+                              double radius, double depth, double resistance) {
+        if (!allowed(level, caster) || radius < 1) return;
+        double length = from.distanceTo(to);
+        int steps = (int) Math.min(18, Math.max(1, length / 2));
+        for (int i = 0; i <= steps; i++) {
+            Vec3 point = from.lerp(to, i / (double) steps);
+            crater(level, caster, BlockPos.containing(point.x, point.y, point.z), radius, depth, resistance);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+        List<Job> jobs = JOBS.get(level);
+        if (jobs == null) return;
+        int budget = BCConfig.DESTRUCTION_BUDGET.get();
+        for (Iterator<Job> it = jobs.iterator(); it.hasNext();) {
+            Job job = it.next();
+            if (!(level.getEntity(job.caster) instanceof LivingEntity caster) || !caster.isAlive()) {
+                it.remove();
+                continue;
+            }
+            if (budget <= 0) break;
+            double from = job.carved;
+            double to = Math.min(job.radius, from + RADIUS_PER_TICK);
+            budget -= carve(level, caster, job, from, to);
+            job.carved = to;
+            if (to >= job.radius) it.remove();
+        }
+        if (jobs.isEmpty()) JOBS.remove(level);
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) JOBS.remove(level);
+    }
+
+    /** Creuse la couronne [from, to) d'un cratere et renvoie le nombre de blocs retires. */
+    private static int carve(ServerLevel level, LivingEntity caster, Job job, double from, double to) {
+        int removed = 0;
+        int bound = (int) Math.ceil(to);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockState rim = null;
+        for (int x = -bound; x <= bound; x++) {
+            for (int z = -bound; z <= bound; z++) {
+                double distance = Math.sqrt(x * x + z * z);
+                if (distance < from || distance >= to || distance > job.radius) continue;
+                double edge = distance / job.radius;
+                int depth = (int) Math.round(job.depth * Math.sqrt(Math.max(0, 1 - edge * edge)));
+                double resistance = job.resistance * (1 - 0.70 * edge);
+                // y = -1 : la couche juste au-dessus du centre ; y > 0 : on descend dans le sol.
+                for (int y = -1; y <= depth; y++) {
+                    cursor.set(job.origin.getX() + x, job.origin.getY() - y, job.origin.getZ() + z);
+                    BlockState state = level.getBlockState(cursor);
+                    if (!canRemove(level, caster, cursor, state, resistance)) continue;
+                    BlockPos pos = cursor.immutable();
+                    if (level.removeBlock(pos, false)) {
+                        BlockHistory.recordDestroyed(level, pos, state);
+                        removed++;
+                        if (rim == null) rim = state;
+                    }
+                }
+            }
+        }
+        if (removed > 0) wave(level, job, to, rim);
+        return removed;
+    }
+
+    /** Poussiere, eclats et effondrement sur la couronne qui vient de s'ouvrir. */
+    private static void wave(ServerLevel level, Job job, double radius, BlockState debris) {
+        Vec3 center = new Vec3(job.origin.getX() + .5, job.origin.getY() + .5, job.origin.getZ() + .5);
+        double density = BCConfig.PARTICLE_INTENSITY.get();
+        int points = Math.max(6, (int) (radius * 3 * density));
+        for (int i = 0; i < points; i++) {
+            double angle = Math.PI * 2 * i / points;
+            double x = center.x + Math.cos(angle) * radius;
+            double z = center.z + Math.sin(angle) * radius;
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, x, center.y + .3, z, 1, .2, .1, .2, .02);
+            if (debris != null && i % 2 == 0) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, debris), x, center.y + .5, z,
+                        3, .3, .3, .3, .35);
+            }
+        }
+        if (job.carved <= 0) {
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        }
+        SpellUtil.sound(level, center, SoundEvents.GENERIC_EXPLODE, Math.min(2.4f, (float) (radius * .18f)),
+                (float) Math.max(.45, 1.3 - radius * .04));
+    }
+
+    private static boolean canRemove(ServerLevel level, LivingEntity caster, BlockPos pos,
+                                     BlockState state, double resistance) {
+        if (state.isAir() || level.isOutsideBuildHeight(pos) || !level.isLoaded(pos)
+                || !level.getWorldBorder().isWithinBounds(pos)) return false;
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || state.getDestroySpeed(level, pos) < 0 || !state.canEntityDestroy(level, pos, caster)
+                || state.getBlock().getExplosionResistance() > resistance) return false;
+        if (caster instanceof Player player) {
+            return level.mayInteract(player, pos) && player.mayBuild()
+                    && !MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player));
+        }
+        return ForgeEventFactory.onEntityDestroyBlock(caster, pos, state);
+    }
+}

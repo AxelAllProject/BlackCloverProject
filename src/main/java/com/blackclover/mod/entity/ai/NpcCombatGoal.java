@@ -272,6 +272,8 @@ public final class NpcCombatGoal extends Goal {
         var magic = MagicAttributes.get(definition.magic());
         if (magic == null) return false;
         var choices = new ArrayList<Choice>();
+        // Finisher : une cible figee ou bien entamee appelle le gros sort, comme l'enchainement d'un joueur.
+        boolean finisher = TimeStop.isFrozen(target) || target.getHealth() < target.getMaxHealth() * .4f;
         for (Spell spell : magic.spells()) {
             if (!definition.knowsSpell(spell.id()) || !npc.canPay(spell)) continue;
             Spell.NpcUse use = spell.npcUse();
@@ -287,6 +289,9 @@ public final class NpcCombatGoal extends Goal {
                 case RANGED -> lowMana ? 0 : (profile == CombatProfile.RANGED || counter ? 55 : inReach ? 12 : 37);
                 case MOBILITY -> lowMana || retreat || distance <= profile.far ? 0 : (profile == CombatProfile.RANGED ? 28 : 54);
             };
+            if (finisher && score > 0 && (use.role() == Spell.NpcRole.AREA || use.role() == Spell.NpcRole.RANGED)) {
+                score += spell.isUltimate() ? 42 : 26;
+            }
             if (score >= (inReach ? 30 : 15)) choices.add(new Choice(spell, score + npc.getRandom().nextInt(18)));
         }
         if (choices.isEmpty()) return false;
