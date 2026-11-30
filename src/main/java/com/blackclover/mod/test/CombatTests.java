@@ -31,7 +31,8 @@ import java.util.UUID;
 public final class CombatTests {
     private CombatTests() {}
 
-    @GameTest(template = "platform", timeoutTicks = 55)
+    // Lots dedies : en parallele, une cible du test voisin peut se retrouver plus proche que la sienne.
+    @GameTest(template = "platform", batch = "combo_fists", timeoutTicks = 55)
     public static void fistComboBuffersFiveImpactsAndLaunches(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
@@ -69,7 +70,7 @@ public final class CombatTests {
         }
     }
 
-    @GameTest(template = "platform", timeoutTicks = 30)
+    @GameTest(template = "platform", batch = "combo_walls", timeoutTicks = 30)
     public static void fistComboRespectsWalls(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         h.setBlock(new BlockPos(4, 2, 3), Blocks.OBSIDIAN);
@@ -83,7 +84,7 @@ public final class CombatTests {
         });
     }
 
-    @GameTest(template = "platform", timeoutTicks = 60)
+    @GameTest(template = "platform", batch = "combo_sword", timeoutTicks = 60)
     public static void swordComboSweepsAndKeepsWeaponDurability(GameTestHelper h) {
         Cow main = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         Cow side = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(6, 2, 3));

@@ -8,6 +8,7 @@ import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.magic.light.LightCombat;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundDash;
 import com.blackclover.mod.mobility.GroundMotion;
@@ -69,8 +70,14 @@ public final class CombatEngine {
     private static final Map<LivingEntity, Long> STUNS = new WeakHashMap<>();
     /** Fenetre de riposte ouverte par une parade parfaite : premier coup du pareur sur son attaquant. */
     private static final Map<LivingEntity, Counter> COUNTERS = new WeakHashMap<>();
+    /** Parades parfaites enchainees : chacune elargit la fenetre de la suivante. */
+    private static final Map<LivingEntity, Streak> PARRY_STREAKS = new WeakHashMap<>();
     /** Ecart entre les deux corps quand le pareur reapparait dans le dos de l'attaquant, en blocs. */
     private static final double COUNTER_GAP = .55;
+    /** Distance au-dela de laquelle le lanceur d'un sort pare ne perd pas l'equilibre. */
+    private static final double SPELL_PARRY_REACH = 10;
+    /** Ticks de mouvement de la pose de brise-garde avant qu'elle ne soit tenue. */
+    private static final int GUARD_BREAK_MOTION = 12;
     private static final ThreadLocal<Impact> ACTIVE_IMPACT = new ThreadLocal<>();
 
     private CombatEngine() {}
@@ -533,7 +540,16 @@ public final class CombatEngine {
         for (LivingEntity target : targets) {
             if (clash(player, target, combo, weight, now)) return;
             boolean riposte = counter != null && counter.target == target.getId() && now <= counter.until;
+            boolean guarded = guardingAgainst(target, player.position());
             if (!hurt(player, target, combo, strike, weapon, riposte ? BCConfig.COUNTER_DAMAGE.get() : 1)) continue;
+            // Posture de la technique : une garde ordinaire protege les PV mais en encaisse davantage.
+            double posture = strike.posture() * (riposte ? BCConfig.POSTURE_RIPOSTE.get() : 1)
+                    * (guarded ? BCConfig.POSTURE_GUARD.get() : 1);
+            if (CombatPosture.add(target, posture)) {
+                heavy = true;
+                weight = 1;
+                combo.decisive = true;
+            }
             if (riposte) {
                 // La riposte se lit comme un coup lourd : pause, secousse et zoom des impacts decisifs.
                 COUNTERS.remove(player);
@@ -609,6 +625,9 @@ public final class CombatEngine {
         if (otherWeight - weight > gap) return true;
         combo.clashed = true;
         other.clashed = true;
+        // Un clash ebranle les deux corps, chacun de la moitie de la posture du coup adverse.
+        CombatPosture.add(attacker, other.technique().posture() * .5);
+        CombatPosture.add(target, combo.technique().posture() * .5);
         CombatEffects.clash(attacker, target, Math.max(weight, otherWeight));
         repel(attacker, target);
         if (pending) end(target, other, now);
@@ -801,6 +820,16 @@ public final class CombatEngine {
         if (defender.level().isClientSide || !parryable(source) || !perfectParry(defender, source)) return;
         event.setCanceled(true);
         CombatEffects.parry(defender, source.getSourcePosition());
+        streak(defender);
+        // L'auteur d'un coup ou d'un sort pare perd l'equilibre : son propre coup se retourne contre lui.
+        if (source.getEntity() instanceof LivingEntity origin && origin != defender) {
+            Combo theirs = COMBOS.get(origin);
+            double posture = physical(source) && theirs != null ? theirs.technique().posture()
+                    : event.getAmount() * BCConfig.POSTURE_SPELL.get();
+            if (physical(source) || origin.distanceToSqr(defender) < SPELL_PARRY_REACH * SPELL_PARRY_REACH) {
+                CombatPosture.add(origin, posture * BCConfig.POSTURE_PARRIED.get());
+            }
+        }
         LivingEntity attacker = physical(source) && source.getEntity() instanceof LivingEntity living
                 && living != defender ? living : null;
         // Contre-teleportation : le pareur disparait et reapparait dans le dos de son attaquant. Sans place
@@ -822,8 +851,6 @@ public final class CombatEngine {
      */
     private static void openCounter(LivingEntity defender, LivingEntity attacker) {
         long now = defender.level().getGameTime();
-        Combo guard = COMBOS.get(defender);
-        if (guard != null && guard.action == CombatAction.GUARD) end(defender, guard, now);
         int window = BCConfig.COUNTER_WINDOW.get();
         if (window > 0) COUNTERS.put(defender, new Counter(attacker.getId(), now + window));
     }
@@ -834,9 +861,71 @@ public final class CombatEngine {
         return counter != null && counter.target == target.getId() && entity.level().getGameTime() <= counter.until;
     }
 
+    /**
+     * Coups, projectiles et sorts se parent, competences comprises. Seuls les ultimes y echappent : un lanceur
+     * engage dans le sien ne se pare pas.
+     */
     private static boolean parryable(DamageSource source) {
-        return physical(source) || source.is(DamageTypeTags.IS_PROJECTILE)
-                || source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC);
+        if (source.getEntity() instanceof LivingEntity caster && LightCombat.committed(caster)) return false;
+        return physical(source) || source.is(DamageTypeTags.IS_PROJECTILE) || magic(source);
+    }
+
+    private static boolean magic(DamageSource source) {
+        return source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC);
+    }
+
+    /**
+     * Une parade parfaite de plus dans la serie : la fenetre de la suivante s'elargit et la garde se reprend
+     * aussitot, pour parer l'enchainement adverse. Plus on pare, plus on pare.
+     */
+    private static void streak(LivingEntity defender) {
+        long now = defender.level().getGameTime();
+        int max = BCConfig.PARRY_STREAK_MAX.get();
+        Streak previous = PARRY_STREAKS.get(defender);
+        int count = Math.min(max, parryStreak(defender) + 1);
+        if (max > 0) PARRY_STREAKS.put(defender, new Streak(count, now));
+        // La garde s'acheve sur la parade et se reprend aussitot : sa fenetre parfaite repart a zero.
+        Combo guard = COMBOS.get(defender);
+        if (guard != null && guard.action == CombatAction.GUARD) end(defender, guard, now);
+        ACTION_READY.computeIfAbsent(defender, unused -> new EnumMap<>(CombatAction.class)).put(CombatAction.GUARD, now);
+        if (previous == null || previous.count != count) CombatPosture.syncStreak(defender);
+    }
+
+    /** Parades parfaites enchainees encore actives. Lu par l'IA, dont les chances de parer montent avec. */
+    public static int parryStreak(LivingEntity entity) {
+        Streak streak = PARRY_STREAKS.get(entity);
+        if (streak == null || entity.level().getGameTime() - streak.last > BCConfig.PARRY_STREAK_DECAY.get()) return 0;
+        return streak.count;
+    }
+
+    /** Un coup encaisse remet la serie a zero. */
+    static void breakStreak(LivingEntity entity) {
+        if (PARRY_STREAKS.remove(entity) != null) CombatPosture.syncStreak(entity);
+    }
+
+    /** Le coup du moteur en cours vise-t-il cette entite ? La posture de la mêlee est alors deja comptee. */
+    static boolean inEngineHit(LivingEntity target) {
+        Impact impact = ACTIVE_IMPACT.get();
+        return impact != null && impact.target() == target;
+    }
+
+    /**
+     * Brise-garde : plus d'attaque, de garde ni de dash pendant {@code ticks}, et la pose d'encaissement
+     * tenue. Le deplacement reste libre, comme pour l'etourdissement d'une parade.
+     */
+    static void guardBreak(LivingEntity entity, int ticks) {
+        long until = entity.level().getGameTime() + ticks;
+        STUNS.merge(entity, until, Math::max);
+        TELEGRAPHS.remove(entity);
+        COUNTERS.remove(entity);
+        clear(entity);
+        var ready = ACTION_READY.computeIfAbsent(entity, unused -> new EnumMap<>(CombatAction.class));
+        for (CombatAction action : CombatAction.values()) ready.merge(action, until, Math::max);
+        CombatStyle style = entity instanceof ServerPlayer player ? selectedStyle(player)
+                : entity instanceof RpgNpcEntity npc ? npc.definition().style() : null;
+        if (style == null) return;
+        int hold = Math.max(0, ticks - GUARD_BREAK_MOTION);
+        broadcast(entity, new CombatPosePacket(entity.getId(), style, CombatAction.guardBreakSlot(), ticks, 2, hold, false));
     }
 
     private static boolean physical(DamageSource source) {
@@ -847,6 +936,7 @@ public final class CombatEngine {
     private static boolean perfectParry(LivingEntity defender, DamageSource source) {
         int window = BCConfig.PARRY_WINDOW.get();
         if (window <= 0) return false;
+        window += parryStreak(defender) * BCConfig.PARRY_STREAK_WINDOW.get();
         Combo combo = COMBOS.get(defender);
         if (combo == null || combo.action != CombatAction.GUARD || combo.parried || !canAttack(defender)
                 || !combo.matches(defender, combo.style)) return false;
@@ -887,15 +977,17 @@ public final class CombatEngine {
     public static void onGuardHit(LivingHurtEvent event) {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();
-        if (defender.level().isClientSide || source.is(DamageTypeTags.BYPASSES_ARMOR)
-                || !(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
-                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || source.is(DamageTypeTags.IS_PROJECTILE))
-                || !guardingAgainst(defender, source.getSourcePosition())) return;
+        // La garde arrete aussi les sorts venus de face, a l'exception des ultimes.
+        boolean spell = magic(source) && !(source.getEntity() instanceof LivingEntity caster && LightCombat.committed(caster));
+        boolean blow = !source.is(DamageTypeTags.BYPASSES_ARMOR) && (source.is(DamageTypes.PLAYER_ATTACK)
+                || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)
+                || source.is(DamageTypeTags.IS_PROJECTILE));
+        if (defender.level().isClientSide || !(spell || blow) || !guardingAgainst(defender, source.getSourcePosition())) return;
         event.setAmount(event.getAmount() * .35f);
         SpellUtil.sound((ServerLevel) defender.level(), defender.position(), SoundEvents.SHIELD_BLOCK, .85f, 1.18f);
     }
 
-    private static boolean guardingAgainst(LivingEntity defender, Vec3 source) {
+    public static boolean guardingAgainst(LivingEntity defender, Vec3 source) {
         Combo combo = COMBOS.get(defender);
         if (source == null || combo == null || combo.action != CombatAction.GUARD || !canAttack(defender)
                 || !combo.matches(defender, combo.style)) return false;
@@ -1007,6 +1099,8 @@ public final class CombatEngine {
             TELEGRAPHS.remove(player);
             STUNS.remove(player);
             COUNTERS.remove(player);
+            PARRY_STREAKS.remove(player);
+            CombatPosture.clear(player);
             CombatTempo.clear(player);
         }
     }
@@ -1020,6 +1114,8 @@ public final class CombatEngine {
         TELEGRAPHS.remove(event.getEntity());
         STUNS.remove(event.getEntity());
         COUNTERS.remove(event.getEntity());
+        PARRY_STREAKS.remove(event.getEntity());
+        CombatPosture.clear(event.getEntity());
         CombatTempo.clear(event.getEntity());
     }
 
@@ -1028,6 +1124,8 @@ public final class CombatEngine {
             PROJECTIONS.remove(player);
             STUNS.remove(player);
             COUNTERS.remove(player);
+            PARRY_STREAKS.remove(player);
+            CombatPosture.clear(player);
             CombatTempo.clear(player);
             clear(player);
             sendStyle(player);
@@ -1041,6 +1139,8 @@ public final class CombatEngine {
     private record Impact(LivingEntity target, Vec3 direction, float strength) {}
 
     private record Counter(int target, long until) {}
+
+    private record Streak(int count, long last) {}
 
     /** Charge visible d'un PNJ avant une attaque lourde, entre {@code start} et {@code ready}. */
     private record Telegraph(CombatAction action, long start, long ready) {}

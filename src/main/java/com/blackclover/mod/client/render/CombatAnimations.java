@@ -111,7 +111,12 @@ public final class CombatAnimations {
     }
 
     static Clip clip(CombatStyle style, int index) {
-        return clips.get("animation.combat." + style.id() + "." + CombatAction.animation(style, index));
+        Clip clip = clips.get("animation.combat." + style.id() + "." + CombatAction.animation(style, index));
+        // Le brise-garde reprend la pose d'encaissement tant que son propre clip n'existe pas.
+        if (clip == null && index == CombatAction.guardBreakSlot()) {
+            clip = clips.get("animation.combat." + style.id() + ".stagger");
+        }
+        return clip;
     }
 
     /** Rythme de lecture d'un créneau : instant de la pose tenue et courbe de temps. */

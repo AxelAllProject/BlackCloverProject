@@ -208,7 +208,7 @@ Priorité décidée : **d'abord les techniques de combat, communes à tous les p
 3. **Poings** : mêmes briques (combo, arts, parade, réactions).
 4. **Aérien et vitesse** : lanceur, combo aérien, smash, téléportation éclair, vol de combat.
 5. **Variantes magiques** : une couche d'effets par personnage (lumière, temps, épée, ténèbres) branchée sur les mêmes techniques.
-6. **Posture et brise-garde**, qui servent ensuite de base à l'IA.
+6. **Posture et brise-garde**, qui servent ensuite de base à l'IA. **Fait le 30 novembre 2026**, avec les parades enchaînées (chaque parade élargit la fenêtre de la suivante et rend la garde aussitôt), la parade des sorts et des compétences (pas des ultimes) et les barres de posture au HUD. Les téléportations sont désormais des volumes modélisés dans Blender. Voir `ARCHITECTURE.md`. La suite (esquive des compétences selon le grade, refonte des téléportations et de l'image d'impact) est conçue dans le [GUIDE_03](GUIDE_03_ESQUIVE_ET_TELEPORTATION.md).
 
 **Phase 2 : IA commune**
 7. **IA par phrases** construite sur la bibliothèque : chaque PNJ choisit parmi les techniques qu'il connaît. Un seul code, des profils différents (agressif, défensif, à distance) via `RpgNpcDefinition`.

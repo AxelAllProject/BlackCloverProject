@@ -40,6 +40,20 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
     public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
     public static final ForgeConfigSpec.BooleanValue PARRY_COUNTER;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_MAX;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_WINDOW;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_DECAY;
+    public static final ForgeConfigSpec.BooleanValue POSTURE_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> POSTURE_BY_RANK;
+    public static final ForgeConfigSpec.IntValue POSTURE_DELAY;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_RECOVERY;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_GUARD;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_RIPOSTE;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_PARRIED;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_SPELL;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_PHYSICAL;
+    public static final ForgeConfigSpec.IntValue POSTURE_BREAK_TICKS;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_BROKEN_DAMAGE;
     public static final ForgeConfigSpec.IntValue COUNTER_WINDOW;
     public static final ForgeConfigSpec.DoubleValue COUNTER_DAMAGE;
     public static final ForgeConfigSpec.IntValue FLASH_STEP_TIER;
@@ -183,6 +197,12 @@ public final class BCConfig {
                 .defineInRange("animationBlendTicks", 2, 0, 6);
         PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
                 .define("parryCounterTeleport", true);
+        PARRY_STREAK_MAX = b.comment("Parades parfaites enchainees au plus : chacune elargit la fenetre de la suivante et rend la garde aussitot")
+                .defineInRange("parryStreakMax", 4, 0, 10);
+        PARRY_STREAK_WINDOW = b.comment("Ticks de fenetre de parade gagnes par parade parfaite de la serie")
+                .defineInRange("parryStreakWindowTicks", 1, 0, 4);
+        PARRY_STREAK_DECAY = b.comment("Ticks sans parade parfaite apres lesquels la serie retombe a zero ; un coup encaisse la remet aussi a zero")
+                .defineInRange("parryStreakDecayTicks", 80, 10, 400);
         COUNTER_WINDOW = b.comment("Ticks apres une parade parfaite pendant lesquels le premier coup du pareur sur son attaquant est une riposte")
                 .defineInRange("counterWindowTicks", 14, 0, 40);
         COUNTER_DAMAGE = b.comment("Multiplicateur de degats d'une riposte apres parade parfaite")
@@ -232,6 +252,31 @@ public final class BCConfig {
         b.pop();
         // Destruction de mêlée. Le budget global et l'échelle des cratères de sorts restent dans
         // [effects] : les déplacer remettrait à zéro les réglages des configurations déjà écrites.
+        b.push("posture");
+        POSTURE_ENABLED = b.comment("Posture (equilibre) des joueurs et PNJ : pleine, elle provoque un brise-garde")
+                .define("enabled", true);
+        POSTURE_BY_RANK = b.comment("Posture maximale par grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
+                .defineList("maximumByRank", java.util.List.of(50.0, 65.0, 80.0, 95.0, 110.0, 130.0, 155.0, 210.0, 260.0),
+                        value -> value instanceof Double d && d > 0);
+        POSTURE_DELAY = b.comment("Ticks sans rien encaisser avant que la posture ne redescende")
+                .defineInRange("recoveryDelayTicks", 40, 0, 400);
+        POSTURE_RECOVERY = b.comment("Pourcentage de la posture maximale recupere par tick a pleine vie ; moins vite quand les PV sont bas")
+                .defineInRange("recoveryPercentPerTick", 1.6, 0, 20);
+        POSTURE_GUARD = b.comment("Multiplicateur de posture d'un coup bloque par une garde ordinaire : la garde protege les PV, pas l'equilibre")
+                .defineInRange("guardMultiplier", 1.3, 0, 5);
+        POSTURE_RIPOSTE = b.comment("Multiplicateur de posture d'une riposte apres parade parfaite")
+                .defineInRange("riposteMultiplier", 1.5, 0, 5);
+        POSTURE_PARRIED = b.comment("Part de la posture de son propre coup que l'attaquant encaisse quand il est pare parfaitement")
+                .defineInRange("parriedAttackerMultiplier", 1.0, 0, 5);
+        POSTURE_SPELL = b.comment("Posture infligee par point de degats d'un sort")
+                .defineInRange("spellPerDamage", 1.0, 0, 10);
+        POSTURE_PHYSICAL = b.comment("Posture infligee par point de degats d'un coup hors du moteur de melee (monstres, autres mods)")
+                .defineInRange("physicalPerDamage", 1.5, 0, 10);
+        POSTURE_BREAK_TICKS = b.comment("Duree du brise-garde, en ticks : ni attaque, ni garde, ni dash")
+                .defineInRange("breakTicks", 40, 5, 200);
+        POSTURE_BROKEN_DAMAGE = b.comment("Multiplicateur des degats reçus pendant un brise-garde, de toutes sources")
+                .defineInRange("brokenDamageMultiplier", 1.5, 1, 5);
+        b.pop();
         b.push("destruction");
         MELEE_MIN_WEIGHT = b.comment("Poids d'impact minimal pour qu'un coup creuse le sol ; 1 réserve la destruction au coup final et aux attaques lourdes")
                 .defineInRange("meleeMinWeight", 0.75, 0, 1);

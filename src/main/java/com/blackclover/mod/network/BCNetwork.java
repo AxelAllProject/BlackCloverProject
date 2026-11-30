@@ -10,10 +10,11 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 13 : PosturePacket publie la posture et la serie de parades.
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "12";
+    private static final String PROTOCOL = "13";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -60,6 +61,9 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(TempoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(TempoPacket::encode).decoder(TempoPacket::new)
                 .consumerMainThread(TempoPacket::handle).add();
+        CHANNEL.messageBuilder(PosturePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PosturePacket::encode).decoder(PosturePacket::new)
+                .consumerMainThread(PosturePacket::handle).add();
         CHANNEL.messageBuilder(FlashStepPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(FlashStepPacket::encode).decoder(FlashStepPacket::new)
                 .consumerMainThread(FlashStepPacket::handle).add();

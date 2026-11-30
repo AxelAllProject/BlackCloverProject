@@ -23,13 +23,14 @@ package com.blackclover.mod.combat;
  * @param lift      projection verticale de la cible
  * @param advance   avancee du corps pendant l'anticipation, en blocs, appliquee par le serveur
  * @param targets   cibles touchees au plus par contact
+ * @param posture   posture infligee par contact, voir {@link CombatPosture}
  */
 public record Technique(String animation, int ticks, int[] contacts, int hold, double damage, double reach,
                         double halfAngle, double verticalReach, double knockback, double lift, double advance,
-                        int targets) {
+                        int targets, double posture) {
 
     public Technique {
-        if (ticks < 3 || contacts.length == 0 || hold < 0 || targets < 1) {
+        if (ticks < 3 || contacts.length == 0 || hold < 0 || targets < 1 || posture < 0) {
             throw new IllegalArgumentException("Technique invalide : " + animation);
         }
         int previous = 0;
@@ -42,14 +43,14 @@ public record Technique(String animation, int ticks, int[] contacts, int hold, d
 
     /** Coup de combo au sol : un seul contact, une seule cible sauf mention contraire. */
     static Technique strike(String animation, int ticks, int contact, int hold, double damage, double reach,
-                            double halfAngle, double knockback, double advance) {
+                            double halfAngle, double knockback, double advance, double posture) {
         return new Technique(animation, ticks, new int[]{contact}, hold, damage, reach, halfAngle, 1.45,
-                knockback, 0, advance, 1);
+                knockback, 0, advance, 1, posture);
     }
 
     Technique sweeping(int count) {
         return new Technique(animation, ticks, contacts, hold, damage, reach, halfAngle, verticalReach, knockback,
-                lift, advance, count);
+                lift, advance, count, posture);
     }
 
     public int impactTick() { return contacts[0]; }

@@ -1,6 +1,7 @@
 {
   "key.blackclover.combat_style": "Changer de style de combat",
   "combat.blackclover.selected": "Style de combat : %s",
+  "combat.blackclover.posture_broken": "BRISÉ",
   "combat.blackclover.fists": "Poings — main principale vide",
   "combat.blackclover.sword": "Épée — équipe une lame",
   "itemGroup.blackclover": "Black Clover",

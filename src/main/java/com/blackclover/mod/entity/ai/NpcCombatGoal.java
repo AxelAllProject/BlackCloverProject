@@ -238,7 +238,8 @@ public final class NpcCombatGoal extends Goal {
             case BALANCED, RANGED -> 4;
             case MELEE, AGGRESSIVE -> 2;
         };
-        return npc.getRandom().nextInt(16) < tendency + rank / 2;
+        // Chaque parade parfaite de la serie rend la suivante plus probable : plus on pare, plus on pare.
+        return npc.getRandom().nextInt(16) < tendency + rank / 2 + 3 * CombatEngine.parryStreak(npc);
     }
 
     private Vec3 incomingProjectile() {

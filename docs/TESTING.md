@@ -137,6 +137,13 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Posture, brise-garde, parades enchaînées et téléportation en volumes du 30 novembre 2026
+
+- **GameTests.** `./gradlew runGameTestServer --console=plain` : 69 tests requis passés, deux exécutions de suite. `CombatPostureTests` ajoute quatre tests : un coup remplit la posture de sa technique et la garde en encaisse 1,3 fois plus en protégeant les PV ; une posture pleine brise la garde (plus d’action, dégâts ×1,5 par rapport à un coup de référence sans armure, retour à zéro après 40 ticks) ; une parade parfaite ébranle l’attaquant, rend la garde aussitôt et la série élargit la fenêtre au point de parer un coup tardif ; un sort se pare et la garde ordinaire l’atténue.
+- **Isolement des tests.** `fistcombobuffersfiveimpactsandlaunches` a échoué trois fois de suite : son joueur frappait la vache d’un test voisin, plus proche que la sienne, les tests du lot par défaut tournant en parallèle dans des arènes contiguës. Les trois tests de combo au joueur ont chacun leur lot. Deux tests de posture ont été calés plus franchement (garde lancée deux ticks avant le coup, éclaireur posé au sol avant de reprendre la garde).
+- **Client.** Trois plans filmés avec un harnais temporaire retiré ensuite : la contre-téléportation montre le sillage en volume et un anneau à pointes posé à plat au départ et à l’arrivée, puis l’image d’impact de la riposte ; le brise-garde d’un éclaireur (junior, maximum 80) arrive sur le coup final du chevalier, après 10, 11, 14, 15 et 30 de posture, avec l’image d’impact puis la barre « BRISÉ » qui clignote au-dessus du viseur ; le pas éclair du joueur. L’éclat d’arrivée apparaissait d’abord comme une roue verticale : il tournait autour du mauvais axe, il tourne désormais autour de la verticale. Planches dans `build/reports/combat-dynamisme/`.
+- **Limites.** Le clip de brise-garde reprend la pose d’encaissement. Le sillage du pas éclair vu de dos, caméra derrière le joueur, file vers la caméra et se lit mal ; il est fait pour être vu par les autres. Les valeurs de posture restent à juger en jouant.
+
 ### Contre-téléportation, pas éclair, images rémanentes posées et image d'impact du 30 novembre 2026
 
 - **GameTests.** `./gradlew runGameTestServer --console=plain` : 65 tests requis passés, deux exécutions de suite. `perfectparryblinksbehindandopensariposte` vérifie la téléportation dans le dos de l'attaquant, le pareur tourné vers lui, la fin de la garde et le rapport de 1,6 entre la riposte et un direct ordinaire.

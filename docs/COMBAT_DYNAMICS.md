@@ -112,6 +112,8 @@ géométrique : il garantit les durées, l'instant de contact et des amplitudes 
 la lisibilité d'une pose. Une passe client reste nécessaire, et les quatre reprises sont les
 premières à remplacer quand une source arrive.
 
+**Posture et brise-garde — implémentés.** Jauge d’équilibre par grade, brise-garde de deux secondes, parades enchaînées qui facilitent la suivante, parade et garde des sorts, barres au HUD ; le protocole passe à 13. Voir `ARCHITECTURE.md`.
+
 **Dynamisme du socle — implémenté.** La parade parfaite au corps à corps téléporte le pareur dans le dos de l’attaquant et ouvre une riposte ; le pas instantané ci-dessus est en place à partir de trois paliers ; les images rémanentes rejouent la pose des membres ; un coup final ou une riposte déclenche une image d’impact. Voir `ARCHITECTURE.md`.
 
 **Socle de techniques — implémenté.** Première étape de la phase 1 du [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) : chaque coup est une donnée `Technique`, avec un rythme inégal (8 à 20 ticks), une pose tenue sur les coups lourds, un enchaînement qui coupe la sortie, une avancée intégrée et une lecture client en trois temps. Le protocole réseau passe de 11 à 12 pour la pose tenue du paquet de pose. Aucune clé NBT ni identifiant de registre ne change.
