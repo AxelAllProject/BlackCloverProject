@@ -6,12 +6,14 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundDash;
 import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatPosePacket;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -454,7 +456,7 @@ public final class CombatEngine {
         for (LivingEntity target : targets) {
             if (clash(player, target, combo, weight, now)) return;
             if (!hurt(player, target, combo, strike, weapon)) continue;
-            react(player, target, action);
+            react(player, target, action, strike.knockback() * BCConfig.COMBAT_KNOCKBACK.get());
             int barrageContact = player instanceof RpgNpcEntity && action == CombatAction.BARRAGE ? combo.contactIndex : -1;
             CombatEffects.hit(player, target, combo.style, heavy, barrageContact, weight);
             if (primary == null) primary = target;
@@ -468,12 +470,29 @@ public final class CombatEngine {
             pose(player, combo, true);
             combo.lastContactTarget = primary.getId();
             CombatTempo.gain(player);
+            dig(player, primary, weight, action);
             if (player instanceof ServerPlayer p) {
                 // Secousse indexee sur les degats du coup ; zoom bref reserve aux impacts lourds.
                 SpellUtil.screenFx(p, CombatEffects.shake(weight), 3 + Math.round(weight * 4), 0,
                         heavy ? BCConfig.COMBAT_IMPACT_ZOOM.get() : 0);
             }
         }
+    }
+
+    /**
+     * Les coups lourds marquent le terrain par le service d'impact partage : meme file, meme budget et
+     * meme enregistrement dans l'historique des blocs que les sorts, donc Anastasis les restaure aussi.
+     * Un plongeon creuse d'autant plus qu'il vient de haut.
+     */
+    private static void dig(LivingEntity attacker, LivingEntity target, float weight, CombatAction action) {
+        double radius = BCConfig.MELEE_RADIUS.get();
+        if (radius <= 0 || weight < BCConfig.MELEE_MIN_WEIGHT.get()) return;
+        if (!(attacker.level() instanceof ServerLevel level)) return;
+        double scale = weight;
+        if (action == CombatAction.DIVE) scale *= 1 + Math.min(1.5, attacker.fallDistance / 8.0);
+        BlockPos center = BlockPos.containing(target.getX(), target.getY() - .1, target.getZ());
+        Destruction.crater(level, attacker, center, radius * scale,
+                Math.max(1, BCConfig.MELEE_DEPTH.get() * scale), BCConfig.MELEE_RESISTANCE.get());
     }
 
     /**
@@ -545,21 +564,41 @@ public final class CombatEngine {
         entity.hurtMarked = true;
     }
 
-    private static void react(LivingEntity attacker, LivingEntity target, CombatAction action) {
+    private static void react(LivingEntity attacker, LivingEntity target, CombatAction action, double knockback) {
         if (!target.isAlive() || TimeStop.isFrozen(target) || guardingAgainst(target, attacker.position())) return;
-        double lift = action == null ? 0 : action.lift() * BCConfig.COMBAT_KNOCKBACK.get()
-                * (1 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        double resistance = 1 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        double lift = action == null ? 0 : action.lift() * BCConfig.COMBAT_KNOCKBACK.get() * resistance;
+        int window = BCConfig.JUGGLE_WINDOW.get();
+        // Juggle : une cible deja en l'air y reste. Chaque contact la relance un peu et prolonge la fenetre,
+        // meme venant d'un coup qui ne projette pas au sol.
+        Projection ongoing = PROJECTIONS.get(target);
+        if (window > 0 && ongoing != null && ongoing.airborne && lift <= .05) {
+            lift = .22 * BCConfig.COMBAT_KNOCKBACK.get() * resistance;
+        }
         if (lift > .05) {
             target.addDeltaMovement(new Vec3(0, lift, 0));
             target.hurtMarked = true;
             if (target instanceof ServerPlayer || target instanceof RpgNpcEntity) {
                 clear(target);
-                PROJECTIONS.put(target, new Projection(target.level().getGameTime() + 28, attacker.getUUID()));
+                long now = target.level().getGameTime();
+                PROJECTIONS.put(target, new Projection(now, now + Math.max(1, window), attacker.getUUID(), knockback));
                 reaction(target, Reaction.LAUNCHED);
             }
         } else if (!hasActiveStrike(target)) {
             reaction(target, Reaction.RECOIL);
         }
+    }
+
+    /** Reprise apres projection : un dash dans la fenetre annule la projection au lieu de la subir. */
+    public static boolean canEscapeProjection(LivingEntity entity) {
+        int window = BCConfig.JUGGLE_ESCAPE.get();
+        if (window <= 0) return false;
+        Projection projection = PROJECTIONS.get(entity);
+        return projection != null && entity.level().getGameTime() < projection.start + window;
+    }
+
+    public static void escapeProjection(LivingEntity entity) {
+        PROJECTIONS.remove(entity);
     }
 
     private static void tickProjection(LivingEntity entity) {
@@ -569,10 +608,34 @@ public final class CombatEngine {
             PROJECTIONS.remove(entity);
         } else if (!entity.onGround()) {
             projection.airborne = true;
+            if (!projection.crashed && entity.horizontalCollision) {
+                projection.crashed = true;
+                crash(entity, projection);
+            }
         } else if (projection.airborne) {
             PROJECTIONS.remove(entity);
             if (!hasActiveStrike(entity)) reaction(entity, Reaction.LAND);
         }
+    }
+
+    /**
+     * Un corps projete assez fort qui percute un mur en arrache la surface et encaisse l'impact. La
+     * surface part par le meme service que les sorts, donc sans butin et restaurable.
+     */
+    private static void crash(LivingEntity entity, Projection projection) {
+        if (projection.knockback < BCConfig.PROJECTION_MIN_KNOCKBACK.get()) return;
+        if (!(entity.level() instanceof ServerLevel level)) return;
+        Vec3 heading = entity.getDeltaMovement().multiply(1, 0, 1);
+        if (heading.lengthSqr() < 1.0e-4) return;
+        double radius = BCConfig.PROJECTION_RADIUS.get();
+        if (radius > 0 && level.getEntity(projection.attacker) instanceof LivingEntity thrower) {
+            Vec3 wall = entity.position().add(0, entity.getBbHeight() * .5, 0).add(heading.normalize().scale(.8));
+            Destruction.crater(level, thrower, BlockPos.containing(wall.x, wall.y, wall.z),
+                    radius, Math.max(1, radius * .7), BCConfig.MELEE_RESISTANCE.get());
+        }
+        float damage = (float) (BCConfig.PROJECTION_DAMAGE.get() * BCConfig.COMBAT_DAMAGE.get());
+        if (damage > 0) entity.hurt(entity.damageSources().flyIntoWall(), damage);
+        SpellUtil.sound(level, entity.position(), SoundEvents.NETHERITE_BLOCK_BREAK, .9f, .7f);
     }
 
     private static void reaction(LivingEntity entity, Reaction reaction) {
@@ -865,13 +928,19 @@ public final class CombatEngine {
     private record Telegraph(CombatAction action, long start, long ready) {}
 
     private static final class Projection {
+        final long start;
         final long expires;
         final UUID attacker;
+        /** Force de la projection : sert de seuil a l'impact mural. */
+        final double knockback;
         boolean airborne;
+        boolean crashed;
 
-        Projection(long expires, UUID attacker) {
+        Projection(long start, long expires, UUID attacker, double knockback) {
+            this.start = start;
             this.expires = expires;
             this.attacker = attacker;
+            this.knockback = knockback;
         }
     }
 

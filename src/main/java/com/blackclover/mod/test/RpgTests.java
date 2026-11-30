@@ -69,7 +69,13 @@ public final class RpgTests {
         h.assertTrue(data.attribute() == MagicAttributes.TIME && data.selected() == 2
                 && data.storedTime() == 13 && data.mana() == 74, "Existing spell state must survive migration");
         h.assertTrue(data.level() == 8 && data.xp() == 91 && data.rpg().points() == 14, "Legacy level grants points once");
-        h.assertTrue(data.rpg().invest(RpgStat.MANA), "A legacy player can spend points");
+        // La migration cree bien une reserve depensable ; seule la cle de config decide si elle l'est.
+        RpgConfig.MANUAL_POINTS.set(true);
+        try {
+            h.assertTrue(data.rpg().invest(RpgStat.MANA), "A legacy player can spend points");
+        } finally {
+            RpgConfig.MANUAL_POINTS.set(false);
+        }
         ManaData clone = new ManaData();
         clone.copyFrom(data);
         h.assertTrue(clone.maxMana() == 208 && clone.rpg().points() == 13 && clone.level() == 8 && clone.xp() == 91,
@@ -84,8 +90,16 @@ public final class RpgTests {
         ServerPlayer player = player(h);
         ManaData data = ManaCapability.get(player).orElseThrow();
         data.rpg().grantPoints(24);
-        for (RpgStat stat : RpgStat.values()) for (int i = 0; i < 4; i++) data.rpg().invest(stat);
-        h.assertTrue(!data.rpg().invest(RpgStat.MANA) && data.maxMana() == 112, "Server enforces the budget");
+        // Par defaut la repartition manuelle est coupee : le serveur refuse, meme avec des points en banque.
+        h.assertTrue(!data.rpg().invest(RpgStat.MANA),
+                "Without manualPoints the server refuses to spend, even with a balance");
+        RpgConfig.MANUAL_POINTS.set(true);
+        try {
+            for (RpgStat stat : RpgStat.values()) for (int i = 0; i < 4; i++) data.rpg().invest(stat);
+            h.assertTrue(!data.rpg().invest(RpgStat.MANA) && data.maxMana() == 112, "Server enforces the budget");
+        } finally {
+            RpgConfig.MANUAL_POINTS.set(false);
+        }
         RpgStats.applyAttributes(player);
         RpgStats.applyAttributes(player);
         h.assertTrue(player.getMaxHealth() == 22 && close(player.getAttributeValue(Attributes.MOVEMENT_SPEED), .102),

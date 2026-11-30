@@ -37,3 +37,7 @@ tools/*.srg
 # OS
 Thumbs.db
 .DS_Store
+
+# Maestro (orchestration d'agents) : artefacts locaux, pas la configuration
+.maestro/**/runs/
+.maestro/**/images/

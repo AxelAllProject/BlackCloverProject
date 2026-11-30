@@ -112,7 +112,9 @@ géométrique : il garantit les durées, l'instant de contact et des amplitudes 
 la lisibilité d'une pose. Une passe client reste nécessaire, et les quatre reprises sont les
 premières à remplacer quand une source arrive.
 
-**Lot C, destruction et verticalité.** Extraction du service d'impact, destruction par projection, liaison Anastasis, juggle et aérien. Le lot le plus lourd, et celui qui touche aux questions ouvertes de `KNOWN_ISSUES.md`. À n'engager qu'après A et B.
+**Lot C, destruction et verticalité — partiellement implémenté.** Le service d'impact a été extrait par la refonte des sorts : `magic/Destruction` remplace `TimeCrater`, creuse en vagues sous un budget par tick et enregistre dans `BlockHistory`. La mêlée le consomme désormais à son tour, sous la section `[destruction]` : les coups lourds marquent le sol, une ruée arrêtée par un mur en arrache la surface, et un corps projeté qui percute un mur le casse et encaisse l'impact. Le juggle et la reprise après projection sont en place, réglés par `juggleWindowTicks` et `juggleEscapeTicks`. La liaison Anastasis est acquise, puisque tout passe par l'historique des blocs.
+
+**Reste du lot C.** La règle anti-duplication des explosions vanilla : `BlockHistory` enregistre encore les blocs de toute explosion, y compris celles qui lâchent du butin, donc une restauration peut dupliquer. La règle proposée est de router nos propres explosions par le service et de cesser d'enregistrer les autres. Restent aussi la course sur mur et l'arbitrage de la portée d'Anastasis.
 
 ## Arbitrages à rendre avant implémentation
 

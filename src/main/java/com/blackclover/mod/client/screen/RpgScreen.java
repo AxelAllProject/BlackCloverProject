@@ -5,6 +5,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.RpgActionPacket;
 import com.blackclover.mod.rpg.RpgAchievement;
 import com.blackclover.mod.rpg.RpgCharacters;
+import com.blackclover.mod.rpg.RpgConfig;
 import com.blackclover.mod.rpg.RpgKingdom;
 import com.blackclover.mod.rpg.RpgStat;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,7 +40,8 @@ public final class RpgScreen extends RpgPanel {
                     });
             control.active = option != tab;
         }
-        if (tab == Tab.STATS) {
+        // Sans repartition manuelle, la fiche se lit : la progression vient de la pratique et du rang.
+        if (tab == Tab.STATS && RpgConfig.MANUAL_POINTS.get()) {
             int row = statsY();
             for (var stat : state.stats()) {
                 var b = button(Component.literal("+"), left + panelWidth - 31, row - 3, 17, 15,
@@ -82,7 +84,9 @@ public final class RpgScreen extends RpgPanel {
         right(g, t("level", state.level()), left + panelWidth - 14, top + 53, GOLD);
         Component xp = state.level() >= 50 ? t("level_max") : t("xp", state.xp(), state.xpNext());
         text(g, xp, x, top + 67, panelWidth / 2, MUTED);
-        right(g, t("points", state.availablePoints()), left + panelWidth - 14, top + 67, GOLD);
+        if (RpgConfig.MANUAL_POINTS.get()) {
+            right(g, t("points", state.availablePoints()), left + panelWidth - 14, top + 67, GOLD);
+        }
         double experience = state.level() >= 50 ? 1 : (double) state.xp() / state.xpNext();
         bar(g, x, top + 79, panelWidth - 28, experience, GOLD);
 

@@ -99,6 +99,7 @@ Les mixins de GeckoLib visent les noms SRG de Minecraft. La tâche `prepareDevMi
 | `src/main/resources/assets/blackclover` | Modèles GeckoLib (`geo/`, `animations/`), textures, langues (fr/en) |
 | `blockbench/` | Sources Blockbench (`.bbmodel`) et captures de validation |
 | `tools/` | Outils de développement |
+| `.maestro/` | Orchestration d’agents Maestro : déclencheurs Cue et documents Auto Run ([guide](docs/MAESTRO.md)) |
 | `docs/` | Contexte, architecture, procédure de test, problèmes connus et migration |
 | `LORE_*.md` | Recherche lore et listes de sorts validées |
 
