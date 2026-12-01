@@ -73,6 +73,8 @@ Réglages côté client dans `[effects]` :
 
 Pendant un plan, Accroupi rend la caméra au joueur.
 
+Plan de la flèche colossale : le cadrage est choisi une fois par sort (`JudgmentCamera.colossusFraming`). Des lancers de rayon testent la colonne de la flèche depuis le début, le milieu et la fin du plan ; si le relief ou les arbres la masquent, la caméra tourne autour du centre (jusqu'à 180°) puis monte, en gardant le cadrage le plus proche du plan d'origine.
+
 ## Assets
 
 Tout est produit par script, sans fichier tiers :

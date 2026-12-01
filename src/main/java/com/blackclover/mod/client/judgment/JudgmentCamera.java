@@ -6,7 +6,9 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ViewportEvent;
@@ -15,6 +17,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.lang.reflect.Method;
+
+import com.blackclover.mod.magic.light.JudgmentTimeline;
 
 import static com.blackclover.mod.magic.light.JudgmentTimeline.*;
 
@@ -46,6 +50,7 @@ public final class JudgmentCamera {
         weight = weightO = 0;
         restore();
         skippedSeed = Long.MIN_VALUE;
+        framingSeed = Long.MIN_VALUE;
     }
 
     static void tick() {
@@ -183,10 +188,8 @@ public final class JudgmentCamera {
             // Fleche colossale : plan exterieur, on suit sa chute jusqu'au dome.
             float k = (float) smooth(ramp(t, COLOSSUS + 4, IMPACT + 14));
             float fall = (float) smooth(ramp(t, COLOSSUS + 4, IMPACT));
-            // Hors du dome, assez loin pour voir la fleche colossale, le sceau et la pluie qui s'acheve.
-            double back = com.blackclover.mod.magic.light.JudgmentTimeline.blast(active.radius()) * 1.25 + Mth.lerp(k, 22, 30);
+            Vec3 at = colossusPosition(active, d, s, k, colossusFraming(active, d, s));
             double lift = active.ceiling() - c.y;
-            Vec3 at = c.add(s.scale(-back)).add(d.scale(Mth.lerp(k, 20, 12))).add(0, Mth.lerp(k, 7, 15), 0);
             shot = new Shot(at, c.add(0, Mth.lerp(fall, lift * .62, 9), 0), Mth.lerp(k, 72, 80), 0);
         } else {
             // Bilan : la camera s'eleve au-dessus de la zone ravagee et tourne lentement, cratere au centre.
@@ -196,6 +199,65 @@ public final class JudgmentCamera {
             shot = new Shot(at, c.add(around.scale(-.15)), Mth.lerp(k, 72, 80), 0);
         }
         return new Shot(aboveGround(shot.position), shot.target, shot.fov, shot.roll);
+    }
+
+
+    /** Cadrage retenu pour la fleche colossale : rotation autour du centre (degres) et hauteur ajoutee. */
+    private record Framing(float angle, double lift) {}
+
+    private static long framingSeed = Long.MIN_VALUE;
+    private static Framing framing = new Framing(0, 0);
+
+    /** Hors du dome, assez loin pour voir la fleche colossale, le sceau et la pluie qui s'acheve. */
+    private static Vec3 colossusPosition(JudgmentClient.Active active, Vec3 d, Vec3 s, float k, Framing f) {
+        Vec3 c = active.center();
+        double back = JudgmentTimeline.blast(active.radius()) * 1.25 + Mth.lerp(k, 22, 30);
+        Vec3 offset = rotate(s.scale(-back).add(d.scale(Mth.lerp(k, 20, 12))), f.angle);
+        return c.add(offset).add(0, Mth.lerp(k, 7, 15) + f.lift, 0);
+    }
+
+    /**
+     * Relief, arbres ou collines entre la camera et la fleche : le plan par defaut ne montrait alors
+     * rien de la chute. On choisit une fois par sort le cadrage le plus proche du plan d'origine dont
+     * la camera, au debut comme a la fin du plan, voit toute la colonne de la fleche. Si aucun ne
+     * convient, le plus degage l'emporte.
+     */
+    private static Framing colossusFraming(JudgmentClient.Active active, Vec3 d, Vec3 s) {
+        long seed = active.packet.seed();
+        if (seed == framingSeed) return framing;
+        framingSeed = seed;
+        var level = Minecraft.getInstance().level;
+        Framing best = new Framing(0, 0);
+        if (level == null) return framing = best;
+        Vec3 c = active.center();
+        double height = active.ceiling() - c.y;
+        float[] angles = {0, 30, -30, 60, -60, 90, -90, 130, -130, 180};
+        double[] lifts = {0, 8, 18, 32};
+        double bestScore = Double.MAX_VALUE;
+        for (double lift : lifts) {
+            for (float angle : angles) {
+                Framing candidate = new Framing(angle, lift);
+                int blocked = 0;
+                for (float k : new float[] {0, .5f, 1}) {
+                    Vec3 at = aboveGround(colossusPosition(active, d, s, k, candidate));
+                    for (double h : new double[] {.25, .5, .8, 1}) {
+                        Vec3 point = c.add(0, Math.max(4, height * h), 0);
+                        var hit = level.clip(new ClipContext(at, point, ClipContext.Block.VISUAL,
+                                ClipContext.Fluid.NONE, Minecraft.getInstance().player));
+                        if (hit.getType() != HitResult.Type.MISS) blocked++;
+                    }
+                }
+                // Degagement d'abord, puis le moins de deviation et de hauteur possible.
+                double score = blocked * 1000 + Math.abs(angle) + lift * 2;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = candidate;
+                }
+                if (blocked == 0) break;
+            }
+            if (bestScore < 1000) break;
+        }
+        return framing = best;
     }
 
     /**
