@@ -137,6 +137,12 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Esquive des compétences du 1er décembre 2026
+
+- **GameTests.** `./gradlew runGameTestServer --offline --console=plain` : 74 tests requis passés, trois exécutions de suite. `CombatEvasionTests` en ajoute cinq : taux observé sur 300 coups, réserve et recharge, exclusions (mêlée, mal contracté, brise-garde, civil), saut et délai de grâce, plafonds de l’Agilité. Les tests de lumière et de parade de sort vident la réserve de leur cible, sans quoi ils échouent au hasard.
+- **Client.** Démarrage jusqu’au chargement des ressources sans erreur du mod (les erreurs `waveycapes` viennent d’Epic Fight). Aucune scène jouée.
+- **Limites.** Rendu du saut et du vacillement, multijoueur et équilibrage à juger en jouant.
+
 ### Posture, brise-garde, parades enchaînées et téléportation en volumes du 30 novembre 2026
 
 - **GameTests.** `./gradlew runGameTestServer --console=plain` : 69 tests requis passés, deux exécutions de suite. `CombatPostureTests` ajoute quatre tests : un coup remplit la posture de sa technique et la garde en encaisse 1,3 fois plus en protégeant les PV ; une posture pleine brise la garde (plus d’action, dégâts ×1,5 par rapport à un coup de référence sans armure, retour à zéro après 40 ticks) ; une parade parfaite ébranle l’attaquant, rend la garde aussitôt et la série élargit la fenêtre au point de parer un coup tardif ; un sort se pare et la garde ordinaire l’atténue.

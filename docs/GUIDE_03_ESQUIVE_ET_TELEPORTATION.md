@@ -1,6 +1,6 @@
 # Guide 03 : esquive des compétences et téléportation
 
-Ce guide décrit l'esquive des compétences par téléportation, sa mise en scène, et la refonte des effets de téléportation et d'impact. **C'est une conception validée sur le principe, pas encore implémentée** (30 novembre 2026). Les chiffres sont des valeurs de départ, toutes réglables dans la configuration. Il complète le [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) (combat dynamique) ; l'état du code est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md).
+Ce guide décrit l'esquive des compétences par téléportation, sa mise en scène, et la refonte des effets de téléportation et d'impact. **La mécanique, le saut, le vacillement et le HUD sont implémentés** (1er décembre 2026) ; l'image d'impact et les poses Blender restent à faire (section 8). Les chiffres sont des valeurs de départ, toutes réglables dans la configuration. Il complète le [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) (combat dynamique) ; l'état du code est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Pourquoi
 
@@ -14,7 +14,7 @@ Trois constats, faits en regardant les captures en jeu :
 
 | Sujet | Décision |
 |---|---|
-| Base de tout le système | **Le grade** (de Civil à Niveau Empereur-Mage), pour le joueur comme pour les PNJ. Pas de statistique supplémentaire. |
+| Base de tout le système | **Le grade** (de Civil à Niveau Empereur-Mage), pour le joueur comme pour les PNJ. L'**Agilité**, statistique existante, l'ajuste dans des bornes étroites (section 3.2 bis). |
 | Échelle | Chaque coup d'une compétence est esquivé séparément : un Empereur-Mage évite environ **85 % des flèches** d'une pluie de Licht. |
 | Écart de grade | On esquive mieux un adversaire moins gradé, moins bien un plus gradé. |
 | Anti-abus | Une **réserve d'esquive** qui se vide à chaque esquive et se remplit en **20 s**. |
@@ -59,6 +59,16 @@ La table donne la chance d'esquiver un coup lancé par un adversaire **du même 
 
 **Raisonnement.** Le grade seul ne suffit pas : un capitaine qui esquive aussi bien un junior qu'un Empereur-Mage, ce serait faux. L'écart rend la hiérarchie de Black Clover sensible : un jeune chevalier ne peut rien contre la pluie de Licht, un capitaine joue avec les sorts d'un apprenti. Le plafond à 3 grades évite que l'écart écrase tout le reste.
 
+### 3.2 bis L'Agilité
+
+Validée le 1er décembre 2026. Elle compte les points investis, l'entraînement (sprint) et la race ; le bonus de grade en est exclu, la table le compte déjà.
+
+- **+0,2 point de chance** par point d'Agilité, **+10 points** au plus : elle ne dépasse pas l'équivalent d'un grade.
+- **+1 % de réserve** par point, **+25 %** au plus. Un civil garde une réserve nulle.
+- Les bornes 0 et 90 % s'appliquent après.
+
+Avec `[rpg] manualPoints = false` (défaut), un joueur ne gagne d'Agilité que par l'entraînement, plafonné à 12 points (`trainingCap`) : +2,4 points de chance et +12 % de réserve, hors race.
+
 ### 3.3 La réserve d'esquive
 
 Sans limite, 85 % d'esquive deviendrait de l'invulnérabilité face à un tir soutenu. La réserve fixe la quantité de dégâts qu'on peut esquiver **par période de 20 s**.
@@ -77,7 +87,9 @@ Sans limite, 85 % d'esquive deviendrait de l'invulnérabilité face à un tir so
 
 - **Coût d'une esquive** : les dégâts du coup esquivé, multipliés par l'écart de grade. +15 % par grade si l'attaquant est plus gradé, −10 % par grade s'il l'est moins, avec un multiplicateur minimal de 0,7. Coût minimal : 1.
 - **Recharge** : en continu, la réserve pleine en 20 s.
-- **Réserve vide** : plus d'esquive, quelle que soit la chance.
+- **Réserve insuffisante** : un coup plus cher que la réserve restante ne s'esquive pas, quelle que soit la chance.
+- **Délai de grâce** : pendant 10 ticks, un coup du même attaquant, pas plus fort que le coup esquivé, est évité sans nouveau tirage ni coût, comme l'invulnérabilité d'un coup reçu. Sans cela, un rayon continu retirerait la chance à chaque tick. Les flèches d'un ultime restent tirées une à une.
+- **Plafond du Jugement** : une flèche esquivée compte dans `judgmentDamageCap`.
 
 **Exemple chiffré.** Une pluie du Jugement inflige au plus 120 dégâts à une même cible (`judgmentDamageCap`). Julius, Empereur-Mage, en esquive environ 85 %, soit environ 102 dégâts. Comme Licht est un grade en dessous, cela lui coûte 102 × 0,9 ≈ 92 points de réserve sur 140 : il traverse la pluie. Si Licht relançait une seconde pluie dans les 20 s, il resterait à Julius environ 50 points, de quoi esquiver à peine 55 dégâts sur 120 : moins de la moitié.
 
@@ -86,7 +98,7 @@ Sans limite, 85 % d'esquive deviendrait de l'invulnérabilité face à un tir so
 ### 3.4 Ce qui s'esquive, et dans quel ordre
 
 - **S'esquive** : tout dégât magique d'un adversaire vivant (sorts, compétences, ultimes), coup par coup.
-- **Ne s'esquive pas** : la mêlée du moteur (elle se pare, se garde ou s'évite au dash), les coups de monstres vanilla, les chutes et l'environnement.
+- **Ne s'esquive pas** : le vieillissement déjà contracté, les potions, la mêlée du moteur (elle se pare, se garde ou s'évite au dash), les coups de monstres vanilla, les chutes et l'environnement.
 - **Pas d'esquive** pendant un brise-garde, un étourdissement ou un gel temporel de Julius. Briser la posture ouvre aussi la défense magique.
 - **Ordre de résolution** d'un sort reçu :
   1. la parade parfaite, si la fenêtre est ouverte (sauf pour un ultime, qui ne se pare pas) ;
@@ -136,7 +148,7 @@ Le vacillement est la version courte : dissolution aux ticks 0 et 1, reformation
 |---|---|---|---|---|
 | Lumière (Licht, Patry) | Grains de lumière et plumes | Fil doré, éclair blanc au départ | Éclat doré bref | Cloche claire |
 | Ténèbres (Yami) | Volutes de fumée noire | Déchirure sombre, liseré violet | Fumée qui retombe au sol | Note grave |
-| Temps (Julius) | 2 ou 3 images figées en ambre | Fil ambre | Cadran d'horloge qui se referme | Tic d'horloge |
+| Temps (Julius) | Images figées en ambre | Fil ambre | Cadran d'horloge qui se referme | Tic d'horloge |
 | Épée | Éclats d'acier | Fil acier | Gerbe d'étincelles | Tintement de lame |
 | Sans magie | Bourrasque de vent | Fil blanc | Poussière soulevée | Souffle |
 
@@ -205,10 +217,10 @@ Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaqua
 **0. État de la branche `combat-dynamisme`** (poussée jusqu'à `8046bc8`, socle et dynamisme). Le lot suivant est **fait mais pas commité** : posture et brise-garde, parades enchaînées, parade et garde des sorts, barres de posture au HUD, téléportations en volumes Blender (`flash_streak`, `flash_burst`), lots dédiés pour les tests de combo. 69 GameTests passent. **À commiter en premier.**
 
 **1. Implémenter ce guide**, par étapes vérifiables :
-1. Mécanique d'esquive (chance, écart, réserve) et ses GameTests.
-2. Vacillement et saut d'esquive, avec les styles lumière et sans magie.
-3. Remplacement de l'image d'impact ; parade sans téléportation.
-4. Styles ténèbres, temps et épée.
+1. **Fait.** Mécanique d'esquive (chance, écart, réserve, Agilité) et ses GameTests.
+2. **Fait, à juger en jeu.** Vacillement et saut d'esquive. Face à un lanceur à plus de 5 blocs, le saut gagne aussi du terrain. Les cinq magies ont leur couleur, leurs particules et leur note ; les volumes propres (cadran, plumes) restent à modéliser.
+3. Remplacement de l'image d'impact **(à faire)** ; parade sans téléportation **(fait : `parryCounterTeleport` vaut `false` par défaut, une configuration existante garde sa valeur)**.
+4. Volumes propres aux styles ténèbres, temps et épée.
 5. Poses d'esquive dans Blender, dès que des références réelles sont disponibles.
 
 **2. Suite du GUIDE_02**

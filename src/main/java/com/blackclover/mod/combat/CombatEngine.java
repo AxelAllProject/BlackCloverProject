@@ -1101,6 +1101,7 @@ public final class CombatEngine {
             COUNTERS.remove(player);
             PARRY_STREAKS.remove(player);
             CombatPosture.clear(player);
+            CombatEvasion.clear(player);
             CombatTempo.clear(player);
         }
     }
@@ -1116,6 +1117,7 @@ public final class CombatEngine {
         COUNTERS.remove(event.getEntity());
         PARRY_STREAKS.remove(event.getEntity());
         CombatPosture.clear(event.getEntity());
+        CombatEvasion.clear(event.getEntity());
         CombatTempo.clear(event.getEntity());
     }
 
@@ -1126,6 +1128,7 @@ public final class CombatEngine {
             COUNTERS.remove(player);
             PARRY_STREAKS.remove(player);
             CombatPosture.clear(player);
+            CombatEvasion.clear(player);
             CombatTempo.clear(player);
             clear(player);
             sendStyle(player);

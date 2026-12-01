@@ -143,8 +143,12 @@ public enum RpgNpcDefinition {
     public Spawn spawn() { return spawn; }
 
     public double bonus(RpgStat stat) {
-        return Mth.clamp(rank().bonus(stat) + race().bonus(stat) + stats.get(stat).get(),
-                -stat.cap / 4, RpgConfig.cap(stat));
+        return Mth.clamp(rank().bonus(stat) + personalBonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+    }
+
+    /** Statistique et race du PNJ, sans le bonus de grade. */
+    double personalBonus(RpgStat stat) {
+        return race().bonus(stat) + stats.get(stat).get();
     }
 
     public record Spawn(ForgeConfigSpec.DoubleValue chance, ForgeConfigSpec.IntValue cap,

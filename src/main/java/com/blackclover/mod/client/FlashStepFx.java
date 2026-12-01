@@ -1,6 +1,9 @@
 package com.blackclover.mod.client;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.client.render.DashAfterimages;
+import com.blackclover.mod.combat.FlashStep;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.network.FlashStepPacket;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -18,7 +21,12 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -28,6 +36,7 @@ import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
+import software.bernie.geckolib.event.GeoRenderEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +52,7 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class FlashStepFx {
     private static final int LIFE = 10;
+    private static final int THIN_LIFE = 6;
     /** Hauteur du sillage au-dessus des pieds : a la poitrine. */
     private static final double HEIGHT = .9;
     private static final Gson GSON = new Gson();
@@ -65,8 +75,48 @@ public final class FlashStepFx {
         if (packet.hide() > 0) HIDDEN.put(packet.entityId(), now + packet.hide());
         if (packet.from().distanceToSqr(packet.to()) >= .25
                 && mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(packet.to()) < RANGE * RANGE) {
-            STREAKS.add(new Streak(packet.from(), packet.to(), packet.color(), now));
+            STREAKS.add(new Streak(packet.from(), packet.to(), packet.matter().color,
+                    packet.kind() == FlashStep.Kind.DODGE, now));
             if (STREAKS.size() > 32) STREAKS.remove(0);
+        }
+        if (packet.kind() != FlashStep.Kind.DASH) dissolve(mc, packet);
+    }
+
+    /** Esquive : images remanentes posees, et fragments de magie la ou le corps se dissout et se reforme. */
+    private static void dissolve(Minecraft mc, FlashStepPacket packet) {
+        if (!(mc.level.getEntity(packet.entityId()) instanceof LivingEntity entity)
+                || mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(packet.to()) > RANGE * RANGE) return;
+        boolean jump = packet.kind() == FlashStep.Kind.DODGE;
+        if (BCConfig.DASH_AFTERIMAGES.get()) {
+            if (jump) for (int i = 0; i < 3; i++) {
+                DashAfterimages.post(entity, packet.from().lerp(packet.to(), i / 3.0), packet.matter().color, 5 + i, .6f - .12f * i);
+            } else DashAfterimages.post(entity, packet.from(), packet.matter().color, 5, .55f);
+        }
+        int amount = switch (mc.options.particles().get()) {
+            case ALL -> 14;
+            case DECREASED -> 7;
+            case MINIMAL -> 0;
+        };
+        burst(mc, entity, packet.from(), packet.matter(), jump ? amount : amount * 2 / 3);
+        if (jump) burst(mc, entity, packet.to(), packet.matter(), amount / 2);
+    }
+
+    private static void burst(Minecraft mc, LivingEntity entity, Vec3 at, FlashStep.Matter matter, int amount) {
+        RandomSource random = mc.level.random;
+        ParticleOptions dust = new DustParticleOptions(Vec3.fromRGB24(matter.color).toVector3f(), .8f);
+        ParticleOptions spark = switch (matter) {
+            case LIGHT -> ParticleTypes.END_ROD;
+            case TIME -> ParticleTypes.WAX_ON;
+            case SWORD -> ParticleTypes.CRIT;
+            case DARK -> ParticleTypes.SMOKE;
+            case NEUTRAL -> ParticleTypes.POOF;
+        };
+        for (int i = 0; i < amount; i++) {
+            double x = at.x + (random.nextDouble() - .5) * entity.getBbWidth();
+            double y = at.y + random.nextDouble() * entity.getBbHeight();
+            double z = at.z + (random.nextDouble() - .5) * entity.getBbWidth();
+            mc.level.addParticle((i & 1) == 0 ? dust : spark, x, y, z,
+                    random.nextGaussian() * .03, matter == FlashStep.Matter.DARK ? -.02 : .04, random.nextGaussian() * .03);
         }
     }
 
@@ -78,6 +128,12 @@ public final class FlashStepFx {
 
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
+        if (!HIDDEN.isEmpty() && hidden(event.getEntity())) event.setCanceled(true);
+    }
+
+    /** Julius et Patry sont rendus par GeckoLib, hors de l'evenement vanilla. */
+    @SubscribeEvent
+    public static void onRenderGeo(GeoRenderEvent.Entity.Pre event) {
         if (!HIDDEN.isEmpty() && hidden(event.getEntity())) event.setCanceled(true);
     }
 
@@ -109,11 +165,11 @@ public final class FlashStepFx {
         buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         for (Streak streak : STREAKS) {
             float elapsed = time - streak.start;
-            float age = Mth.clamp(elapsed / LIFE, 0, 1);
+            float age = Mth.clamp(elapsed / (streak.thin ? THIN_LIFE : LIFE), 0, 1);
             float alpha = (float) Math.pow(1 - age, 1.4);
             // Le sillage jaillit du depart vers l'arrivee en deux ticks, tourne sur son axe puis s'amincit.
             float reveal = Mth.clamp(elapsed / 2, 0, 1);
-            float width = .95f * (1 - .55f * age);
+            float width = (streak.thin ? .3f : .95f) * (1 - .55f * age);
             Vec3 axis = streak.to.subtract(streak.from);
             Vec3 forward = axis.normalize();
             Vec3 right = new Vec3(0, 1, 0).cross(forward);
@@ -131,6 +187,13 @@ public final class FlashStepFx {
             float burstAlpha = (float) Math.pow(1 - age, 2);
             float arrival = .35f + 1.25f * open;
             float turn = yaw + elapsed * .2f;
+            if (streak.thin) {
+                // Esquive : un fil, puis une onde basse la ou le corps se reforme. Rien au depart.
+                float wave = .2f + .6f * open;
+                mesh(buffer, pose, camera, burstMesh, streak.to.add(0, .06, 0), flat(turn, 0), vertical, flat(turn, 1),
+                        wave, .06, wave, 0, streak.color, burstAlpha * .6f);
+                continue;
+            }
             mesh(buffer, pose, camera, burstMesh, streak.to.add(0, HEIGHT, 0), flat(turn, 0), vertical, flat(turn, 1),
                     arrival, arrival * .8f, arrival, 0, streak.color, burstAlpha);
             float departure = .25f + .6f * open;
@@ -210,5 +273,5 @@ public final class FlashStepFx {
         }
     }
 
-    private record Streak(Vec3 from, Vec3 to, int color, long start) {}
+    private record Streak(Vec3 from, Vec3 to, int color, boolean thin, long start) {}
 }

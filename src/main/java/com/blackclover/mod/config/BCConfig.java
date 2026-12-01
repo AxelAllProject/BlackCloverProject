@@ -54,6 +54,20 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue POSTURE_PHYSICAL;
     public static final ForgeConfigSpec.IntValue POSTURE_BREAK_TICKS;
     public static final ForgeConfigSpec.DoubleValue POSTURE_BROKEN_DAMAGE;
+    public static final ForgeConfigSpec.IntValue EVASION_GAP_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_GAP_POINTS;
+    public static final ForgeConfigSpec.DoubleValue EVASION_CHANCE_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_COST_ABOVE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_COST_BELOW;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_CHANCE_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_RESERVE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_RESERVE_MAX;
+    public static final ForgeConfigSpec.IntValue EVASION_RECHARGE;
+    public static final ForgeConfigSpec.IntValue EVASION_JUMP_INTERVAL;
+    public static final ForgeConfigSpec.BooleanValue EVASION_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> EVASION_CHANCE_BY_RANK;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> EVASION_RESERVE_BY_RANK;
     public static final ForgeConfigSpec.IntValue COUNTER_WINDOW;
     public static final ForgeConfigSpec.DoubleValue COUNTER_DAMAGE;
     public static final ForgeConfigSpec.IntValue FLASH_STEP_TIER;
@@ -196,7 +210,7 @@ public final class BCConfig {
         COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
                 .defineInRange("animationBlendTicks", 2, 0, 6);
         PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
-                .define("parryCounterTeleport", true);
+                .define("parryCounterTeleport", false);
         PARRY_STREAK_MAX = b.comment("Parades parfaites enchainees au plus : chacune elargit la fenetre de la suivante et rend la garde aussitot")
                 .defineInRange("parryStreakMax", 4, 0, 10);
         PARRY_STREAK_WINDOW = b.comment("Ticks de fenetre de parade gagnes par parade parfaite de la serie")
@@ -276,6 +290,38 @@ public final class BCConfig {
                 .defineInRange("breakTicks", 40, 5, 200);
         POSTURE_BROKEN_DAMAGE = b.comment("Multiplicateur des degats reçus pendant un brise-garde, de toutes sources")
                 .defineInRange("brokenDamageMultiplier", 1.5, 1, 5);
+        b.pop();
+        b.push("evasion");
+        EVASION_ENABLED = b.comment("Esquive des competences par teleportation, joueurs et PNJ ; la melee ne s'esquive pas")
+                .define("enabled", true);
+        EVASION_CHANCE_BY_RANK = b.comment("Chance en % d'esquiver un coup de sort d'un adversaire de meme grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
+                .defineList("chanceByRank", java.util.List.of(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0),
+                        value -> value instanceof Double d && d >= 0 && d <= 100);
+        EVASION_GAP_POINTS = b.comment("Points de chance par grade d'ecart avec l'attaquant")
+                .defineInRange("pointsPerRankGap", 5.0, 0, 30);
+        EVASION_GAP_MAX = b.comment("Ecart de grade compte au plus")
+                .defineInRange("maximumRankGap", 3, 0, 8);
+        EVASION_CHANCE_MAX = b.comment("Chance d'esquive maximale en %, tous bonus compris")
+                .defineInRange("maximumChance", 90.0, 0, 100);
+        EVASION_RESERVE_BY_RANK = b.comment("Degats esquivables avec une reserve pleine, par grade (9 valeurs) ; un coup plus cher que la reserve restante ne s'esquive pas")
+                .defineList("reserveByRank", java.util.List.of(0.0, 15.0, 25.0, 35.0, 50.0, 65.0, 85.0, 110.0, 140.0),
+                        value -> value instanceof Double d && d >= 0);
+        EVASION_RECHARGE = b.comment("Ticks pour remplir une reserve vide (400 : 20 secondes)")
+                .defineInRange("rechargeTicks", 400, 20, 6000);
+        EVASION_COST_ABOVE = b.comment("Surcout d'une esquive par grade de plus chez l'attaquant")
+                .defineInRange("costPerRankAbove", 0.15, 0, 2);
+        EVASION_COST_BELOW = b.comment("Remise par grade de moins chez l'attaquant ; le cout ne descend pas sous 70 % des degats")
+                .defineInRange("costPerRankBelow", 0.10, 0, 1);
+        EVASION_AGILITY_CHANCE = b.comment("Points de chance par point d'Agilite (points investis, entrainement et race ; le grade est deja compte)")
+                .defineInRange("chancePerAgility", 0.2, 0, 5);
+        EVASION_AGILITY_CHANCE_MAX = b.comment("Points de chance gagnes au plus par l'Agilite")
+                .defineInRange("maximumAgilityChance", 10.0, 0, 100);
+        EVASION_AGILITY_RESERVE = b.comment("Reserve supplementaire en % par point d'Agilite")
+                .defineInRange("reservePercentPerAgility", 1.0, 0, 10);
+        EVASION_AGILITY_RESERVE_MAX = b.comment("Reserve supplementaire en % au plus par l'Agilite")
+                .defineInRange("maximumAgilityReservePercent", 25.0, 0, 300);
+        EVASION_JUMP_INTERVAL = b.comment("Ticks entre deux sauts d'esquive ; entre-temps, l'esquive est un vacillement sur place")
+                .defineInRange("jumpIntervalTicks", 15, 2, 200);
         b.pop();
         b.push("destruction");
         MELEE_MIN_WEIGHT = b.comment("Poids d'impact minimal pour qu'un coup creuse le sol ; 1 réserve la destruction au coup final et aux attaques lourdes")

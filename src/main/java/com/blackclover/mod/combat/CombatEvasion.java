@@ -1,0 +1,211 @@
+package com.blackclover.mod.combat;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.light.LightCombat;
+import com.blackclover.mod.magic.time.TimeStop;
+import com.blackclover.mod.mobility.GroundDash;
+import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.network.EvasionPacket;
+import com.blackclover.mod.rpg.RpgRank;
+import com.blackclover.mod.rpg.RpgStat;
+import com.blackclover.mod.rpg.RpgStats;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ThrownPotion;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * Esquive des competences par teleportation, commune aux joueurs et aux PNJ (GUIDE_03). Chaque coup d'un sort
+ * est tire a part : le grade donne la chance, l'ecart de grade et l'Agilite la modulent, et une reserve en
+ * degats, pleine en vingt secondes, empeche d'esquiver sans fin. La melee ne s'esquive pas ainsi.
+ *
+ * <p>Etat transitoire cote serveur, comme la posture : rien n'est serialise.</p>
+ */
+@Mod.EventBusSubscriber(modid = BlackClover.MODID)
+public final class CombatEvasion {
+    private static final Map<LivingEntity, State> STATES = new WeakHashMap<>();
+    /** Apres une esquive, meme delai que l'invulnerabilite vanilla d'un coup reçu. */
+    private static final int GRACE = 10;
+    /** Ecart entre deux vacillements dessines : sous une pluie, le corps reparait entre deux. */
+    private static final int FLICKER_INTERVAL = 4;
+    private static int blocked;
+
+    private CombatEvasion() {}
+
+    public static boolean applies(LivingEntity entity) {
+        return BCConfig.EVASION_ENABLED.get() && (entity instanceof Player || entity instanceof RpgNpcEntity);
+    }
+
+    /** Chance, de 0 a 1, que {@code defender} esquive un coup de sort de {@code attacker}. */
+    public static double chance(LivingEntity defender, LivingEntity attacker) {
+        int rank = rank(defender).ordinal();
+        int cap = BCConfig.EVASION_GAP_MAX.get();
+        int gap = Mth.clamp(rank - rank(attacker).ordinal(), -cap, cap);
+        double agility = Math.min(BCConfig.EVASION_AGILITY_CHANCE_MAX.get(),
+                agility(defender) * BCConfig.EVASION_AGILITY_CHANCE.get());
+        double percent = byRank(BCConfig.EVASION_CHANCE_BY_RANK.get(), rank)
+                + gap * BCConfig.EVASION_GAP_POINTS.get() + agility;
+        return Mth.clamp(percent, 0, BCConfig.EVASION_CHANCE_MAX.get()) / 100;
+    }
+
+    /** Degats esquivables quand la reserve est pleine. */
+    public static double maxReserve(LivingEntity entity) {
+        double agility = Math.min(BCConfig.EVASION_AGILITY_RESERVE_MAX.get(),
+                agility(entity) * BCConfig.EVASION_AGILITY_RESERVE.get());
+        return byRank(BCConfig.EVASION_RESERVE_BY_RANK.get(), rank(entity).ordinal()) * (1 + agility / 100);
+    }
+
+    public static double reserve(LivingEntity entity) {
+        double max = maxReserve(entity);
+        State state = STATES.get(entity);
+        if (state == null) return max;
+        long elapsed = Math.max(0, entity.level().getGameTime() - state.at);
+        return max * Mth.clamp(state.ratio + (double) elapsed / BCConfig.EVASION_RECHARGE.get(), 0, 1);
+    }
+
+    /** Vide la reserve : plus aucune esquive avant qu'elle ne remonte. */
+    public static void exhaust(LivingEntity entity) {
+        State state = STATES.computeIfAbsent(entity, unused -> new State());
+        state.ratio = 0;
+        state.at = entity.level().getGameTime();
+    }
+
+    /** Cout d'une esquive : les degats evites, plus chers face a un adversaire plus grade. */
+    public static double cost(LivingEntity defender, LivingEntity attacker, double damage) {
+        int cap = BCConfig.EVASION_GAP_MAX.get();
+        int above = Mth.clamp(rank(attacker).ordinal() - rank(defender).ordinal(), -cap, cap);
+        double factor = above > 0 ? 1 + above * BCConfig.EVASION_COST_ABOVE.get()
+                : Math.max(.7, 1 + above * BCConfig.EVASION_COST_BELOW.get());
+        return Math.max(1, damage * factor);
+    }
+
+    /** Un mal deja contracte (vieillissement) ne s'esquive plus : il ne vient d'aucune direction. */
+    public static void unavoidable(Runnable hit) {
+        blocked++;
+        try {
+            hit.run();
+        } finally {
+            blocked--;
+        }
+    }
+
+    /** Le dernier coup reçu ce tick a-t-il ete esquive ? Lu une seule fois, par les competences plafonnees. */
+    public static boolean consumeEvaded(LivingEntity entity) {
+        State state = STATES.get(entity);
+        if (state == null || !state.fresh) return false;
+        state.fresh = false;
+        return true;
+    }
+
+    /** Apres la parade (HIGHEST) et les annulations des magies : seul un coup qui toucherait est tire. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onAttack(LivingAttackEvent event) {
+        LivingEntity defender = event.getEntity();
+        DamageSource source = event.getSource();
+        if (blocked > 0 || defender.level().isClientSide || event.getAmount() <= 0 || !applies(defender)
+                || !(source.getEntity() instanceof LivingEntity attacker) || attacker == defender
+                || !spell(source, attacker) || !able(defender, source)) return;
+        long now = defender.level().getGameTime();
+        State state = STATES.get(defender);
+        boolean ultimate = LightCombat.committed(attacker);
+        // Un coup deja evite ne revient pas au tick suivant : un rayon continu ne retire pas la chance dix fois.
+        if (!ultimate && state != null && state.graceFrom == attacker.getId() && now < state.graceUntil
+                && event.getAmount() <= state.graceDamage) {
+            event.setCanceled(true);
+            return;
+        }
+        double cost = cost(defender, attacker, event.getAmount());
+        double reserve = reserve(defender);
+        if (reserve < cost || defender.getRandom().nextDouble() >= chance(defender, attacker)) return;
+
+        event.setCanceled(true);
+        if (state == null) STATES.put(defender, state = new State());
+        double max = maxReserve(defender);
+        state.ratio = (reserve - cost) / max;
+        state.at = now;
+        state.fresh = true;
+        state.graceFrom = attacker.getId();
+        state.graceUntil = now + GRACE;
+        state.graceDamage = event.getAmount();
+        move(defender, attacker, state, now);
+        BCNetwork.sendNear(defender, new EvasionPacket(defender.getId(), (float) state.ratio,
+                BCConfig.EVASION_RECHARGE.get()));
+    }
+
+    /** Saut d'esquive quand il est pret et qu'une place est libre, sinon simple vacillement. */
+    private static void move(LivingEntity defender, LivingEntity attacker, State state, long now) {
+        boolean free = !(defender instanceof ServerPlayer player && GroundDash.isDashing(player))
+                && !CombatEngine.hasActiveStrike(defender) && !LightCombat.committed(defender);
+        if (free && now >= state.jumpReady && FlashStep.dodge(defender, attacker)) {
+            state.jumpReady = now + BCConfig.EVASION_JUMP_INTERVAL.get();
+            state.flickerReady = now + FLICKER_INTERVAL;
+        } else if (now >= state.flickerReady) {
+            state.flickerReady = now + FLICKER_INTERVAL;
+            FlashStep.flicker(defender);
+        }
+    }
+
+    private static boolean spell(DamageSource source, LivingEntity attacker) {
+        return (attacker instanceof Player || attacker instanceof RpgNpcEntity)
+                && (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC))
+                && !(source.getDirectEntity() instanceof ThrownPotion)
+                && !(source.getDirectEntity() instanceof AreaEffectCloud);
+    }
+
+    private static boolean able(LivingEntity defender, DamageSource source) {
+        return defender.level() instanceof ServerLevel && defender.isAlive() && !defender.isInvulnerableTo(source)
+                && !(defender instanceof Player player && (player.getAbilities().invulnerable || player.isSpectator()))
+                // Pendant l'invulnerabilite d'un coup reçu, le moteur ignore deja ce coup.
+                && defender.invulnerableTime <= GRACE && !defender.isSleeping()
+                && !CombatPosture.isBroken(defender) && !CombatEngine.isStunned(defender)
+                && !TimeStop.isFrozen(defender);
+    }
+
+    private static RpgRank rank(LivingEntity entity) {
+        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank();
+        return entity instanceof Player player
+                ? ManaCapability.get(player).map(data -> data.rpg().rank()).orElse(RpgRank.CIVIL) : RpgRank.CIVIL;
+    }
+
+    /** Points d'Agilite hors bonus de grade : le grade est deja compte par la table. */
+    private static double agility(LivingEntity entity) {
+        return Math.max(0, RpgStats.personalPoints(entity, RpgStat.AGILITY));
+    }
+
+    private static double byRank(List<? extends Double> table, int rank) {
+        return table.isEmpty() ? 0 : table.get(Math.min(rank, table.size() - 1));
+    }
+
+    public static void clear(LivingEntity entity) {
+        if (STATES.remove(entity) != null && entity.level() instanceof ServerLevel) {
+            BCNetwork.sendNear(entity, new EvasionPacket(entity.getId(), 1, 1));
+        }
+    }
+
+    private static final class State {
+        private double ratio = 1;
+        private long at;
+        private boolean fresh;
+        private int graceFrom = -1;
+        private long graceUntil;
+        private float graceDamage;
+        private long jumpReady;
+        private long flickerReady;
+    }
+}

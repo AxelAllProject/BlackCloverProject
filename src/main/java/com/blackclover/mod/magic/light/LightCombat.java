@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.light;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
 import com.blackclover.mod.data.ManaCapability;
@@ -316,8 +317,12 @@ public final class LightCombat {
         try {
             // Les coups de la pluie se suivent plus vite que l'invulnerabilite vanilla.
             target.invulnerableTime = 0;
+            CombatEvasion.consumeEvaded(target);
             if (hurt(caster, target, Math.min(remaining, damage), Technique.RAIN)) {
                 dealt.merge(target.getUUID(), Math.max(0, before - target.getHealth()), Float::sum);
+            } else if (CombatEvasion.consumeEvaded(target)) {
+                // Une fleche esquivee compte dans le plafond : sinon la pluie rattraperait chaque esquive.
+                dealt.merge(target.getUUID(), Math.min(remaining, damage), Float::sum);
             }
         } finally {
             if (previous == null) RAIN_HIT.remove();

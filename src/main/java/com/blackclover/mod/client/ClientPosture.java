@@ -1,6 +1,7 @@
 package com.blackclover.mod.client;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.network.EvasionPacket;
 import com.blackclover.mod.network.PosturePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,6 +48,22 @@ public final class ClientPosture implements IGuiOverlay {
         }
     }
 
+    /** Esquive confirmee : la reserve descend, puis remonte seule jusqu'a la prochaine. */
+    public static void receive(EvasionPacket packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        long now = mc.level.getGameTime();
+        Entry entry = ENTRIES.computeIfAbsent(packet.entityId(), id -> new Entry());
+        entry.reserve = packet.ratio();
+        entry.reserveAt = now;
+        entry.recharge = Math.max(1, packet.recharge());
+        entry.dodgedAt = packet.ratio() < 1 ? now : -100;
+        entry.updated = now;
+        Entity entity = mc.level.getEntity(packet.entityId());
+        if (entity != null && entity != mc.player && mc.player != null
+                && entity.distanceToSqr(mc.player) < FOCUS_RANGE * FOCUS_RANGE) focus = packet.entityId();
+    }
+
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ENTRIES.clear();
@@ -60,25 +77,43 @@ public final class ClientPosture implements IGuiOverlay {
         long now = mc.level.getGameTime();
         float time = now + partialTick;
         Entry own = ENTRIES.get(mc.player.getId());
-        if (own != null && own.visible()) {
-            bar(g, width / 2, height - 66, 120, own, time);
-            pips(g, width / 2, height - 60, own.streak);
+        if (own != null && own.visible(time)) {
+            if (own.postured()) bar(g, width / 2, height - 66, 120, own, time);
+            evasion(g, width / 2, height - 61, 120, own, time);
+            pips(g, width / 2, height - 57, own.streak);
         }
         Entry target = target(mc, now);
-        if (target != null) bar(g, width / 2, height / 2 - 26, 90, target, time);
+        if (target != null) {
+            if (target.postured()) bar(g, width / 2, height / 2 - 26, 90, target, time);
+            evasion(g, width / 2, height / 2 - 21, 90, target, time);
+            if (time - target.dodgedAt < 12 && !target.broken) {
+                Component label = Component.translatable("combat.blackclover.dodged");
+                var font = mc.font;
+                g.drawString(font, label, width / 2 - font.width(label) / 2, height / 2 - 36, 0xFFBFE8FF, true);
+            }
+        }
     }
 
     /** L'adversaire vise s'il a une posture, sinon le dernier dont la posture a bouge pres du joueur. */
     private static Entry target(Minecraft mc, long now) {
         if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity living) {
             Entry aimed = ENTRIES.get(living.getId());
-            if (aimed != null && aimed.visible()) return aimed;
+            if (aimed != null && aimed.visible(now)) return aimed;
         }
         Entry last = ENTRIES.get(focus);
         Entity entity = mc.level.getEntity(focus);
         if (last == null || entity == null || !entity.isAlive() || now - last.updated > FOCUS_TICKS
                 || entity.distanceToSqr(mc.player) > FOCUS_RANGE * FOCUS_RANGE) return null;
-        return last.visible() ? last : null;
+        return last.visible(now) ? last : null;
+    }
+
+    /** Reserve d'esquive : un fil bleu sous la posture, cache quand il est plein. */
+    private static void evasion(GuiGraphics g, int center, int y, int width, Entry entry, float time) {
+        float ratio = entry.reserve(time);
+        if (ratio >= 1) return;
+        int left = center - width / 2;
+        g.fill(left - 1, y - 1, left + width + 1, y + 2, 0xAA000000);
+        g.fill(left, y, left + Math.round(width * ratio), y + 1, ratio < .2f ? 0xFF5A6B80 : 0xFF6CC8FF);
     }
 
     private static void bar(GuiGraphics g, int center, int y, int width, Entry entry, float time) {
@@ -129,6 +164,15 @@ public final class ClientPosture implements IGuiOverlay {
         private int streak;
         private long updated;
 
-        private boolean visible() { return ratio > .005f || broken || streak > 0; }
+        private float reserve = 1;
+        private long reserveAt;
+        private int recharge = 1;
+        private long dodgedAt = -100;
+
+        private float reserve(float time) { return Mth.clamp(reserve + (time - reserveAt) / recharge, 0, 1); }
+
+        private boolean postured() { return ratio > .005f || broken; }
+
+        private boolean visible(float time) { return postured() || streak > 0 || reserve(time) < 1; }
     }
 }

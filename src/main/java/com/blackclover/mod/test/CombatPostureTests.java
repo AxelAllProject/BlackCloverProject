@@ -124,6 +124,8 @@ public final class CombatPostureTests {
         var caster = duellist(h, ModEntities.CLOVER_KNIGHT.get(), new BlockPos(4, 2, 1), 0, false);
         var defender = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 5), 180, false);
         defender.setTarget(caster);
+        // Ce test porte sur la parade et la garde : sans reserve, aucune esquive ne s'en mele.
+        com.blackclover.mod.combat.CombatEvasion.exhaust(defender);
         h.assertTrue(CombatEngine.startNpcAction(defender, CombatAction.GUARD), "La garde doit partir");
         h.runAfterDelay(1, () -> {
             float before = defender.getHealth();

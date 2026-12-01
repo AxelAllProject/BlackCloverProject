@@ -108,8 +108,10 @@ public class AcceleratedAgingSpell extends Spell {
             t.hitsLeft[0]--;
             // Le temps vole continue de s'ecouler meme si Julius est mort ou deconnecte
             target.invulnerableTime = 0;
-            if (t.caster instanceof ServerPlayer player) SpellUtil.hurt(target, player, t.perHit, "Vieillissement accelere");
-            else target.hurt(target.damageSources().indirectMagic(t.caster, t.caster), t.perHit);
+            com.blackclover.mod.combat.CombatEvasion.unavoidable(() -> {
+                if (t.caster instanceof ServerPlayer player) SpellUtil.hurt(target, player, t.perHit, "Vieillissement accelere");
+                else target.hurt(target.damageSources().indirectMagic(t.caster, t.caster), t.perHit);
+            });
             level.sendParticles(ModParticles.AGE_DUST.get(), target.getX(), target.getY(0.5), target.getZ(), 10,
                     target.getBbWidth() * 0.4, target.getBbHeight() * 0.3, target.getBbWidth() * 0.4, 0.02);
             boolean boss = target.getType().is(Tags.EntityTypes.BOSSES);
@@ -120,7 +122,8 @@ public class AcceleratedAgingSpell extends Spell {
                         target.getBbWidth() * 0.5, target.getBbHeight() * 0.4, target.getBbWidth() * 0.5, 0.05);
                 SpellUtil.sound(level, target.position(), SoundEvents.SAND_BREAK, 1.2f, 0.4f);
                 target.invulnerableTime = 0;
-                SpellUtil.hurt(target, player, target.getHealth() + 100f, "Vieillissement accelere (poussiere)");
+                com.blackclover.mod.combat.CombatEvasion.unavoidable(() ->
+                        SpellUtil.hurt(target, player, target.getHealth() + 100f, "Vieillissement accelere (poussiere)"));
                 it.remove();
             }
         }

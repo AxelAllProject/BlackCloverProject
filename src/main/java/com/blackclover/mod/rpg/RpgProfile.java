@@ -152,9 +152,13 @@ public final class RpgProfile {
     }
 
     public double bonus(RpgStat stat) {
+        return Mth.clamp(personalBonus(stat) + rank.bonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+    }
+
+    /** Points du personnage et race, sans le bonus de grade. */
+    double personalBonus(RpgStat stat) {
         double individual = (RpgConfig.startingPoints(stat) + invested(stat) + trained(stat)) * RpgConfig.perPoint(stat);
-        double racial = race == null ? 0 : race.bonus(stat);
-        return Mth.clamp(individual + racial + rank.bonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+        return individual + (race == null ? 0 : race.bonus(stat));
     }
 
     public CompoundTag save() {

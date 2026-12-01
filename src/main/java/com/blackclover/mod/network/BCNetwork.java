@@ -10,11 +10,12 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 14 : EvasionPacket publie la reserve d'esquive ; FlashStepPacket porte le type de deplacement et la magie.
     // 13 : PosturePacket publie la posture et la serie de parades.
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "13";
+    private static final String PROTOCOL = "14";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -67,9 +68,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(FlashStepPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(FlashStepPacket::encode).decoder(FlashStepPacket::new)
                 .consumerMainThread(FlashStepPacket::handle).add();
-        CHANNEL.messageBuilder(JudgmentPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(JudgmentPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(JudgmentPacket::encode).decoder(JudgmentPacket::new)
                 .consumerMainThread(JudgmentPacket::handle).add();
+        CHANNEL.messageBuilder(EvasionPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(EvasionPacket::encode).decoder(EvasionPacket::new)
+                .consumerMainThread(EvasionPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {

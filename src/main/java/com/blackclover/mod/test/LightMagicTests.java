@@ -201,6 +201,9 @@ public final class LightMagicTests {
         data.cycle(3);
         player.getInventory().add(GrimoireItem.createBound(MagicAttributes.LIGHT, player));
         var target = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(7, 2, 4));
+        // Ces tests portent sur le sort : la cible n'a pas de reserve d'esquive.
+        h.onEachTick(() -> com.blackclover.mod.combat.CombatEvasion.exhaust(target));
+        com.blackclover.mod.combat.CombatEvasion.exhaust(target);
         h.setBlock(new BlockPos(7, 1, 4), Blocks.STONE);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getBoundingBox().getCenter());
         if (wall) {
@@ -234,6 +237,9 @@ public final class LightMagicTests {
         h.setBlock(new BlockPos(targetPosition, 1, 4), Blocks.STONE);
         var patry = h.spawnWithNoFreeWill(ModEntities.PATRY.get(), new BlockPos(1, 2, 4));
         var target = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(targetPosition, 2, 4));
+        // Ces tests portent sur le sort : la cible n'a pas de reserve d'esquive.
+        h.onEachTick(() -> com.blackclover.mod.combat.CombatEvasion.exhaust(target));
+        com.blackclover.mod.combat.CombatEvasion.exhaust(target);
         equip(h, patry);
         patry.lookAt(EntityAnchorArgument.Anchor.EYES, target.getBoundingBox().getCenter());
         return new Pair(patry, target);

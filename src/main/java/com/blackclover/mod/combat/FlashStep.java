@@ -12,7 +12,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.PacketDistributor;
 
@@ -20,19 +22,28 @@ import java.util.Set;
 
 /**
  * Pas eclair, commun au joueur et aux PNJ : le corps disparait, un trait de la couleur de sa magie traverse
- * l'espace, et il reapparait sur une pose nette. Sert a la contre-teleportation apres une parade parfaite et
- * au dash instantane a Tempo eleve. Le serveur decide de tout ; le client ne fait que dessiner.
+ * l'espace, et il reapparait sur une pose nette. Sert a l'esquive des competences, a la contre-teleportation
+ * apres une parade parfaite (si elle est activee) et au dash instantane a Tempo eleve. Le serveur decide de tout ; le client ne fait que dessiner.
  */
 public final class FlashStep {
-    /** Trait neutre d'un combattant sans magie. */
-    private static final int NEUTRAL = 0xDDEBFF;
     /** Ticks pendant lesquels le corps reste masque apres une contre-teleportation. */
     private static final int BLINK_HIDE = 3;
 
     private FlashStep() {}
 
-    /** Couleur du trait selon la magie : lumiere doree, temps ambre, epee acier, tenebres violettes. */
-    public static int color(LivingEntity entity) {
+    /** Nature du deplacement : pas eclair (dash, riposte), saut d'esquive ou vacillement sur place. */
+    public enum Kind { DASH, DODGE, FLICKER }
+
+    /** Matiere dans laquelle le corps se dissout, selon la magie du combattant. */
+    public enum Matter {
+        NEUTRAL(0xDDEBFF), LIGHT(0xFFF0B8), TIME(0xF2C45A), SWORD(0xB8D6FF), DARK(0x8A4DFF);
+
+        public final int color;
+
+        Matter(int color) { this.color = color; }
+    }
+
+    public static Matter matter(LivingEntity entity) {
         String magic = null;
         if (entity instanceof ServerPlayer player) {
             MagicAttribute attribute = SpellUtil.attributeOf(player);
@@ -41,26 +52,26 @@ public final class FlashStep {
             ResourceLocation id = npc.definition().magic();
             if (id != null) magic = id.getPath();
         }
-        if (magic == null) return NEUTRAL;
+        if (magic == null) return Matter.NEUTRAL;
         return switch (magic) {
-            case "light" -> 0xFFF0B8;
-            case "time" -> 0xF2C45A;
-            case "sword" -> 0xB8D6FF;
-            case "dark" -> 0x8A4DFF;
-            default -> NEUTRAL;
+            case "light" -> Matter.LIGHT;
+            case "time" -> Matter.TIME;
+            case "sword" -> Matter.SWORD;
+            case "dark" -> Matter.DARK;
+            default -> Matter.NEUTRAL;
         };
     }
 
     /** Masque le corps le temps d'un trajet. */
     public static void hide(LivingEntity entity, int ticks) {
-        send(entity, new FlashStepPacket(entity.getId(), entity.position(), entity.position(), color(entity),
-                Mth.clamp(ticks, 0, 40)));
+        send(entity, new FlashStepPacket(entity.getId(), entity.position(), entity.position(), matter(entity),
+                Kind.DASH, Mth.clamp(ticks, 0, 40)));
     }
 
     /** Trait entre deux points, a hauteur de buste. */
     public static void streak(LivingEntity entity, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < .25) return;
-        send(entity, new FlashStepPacket(entity.getId(), from, to, color(entity), 0));
+        send(entity, new FlashStepPacket(entity.getId(), from, to, matter(entity), Kind.DASH, 0));
     }
 
     /**
@@ -92,6 +103,65 @@ public final class FlashStep {
             }
         }
         return false;
+    }
+
+    /**
+     * Saut d'esquive : le defenseur disparait et reparait de 1,5 a 3 blocs hors de la ligne d'attaque. Face a un
+     * lanceur eloigne il gagne aussi du terrain, pour que l'esquive ouvre une riposte. Faux si aucune place libre
+     * et visible n'existe.
+     */
+    static boolean dodge(LivingEntity defender, LivingEntity attacker) {
+        if (!(defender.level() instanceof ServerLevel level) || defender.isPassenger() || defender.isVehicle()) return false;
+        Vec3 toward = attacker.position().subtract(defender.position()).multiply(1, 0, 1);
+        double gap = toward.length();
+        toward = gap < .1 ? Vec3.directionFromRotation(0, defender.getYRot()) : toward.scale(1 / gap);
+        Vec3 side = new Vec3(toward.z, 0, -toward.x);
+        if (defender.getRandom().nextBoolean()) side = side.scale(-1);
+        Vec3 advance = gap > 5 ? toward.scale(.75) : Vec3.ZERO;
+        for (double distance : new double[]{3, 2.2, 1.5}) {
+            for (Vec3 heading : new Vec3[]{side.add(advance), side.scale(-1).add(advance), side, side.scale(-1)}) {
+                for (double lift : new double[]{0, 1, -1}) {
+                    Vec3 offset = heading.normalize().scale(distance).add(0, lift, 0);
+                    Vec3 from = defender.position();
+                    Vec3 spot = from.add(offset);
+                    if (!free(level, defender, spot)) continue;
+                    Vec3 eye = defender.getEyePosition();
+                    if (level.clip(new ClipContext(eye, eye.add(offset), ClipContext.Block.COLLIDER,
+                            ClipContext.Fluid.NONE, defender)).getType() != HitResult.Type.MISS) continue;
+                    // Le joueur garde sa visee ; un PNJ se retourne vers son attaquant.
+                    float yaw = defender.getYRot();
+                    if (!(defender instanceof ServerPlayer)) {
+                        Vec3 look = attacker.position().subtract(spot);
+                        yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+                    }
+                    send(defender, new FlashStepPacket(defender.getId(), from, spot, matter(defender), Kind.DODGE, BLINK_HIDE));
+                    place(defender, spot, yaw);
+                    sound(defender, level, from, .8f);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Vacillement : le corps se dissout deux ticks et se reforme sur place. */
+    static void flicker(LivingEntity defender) {
+        if (!(defender.level() instanceof ServerLevel level)) return;
+        send(defender, new FlashStepPacket(defender.getId(), defender.position(), defender.position(),
+                matter(defender), Kind.FLICKER, 2));
+        sound(defender, level, defender.position(), .4f);
+    }
+
+    /** Souffle commun, et une note par magie. */
+    private static void sound(LivingEntity entity, ServerLevel level, Vec3 at, float volume) {
+        SpellUtil.sound(level, at, SoundEvents.PLAYER_ATTACK_SWEEP, volume * .7f, 1.8f);
+        switch (matter(entity)) {
+            case LIGHT -> SpellUtil.sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, volume, 1.8f);
+            case TIME -> SpellUtil.sound(level, at, SoundEvents.AMETHYST_BLOCK_HIT, volume, 1.5f);
+            case SWORD -> SpellUtil.sound(level, at, SoundEvents.ANVIL_LAND, volume * .2f, 2f);
+            case DARK -> SpellUtil.sound(level, at, SoundEvents.ENDERMAN_TELEPORT, volume * .7f, .55f);
+            case NEUTRAL -> SpellUtil.sound(level, at, SoundEvents.ENDERMAN_TELEPORT, volume * .5f, 1.8f);
+        }
     }
 
     /** Place libre et posee : le corps tient sans collision et un bloc le porte. */

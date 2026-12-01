@@ -154,8 +154,13 @@ public final class CombatTechniqueTests {
         h.runAfterDelay(2, () -> {
             enemyMark[0] = enemy.position();
             h.assertTrue(!npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "L'attaque doit etre paree");
-            Vec3 back = npc.position().subtract(enemy.position());
             Vec3 facing = Vec3.directionFromRotation(0, enemy.getYRot());
+            // La parade seule ne teleporte plus par defaut (GUIDE_03) ; le pas de cote reste devant l'attaquant.
+            boolean behind = npc.position().subtract(enemy.position()).dot(facing) < -.5;
+            h.assertTrue(behind == BCConfig.PARRY_COUNTER.get(), "La parade suit parryCounterTeleport : " + behind);
+            if (!behind) h.assertTrue(com.blackclover.mod.combat.FlashStep.blinkBehind(npc, enemy, .55),
+                    "La contre-teleportation reste disponible");
+            Vec3 back = npc.position().subtract(enemy.position());
             h.assertTrue(back.dot(facing) < -.5, "Le pareur doit reapparaitre dans le dos de l'attaquant : " + back);
             h.assertTrue(CombatEngine.hasCounterOn(npc, enemy), "La parade doit ouvrir une riposte");
             Vec3 look = enemy.position().subtract(npc.position());
