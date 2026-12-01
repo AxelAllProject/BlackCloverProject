@@ -73,6 +73,11 @@ elle-même : elle redonne son contexte et nomme ses fichiers. Maestro coche
 - `nouveau-sort.md` : gabarit d'ajout d'un sort à une magie existante. À
   dupliquer et à remplir — les marqueurs `<SORT>` et `<MAGIE>` arrêtent la
   première tâche tant qu'ils sont présents.
+- `competence-destructrice.md` : gabarit d'ajout ou de refonte d'une
+  compétence qui détruit le terrain et se voit de loin, à l'échelle de
+  l'animé. Même principe de marqueurs. Il reprend le pipeline complet et lui
+  ajoute une étape de **références** en tête et une étape **Blender** après la
+  conception (voir plus bas).
 
 ## Pipeline de production
 
@@ -114,6 +119,64 @@ tâche Auto Run tourne sans personne en face, et lui a besoin de réponses.
 
 Chaque case cochée est une étape franchie, et le fichier coché est versionné :
 l'avancement se lit dans `git diff`.
+
+### Compétence destructrice : deux étapes en plus
+
+`competence-destructrice.md` sert aux sorts qui arrachent le terrain et se
+lisent de loin — ceux pour lesquels la fidélité à l'animé est l'enjeu. La
+chaîne devient :
+
+    Références → PM → Blockbench ∥ Skills Designer → Blender
+       → Animation ∥ VFX → Développeur Java → QA → correctifs → validation
+
+**Références** (`.maestro/roles/01b-references.md`) passe avant le PM et ne
+décide de rien : il relève ce que montre la source, en secondes *et en ticks*,
+en blocs, en couleurs hexadécimales, puis dit ce qui ne passera pas en jeu. Il
+cherche d'abord les vidéos déposées par l'utilisateur dans
+`references/combat/<personnage>/<compétence>/`, et se rabat sur une recherche
+en ligne sourcée s'il n'y a rien. Ce dossier est **ignoré par Git**, sauf son
+`README.md` : les vidéos restent locales et ne sont jamais copiées dans le mod.
+
+Un agent ne regarde pas une vidéo. `tools/refs/extract_frames.py` la découpe en
+PNG numérotés qu'il peut ouvrir un par un :
+
+```powershell
+py tools/refs/extract_frames.py references/combat/licht/fleches/clip.mp4 --fps 4 --start 1:08 --end 1:19
+```
+
+Le script prend ffmpeg s'il est dans le `PATH` ; sinon il relance Blender en
+arrière-plan, dont le séquenceur embarque les décodeurs. Sur ce poste, ffmpeg
+n'est pas installé et c'est la voie Blender qui a été vérifiée.
+
+**Blender** (`.maestro/roles/02b-blender.md`) passe après la conception, pour
+les maillages, textures et sons produits par script — le format décrit en
+section 7 de `GUIDE_01_ULTIMES_CINEMATIQUES.md`, guide qui arrive avec la
+branche `licht-ultime-jugement` et manque donc encore sur `main`. Blockbench
+garde les sources éditables et le rig. Chaque asset doit être régénérable par un script de
+`tools/`, sinon il ne passe pas.
+
+`.mcp.json` ne déclare que `blockbench`. Pour le second MCP, ajouter :
+
+```json
+"blender": {
+  "type": "stdio",
+  "command": "uvx",
+  "args": ["mcp-for-blender"]
+}
+```
+
+Le paquet s'appelait `blender-mcp` ; `uvx blender-mcp` renvoie désormais vers
+`mcp-for-blender`. `uvx mcp-for-blender install-addon` installe l'extension
+dans Blender, qui doit être **ouvert** pour que le serveur réponde. La
+production, elle, ne dépend pas du MCP : `blender.exe -b --factory-startup -P
+<script>` suffit, et reste reproductible.
+
+Enfin, la destruction ne se réinvente pas : elle passe par
+`com.blackclover.mod.magic.Destruction` (`crater` et `trench` sur `main`,
+`burst` et `pit` sur la branche de l'ultime de Licht), qui met les cratères en
+file sous un budget de blocs par tick, ne lâche aucun
+butin et enregistre chaque retrait dans `BlockHistory` pour qu'Anastasis puisse
+tout restaurer.
 
 ### Variante multi-agents
 

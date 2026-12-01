@@ -31,8 +31,12 @@ logs
 # Table SRG -> noms officiels generee localement (derivee des mappings Mojang, non redistribuee)
 tools/*.srg
 
-# Local reference assets from other mods
-/references/
+# References locales (assets d'autres mods, videos de combat) : non versionnees,
+# sauf la note qui decrit la convention de rangement.
+/references/*
+!/references/combat/
+/references/combat/*
+!/references/combat/README.md
 
 # OS
 Thumbs.db
