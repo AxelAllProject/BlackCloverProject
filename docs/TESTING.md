@@ -178,6 +178,15 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 Pour chaque lot, noter date, environnement, commande, résultat, couverture et limites. Séparer : inspection statique, compilation, GameTests, lancement client/serveur et validation visuelle. Consigner les tests bloqués avec leur cause exacte.
 
+### Aide de cadrage pour celui qui subit le Jugement du 1er décembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper. Travail fait dans un worktree isolé (`BlackCloverProject-judgment`), la copie principale étant prise par un autre lot.
+- **Portée.** Rendu client uniquement, trois fichiers de code. `JudgmentClient.watched()` désigne le Jugement subi par le joueur local ; `JudgmentCamera.assistWitness` dégage sa caméra du feuillage et l'incline vers le sceau. Aucun changement de protocole : `JudgmentPacket` portait déjà tout ce qu'il faut et arrive à tous les clients proches. Le sort, ses dégâts, ses collisions et sa destruction ne sont pas touchés. La rotation du joueur n'est jamais modifiée, contrairement à `face()` qui ne sert qu'au lanceur.
+- **Réglages ajoutés.** `[effects] witnessCamera` (vrai) et `witnessCameraTilt` (0,45). `cinematicCamera` est inchangée.
+- **Compilation.** `.\gradlew.bat compileJava --offline --console=plain` réussit, avec les treize avertissements de dépréciation déjà connus de la branche et aucun nouveau.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 61 tests requis, bilan `All 61 required tests passed :)`. Les seules erreurs du journal sont un `server.properties` absent au premier lancement dans le worktree, sans rapport avec ce lot.
+- **Limites.** **Aucune validation visuelle, et aucun GameTest ne peut en couvrir** : tout est côté client. Restent à juger en jeu, sous des arbres, en première et troisième personne : le relèvement de la caméra, son plafond de 4 blocs, le refus de relèvement sous un toit plein, l'inclinaison plafonnée à 35°, les fondus d'entrée et de sortie, et l'échappatoire Accroupi. Le cas de deux Jugements simultanés autour du joueur n'est pas testé non plus : `watched()` retient le plus proche.
+
 ### Pression et poursuite aérienne des PNJ du 30 novembre 2026
 
 - **Forge 47.4.29, Java 17, Windows.** `./gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 36 GameTests, dont l’interception d’une cible en hauteur et l’arrêt du dash devant un mur ajouté en cours de déplacement.

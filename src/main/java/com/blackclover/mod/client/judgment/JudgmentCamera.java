@@ -5,6 +5,8 @@ import com.blackclover.mod.config.BCConfig;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -19,19 +21,31 @@ import java.lang.reflect.Method;
 import static com.blackclover.mod.magic.light.JudgmentTimeline.*;
 
 /**
- * Plans de camera du lanceur. Quatre plans scriptes (contre-plongee sur l'ascension, plan large du
- * firmament, gros plan du silence, plan exterieur de la fleche colossale) ; entre eux, la camera
- * revient a la troisieme personne du joueur, qui garde la main sur l'orientation pendant la pluie.
+ * Camera du Jugement, en deux pistes exclusives.
  *
- * <p>Purement visuel : la position du joueur, ses collisions et le serveur ne voient rien de ces plans.
- * Accroupi rend la camera ; {@code cinematicCamera = false} les coupe tous.</p>
+ * <p><b>Le lanceur</b> recoit six plans scriptes enchaines en coupes franches (ascension, firmament,
+ * silence, pluie, fleche colossale, plan aerien), du debut jusqu'a {@code RELEASE}, puis la camera
+ * revient a sa vue en fondu.</p>
+ *
+ * <p><b>Celui qui le subit</b> ne recoit aucun plan : il garde ses deplacements et sa visee, parce
+ * qu'il doit pouvoir esquiver pendant les 3,6 s de pluie. Il recoit seulement une aide de cadrage,
+ * {@link #assistWitness} : la camera est degagee du feuillage et inclinee vers le sceau.</p>
+ *
+ * <p>Purement visuel : la position du joueur, ses collisions et le serveur ne voient rien de ces
+ * plans. Accroupi rend la camera ; {@code cinematicCamera = false} coupe les plans du lanceur et
+ * {@code witnessCamera = false} l'aide de cadrage.</p>
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class JudgmentCamera {
+    /** Relevement maximal de la camera d'un temoin, en blocs : une camera d'epaule, pas une vue aerienne. */
+    private static final double ASSIST_LIFT = 4;
+
     private static final Method SET_POSITION = findSetPosition();
     private static float weight, weightO;
+    private static float assist, assistO;
     private static CameraType saved;
     private static long skippedSeed = Long.MIN_VALUE;
+    private static long assistSkippedSeed = Long.MIN_VALUE;
     private static boolean wasScripted;
 
     private JudgmentCamera() {}
@@ -42,13 +56,37 @@ public final class JudgmentCamera {
     /** Poids du plan scripte, 0 (vue du joueur) a 1 (plan scripte). */
     public static float weight(float partial) { return Mth.lerp(partial, weightO, weight); }
 
+    /** Poids de l'aide de cadrage du temoin, 0 (vue intacte) a 1 (aide pleine). */
+    public static float assistWeight(float partial) { return Mth.lerp(partial, assistO, assist); }
+
+    /**
+     * Entree et sortie de l'aide de cadrage. Plus lente que les coupes du lanceur : le temoin ne doit
+     * pas sentir sa vue bouger d'un coup. Les deux pistes sont exclusives, le lanceur prime.
+     */
+    private static void tickAssist() {
+        Minecraft mc = Minecraft.getInstance();
+        assistO = assist;
+        JudgmentClient.Active active = JudgmentClient.watched();
+        boolean enabled = active != null && JudgmentClient.mine() == null && BCConfig.WITNESS_CAMERA.get()
+                && active.packet.seed() != assistSkippedSeed;
+        if (enabled && mc.options.keyShift.isDown()) {
+            assistSkippedSeed = active.packet.seed();
+            enabled = false;
+        }
+        if (!enabled || active.age >= RELEASE) assist = Math.max(0, assist - .09f);
+        else assist = Math.min(1, assist + .07f);
+    }
+
     static void reset() {
         weight = weightO = 0;
+        assist = assistO = 0;
         restore();
         skippedSeed = Long.MIN_VALUE;
+        assistSkippedSeed = Long.MIN_VALUE;
     }
 
     static void tick() {
+        tickAssist();
         Minecraft mc = Minecraft.getInstance();
         JudgmentClient.Active active = JudgmentClient.mine();
         weightO = weight;
@@ -104,7 +142,10 @@ public final class JudgmentCamera {
         float partial = (float) event.getPartialTick();
         float w = weight(partial);
         JudgmentClient.Active active = JudgmentClient.mine();
-        if (w <= 0 || active == null || SET_POSITION == null) return;
+        if (w <= 0 || active == null || SET_POSITION == null) {
+            assistWitness(event, partial);
+            return;
+        }
         Shot shot = shot(active, active.time(partial), partial);
         Camera camera = event.getCamera();
         Vec3 from = camera.getPosition();
@@ -118,6 +159,56 @@ public final class JudgmentCamera {
         } catch (ReflectiveOperationException failure) {
             BlackClover.LOGGER.warn("Camera de cinematique indisponible", failure);
         }
+    }
+
+    /**
+     * Aide de cadrage pour qui subit le Jugement sans le lancer : la camera est degagee du feuillage
+     * et inclinee vers le sceau. Aucun plan, aucune prise de controle : le joueur garde ses
+     * deplacements et sa visee, et sa rotation n'est jamais touchee, donc le serveur ne voit rien.
+     */
+    private static void assistWitness(ViewportEvent.ComputeCameraAngles event, float partial) {
+        float w = assistWeight(partial);
+        JudgmentClient.Active active = JudgmentClient.watched();
+        if (w <= 0 || active == null) return;
+        Camera camera = event.getCamera();
+        Vec3 from = camera.getPosition();
+        Vec3 cleared = clearFoliage(from);
+        if (SET_POSITION != null && cleared != from) {
+            try {
+                SET_POSITION.invoke(camera, from.lerp(cleared, w));
+            } catch (ReflectiveOperationException failure) {
+                BlackClover.LOGGER.warn("Camera de temoin indisponible", failure);
+            }
+        }
+        // Le sceau est la ou tout se joue. L'inclinaison est plafonnee : regarder droit au zenith
+        // ferait perdre le sol, et le temoin a besoin de voir ou il court.
+        Vec3 seal = new Vec3(active.center().x, active.ceiling(), active.center().z);
+        float tilt = Math.max(pitch(seal.subtract(from)), -35);
+        event.setPitch(Mth.lerp(w * BCConfig.WITNESS_CAMERA_TILT.get().floatValue(), event.getPitch(), tilt));
+    }
+
+    /**
+     * Degage la camera du feuillage, comme {@link #aboveGround} pour les plans scriptes, mais sans
+     * jamais traverser autre chose que de l'air et des feuilles : un temoin peut etre sous un toit
+     * ou dans une grotte, ou relever la camera la mettrait dans la pierre et laisserait voir a
+     * travers. Le relevement est plafonne a {@link #ASSIST_LIFT} et abandonne s'il est bloque.
+     *
+     * <p>En premiere personne il n'y a pas de recul de camera a degager, donc rien a faire.</p>
+     */
+    private static Vec3 clearFoliage(Vec3 from) {
+        var minecraft = Minecraft.getInstance();
+        var level = minecraft.level;
+        if (level == null || minecraft.options.getCameraType().isFirstPerson()) return from;
+        double lift = Math.min(aboveGround(from).y - from.y, ASSIST_LIFT);
+        if (lift <= .1) return from;
+        var cursor = new BlockPos.MutableBlockPos();
+        int x = Mth.floor(from.x), z = Mth.floor(from.z);
+        for (int y = Mth.floor(from.y); y <= Mth.floor(from.y + lift); y++) {
+            cursor.set(x, y, z);
+            var state = level.getBlockState(cursor);
+            if (!state.isAir() && !state.is(BlockTags.LEAVES)) return from;
+        }
+        return from.add(0, lift, 0);
     }
 
     @SubscribeEvent

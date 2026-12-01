@@ -147,6 +147,26 @@ public final class JudgmentClient {
         return null;
     }
 
+    /**
+     * Le Jugement subi par le joueur local : lance par quelqu'un d'autre, et le joueur se trouve dans
+     * le cercle de frappe. C'est la qu'il a besoin de voir ce qui tombe ; au-dela il n'est que
+     * spectateur et garde sa vue telle quelle.
+     */
+    public static Active watched() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return null;
+        Active watched = null;
+        double nearest = Double.MAX_VALUE;
+        for (Active active : ACTIVE) {
+            if (active.mine() || active.cancelled()) continue;
+            double distance = player.position().distanceTo(active.center());
+            if (distance > active.radius() || distance >= nearest) continue;
+            nearest = distance;
+            watched = active;
+        }
+        return watched;
+    }
+
     public static void receive(JudgmentPacket packet) {
         if (Minecraft.getInstance().level == null) return;
         if (packet.cancel()) {

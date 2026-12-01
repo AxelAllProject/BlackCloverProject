@@ -58,7 +58,7 @@ La grosse flèche reste au centre : son souffle (40 blocs) et son dôme ne grand
 | Classe | Rôle |
 |---|---|
 | `client/judgment/JudgmentClient` | Jugements en cours, sons, particules vanilla, débris visuels, vol du joueur lanceur et neutralisation de ses déplacements |
-| `client/judgment/JudgmentCamera` | Six plans scriptés enchaînés en coupes franches (ascension, firmament, silence, pluie, flèche colossale, plan aérien), puis retour en fondu à la vue du joueur. Position posée par `Camera.setPosition`, trouvée par signature (seule méthode à prendre un unique `Vec3`) |
+| `client/judgment/JudgmentCamera` | Pour le lanceur, six plans scriptés enchaînés en coupes franches (ascension, firmament, silence, pluie, flèche colossale, plan aérien), puis retour en fondu à la vue du joueur. Pour celui qui subit, une aide de cadrage sans perte de contrôle. Position posée par `Camera.setPosition`, trouvée par signature (seule méthode à prendre un unique `Vec3`) |
 | `client/judgment/JudgmentRenderer` | Lumière additive (sceaux, pointes, flèches, flèche colossale, dôme), bandes noires, masquage de l'interface pendant les plans, débris |
 | `client/judgment/JudgmentPost` | Copie couleur et profondeur, étalonnage, halo lumineux en quart de résolution |
 | `client/judgment/JudgmentPlayerAnimation` | Couche Player Animator (priorité 60) qui joue `judgment_player.animation.json` |
@@ -69,9 +69,22 @@ L'étalonnage (`shaders/core/judgment_grade.fsh`) reconstruit la position de cha
 
 Réglages côté client dans `[effects]` :
 - `cinematicCamera` : coupe les plans scriptés ;
+- `witnessCamera` : coupe l'aide de cadrage de celui qui subit le Jugement ;
+- `witnessCameraTilt` : part de l'inclinaison reprise par cette aide (0,45 par défaut) ;
 - `cinematicPostEffects` : coupe l'étalonnage et le halo, à couper avec un pack de shaders type Oculus.
 
-Pendant un plan, Accroupi rend la caméra au joueur.
+Pendant un plan comme pendant l'aide de cadrage, Accroupi rend la caméra au joueur.
+
+## Celui qui subit le Jugement
+
+Les plans scriptés sont réservés au lanceur (`JudgmentClient.mine()`). Quelqu'un qui prend la pluie ne doit pas perdre le contrôle : il encaisse des dégâts à chaque tick pendant les 3,6 s de pluie et doit pouvoir courir. Il reçoit donc une **aide de cadrage** et non une cinématique, dans `JudgmentCamera.assistWitness`, quand il se trouve dans le cercle de frappe (`JudgmentClient.watched()`).
+
+Elle ne fait que deux choses, et seulement sur la caméra : ses déplacements, sa visée et sa rotation ne sont jamais touchés, donc le serveur ne voit rien.
+
+- **Dégager la caméra du feuillage.** En vue à la troisième personne, Minecraft ramène la caméra au premier bloc touché : sous un arbre, elle finit dans la nuque du joueur et il ne voit rien du sort. Elle est donc relevée, au plus de 4 blocs, et **uniquement à travers de l'air et des feuilles** (`BlockTags.LEAVES`) : sous un vrai toit ou dans une grotte le relèvement est abandonné, pour ne pas mettre la caméra dans la pierre ni laisser voir à travers un plafond. En première personne il n'y a pas de recul à dégager, donc rien ne change.
+- **Incliner la vue vers le sceau**, à hauteur de `witnessCameraTilt`, avec une inclinaison plafonnée à 35° : regarder droit au zénith ferait perdre le sol, et le témoin a besoin de voir où il court.
+
+L'entrée et la sortie sont plus lentes que les coupes du lanceur (environ 14 et 11 ticks), pour que la vue ne bouge jamais d'un coup. Les deux pistes sont exclusives : si le joueur local est le lanceur, ce sont ses plans qui s'appliquent.
 
 ## Assets
 
