@@ -1,6 +1,8 @@
 {
   "key.blackclover.combat_style": "Switch Combat Style",
   "combat.blackclover.selected": "Combat style: %s",
+  "combat.blackclover.dodged": "DODGE",
+  "combat.blackclover.posture_broken": "BROKEN",
   "combat.blackclover.fists": "Fists — empty main hand",
   "combat.blackclover.sword": "Sword — equip a blade",
   "itemGroup.blackclover": "Black Clover",
@@ -171,5 +173,13 @@
   "rpg.blackclover.achievement.explorer.detail": "Discover twelve different biomes.",
   "rpg.blackclover.achievement.trusted": "Trusted Ally",
   "rpg.blackclover.achievement.trusted.detail": "Reach 50 reputation with a kingdom.",
-  "rpg.blackclover.achievement.root.detail": "Develop your character in Black Clover."
+  "rpg.blackclover.achievement.root.detail": "Develop your character in Black Clover.",
+  "subtitles.blackclover.judgment.ascend": "Licht ascends",
+  "subtitles.blackclover.judgment.firmament": "The firmament forms",
+  "subtitles.blackclover.judgment.inhale": "Silence",
+  "subtitles.blackclover.judgment.release": "Judgment falls",
+  "subtitles.blackclover.judgment.strike": "Light arrow strikes",
+  "subtitles.blackclover.judgment.colossus_fall": "A colossal arrow descends",
+  "subtitles.blackclover.judgment.colossus_impact": "Judgment impact",
+  "subtitles.blackclover.judgment.closure": "The seal closes"
 }

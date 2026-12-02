@@ -8,6 +8,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatInputPacket;
 import com.blackclover.mod.network.CombatInputPacket.Intent;
 import com.blackclover.mod.network.CombatPosePacket;
+import com.blackclover.mod.client.render.CombatAnimations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -21,11 +22,16 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class CombatClient {
     private static CombatStyle style = CombatStyle.FISTS;
     private static final Map<Integer, Playing> PLAYING = new HashMap<>();
+    /** Derniere pose rendue de chaque modele de combat, origine du fondu quand un coup en coupe un autre. */
+    private static final Map<Entity, float[]> LAST_POSE = new WeakHashMap<>();
+    /** Tick de jeu de la derniere pose memorisee : une pose plus ancienne ne decrit plus l'entite. */
+    private static final Map<Entity, Long> LAST_POSE_TICK = new WeakHashMap<>();
 
     private CombatClient() {}
 
@@ -62,6 +68,8 @@ public final class CombatClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         PLAYING.clear();
+        LAST_POSE.clear();
+        LAST_POSE_TICK.clear();
         style = CombatStyle.FISTS;
     }
 
@@ -78,24 +86,29 @@ public final class CombatClient {
         }
         Entity entity = mc.level.getEntity(packet.entityId());
         if (entity == null || packet.step() < 0 || packet.step() >= CombatAction.animationSlots()
-                || packet.impactTick() <= 0 || packet.impactTick() >= packet.ticks()) return;
+                || packet.impactTick() <= 0 || packet.impactTick() >= packet.ticks()
+                || packet.hold() >= packet.ticks() - packet.impactTick()) return;
         long now = mc.level.getGameTime();
         if (!packet.hit()) {
             Playing previous = PLAYING.get(packet.entityId());
-            boolean linked = previous != null && previous.entity == entity && previous.style == packet.style()
+            boolean live = previous != null && previous.entity == entity
+                    && now - previous.start + mc.getFrameTime() < previous.tail();
+            // Coup coupe en pleine sortie : on part de la pose affichee plutot que de sauter au clip suivant.
+            boolean cut = live && now < previous.start + previous.ticks;
+            boolean linked = !cut && previous != null && previous.entity == entity && previous.style == packet.style()
                     && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
                     && now <= previous.start + previous.ticks + 1;
+            float[] origin = live ? lastPose(entity) : null;
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
-                    packet.ticks(), packet.impactTick(), linked));
+                    packet.ticks(), packet.impactTick(), packet.hold(), linked,
+                    origin == null ? null : origin.clone()));
         } else {
             Playing playing = PLAYING.get(packet.entityId());
             if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
                 if (playing.hitAt < 0) {
                     float elapsed = now - playing.start + mc.getFrameTime();
-                    float holdStart = Math.max(playing.impact, elapsed);
-                    playing.heldProgress = playing.progress(holdStart);
-                    playing.hitAt = holdStart;
+                    playing.hitAt = Math.max(playing.impact, elapsed);
                     playing.hitstop = hitstop(playing.style, playing.step);
                 }
             }
@@ -119,14 +132,55 @@ public final class CombatClient {
         float tail = playing.tail();
         if (elapsed >= tail) return null;
         float progress = playing.progress(elapsed);
-        float enter = playing.linked ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
+        float enter = playing.linked || playing.origin != null ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
         float exit = Mth.clamp((tail - elapsed) * 0.5f, 0, 1);
         float blend = Math.min(enter, exit);
         blend = blend * blend * (3 - 2 * blend);
-        return new Frame(playing.style, playing.step, progress, blend);
+        float originWeight = 0;
+        int blendTicks = BCConfig.COMBAT_BLEND.get();
+        if (playing.origin != null && blendTicks > 0) {
+            float t = Mth.clamp(elapsed / blendTicks, 0, 1);
+            originWeight = 1 - t * t * (3 - 2 * t);
+        }
+        return new Frame(playing.style, playing.step, progress, blend,
+                originWeight > 0 ? playing.origin : null, originWeight);
     }
 
-    public record Frame(CombatStyle style, int step, float progress, float blend) {}
+    /** Pose imposee au modele le temps de dessiner une image remanente, ou {@code null}. */
+    private static float[] ghostPose;
+
+    /** Memorise la pose finale du modele, pour un fondu si le prochain coup coupe celui-ci. */
+    public static void storePose(Entity entity, float[] pose) {
+        if (ghostPose != null) return;
+        LAST_POSE.put(entity, pose);
+        LAST_POSE_TICK.put(entity, entity.level().getGameTime());
+    }
+
+    /**
+     * Pose rendue a ce tick ou au precedent, ou {@code null} si l'entite n'a pas ete dessinee recemment par le
+     * modele de combat (corps masque par un pas eclair, rendu par Epic Fight pendant un dash, hors champ).
+     */
+    public static float[] lastPose(Entity entity) {
+        Long tick = LAST_POSE_TICK.get(entity);
+        if (tick == null || entity.level().getGameTime() - tick > 1) return null;
+        return LAST_POSE.get(entity);
+    }
+
+    /** Impose une pose memorisee au prochain rendu du modele : celle d'une image remanente. */
+    public static void ghostPose(float[] pose) {
+        ghostPose = pose;
+    }
+
+    public static float[] ghostPose() {
+        return ghostPose;
+    }
+
+    /**
+     * Instant du clip a afficher. {@code progress} vaut .5 au contact ; {@code origin} est la pose de depart
+     * d'un fondu, a ponderer par {@code originWeight}.
+     */
+    public record Frame(CombatStyle style, int step, float progress, float blend, float[] origin,
+                        float originWeight) {}
 
     private static final class Playing {
         final Entity entity;
@@ -135,32 +189,52 @@ public final class CombatClient {
         final long start;
         final int ticks;
         final int impact;
+        final int hold;
         final boolean linked;
+        final float[] origin;
         float hitstop;
         float hitAt = -1;
-        float heldProgress;
 
         /** Duree visible du clip : la pause retarde sa fin sans toucher aux timings serveur. */
         float tail() { return ticks + hitstop + 2; }
 
+        /**
+         * Les trois temps du coup. Avant le contact, la courbe {@code x^snap} part lentement et finit sur une
+         * frappe seche. Apres, la sortie freine jusqu'a la pose de fin de coup, tenue {@code hold} ticks, puis
+         * le retour en garde. Sans pose tenue, la sortie freine d'un seul tenant. La pause d'impact fige le temps
+         * du clip a la confirmation du serveur, la ou il en est.
+         */
         float progress(float elapsed) {
-            if (elapsed <= impact) return .5f * Mth.clamp(elapsed / impact, 0, 1);
-            if (hitAt < 0 || elapsed < hitAt) {
-                return .5f + .5f * Mth.clamp((elapsed - impact) / (ticks - impact), 0, 1);
-            }
-            // Rattrapage : la pause part de la progression deja affichee, puis la sortie reprend son allure.
-            float remaining = Math.max(.001f, ticks - hitAt);
-            return heldProgress + (1 - heldProgress) * Mth.clamp((elapsed - hitAt - hitstop) / remaining, 0, 1);
+            if (hitAt >= 0 && elapsed > hitAt) elapsed = hitAt + Math.max(0, elapsed - hitAt - hitstop);
+            CombatAnimations.Timing timing = CombatAnimations.timing(style, step);
+            float snap = timing.snap();
+            if (elapsed <= impact) return .5f * (float) Math.pow(Mth.clamp(elapsed / impact, 0, 1), snap);
+            float after = elapsed - impact;
+            float post = Math.max(.001f, ticks - hold - impact);
+            if (hold <= 0) return .5f + .5f * easeOut(after / post, snap);
+            float pose = timing.hold();
+            float follow = Math.max(1, post * pose);
+            if (after <= follow) return .5f + .5f * pose * easeOut(after / follow, snap);
+            if (after <= follow + hold) return .5f + .5f * pose;
+            float back = Mth.clamp((after - follow - hold) / Math.max(.001f, post - follow), 0, 1);
+            return .5f + .5f * (pose + (1 - pose) * back * back * (3 - 2 * back));
         }
 
-        private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, boolean linked) {
+        private static float easeOut(float x, float snap) {
+            return 1 - (float) Math.pow(1 - Mth.clamp(x, 0, 1), snap);
+        }
+
+        private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, int hold,
+                        boolean linked, float[] origin) {
             this.entity = entity;
             this.style = style;
             this.step = step;
             this.start = start;
             this.ticks = ticks;
             this.impact = impact;
+            this.hold = hold;
             this.linked = linked;
+            this.origin = origin;
         }
     }
 }

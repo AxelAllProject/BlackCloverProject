@@ -1,6 +1,7 @@
 package com.blackclover.mod.magic.light;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
 import com.blackclover.mod.data.ManaCapability;
@@ -31,6 +32,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -57,16 +59,15 @@ public final class LightCombat {
         final float damage;
         final Map<UUID, Float> rainDamage = new HashMap<>();
         final boolean npc;
-        int blocksLeft;
         int age;
         Vec3 flashOrigin;
+        LightJudgment judgment;
 
         Cast(Technique technique, Vec3 aim, float damage, boolean npc) {
             this.technique = technique;
             this.aim = aim;
             this.damage = damage;
             this.npc = npc;
-            if (technique == Technique.RAIN) blocksLeft = BCConfig.LIGHT_RAIN_BLOCK_BUDGET.get();
         }
     }
 
@@ -75,7 +76,9 @@ public final class LightCombat {
                 || technique == Technique.HEAL && caster.getHealth() >= caster.getMaxHealth()) return false;
         var casts = ACTIVE.computeIfAbsent(level, unused -> new HashMap<>());
         if (casts.size() >= MAX_CASTS || casts.containsKey(caster.getUUID())) return false;
-        casts.put(caster.getUUID(), new Cast(technique, aim, damage, caster instanceof RpgNpcEntity));
+        Cast cast = new Cast(technique, aim, damage, caster instanceof RpgNpcEntity);
+        if (technique == Technique.RAIN) cast.judgment = LightJudgment.start(level, caster, aim, damage);
+        casts.put(caster.getUUID(), cast);
         SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f,
                 technique.commitsCaster() ? .7f : 1.55f);
         return true;
@@ -88,7 +91,19 @@ public final class LightCombat {
 
     static void cancel(ServerPlayer player) {
         var casts = ACTIVE.get(player.serverLevel());
-        if (casts != null) casts.remove(player.getUUID());
+        if (casts != null) stop(casts, player, casts.get(player.getUUID()));
+    }
+
+    /** Le Jugement en cours de ce lanceur, ou null. */
+    public static LightJudgment judgment(LivingEntity caster) {
+        Cast cast = ACTIVE.getOrDefault(caster.level(), Map.of()).get(caster.getUUID());
+        return cast == null ? null : cast.judgment;
+    }
+
+    /** Retire un sort actif ; un Jugement interrompu previent les clients et rend le vol au lanceur. */
+    private static void stop(Map<UUID, Cast> casts, LivingEntity caster, Cast cast) {
+        if (cast == null || !casts.remove(caster.getUUID(), cast)) return;
+        if (cast.judgment != null) cast.judgment.finish(caster, cast.age < JudgmentTimeline.RELEASE);
     }
 
     public static void dashTrail(LivingEntity caster, Vec3 heading) {
@@ -117,7 +132,14 @@ public final class LightCombat {
             });
         }
         var casts = ACTIVE.get(level);
-        if (casts != null && committed(caster)) casts.remove(caster.getUUID());
+        // L'ultime ne s'interrompt pas : le lanceur encaisse moins, sans perdre son sort.
+        if (casts != null && committed(caster) && judgment(caster) == null) stop(casts, caster, casts.get(caster.getUUID()));
+    }
+
+    @SubscribeEvent
+    public static void protect(LivingHurtEvent event) {
+        LightJudgment judgment = judgment(event.getEntity());
+        if (judgment != null) event.setAmount(event.getAmount() * BCConfig.LIGHT_JUDGMENT_DAMAGE_TAKEN.get().floatValue());
     }
 
     @SubscribeEvent
@@ -135,8 +157,11 @@ public final class LightCombat {
             UUID casterId = entry.getKey();
             Cast cast = entry.getValue();
             if (casts.get(casterId) != cast) continue;
-            if (!(level.getEntity(casterId) instanceof LivingEntity caster) || !caster.isAlive()
-                    || TimeStop.isFrozen(caster) || !advance(level, caster, cast)) casts.remove(casterId, cast);
+            if (!(level.getEntity(casterId) instanceof LivingEntity caster)) {
+                casts.remove(casterId, cast);
+                if (cast.judgment != null) cast.judgment.abandon(level);
+            } else if (!caster.isAlive() || TimeStop.isFrozen(caster) && cast.judgment == null
+                    || !advance(level, caster, cast)) stop(casts, caster, cast);
         }
         if (casts.isEmpty()) ACTIVE.remove(level);
     }
@@ -149,7 +174,7 @@ public final class LightCombat {
             case FLASH -> flash(level, caster, cast, tick);
             case SHAFT -> shaft(level, caster, cast, tick);
             case HEAL -> heal(level, caster, cast, tick);
-            case RAIN -> rain(level, caster, cast, tick);
+            case RAIN -> cast.judgment.tick(level, caster, tick);
         };
     }
 
@@ -257,7 +282,7 @@ public final class LightCombat {
     }
 
     /** Cratere de lumiere, confie au moteur de destruction partage (sans loot, restaurable). */
-    private static void rupture(ServerLevel level, LivingEntity caster, Vec3 point, double radius, double depth) {
+    static void rupture(ServerLevel level, LivingEntity caster, Vec3 point, double radius, double depth) {
         Destruction.crater(level, caster, BlockPos.containing(point.x, point.y + .1, point.z),
                 radius * BCConfig.DESTRUCTION_SCALE.get(), depth * BCConfig.DESTRUCTION_SCALE.get(),
                 BCConfig.LIGHT_BLOCK_RESISTANCE.get());
@@ -282,84 +307,22 @@ public final class LightCombat {
         return tick < 35 && caster.getHealth() < caster.getMaxHealth();
     }
 
-    private static boolean rain(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
-        // The spell's own rise and descent must not consume its interruption window.
-        caster.fallDistance = 0;
-        double radius = BCConfig.LIGHT_RAIN_RADIUS.get();
-        Vec3 center = cast.aim.add(0, .15, 0);
-        if (tick < 10) {
-            if (tick < 7 && !caster.isPassenger() && !caster.isInWaterOrBubble()) {
-                Vec3 rise = GroundMotion.clipStep(caster, new Vec3(0, .57, 0), false);
-                caster.setDeltaMovement(0, rise.y, 0);
-                caster.hurtMarked = true;
-            }
-            if (tick % 2 == 0) charge(caster, tick / 8f);
-        } else if (tick < 24) {
-            if (tick % 3 == 1) {
-                Vec3 sphere = center.add(0, 5.5, 0);
-                fx(caster, Shape.ORB, sphere, sphere, (float) (radius * (.25 + (tick - 10) / 22d)));
-            }
-        } else if (tick < 32) {
-            if (tick % 3 == 0) {
-                Vec3 ring = center.add(0, 8, 0);
-                fx(caster, Shape.RING, ring, ring, (float) radius);
-                for (int i = 0; i < 9; i++) {
-                    Vec3 point = ring.add(rainOffset(i, radius));
-                    fx(caster, Shape.BLADE, point, point.add(0, -1.8, 0), .19f);
-                }
-            }
-        } else if ((tick - 32) % 11 == 0) {
-            int wave = (tick - 32) / 11;
-            for (int i = 0; i < 8; i++) {
-                Vec3 point = center.add(rainOffset(wave * 8 + i, radius));
-                rainStrike(level, caster, cast, point);
-            }
-            SpellUtil.sound(level, center, SoundEvents.TRIDENT_THUNDER, 1.1f, .85f + .11f * wave);
-            SpellUtil.screenFx(level, center, radius + 10, 1.05f, 7, .12f, 0);
-        }
-        return tick < 65;
-    }
-
-    private static Vec3 rainOffset(int index, double radius) {
-        if (index % 8 == 0) return Vec3.ZERO;
-        double angle = index * 2.399963;
-        double length = radius * Math.sqrt((index % 8) / 8d);
-        return new Vec3(Math.cos(angle) * length, 0, Math.sin(angle) * length);
-    }
-
-    private static void rainStrike(ServerLevel level, LivingEntity caster, Cast cast, Vec3 point) {
-        Vec3 origin = point.add(0, 8, 0);
-        BlockHitResult block = clip(level, caster, origin, point.add(0, -7, 0));
-        if (block == null) return;
-        Vec3 end = block.getLocation();
-        fx(caster, Shape.TRAIL, origin, end, .18f);
-        LightEffectEntity.spawn(level, Form.ARROW, origin, end.subtract(origin), 1,
-                LightEffectEntity.stretchTo(Form.ARROW, Math.min(6, origin.distanceTo(end))), 7);
-        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, end).inflate(1.8),
-                entity -> canHit(caster, entity))) {
-            if (target.getBoundingBox().inflate(1.4).clip(origin, end).isEmpty()
-                    || !visible(level, caster, origin, target.getBoundingBox().getCenter())) continue;
-            float left = BCConfig.LIGHT_RAIN_DAMAGE_CAP.get().floatValue() - cast.rainDamage.getOrDefault(target.getUUID(), 0f);
-            if (left > 0) applyRainDamage(caster, target, cast, left);
-        }
-        impact(level, caster, end, .55f);
-        // Chaque fleche crible le sol tant que le budget de la pluie n'est pas epuise.
-        int crater = BCConfig.LIGHT_RAIN_CRATER.get();
-        if (block.getType() == HitResult.Type.BLOCK && cast.blocksLeft > 0 && crater > 0
-                && Destruction.allowed(level, caster)) {
-            cast.blocksLeft--;
-            rupture(level, caster, end, crater, Math.max(1, crater - 1));
-        }
-    }
-
-    private static void applyRainDamage(LivingEntity caster, LivingEntity target, Cast cast, float remaining) {
+    /** Degats plafonnes : la vie reellement perdue s'ajoute au compteur de la cible. */
+    static void cappedHurt(LivingEntity caster, LivingEntity target, Map<UUID, Float> dealt, float cap, float damage) {
+        float remaining = cap - dealt.getOrDefault(target.getUUID(), 0f);
+        if (remaining <= 0 || damage <= 0) return;
         float before = target.getHealth();
         RainHit previous = RAIN_HIT.get();
         RAIN_HIT.set(new RainHit(caster, target, remaining));
         try {
-            if (hurt(caster, target, Math.min(remaining, cast.damage), cast.technique)) {
-                float loss = Math.max(0, before - target.getHealth());
-                cast.rainDamage.merge(target.getUUID(), loss, Float::sum);
+            // Les coups de la pluie se suivent plus vite que l'invulnerabilite vanilla.
+            target.invulnerableTime = 0;
+            CombatEvasion.consumeEvaded(target);
+            if (hurt(caster, target, Math.min(remaining, damage), Technique.RAIN)) {
+                dealt.merge(target.getUUID(), Math.max(0, before - target.getHealth()), Float::sum);
+            } else if (CombatEvasion.consumeEvaded(target)) {
+                // Une fleche esquivee compte dans le plafond : sinon la pluie rattraperait chaque esquive.
+                dealt.merge(target.getUUID(), Math.min(remaining, damage), Float::sum);
             }
         } finally {
             if (previous == null) RAIN_HIT.remove();
@@ -415,12 +378,12 @@ public final class LightCombat {
         return visible(level, caster, hand(caster), origin) ? origin : hand(caster);
     }
 
-    private static boolean visible(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
+    static boolean visible(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
         BlockHitResult result = clip(level, caster, start, end);
         return result != null && result.getType() == HitResult.Type.MISS;
     }
 
-    private static BlockHitResult clip(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
+    static BlockHitResult clip(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
         if (!level.hasChunksAt(BlockPos.containing(start), BlockPos.containing(end))) return null;
         return level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
     }
@@ -432,12 +395,12 @@ public final class LightCombat {
         return !(caster instanceof Player player && target instanceof Player other) || player.canHarmPlayer(other);
     }
 
-    private static boolean hurt(LivingEntity caster, LivingEntity target, float damage, Technique technique) {
+    static boolean hurt(LivingEntity caster, LivingEntity target, float damage, Technique technique) {
         if (caster instanceof ServerPlayer player) return SpellUtil.hurt(target, player, damage, technique.id);
         return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage);
     }
 
-    private static void impact(ServerLevel level, LivingEntity caster, Vec3 point, float radius) {
+    static void impact(ServerLevel level, LivingEntity caster, Vec3 point, float radius) {
         fx(caster, Shape.IMPACT, point, point, radius);
         SpellUtil.sound(level, point, SoundEvents.AMETHYST_BLOCK_HIT, .65f, 1.45f);
     }

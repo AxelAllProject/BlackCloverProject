@@ -3,6 +3,7 @@ package com.blackclover.mod.mobility;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatTempo;
+import com.blackclover.mod.combat.FlashStep;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
@@ -43,6 +44,8 @@ public final class GroundDash {
             new DustParticleOptions(new Vector3f(.74f, .87f, .96f), .55f);
     private static final int CLIP_TICKS = 12;
     private static final int INPUT_BUFFER = 18;
+    /** Ticks d'attente apres un pas eclair avant de tracer son trait depuis la position atteinte. */
+    private static final int STREAK_DELAY = 2;
     private static final Map<ServerPlayer, State> PLAYERS = new WeakHashMap<>();
 
     private GroundDash() {}
@@ -110,7 +113,11 @@ public final class GroundDash {
         // Le Tempo allonge le dash et raccourcit sa recharge, sans jamais passer sous le plancher.
         double distance = Math.min(10, BCConfig.DASH_DISTANCE.get() * direction.distanceFactor * agility
                 * (light ? 1.24 : 1) * CombatTempo.dashDistance(player));
-        Motion motion = new Motion(player.level(), player.position(), heading, distance, clip);
+        // A Tempo eleve le dash devient un pas eclair : meme distance, parcourue en quelques ticks, corps masque.
+        int flashTier = BCConfig.FLASH_STEP_TIER.get();
+        boolean flash = flashTier > 0 && CombatTempo.tier(player) >= flashTier;
+        int duration = flash ? BCConfig.FLASH_STEP_TICKS.get() : GroundMotion.TRAVEL_TICKS;
+        Motion motion = new Motion(player.level(), player.position(), heading, distance, clip, duration, flash);
         if (GroundMotion.clipStep(player, heading.scale(GroundMotion.distanceAt(distance, 0)), false)
                 .horizontalDistance() <= .025) return;
 
@@ -124,6 +131,8 @@ public final class GroundDash {
             LightCombat.dashTrail(player, heading);
         }
         trail(player, heading, true);
+        // Le corps reste masque jusqu'au trait, trace depuis la position reellement atteinte.
+        if (flash) FlashStep.hide(player, duration + STREAK_DELAY + 1);
         var level = player.serverLevel();
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, .65f, 1.20f);
         BCNetwork.sendTo(player, new ScreenFxPacket(.28f, 5, 0, 0));
@@ -141,14 +150,27 @@ public final class GroundDash {
             state.motion = null;
             return;
         }
+        if (motion.flash && !motion.streaked && phase >= motion.duration + STREAK_DELAY) {
+            // La position du joueur vient de son client : on attend qu'elle ait rattrape l'arrivee.
+            motion.streaked = true;
+            FlashStep.streak(player, motion.origin, player.position());
+        }
         if (motion.braking) return;
         double covered = player.position().subtract(motion.origin).dot(motion.heading);
-        if (phase >= GroundMotion.TRAVEL_TICKS || covered >= motion.distance - .025) {
+        if (phase >= motion.duration || !motion.flash && covered >= motion.distance - .025) {
             brake(player, motion);
             return;
         }
-        double step = Math.max(0, GroundMotion.distanceAt(motion.distance, phase) - covered);
-        step = Math.min(step, BCConfig.DASH_SPEED.get());
+        double step;
+        if (motion.flash) {
+            // Le pas eclair suit sa propre courbe : la position du joueur, envoyee par son client, arrive en
+            // retard sur un trajet aussi court et ferait doubler le dernier pas.
+            double before = phase == 0 ? 0 : GroundMotion.distanceAt(motion.distance, phase - 1, motion.duration);
+            step = GroundMotion.distanceAt(motion.distance, phase, motion.duration) - before;
+        } else {
+            step = Math.max(0, GroundMotion.distanceAt(motion.distance, phase) - covered);
+            step = Math.min(step, BCConfig.DASH_SPEED.get());
+        }
         if (step <= .005) {
             setHorizontal(player, Vec3.ZERO);
             return;
@@ -245,15 +267,21 @@ public final class GroundDash {
         final Vec3 heading;
         final double distance;
         final AnimationAccessor<StaticAnimation> clip;
+        final int duration;
+        final boolean flash;
+        boolean streaked;
         int tick;
         boolean braking;
 
-        Motion(Level level, Vec3 origin, Vec3 heading, double distance, AnimationAccessor<StaticAnimation> clip) {
+        Motion(Level level, Vec3 origin, Vec3 heading, double distance, AnimationAccessor<StaticAnimation> clip,
+               int duration, boolean flash) {
             this.level = level;
             this.origin = origin;
             this.heading = heading;
             this.distance = distance;
             this.clip = clip;
+            this.duration = duration;
+            this.flash = flash;
         }
     }
 }

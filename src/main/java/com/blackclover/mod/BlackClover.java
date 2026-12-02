@@ -29,6 +29,7 @@ public class BlackClover {
         com.blackclover.mod.registry.ModEntities.register(modBus);
         com.blackclover.mod.registry.ModParticles.register(modBus);
         com.blackclover.mod.registry.ModEffects.register(modBus);
+        com.blackclover.mod.registry.ModSounds.register(modBus);
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerCaps);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BCConfig.SPEC);

@@ -2,6 +2,7 @@ package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatAction;
+import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatTempo;
 import com.blackclover.mod.config.BCConfig;
@@ -106,8 +107,13 @@ public final class CombatGrammarTests {
         float heavyHealth = heavy.getHealth();
         float lightHealth = light.getHealth();
         // Les corps doivent d'abord se poser : une charge visible est abandonnee si son auteur quitte le sol.
+        // L'attaque part au premier tick ou son auteur est pose, au plus tot au tick 5.
         int settle = 5;
-        int deadline = settle + BCConfig.COMBAT_TELEGRAPH.get() + 20;
+        int deadline = settle + 10 + BCConfig.COMBAT_TELEGRAPH.get() + 20;
+        // Le coup lourd porte apres sa charge et son anticipation. Le coup leger part deux ticks avant : son
+        // contact, quatre ticks plus loin, tombe dans la fenetre de clash et doit donc etre annule.
+        int windup = BCConfig.COMBAT_TELEGRAPH.get() + CombatAction.HEAVY.technique(CombatStyle.FISTS).impactTick();
+        int[] started = {-1};
         int[] pressed = {-1};
         Vec3[] lightMark = {null};
         long first = h.getTick() + 1;
@@ -120,17 +126,18 @@ public final class CombatGrammarTests {
                     light.setPos(lightMark[0]);
                     light.setDeltaMovement(Vec3.ZERO);
                 }
-                if (elapsed == settle) {
+                if (started[0] < 0 && heavy.onGround()) {
                     h.assertTrue(CombatEngine.startNpcAction(heavy, CombatAction.HEAVY),
                             "L'attaque lourde doit partir");
+                    started[0] = elapsed;
                 }
-                // Le coup leger s'engage au tick ou le coup lourd porte : son contact tombe deux ticks
-                // plus tard, dans la fenetre de clash, et doit donc etre annule.
-                if (pressed[0] < 0 && light.getHealth() < lightHealth) {
+                if (elapsed == settle + 10) h.assertTrue(started[0] >= 0, "L'auteur de l'attaque lourde doit se poser");
+                if (pressed[0] < 0 && started[0] >= 0 && elapsed == started[0] + windup - 2) {
                     h.assertTrue(CombatEngine.pressNpc(light), "Le coup leger doit s'engager");
                     pressed[0] = elapsed;
                 }
                 if (pressed[0] > 0 && elapsed == pressed[0] + 8) {
+                    h.assertTrue(light.getHealth() < lightHealth, "Le coup lourd doit porter : " + light.getHealth());
                     h.assertTrue(heavy.getHealth() == heavyHealth,
                             "Le coup leger doit etre annule : " + heavy.getHealth() + " au lieu de " + heavyHealth);
                     heavy.discard();
@@ -138,7 +145,7 @@ public final class CombatGrammarTests {
                     h.succeed();
                 }
                 if (elapsed == deadline) {
-                    h.assertTrue(pressed[0] > 0, "Le coup lourd doit porter : " + light.getHealth());
+                    h.assertTrue(light.getHealth() < lightHealth, "Le coup lourd doit porter : " + light.getHealth());
                 }
             });
         }

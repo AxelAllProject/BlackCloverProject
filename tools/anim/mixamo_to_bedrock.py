@@ -273,6 +273,8 @@ def bedrock(motion, ticks, impact_tick, snap, root_gain, weapon=False, frames_ou
             bones[bone]["rotation"][key] = _vector((a, -b, -c))
     clip = {"animation_length": round(seconds, 6),
             "impact_progress": round(contact_phase, 6),
+            # La courbe de temps est deja cuite ci-dessus : le client ne doit pas l'appliquer une seconde fois.
+            "time_snap": 1,
             "bones": bones}
     info = {"effecteur": joint, "contact": contact, "fenetre": (start, end),
             "duree_source": round((end - start) / motion.fps, 3), "phase_source": round(source_phase, 3)}

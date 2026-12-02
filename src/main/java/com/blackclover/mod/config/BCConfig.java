@@ -16,6 +16,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.BooleanValue SPELL_DESTRUCTION;
     public static final ForgeConfigSpec.DoubleValue DESTRUCTION_SCALE;
     public static final ForgeConfigSpec.IntValue DESTRUCTION_BUDGET;
+    public static final ForgeConfigSpec.DoubleValue DESTRUCTION_MILLIS;
     public static final ForgeConfigSpec.BooleanValue SCREEN_SHAKE;
     public static final ForgeConfigSpec.DoubleValue SHAKE_INTENSITY;
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
@@ -34,6 +35,45 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_SHAKE_HEAVY;
     public static final ForgeConfigSpec.IntValue COMBAT_IMPACT_ZOOM;
     public static final ForgeConfigSpec.IntValue COMBAT_TELEGRAPH;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_HOLD;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_ADVANCE;
+    public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
+    public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
+    public static final ForgeConfigSpec.BooleanValue PARRY_COUNTER;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_MAX;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_WINDOW;
+    public static final ForgeConfigSpec.IntValue PARRY_STREAK_DECAY;
+    public static final ForgeConfigSpec.BooleanValue POSTURE_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> POSTURE_BY_RANK;
+    public static final ForgeConfigSpec.IntValue POSTURE_DELAY;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_RECOVERY;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_GUARD;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_RIPOSTE;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_PARRIED;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_SPELL;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_PHYSICAL;
+    public static final ForgeConfigSpec.IntValue POSTURE_BREAK_TICKS;
+    public static final ForgeConfigSpec.DoubleValue POSTURE_BROKEN_DAMAGE;
+    public static final ForgeConfigSpec.IntValue EVASION_GAP_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_GAP_POINTS;
+    public static final ForgeConfigSpec.DoubleValue EVASION_CHANCE_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_COST_ABOVE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_COST_BELOW;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_CHANCE_MAX;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_RESERVE;
+    public static final ForgeConfigSpec.DoubleValue EVASION_AGILITY_RESERVE_MAX;
+    public static final ForgeConfigSpec.IntValue EVASION_RECHARGE;
+    public static final ForgeConfigSpec.IntValue EVASION_JUMP_INTERVAL;
+    public static final ForgeConfigSpec.BooleanValue EVASION_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> EVASION_CHANCE_BY_RANK;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> EVASION_RESERVE_BY_RANK;
+    public static final ForgeConfigSpec.IntValue COUNTER_WINDOW;
+    public static final ForgeConfigSpec.DoubleValue COUNTER_DAMAGE;
+    public static final ForgeConfigSpec.IntValue FLASH_STEP_TIER;
+    public static final ForgeConfigSpec.IntValue FLASH_STEP_TICKS;
+    public static final ForgeConfigSpec.BooleanValue IMPACT_FRAMES;
+    public static final ForgeConfigSpec.IntValue IMPACT_FRAME_TICKS;
     public static final ForgeConfigSpec.IntValue TEMPO_TIERS;
     public static final ForgeConfigSpec.IntValue TEMPO_DECAY;
     public static final ForgeConfigSpec.DoubleValue TEMPO_SPEED;
@@ -68,10 +108,16 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue DASH_SPEED;
     public static final ForgeConfigSpec.DoubleValue DASH_DISTANCE;
     public static final ForgeConfigSpec.IntValue DASH_COOLDOWN;
-    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_RADIUS;
-    public static final ForgeConfigSpec.DoubleValue LIGHT_RAIN_DAMAGE_CAP;
-    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_BLOCK_BUDGET;
-    public static final ForgeConfigSpec.IntValue LIGHT_RAIN_CRATER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_DAMAGE_CAP;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_FINISHER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_DAMAGE_TAKEN;
+    public static final ForgeConfigSpec.IntValue LIGHT_JUDGMENT_ARROW_CRATERS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_ARROW_CRATER;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
+    public static final ForgeConfigSpec.BooleanValue CINEMATIC_CAMERA;
+    public static final ForgeConfigSpec.BooleanValue CINEMATIC_POST;
     public static final ForgeConfigSpec.BooleanValue LIGHT_BEAM_TRENCH;
     public static final ForgeConfigSpec.DoubleValue LIGHT_BLOCK_RESISTANCE;
     public enum Attack { BLAST, BARRAGE, BURST, CATACLYSM }
@@ -100,7 +146,17 @@ public final class BCConfig {
                 .defineInRange("destructionScale", 1.0, 0, 4);
         DESTRUCTION_BUDGET = b.comment("Blocs retires au maximum par tick et par monde : un gros cratere s'ouvre en plusieurs vagues")
                 .defineInRange("destructionBlocksPerTick", 1600, 64, 20000);
+        DESTRUCTION_MILLIS = b.comment("Temps de calcul maximal par tick pour les crateres d'ultime et de projectiles, en millisecondes (un tick en dure 50) ; le reste est creuse aux ticks suivants")
+                .defineInRange("destructionMillisPerTick", 8.0, 1, 40);
         SCREEN_SHAKE = b.comment("Tremblement d'ecran lors des impacts").define("screenShake", true);
+        CINEMATIC_CAMERA = b.comment("Plans de camera scriptes pendant un ultime lance par le joueur (cote client ; Accroupi pour passer)")
+                .define("cinematicCamera", true);
+        CINEMATIC_POST = b.comment("Etalonnage, eclairage et halo lumineux des ultimes (cote client ; a couper avec un pack de shaders)")
+                .define("cinematicPostEffects", true);
+        IMPACT_FRAMES = b.comment("Eclat en volume au point de contact des coups decisifs, avec une onde au sol (cote client)")
+                .define("impactFrames", true);
+        IMPACT_FRAME_TICKS = b.comment("Duree d'ouverture de l'eclat d'impact, en ticks ; l'eclat s'eteint deux ticks plus tard, l'onde au sol dure moitie plus")
+                .defineInRange("impactFrameTicks", 4, 1, 10);
         SHAKE_INTENSITY = b.comment("Intensite locale du tremblement (0 : desactive)").defineInRange("shakeIntensity", 1.0, 0, 2);
         PARTICLE_INTENSITY = b.comment("Densite locale des fragments et etincelles des impacts de Julius")
                 .defineInRange("particleIntensity", 1.0, 0, 2);
@@ -145,6 +201,30 @@ public final class BCConfig {
                 .defineInRange("impactZoomTicks", 3, 0, 10);
         COMBAT_TELEGRAPH = b.comment("Ticks de charge visible avant les attaques lourdes des PNJ (0 : désactivé)")
                 .defineInRange("npcTelegraphTicks", 6, 0, 20);
+        COMBAT_HOLD = b.comment("Multiplie la pose tenue en fin de coup, l'arret net apres la sortie ; un coup enchaine la coupe (0 : aucune pose tenue)")
+                .defineInRange("poseHoldMultiplier", 1.0, 0, 3);
+        COMBAT_ADVANCE = b.comment("Multiplie l'avancee du corps pendant l'anticipation des coups, bornee par le terrain et la cible (0 : frappe sur place)")
+                .defineInRange("advanceMultiplier", 1.0, 0, 3);
+        COMBAT_SNAP = b.comment("Courbe de temps des clips de combat ecrits a la main (cote client) : depart lent puis frappe seche, sortie freinee (1 : lecture lineaire)")
+                .defineInRange("animationSnap", 1.8, 1, 4);
+        COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
+                .defineInRange("animationBlendTicks", 2, 0, 6);
+        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
+                .define("parryCounterTeleport", false);
+        PARRY_STREAK_MAX = b.comment("Parades parfaites enchainees au plus : chacune elargit la fenetre de la suivante et rend la garde aussitot")
+                .defineInRange("parryStreakMax", 4, 0, 10);
+        PARRY_STREAK_WINDOW = b.comment("Ticks de fenetre de parade gagnes par parade parfaite de la serie")
+                .defineInRange("parryStreakWindowTicks", 1, 0, 4);
+        PARRY_STREAK_DECAY = b.comment("Ticks sans parade parfaite apres lesquels la serie retombe a zero ; un coup encaisse la remet aussi a zero")
+                .defineInRange("parryStreakDecayTicks", 80, 10, 400);
+        COUNTER_WINDOW = b.comment("Ticks apres une parade parfaite pendant lesquels le premier coup du pareur sur son attaquant est une riposte")
+                .defineInRange("counterWindowTicks", 14, 0, 40);
+        COUNTER_DAMAGE = b.comment("Multiplicateur de degats d'une riposte apres parade parfaite")
+                .defineInRange("counterDamageMultiplier", 1.6, 1, 4);
+        FLASH_STEP_TIER = b.comment("Palier de Tempo a partir duquel un dash au sol devient un pas eclair : corps masque, trait lumineux, trajet en quelques ticks (0 : jamais)")
+                .defineInRange("flashStepTier", 3, 0, 10);
+        FLASH_STEP_TICKS = b.comment("Duree du trajet d'un pas eclair, en ticks")
+                .defineInRange("flashStepTicks", 3, 2, 8);
         TEMPO_TIERS = b.comment("Paliers maximum de la jauge de Tempo ; un palier par contact confirmé et par parade parfaite (0 : jauge désactivée)")
                 .defineInRange("tempoTiers", 5, 0, 10);
         TEMPO_DECAY = b.comment("Ticks sans contact confirmé après lesquels la jauge de Tempo revient à zéro")
@@ -186,6 +266,63 @@ public final class BCConfig {
         b.pop();
         // Destruction de mêlée. Le budget global et l'échelle des cratères de sorts restent dans
         // [effects] : les déplacer remettrait à zéro les réglages des configurations déjà écrites.
+        b.push("posture");
+        POSTURE_ENABLED = b.comment("Posture (equilibre) des joueurs et PNJ : pleine, elle provoque un brise-garde")
+                .define("enabled", true);
+        POSTURE_BY_RANK = b.comment("Posture maximale par grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
+                .defineList("maximumByRank", java.util.List.of(50.0, 65.0, 80.0, 95.0, 110.0, 130.0, 155.0, 210.0, 260.0),
+                        value -> value instanceof Double d && d > 0);
+        POSTURE_DELAY = b.comment("Ticks sans rien encaisser avant que la posture ne redescende")
+                .defineInRange("recoveryDelayTicks", 40, 0, 400);
+        POSTURE_RECOVERY = b.comment("Pourcentage de la posture maximale recupere par tick a pleine vie ; moins vite quand les PV sont bas")
+                .defineInRange("recoveryPercentPerTick", 1.6, 0, 20);
+        POSTURE_GUARD = b.comment("Multiplicateur de posture d'un coup bloque par une garde ordinaire : la garde protege les PV, pas l'equilibre")
+                .defineInRange("guardMultiplier", 1.3, 0, 5);
+        POSTURE_RIPOSTE = b.comment("Multiplicateur de posture d'une riposte apres parade parfaite")
+                .defineInRange("riposteMultiplier", 1.5, 0, 5);
+        POSTURE_PARRIED = b.comment("Part de la posture de son propre coup que l'attaquant encaisse quand il est pare parfaitement")
+                .defineInRange("parriedAttackerMultiplier", 1.0, 0, 5);
+        POSTURE_SPELL = b.comment("Posture infligee par point de degats d'un sort")
+                .defineInRange("spellPerDamage", 1.0, 0, 10);
+        POSTURE_PHYSICAL = b.comment("Posture infligee par point de degats d'un coup hors du moteur de melee (monstres, autres mods)")
+                .defineInRange("physicalPerDamage", 1.5, 0, 10);
+        POSTURE_BREAK_TICKS = b.comment("Duree du brise-garde, en ticks : ni attaque, ni garde, ni dash")
+                .defineInRange("breakTicks", 40, 5, 200);
+        POSTURE_BROKEN_DAMAGE = b.comment("Multiplicateur des degats reçus pendant un brise-garde, de toutes sources")
+                .defineInRange("brokenDamageMultiplier", 1.5, 1, 5);
+        b.pop();
+        b.push("evasion");
+        EVASION_ENABLED = b.comment("Esquive des competences par teleportation, joueurs et PNJ ; la melee ne s'esquive pas")
+                .define("enabled", true);
+        EVASION_CHANCE_BY_RANK = b.comment("Chance en % d'esquiver un coup de sort d'un adversaire de meme grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
+                .defineList("chanceByRank", java.util.List.of(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0),
+                        value -> value instanceof Double d && d >= 0 && d <= 100);
+        EVASION_GAP_POINTS = b.comment("Points de chance par grade d'ecart avec l'attaquant")
+                .defineInRange("pointsPerRankGap", 5.0, 0, 30);
+        EVASION_GAP_MAX = b.comment("Ecart de grade compte au plus")
+                .defineInRange("maximumRankGap", 3, 0, 8);
+        EVASION_CHANCE_MAX = b.comment("Chance d'esquive maximale en %, tous bonus compris")
+                .defineInRange("maximumChance", 90.0, 0, 100);
+        EVASION_RESERVE_BY_RANK = b.comment("Degats esquivables avec une reserve pleine, par grade (9 valeurs) ; un coup plus cher que la reserve restante ne s'esquive pas")
+                .defineList("reserveByRank", java.util.List.of(0.0, 15.0, 25.0, 35.0, 50.0, 65.0, 85.0, 110.0, 140.0),
+                        value -> value instanceof Double d && d >= 0);
+        EVASION_RECHARGE = b.comment("Ticks pour remplir une reserve vide (400 : 20 secondes)")
+                .defineInRange("rechargeTicks", 400, 20, 6000);
+        EVASION_COST_ABOVE = b.comment("Surcout d'une esquive par grade de plus chez l'attaquant")
+                .defineInRange("costPerRankAbove", 0.15, 0, 2);
+        EVASION_COST_BELOW = b.comment("Remise par grade de moins chez l'attaquant ; le cout ne descend pas sous 70 % des degats")
+                .defineInRange("costPerRankBelow", 0.10, 0, 1);
+        EVASION_AGILITY_CHANCE = b.comment("Points de chance par point d'Agilite (points investis, entrainement et race ; le grade est deja compte)")
+                .defineInRange("chancePerAgility", 0.2, 0, 5);
+        EVASION_AGILITY_CHANCE_MAX = b.comment("Points de chance gagnes au plus par l'Agilite")
+                .defineInRange("maximumAgilityChance", 10.0, 0, 100);
+        EVASION_AGILITY_RESERVE = b.comment("Reserve supplementaire en % par point d'Agilite")
+                .defineInRange("reservePercentPerAgility", 1.0, 0, 10);
+        EVASION_AGILITY_RESERVE_MAX = b.comment("Reserve supplementaire en % au plus par l'Agilite")
+                .defineInRange("maximumAgilityReservePercent", 25.0, 0, 300);
+        EVASION_JUMP_INTERVAL = b.comment("Ticks entre deux sauts d'esquive ; entre-temps, l'esquive est un vacillement sur place")
+                .defineInRange("jumpIntervalTicks", 15, 2, 200);
+        b.pop();
         b.push("destruction");
         MELEE_MIN_WEIGHT = b.comment("Poids d'impact minimal pour qu'un coup creuse le sol ; 1 réserve la destruction au coup final et aux attaques lourdes")
                 .defineInRange("meleeMinWeight", 0.75, 0, 1);
@@ -213,12 +350,23 @@ public final class BCConfig {
                 .defineInRange("dashCooldownTicks", 15, 8, 120);
         b.pop();
         b.push("light");
-        LIGHT_RAIN_RADIUS = b.defineInRange("rainRadius", 10.0, 4, 18);
-        LIGHT_RAIN_DAMAGE_CAP = b.defineInRange("rainDamageCap", 42.0, 1, 100);
-        LIGHT_RAIN_BLOCK_BUDGET = b.comment("Impacts de la Pluie de jugement qui peuvent ouvrir un cratere")
-                .defineInRange("rainBlockBudget", 24, 0, 64);
-        LIGHT_RAIN_CRATER = b.comment("Rayon du cratere ouvert par un impact de la Pluie de jugement (0 : aucun)")
-                .defineInRange("rainCraterRadius", 2, 0, 8);
+        // Fleches du jugement (ultime). Les anciennes cles rain* sont remplacees : la pluie est devenue une cinematique.
+        LIGHT_JUDGMENT_RADIUS = b.comment("Rayon de la pluie des Fleches du jugement, en blocs ; a l'echelle d'un royaume, comme dans le manga")
+                .defineInRange("judgmentRadius", 150.0, 8, 256);
+        LIGHT_JUDGMENT_DAMAGE_CAP = b.comment("Degats maximum qu'une cible peut subir d'un meme Jugement")
+                .defineInRange("judgmentDamageCap", 120.0, 1, 400);
+        LIGHT_JUDGMENT_FINISHER = b.comment("Degats de la fleche colossale au centre, avant niveau du lanceur ; 45 % a 40 blocs, rien au-dela")
+                .defineInRange("judgmentFinisherDamage", 44.0, 0, 400);
+        LIGHT_JUDGMENT_DAMAGE_TAKEN = b.comment("Part des degats encaissee par le lanceur pendant le Jugement, qui ne peut pas etre interrompu")
+                .defineInRange("judgmentDamageTaken", 0.4, 0, 1);
+        LIGHT_JUDGMENT_ARROW_CRATERS = b.comment("Fleches de la pluie qui creusent un cratere a leur impact (0 : aucune ; environ 15 000 au rayon 150)")
+                .defineInRange("judgmentArrowCraters", 20000, 0, 40000);
+        LIGHT_JUDGMENT_ARROW_CRATER = b.comment("Rayon du cratere d'une fleche de la pluie, en blocs ; presque double pour les fleches lourdes")
+                .defineInRange("judgmentArrowCraterRadius", 1.8, 0, 6);
+        LIGHT_JUDGMENT_CRATER_RADIUS = b.comment("Rayon du cratere de la fleche colossale (0 : aucun)")
+                .defineInRange("judgmentCraterRadius", 30.0, 0, 64);
+        LIGHT_JUDGMENT_CRATER_DEPTH = b.comment("Profondeur du cratere de la fleche colossale")
+                .defineInRange("judgmentCraterDepth", 16.0, 1, 40);
         LIGHT_BEAM_TRENCH = b.comment("Le Rayon du jugement divin creuse une tranchee dans le terrain")
                 .define("beamTrench", true);
         LIGHT_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs detruits par la lumiere")

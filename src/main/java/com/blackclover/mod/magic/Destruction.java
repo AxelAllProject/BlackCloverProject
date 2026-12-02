@@ -45,6 +45,11 @@ public final class Destruction {
     private static final double RADIUS_PER_TICK = 2.0;
     private static final int MAX_JOBS_PER_LEVEL = 48;
     private static final Map<ServerLevel, List<Job>> JOBS = new HashMap<>();
+    /** Petits crateres en file (pluie de fleches) : creuses d'un coup, sous le meme budget que les grands. */
+    private static final int MAX_PITS_PER_LEVEL = 16_000;
+    private static final Map<ServerLevel, java.util.ArrayDeque<Pit>> PITS = new HashMap<>();
+
+    private record Pit(UUID caster, BlockPos origin, double radius, double depth, double resistance) {}
 
     private Destruction() {}
 
@@ -54,16 +59,35 @@ public final class Destruction {
         final double radius;
         final double depth;
         final double resistance;
+        /** Avancee du rayon par tick ; un impact d'ultime s'ouvre bien plus vite qu'un cratere ordinaire. */
+        final double speed;
+        /** Retrait sans mise a jour des voisins, et budget propre : l'ultime ne fait pas la queue. */
+        final boolean burst;
         double carved;
+        /** L'anneau courant a ete interrompu faute de temps : il sera repris au tick suivant. */
+        boolean interrupted;
 
         Job(UUID caster, BlockPos origin, double radius, double depth, double resistance) {
+            this(caster, origin, radius, depth, resistance, RADIUS_PER_TICK, false);
+        }
+
+        Job(UUID caster, BlockPos origin, double radius, double depth, double resistance, double speed, boolean burst) {
             this.caster = caster;
             this.origin = origin;
             this.radius = radius;
             this.depth = depth;
             this.resistance = resistance;
+            this.speed = speed;
+            this.burst = burst;
         }
     }
+
+    /**
+     * Temps deja consomme par la destruction dans le tick courant, par monde : {tick, nanosecondes}.
+     * Les crateres d'ultime et de projectiles sont limites en temps, pas en blocs : ils creusent
+     * autant que le tick le permet sans retarder le serveur, et reprennent au tick suivant.
+     */
+    private static final Map<ServerLevel, long[]> CLOCK = new HashMap<>();
 
     /** La destruction est-elle autorisee ici, pour ce lanceur ? */
     public static boolean allowed(ServerLevel level, LivingEntity caster) {
@@ -89,6 +113,83 @@ public final class Destruction {
     }
 
     /**
+     * Cratere d'ultime : il s'ouvre en quelques ticks (rayon par tick `speed`), avec son propre budget
+     * et sans mise a jour des voisins, au lieu d'attendre derriere les crateres ordinaires.
+     */
+    public static void burst(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth,
+                             double resistance, double speed) {
+        if (!allowed(level, caster) || radius < 1 || depth < 1 || caster == null) return;
+        JOBS.computeIfAbsent(level, ignored -> new ArrayList<>())
+                .add(0, new Job(caster.getUUID(), center, radius, depth, resistance, speed, true));
+    }
+
+    /**
+     * Petit cratere de projectile, creuse dans le tick meme de l'impact tant que le budget instantane
+     * du tick le permet, mis en file au-dela. Enregistre dans {@link BlockHistory} comme les autres.
+     */
+    public static void pitNow(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth, double resistance) {
+        if (!allowed(level, caster) || radius < .5 || depth < .5 || caster == null) return;
+        // File d'attente non vide : on respecte l'ordre, le cratere attend son tour (quelques ticks au plus).
+        var waiting = PITS.get(level);
+        if ((waiting != null && !waiting.isEmpty()) || !timeLeft(level)) {
+            pit(level, caster, center, radius, depth, resistance);
+            return;
+        }
+        long start = System.nanoTime();
+        carveQuiet(level, caster, new Job(caster.getUUID(), center, radius, depth, resistance));
+        spend(level, System.nanoTime() - start);
+    }
+
+    private static long[] clock(ServerLevel level) {
+        long[] clock = CLOCK.computeIfAbsent(level, ignored -> new long[2]);
+        if (clock[0] != level.getGameTime()) {
+            clock[0] = level.getGameTime();
+            clock[1] = 0;
+        }
+        return clock;
+    }
+
+    /** Debut du tick serveur courant : la destruction ne prend que le temps libre qui reste. */
+    private static volatile long tickStart;
+    /** Au-dela de ce temps ecoule dans le tick, plus aucun bloc n'est retire (un tick en dure 50). */
+    private static final long TICK_CEILING = 35_000_000L;
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) tickStart = System.nanoTime();
+    }
+
+    /**
+     * Reste-t-il du temps de destruction dans ce tick ? Deux limites : la part configuree, et le temps
+     * deja ecoule dans le tick. Un serveur occupe (generation de terrain, combats) fait attendre les
+     * crateres au lieu d'etre ralenti par eux.
+     */
+    private static boolean timeLeft(ServerLevel level) {
+        return timeLeft(level, 0);
+    }
+
+    /** Idem, en comptant `pending` nanosecondes deja depensees mais pas encore enregistrees. */
+    private static boolean timeLeft(ServerLevel level, long pending) {
+        if (clock(level)[1] + pending >= BCConfig.DESTRUCTION_MILLIS.get() * 1_000_000L) return false;
+        return tickStart == 0 || System.nanoTime() - tickStart < TICK_CEILING;
+    }
+
+    private static void spend(ServerLevel level, long nanos) {
+        clock(level)[1] += nanos;
+    }
+
+    /**
+     * Petit cratere de projectile, mis en file sans limite de chantiers simultanes : des milliers de
+     * fleches peuvent chacune marquer le sol. Il est creuse en une fois quand le budget du tick le permet,
+     * apres les grands crateres, et enregistre dans {@link BlockHistory} comme eux.
+     */
+    public static void pit(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth, double resistance) {
+        if (!allowed(level, caster) || radius < .5 || depth < .5 || caster == null) return;
+        var pits = PITS.computeIfAbsent(level, ignored -> new java.util.ArrayDeque<>());
+        if (pits.size() < MAX_PITS_PER_LEVEL) pits.addLast(new Pit(caster.getUUID(), center, radius, depth, resistance));
+    }
+
+    /**
      * Tranchee le long d'un segment (faisceau de lumiere, onde de choc) : une suite de petits
      * crateres espaces de deux blocs, creuses par le meme moteur.
      */
@@ -107,36 +208,99 @@ public final class Destruction {
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
         List<Job> jobs = JOBS.get(level);
-        if (jobs == null) return;
         int budget = BCConfig.DESTRUCTION_BUDGET.get();
+        if (jobs == null) {
+            pits(level, budget);
+            return;
+        }
         for (Iterator<Job> it = jobs.iterator(); it.hasNext();) {
             Job job = it.next();
             if (!(level.getEntity(job.caster) instanceof LivingEntity caster) || !caster.isAlive()) {
                 it.remove();
                 continue;
             }
-            if (budget <= 0) break;
+            if (job.burst ? !timeLeft(level) : budget <= 0) continue;
             double from = job.carved;
-            double to = Math.min(job.radius, from + RADIUS_PER_TICK);
-            budget -= carve(level, caster, job, from, to);
+            double to = Math.min(job.radius, from + job.speed);
+            long start = System.nanoTime();
+            job.interrupted = false;
+            int removed = carve(level, caster, job, from, to);
+            if (job.burst) spend(level, System.nanoTime() - start);
+            else budget -= removed;
+            // Un anneau interrompu est repris tel quel : les blocs deja retires sont de l'air, vite passes.
+            if (job.interrupted) continue;
             job.carved = to;
             if (to >= job.radius) it.remove();
         }
         if (jobs.isEmpty()) JOBS.remove(level);
+        pits(level, budget);
+    }
+
+    /** Creuse les petits crateres en attente avec le temps qu'il reste dans le tick. */
+    private static void pits(ServerLevel level, int budget) {
+        var pits = PITS.get(level);
+        if (pits == null) return;
+        while (!pits.isEmpty() && timeLeft(level)) {
+            Pit pit = pits.removeFirst();
+            if (!(level.getEntity(pit.caster) instanceof LivingEntity caster) || !caster.isAlive()) continue;
+            long start = System.nanoTime();
+            carveQuiet(level, caster, new Job(pit.caster, pit.origin, pit.radius, pit.depth, pit.resistance));
+            spend(level, System.nanoTime() - start);
+        }
+        if (pits.isEmpty()) PITS.remove(level);
+    }
+
+    /** Cratere entier, sans poussiere ni son : le client joue deja l'impact de chaque fleche. */
+    private static int carveQuiet(ServerLevel level, LivingEntity caster, Job job) {
+        int removed = 0;
+        int bound = (int) Math.ceil(job.radius);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = -bound; x <= bound; x++) {
+            for (int z = -bound; z <= bound; z++) {
+                double distance = Math.sqrt(x * x + z * z);
+                if (distance > job.radius) continue;
+                double edge = distance / job.radius;
+                int depth = (int) Math.round(job.depth * Math.sqrt(Math.max(0, 1 - edge * edge)));
+                for (int y = -1; y < depth; y++) {
+                    cursor.set(job.origin.getX() + x, job.origin.getY() - y, job.origin.getZ() + z);
+                    BlockState state = level.getBlockState(cursor);
+                    if (!canRemove(level, caster, cursor, state, job.resistance)) continue;
+                    BlockPos pos = cursor.immutable();
+                    // Sans mise a jour des voisins : des milliers de trous en quelques secondes resteraient
+                    // sinon hors de portee du serveur. Le sable ne tombe pas, l'eau ne coule pas aussitot.
+                    if (level.setBlock(pos, state.getFluidState().createLegacyBlock(),
+                            net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE)) {
+                        BlockHistory.recordDestroyed(level, pos, state);
+                        removed++;
+                    }
+                }
+            }
+        }
+        return removed;
     }
 
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) JOBS.remove(level);
+        if (event.getLevel() instanceof ServerLevel level) {
+            JOBS.remove(level);
+            PITS.remove(level);
+            CLOCK.remove(level);
+        }
     }
 
     /** Creuse la couronne [from, to) d'un cratere et renvoie le nombre de blocs retires. */
     private static int carve(ServerLevel level, LivingEntity caster, Job job, double from, double to) {
+        long started = System.nanoTime();
         int removed = 0;
         int bound = (int) Math.ceil(to);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockState rim = null;
         for (int x = -bound; x <= bound; x++) {
+            // Cratere d'ultime : on s'arrete des que le temps libre du tick est epuise.
+            if (job.burst && !timeLeft(level, System.nanoTime() - started)) {
+                job.interrupted = true;
+                break;
+            }
             for (int z = -bound; z <= bound; z++) {
                 double distance = Math.sqrt(x * x + z * z);
                 if (distance < from || distance >= to || distance > job.radius) continue;
@@ -149,7 +313,11 @@ public final class Destruction {
                     BlockState state = level.getBlockState(cursor);
                     if (!canRemove(level, caster, cursor, state, resistance)) continue;
                     BlockPos pos = cursor.immutable();
-                    if (level.removeBlock(pos, false)) {
+                    boolean gone = job.burst
+                            ? level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE)
+                            : level.removeBlock(pos, false);
+                    if (gone) {
                         BlockHistory.recordDestroyed(level, pos, state);
                         removed++;
                         if (rim == null) rim = state;

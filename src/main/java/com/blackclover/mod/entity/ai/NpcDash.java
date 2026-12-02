@@ -1,5 +1,8 @@
 package com.blackclover.mod.entity.ai;
 
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.combat.FlashStep;
+import com.blackclover.mod.combat.CombatTempo;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundMotion;
@@ -23,6 +26,8 @@ final class NpcDash {
     private LivingEntity pursuit;
     private boolean aerial;
     private boolean completed;
+    /** Pas eclair : trajet en quelques ticks, corps masque, trait a l'arrivee. */
+    private boolean flash;
     private long readyAt;
     private long lastTick;
 
@@ -48,6 +53,10 @@ final class NpcDash {
         double mobility = npc.definition().combatMobility();
         int travelTicks = Math.max(5, (int) Math.ceil(GroundMotion.TRAVEL_TICKS / mobility));
         if (air) travelTicks = 5;
+        // A Tempo eleve, un dash au sol devient un pas eclair, comme celui du joueur.
+        int flashTier = BCConfig.FLASH_STEP_TIER.get();
+        boolean flashing = target == null && !air && flashTier > 0 && CombatTempo.tier(npc) >= flashTier;
+        if (flashing) travelTicks = BCConfig.FLASH_STEP_TICKS.get();
         Vec3 first = target != null ? airStep(npc, target, length / travelTicks)
                 : forward.scale(GroundMotion.distanceAt(length, 0, travelTicks));
         if (length < 1 || GroundMotion.clipStep(npc, first, !air).lengthSqr() < .08 * .08) return false;
@@ -56,7 +65,8 @@ final class NpcDash {
         origin = npc.position();
         distance = length;
         duration = travelTicks;
-        stepLimit = 1.05 * mobility;
+        stepLimit = flashing ? length : 1.05 * mobility;
+        flash = flashing;
         phase = 0;
         completed = false;
         pursuit = target;
@@ -67,6 +77,7 @@ final class NpcDash {
         npc.getNavigation().stop();
         npc.onCombatDash(heading);
         npc.playSound(air ? SoundEvents.TRIDENT_RIPTIDE_1 : SoundEvents.PLAYER_ATTACK_SWEEP, .7f, air ? 1.4f : 1.2f);
+        if (flash) FlashStep.hide(npc, travelTicks + 1);
         tick(npc);
         return true;
     }
@@ -118,6 +129,8 @@ final class NpcDash {
 
     void stop(RpgNpcEntity npc) {
         if (!active()) return;
+        if (flash) FlashStep.streak(npc, origin, npc.position());
+        flash = false;
         origin = null;
         pursuit = null;
         if (npc.getLastHurtByMobTimestamp() == hurtAtStart && !TimeStop.isFrozen(npc)) velocity(npc, Vec3.ZERO, false);

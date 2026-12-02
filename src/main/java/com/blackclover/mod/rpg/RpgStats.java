@@ -37,6 +37,15 @@ public final class RpgStats {
                 .map(data -> data.rpg().bonus(stat)).orElse(0.0) : 0.0;
     }
 
+    /** Points individuels et raciaux, convertis en points investis ; le bonus de grade en est exclu. */
+    public static double personalPoints(LivingEntity entity, RpgStat stat) {
+        double perPoint = RpgConfig.perPoint(stat);
+        if (perPoint <= 0) return 0;
+        if (entity instanceof RpgNpcEntity npc) return npc.definition().personalBonus(stat) / perPoint;
+        return entity instanceof Player player ? ManaCapability.get(player)
+                .map(data -> data.rpg().personalBonus(stat)).orElse(0.0) / perPoint : 0;
+    }
+
     public static void applyAttributes(LivingEntity entity) {
         boolean healthChanged = update(entity.getAttribute(Attributes.MAX_HEALTH), HEALTH_ID,
                 bonus(entity, RpgStat.VITALITY), AttributeModifier.Operation.ADDITION);

@@ -31,7 +31,8 @@ import java.util.UUID;
 public final class CombatTests {
     private CombatTests() {}
 
-    @GameTest(template = "platform", timeoutTicks = 55)
+    // Lots dedies : en parallele, une cible du test voisin peut se retrouver plus proche que la sienne.
+    @GameTest(template = "platform", batch = "combo_fists", timeoutTicks = 55)
     public static void fistComboBuffersFiveImpactsAndLaunches(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
@@ -41,9 +42,9 @@ public final class CombatTests {
         ServerPlayer player = player(h, mark);
         long first = h.getTick() + 1;
         float[] expectedLoss = {3.5f, 7.5f, 12, 17, 25};
-        // La jauge de Tempo raccourcit les coups suivants : un contact peut arriver plus tot que ce
-        // tableau, jamais plus tard. Les seuils restent donc des cumuls atteints au plus tard a ce tick.
-        int[] impactTimes = {2, 8, 15, 20, 27};
+        // Chaque coup en attente part deux ticks apres le contact du precedent, et la jauge de Tempo
+        // raccourcit les suivants : contacts a 3, 9, 15, 21 puis 29 avec les budgets de CombatStyle.
+        int[] impactTimes = {3, 9, 15, 21, 29};
         double[] peakRecoil = {0};
         for (int t = 0; t <= 32; t++) {
             int elapsed = t;
@@ -69,7 +70,7 @@ public final class CombatTests {
         }
     }
 
-    @GameTest(template = "platform", timeoutTicks = 30)
+    @GameTest(template = "platform", batch = "combo_walls", timeoutTicks = 30)
     public static void fistComboRespectsWalls(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         h.setBlock(new BlockPos(4, 2, 3), Blocks.OBSIDIAN);
@@ -83,7 +84,7 @@ public final class CombatTests {
         });
     }
 
-    @GameTest(template = "platform", timeoutTicks = 55)
+    @GameTest(template = "platform", batch = "combo_sword", timeoutTicks = 60)
     public static void swordComboSweepsAndKeepsWeaponDurability(GameTestHelper h) {
         Cow main = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         Cow side = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(6, 2, 3));
@@ -101,20 +102,22 @@ public final class CombatTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, sword);
         long first = h.getTick() + 1;
         double[] peakRecoil = {0};
-        for (int t = 0; t <= 32; t++) {
+        // Contacts a 4, 10, 17, 24 puis 33. La quatrieme pression arrive pendant le quatrieme coup : elle
+        // attend son contact au lieu de partir aussitot.
+        for (int t = 0; t <= 36; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 main.setPos(mainMark);
                 side.setPos(sideMark);
                 main.setDeltaMovement(Vec3.ZERO);
                 side.setDeltaMovement(Vec3.ZERO);
-                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.press(player);
+                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 20) CombatEngine.press(player);
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
                 // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort.
                 peakRecoil[0] = Math.max(peakRecoil[0], main.getDeltaMovement().horizontalDistance());
-                if (elapsed == 19) h.assertTrue(side.getHealth() == 100, "First three strikes must be single-target");
-                if (elapsed == 20) h.assertTrue(side.getHealth() < 100, "The fourth strike must sweep the side target");
-                if (elapsed == 32) {
+                if (elapsed == 23) h.assertTrue(side.getHealth() == 100, "First three strikes must be single-target");
+                if (elapsed == 24) h.assertTrue(side.getHealth() < 100, "The fourth strike must sweep the side target");
+                if (elapsed == 36) {
                     h.assertTrue(peakRecoil[0] > 1.25, "Sword finisher recoil was too small: " + peakRecoil[0]);
                     h.assertTrue(sword.getDamageValue() == 5, "Durability cost must be one per strike: " + sword.getDamageValue());
                     h.succeed();
