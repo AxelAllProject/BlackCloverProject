@@ -14,9 +14,9 @@ Tous les temps viennent de `magic/light/JudgmentTimeline`, partagé par le serve
 |---|---|---|---|
 | 0 | Ascension | Le lanceur monte de 15 blocs, moins s'il y a un plafond | Plan en contre-plongée qui tourne autour de lui, trois cercles sous ses pieds, ciel ambré |
 | 24 | Firmament | — | Plan large en contre-plongée (48 blocs du centre au plus), sceau d'un rayon de 1,45 fois celui de la pluie qui couvre tout le ciel, glyphe projeté sur le relief, jusqu'à 3 200 pointes |
-| 56 | Silence | — | Gros plan, image désaturée, son coupé |
+| 56 | Silence | — | Par-dessus l'épaule de Licht, en contre-plongée vers le sceau, image légèrement désaturée, son coupé ; le plan s'ouvre ensuite sans coupe sur la pluie |
 | 64 | Pluie (3,6 s) | Chaque flèche frappe là où elle tombe : dégâts dans 4 blocs (6 pour les lourdes) et un cratère creusé à l'instant de l'impact | Environ 14 000 flèches 3D, traînées et colonnes de lumière, éclats d'impact, blocs arrachés. Plan large derrière Licht, presque horizontal : les flèches tombent droit jusqu'à l'horizon |
-| 136 | Flèche colossale | — | Elle sort du sceau ; plan extérieur |
+| 136 | Flèche colossale | — | Elle sort du sceau ; plan extérieur au-dessus des arbres, qui suit son corps puis sa pointe jusqu'au sol |
 | 156 | Impact | Dégâts finaux dégressifs sur 40 blocs, projection, grand cratère ouvert en six ticks environ | Dôme, onde de choc au sol, fissures incandescentes, souffle de débris ; le jour revient |
 | 168 | Fermeture | — | Le sceau se résorbe en un point ; plan aérien qui s'élève au-dessus de la zone ravagée |
 | 210 | Libération | Le sort se termine, chute ralentie | Retour de la caméra |
@@ -64,6 +64,17 @@ La grosse flèche reste au centre : son souffle (40 blocs) et son dôme ne grand
 | `client/judgment/JudgmentPlayerAnimation` | Couche Player Animator (priorité 60) qui joue `judgment_player.animation.json` |
 
 Le sceau est placé au-dessus du sol visé à 0,45 fois le rayon (40 blocs au minimum, 67 pour 150), et toujours au moins 12 blocs au-dessus de Licht en vol. Les nuages vanilla sont retirés pendant le Jugement, et le réglage du joueur est restauré à la fin ou à la déconnexion. Les caméras scriptées montent au-dessus du plus haut relief voisin, feuillage compris. Le plan du firmament se rapproche si le relief l'oblige à monter, pour garder le sceau vu de dessous.
+
+Plan de la flèche colossale :
+- la caméra se place à au moins 0,3 fois la hauteur du sceau au-dessus du centre (environ 20 blocs pour 150 de rayon) : à hauteur d'homme, la moindre lisière cachait la chute ;
+- elle vise le corps de la flèche, puis sa pointe pendant la chute, puis le dôme (`JudgmentCamera.colossusAim`) ;
+- le cadrage est choisi une fois par sort (`JudgmentCamera.colossusFraming`). Des lancers de rayon partent de quatre points du trajet de la caméra vers la colonne de la flèche et vers le point d'impact (qui compte double), et s'arrêtent deux blocs avant la cible. Si quelque chose masque la vue, la caméra tourne autour du centre (jusqu'à 180°) puis monte, en gardant le cadrage le plus proche du plan d'origine.
+
+Deux corrections de rendu, sans lesquelles la fin du sort paraissait boguée (voir le GUIDE_01, section 4 et 5) :
+- **Matrice de vue reconstruite.** À l'étape `AFTER_LEVEL`, Forge 1.20.1 passe la pile de projection au lieu de la pile de vue. `JudgmentRenderer.view()` reprend la rotation publiée par `RenderSystem.getInverseViewRotationMatrix()`. Avant, tous les effets (flèche colossale, halos, éclats, glyphe au sol) étaient mal placés dès que le plan ne regardait pas comme le joueur.
+- **Caméra réorientée.** Chaque plan appelle aussi `Camera.setRotation` (`m_90572_`, cherchée par son nom). L'événement de Forge ne change que les angles, pas les vecteurs gauche et haut qui orientent les halos.
+
+Effets dosés pour une image lisible une fois tout correctement placé : halo du sceau dans le ciel discret (étalonnage), halo du sceau en sprite réduit et éteint à l'impact, pointes du plafond à 60 %, éclat du déclenchement de la pluie doré et bref (0,18), flash d'impact à 0,38. Les éclats, colonnes et le halo de Licht s'effacent quand la caméra s'en approche à moins de six blocs (`Brush.near`).
 
 L'étalonnage (`shaders/core/judgment_grade.fsh`) reconstruit la position de chaque pixel depuis la profondeur. Cela permet de remplacer le ciel par une nuit étoilée et d'éclairer le terrain avec quatre lumières : le sceau, la main de Licht, la flèche colossale et le cœur de la pluie. Le glyphe, l'onde de choc et les fissures sont projetés sur le relief réel. Sans shaders (`cinematicPostEffects = false`, ou en cas d'échec de compilation), un voile multiplicatif garde le ciel sombre.
 

@@ -67,7 +67,8 @@ void main() {
         // Halo du sceau dans le ciel.
         vec3 sealDir = normalize(Center + vec3(0.0, Ceiling, 0.0));
         float toward = max(dot(dir, sealDir), 0.0);
-        night += GOLD * (pow(toward, 40.0) * 1.4 + pow(toward, 6.0) * 0.30) * Seal;
+        // Lueur douce : le sceau et ses pointes portent la lumiere, pas un soleil au zenith.
+        night += GOLD * (pow(toward, 90.0) * 0.30 + pow(toward, 10.0) * 0.08) * Seal;
         color = mix(color, night, Dark);
     } else {
         vec3 lit = vec3(1.0 - 0.86 * Dark);
