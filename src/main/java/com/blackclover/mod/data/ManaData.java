@@ -31,6 +31,8 @@ public class ManaData {
 
     // Etat transitoire (non sauvegarde)
     private long chargeStart = -1;
+    private long holdStart = -1;
+    private int holdSpell = -1;
     private int chargeSpell = -1;
     private boolean dirty = true;
     private long regenBlockedUntil = 0;
@@ -129,10 +131,18 @@ public class ManaData {
     public int chargeSpell() { return chargeSpell; }
     public void startCharge(long gameTime, int spellIndex) { chargeStart = gameTime; chargeSpell = spellIndex; dirty = true; }
     public void cancelCharge() {
+        cancelHold();
         if (chargeStart >= 0) dirty = true;
         chargeStart = -1;
         chargeSpell = -1;
     }
+
+    /** Maintien d'un sort qui se relance (aucun champ sauvegarde). */
+    public boolean isHolding() { return holdStart >= 0; }
+    public long holdStart() { return holdStart; }
+    public int holdSpell() { return holdSpell; }
+    public void startHold(long gameTime, int spellIndex) { holdStart = gameTime; holdSpell = spellIndex; }
+    public void cancelHold() { holdStart = -1; holdSpell = -1; }
 
     public boolean isDirty() { return dirty; }
     public void markDirty() { dirty = true; }

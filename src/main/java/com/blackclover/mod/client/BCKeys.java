@@ -27,6 +27,9 @@ public final class BCKeys {
 
     public static final KeyMapping TECHNIQUE = new KeyMapping("key.blackclover.technique",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
+    /** Affiche ou masque l'aura de tenebres de Yami (rendu local, aucun effet sur le jeu). */
+    public static final KeyMapping DARK_AURA = new KeyMapping("key.blackclover.dark_aura",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
     public static final KeyMapping GUARD = new KeyMapping("key.blackclover.guard",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
 

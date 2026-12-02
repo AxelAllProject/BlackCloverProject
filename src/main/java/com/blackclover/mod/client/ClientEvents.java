@@ -27,6 +27,7 @@ public final class ClientEvents {
             event.register(BCKeys.DASH);
             event.register(BCKeys.TECHNIQUE);
             event.register(BCKeys.GUARD);
+            event.register(BCKeys.DARK_AURA);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }

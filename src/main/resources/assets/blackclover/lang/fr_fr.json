@@ -182,5 +182,17 @@
   "subtitles.blackclover.judgment.strike": "Flèche de lumière",
   "subtitles.blackclover.judgment.colossus_fall": "Une flèche colossale descend",
   "subtitles.blackclover.judgment.colossus_impact": "Impact du jugement",
-  "subtitles.blackclover.judgment.closure": "Le sceau se referme"
+  "subtitles.blackclover.judgment.closure": "Le sceau se referme",
+  "attribute.blackclover.dark": "Magie des ténèbres",
+  "rpg.blackclover.character.yami_sukehiro": "Yami Sukehiro",
+  "item.blackclover.yami_katana": "Katana de Yami",
+  "entity.blackclover.dark_effect": "Effet de ténèbres",
+  "spell.blackclover.dark_cloaked_slash": "Taillade voilée de ténèbres",
+  "spell.blackclover.death_thrust": "Estoc mortel",
+  "spell.blackclover.ki_perception": "Perception du ki",
+  "spell.blackclover.black_hole": "Trou noir",
+  "spell.blackclover.black_moon": "Lune noire",
+  "spell.blackclover.dimension_slash": "Taillade dimensionnelle",
+  "item.blackclover.yami_bull_cape": "Cape du Taureau noir",
+  "key.blackclover.dark_aura": "Aura de ténèbres"
 }

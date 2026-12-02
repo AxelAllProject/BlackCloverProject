@@ -31,6 +31,8 @@ public final class CombatAnimations {
     private static final ResourceLocation RETARGETED = new ResourceLocation(BlackClover.MODID, "animations/retargeted.animation.json");
     // Clips de la grammaire de combat : clash, parade, encaissement et branches de combo.
     private static final ResourceLocation GRAMMAR = new ResourceLocation(BlackClover.MODID, "animations/grammar_combat.animation.json");
+    // Poses des sorts de tenebres (Player Animator), lues par nom : elles n'occupent aucun creneau de melee.
+    private static final ResourceLocation DARK = new ResourceLocation(BlackClover.MODID, "animations/yami_player.animation.json");
     private static Map<String, Clip> clips = Map.of();
 
     private CombatAnimations() {}
@@ -53,6 +55,10 @@ public final class CombatAnimations {
         if (manager.getResource(GRAMMAR).isPresent()) {
             Map<String, Clip> grammar = read(manager, GRAMMAR, true);
             if (grammar != null) loaded.putAll(grammar);
+        }
+        if (manager.getResource(DARK).isPresent()) {
+            Map<String, Clip> dark = read(manager, DARK, true);
+            if (dark != null) loaded.putAll(dark);
         }
         clips = Map.copyOf(loaded);
     }
@@ -128,6 +134,8 @@ public final class CombatAnimations {
     }
 
     public record Timing(float hold, float snap) {}
+
+    static Clip dark(String name) { return clips.get("animation.combat.dark." + name); }
 
     record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,
                 Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact, float hold,

@@ -309,6 +309,7 @@ public final class CombatEngine {
         return player.isAlive() && !player.isSpectator() && !player.isUsingItem() && !player.isSleeping()
                 && !isStunned(player)
                 && !TimeStop.isFrozen(player) && !com.blackclover.mod.magic.light.LightCombat.committed(player)
+                && !com.blackclover.mod.magic.dark.DarkCombat.committed(player)
                 && (!(player instanceof Player p) || !ManaCapability.get(p).map(ManaData::isCharging).orElse(false))
                 && (!(player instanceof RpgNpcEntity npc) || npc.getTarget() != null && npc.mayFight(npc.getTarget()));
     }

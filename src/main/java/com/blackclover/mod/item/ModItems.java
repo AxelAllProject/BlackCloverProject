@@ -4,6 +4,7 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.item.YamiBullCape;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -37,6 +38,12 @@ public final class ModItems {
     public static final RegistryObject<SwordItem> LIGHT_SWORD = ITEMS.register("light_sword",
             () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
 
+    public static final RegistryObject<SwordItem> YAMI_KATANA = ITEMS.register("yami_katana",
+            () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
+
+    public static final RegistryObject<Item> YAMI_BULL_CAPE = ITEMS.register("yami_bull_cape",
+            () -> YamiBullCape.create(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.blackclover"))
             .icon(() -> GrimoireItem.create(MagicAttributes.TIME))
@@ -50,6 +57,8 @@ public final class ModItems {
                 output.accept(LICHT_EGG.get());
                 output.accept(PATRY_EGG.get());
                 output.accept(LIGHT_SWORD.get());
+                output.accept(YAMI_KATANA.get());
+                output.accept(YAMI_BULL_CAPE.get());
             })
             .build());
 

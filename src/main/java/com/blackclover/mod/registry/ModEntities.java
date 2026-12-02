@@ -1,6 +1,7 @@
 package com.blackclover.mod.registry;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.entity.DarkEffectEntity;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
@@ -31,6 +32,12 @@ public final class ModEntities {
             () -> EntityType.Builder.<LightEffectEntity>of(LightEffectEntity::new, MobCategory.MISC)
                     .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).noSave().fireImmune()
                     .build(BlackClover.MODID + ":light_effect"));
+
+    /** Effet visuel d'un sort de tenebres (onde, fente, sphere, Lune, impact). */
+    public static final RegistryObject<EntityType<DarkEffectEntity>> DARK_EFFECT = ENTITIES.register("dark_effect",
+            () -> EntityType.Builder.<DarkEffectEntity>of(DarkEffectEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).noSave().fireImmune()
+                    .build(BlackClover.MODID + ":dark_effect"));
 
     /** Grimoire qui flotte a cote de son porteur (modele Blockbench). */
     public static final RegistryObject<EntityType<FloatingGrimoireEntity>> FLOATING_GRIMOIRE = ENTITIES.register("floating_grimoire",

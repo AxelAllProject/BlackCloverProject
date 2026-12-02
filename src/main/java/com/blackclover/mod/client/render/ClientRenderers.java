@@ -37,11 +37,13 @@ public final class ClientRenderers {
         var minecraft = Minecraft.getInstance();
         var time = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("julius_grimoire", "item", false));
         var light = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("light_grimoire", "item", false));
+        var dark = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("yami_grimoire", "item", false));
         return new BlockEntityWithoutLevelRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels()) {
             @Override
             public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose,
                                      MultiBufferSource buffers, int lightLevel, int overlay) {
-                var renderer = GrimoireItem.attributeOf(stack) == MagicAttributes.LIGHT ? light : time;
+                var attribute = GrimoireItem.attributeOf(stack);
+                var renderer = attribute == MagicAttributes.LIGHT ? light : attribute == MagicAttributes.DARK ? dark : time;
                 renderer.renderByItem(stack, context, pose, buffers, lightLevel, overlay);
             }
         };

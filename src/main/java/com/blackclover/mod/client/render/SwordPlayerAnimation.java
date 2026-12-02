@@ -50,15 +50,7 @@ public final class SwordPlayerAnimation implements IAnimation {
         CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
         if (clip == null) return original;
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
-        String bone = switch (part) {
-            case "torso" -> "body";
-            case "head" -> "head";
-            case "rightArm" -> left ? "arm_left" : "arm_right";
-            case "leftArm" -> left ? "arm_right" : "arm_left";
-            case "rightLeg" -> left ? "leg_left" : "leg_right";
-            case "leftLeg" -> left ? "leg_right" : "leg_left";
-            default -> null;
-        };
+        String bone = bone(part, left);
         if (bone == null) return original;
         if (bone.equals("arm_left") && !player.getOffhandItem().isEmpty()) return original;
         if (clip.baked()) return bakedTransform(clip, frame, part, bone, type, original, left);
@@ -84,7 +76,20 @@ public final class SwordPlayerAnimation implements IAnimation {
         return new Vec3f(blended.x, blended.y, blended.z);
     }
 
-    private static Vec3f bakedTransform(CombatAnimations.Clip clip, CombatClient.Frame frame, String part,
+    /** Os du clip pour une partie du modele, en miroir pour un gaucher. */
+    static String bone(String part, boolean left) {
+        return switch (part) {
+            case "torso" -> "body";
+            case "head" -> "head";
+            case "rightArm" -> left ? "arm_left" : "arm_right";
+            case "leftArm" -> left ? "arm_right" : "arm_left";
+            case "rightLeg" -> left ? "leg_left" : "leg_right";
+            case "leftLeg" -> left ? "leg_right" : "leg_left";
+            default -> null;
+        };
+    }
+
+    static Vec3f bakedTransform(CombatAnimations.Clip clip, CombatClient.Frame frame, String part,
                                         String bone, TransformType type, Vec3f original, boolean left) {
         float time = frame.progress();
         float weight = frame.blend();

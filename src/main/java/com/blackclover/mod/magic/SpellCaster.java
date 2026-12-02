@@ -17,7 +17,7 @@ public final class SpellCaster {
 
     /** Touche de lancement enfoncee. */
     public static void onCastPressed(ServerPlayer player) {
-        if (com.blackclover.mod.magic.light.LightCombat.committed(player)) return;
+        if (blocked(player)) return;
         ManaData data = ManaCapability.get(player).orElse(null);
         if (data == null) return;
         Spell spell = data.selectedSpell();
@@ -36,14 +36,19 @@ public final class SpellCaster {
             data.startCharge(player.level().getGameTime(), data.selected());
             spell.startCharge(player);
         } else {
+            long now = player.level().getGameTime();
             execute(player, data, spell, 0f);
+            // Un sort qui se relance reste maintenu tant que la touche est enfoncee.
+            if (spell.holdRepeatTicks() > 0 && data.cooldownRemaining(spell, now) > 0) data.startHold(now, data.selected());
         }
     }
 
     /** Touche de lancement relachee : declenche un sort chargeable. */
     public static void onCastReleased(ServerPlayer player) {
         ManaData data = ManaCapability.get(player).orElse(null);
-        if (data == null || !data.isCharging()) return;
+        if (data == null) return;
+        data.cancelHold();
+        if (!data.isCharging()) return;
         Spell spell = data.selectedSpell();
         if (spell == null || data.chargeSpell() != data.selected()) {
             data.cancelCharge();
@@ -61,11 +66,37 @@ public final class SpellCaster {
 
     /** Appele chaque tick serveur pour les effets de charge. */
     public static void tickCharge(ServerPlayer player, ManaData data) {
+        tickHold(player, data);
         if (!data.isCharging()) return;
         Spell spell = data.selectedSpell();
         if (spell == null) { data.cancelCharge(); return; }
         spell.chargeTick(player, new SpellContext(data, chargeRatio(player, data, spell), data.level()));
         GrimoireFamiliars.open(player, 10);
+    }
+
+    /** Relance le sort maintenu a chaque fin de recharge, jusqu'a la duree maximale ou la relache de la touche. */
+    private static void tickHold(ServerPlayer player, ManaData data) {
+        if (!data.isHolding()) return;
+        Spell spell = data.selectedSpell();
+        long now = player.level().getGameTime();
+        if (spell == null || data.selected() != data.holdSpell() || !player.isAlive()
+                || now - data.holdStart() >= spell.holdRepeatTicks()) {
+            data.cancelHold();
+            return;
+        }
+        if (blocked(player) || data.cooldownRemaining(spell, now) > 0) return;
+        if (!GrimoireItem.hasOwnGrimoire(player, data.attributeId())
+                || (!player.isCreative() && data.mana() < spell.manaCost())) {
+            data.cancelHold();
+            return;
+        }
+        execute(player, data, spell, 0f);
+    }
+
+    /** Un lanceur engage dans une attaque ne peut pas lancer de sort. */
+    private static boolean blocked(ServerPlayer player) {
+        return com.blackclover.mod.magic.light.LightCombat.committed(player)
+                || com.blackclover.mod.magic.dark.DarkCombat.committed(player);
     }
 
     public static float chargeRatio(ServerPlayer player, ManaData data, Spell spell) {

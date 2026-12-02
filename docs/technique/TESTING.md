@@ -327,3 +327,78 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Combat**. Un clic gauche après le dash avant a touché avec chacun des deux styles. Un dash latéral demandé pendant le premier coup s’est lancé à la fin du coup. Le clic suivant a joué et touché avec le deuxième coup du combo. À l’épée, ces deux impacts ont consommé exactement deux points de durabilité.
 - **Build**. `./gradlew build renameJar runGameTestServer --offline --console=plain --no-daemon` a validé les 24 GameTests sous Forge 47.4.29 et Java 17.
 - **Périmètre**. Les captures proviennent d’un monde de test du client intégré. Le rendu à distance et les trajectoires avec latence réseau restent à vérifier.
+
+### Personnage Yami Sukehiro, magie des ténèbres (lot yami-tenebres) du 30 novembre 2026
+
+- **Environnement.** macOS, zsh, Java 17 (toolchain Gradle), Forge 47.4.29, Gradle par le wrapper, worktree `yami-tenebres` depuis `main`.
+- **Commandes.** `./gradlew compileJava --offline --console=plain` ; `./gradlew build renameJar runGameTestServer --offline --console=plain`, lancée deux fois (avant et après correctifs).
+- **Résultat.** Compilation réussie. Bilan des GameTests : `All 95 required tests passed :)`, dont 34 tests `DarkMagicTests` (sorts, terrain, transitions, paquets, katana, apparence).
+- **Couverture.** Les six sorts (`dark_cloaked_slash`, `death_thrust`, `ki_perception`, `black_hole`, `black_moon`, `dimension_slash`) ont chacun leur effet testé, coût et recharge, refus, interaction avec le gel et la destruction. Protocole `11` (`ARCHITECTURE.md` mis à jour).
+- **Limites.** Aucune observation en client : rendu, animations, effets, apparence des autres joueurs et équilibrage restent à valider. Trois critères ne sont pas prouvés directement (C06, C13) ou pas relus (C19, C24, C25). Le modèle ajoute des os au-delà de ceux du cahier (C23), en attente de décision.
+- **Verdict.** Livrable sous réserve (`.maestro/lots/yami-tenebres/50-validation.md`).
+
+### Retouches de Yami : main droite, Cape du Taureau noir du 30 novembre 2026
+
+- **Environnement.** macOS, zsh, Java 17, Forge 47.4.29, worktree `yami-tenebres`.
+- **Changements.** Les bras et la lame sont mis en miroir autour de x=0 dans `geo/yami_sukehiro.geo.json`, `blockbench/yami_sukehiro.bbmodel` et les clips de `animations/yami_sukehiro.animation.json` (rotations Y et Z inversées, translations X inversées). Le bras droit est à x=-5 dans la géométrie, comme le bras droit vanilla ; le katana rengainé reste à la hanche droite. Ajout de l'os `cape` sous `body`, masqué sauf si la Cape est portée. Nouvel objet `blackclover:yami_bull_cape` (armure de torse sans défense, `YamiBullCape`), affiché par `YamiPlayerRenderer.preRender`.
+- **Commandes.** `./gradlew compileJava --offline --console=plain` ; `./gradlew build renameJar runGameTestServer --offline --console=plain`.
+- **Résultat.** Compilation réussie. Bilan : `All 96 required tests passed :)` (95 précédents et `bullCapeIsChestArmorThatOnlyShowsOnTheCape`).
+- **Limites.** Aucune observation en client sur ces retouches : la position de la main droite, la cape et l'apparence de la lame sont à vérifier. Le clip d'attaque doit être relu pour le miroir. La question de l'inventaire du katana pendant l'attaque reste ouverte.
+
+### Coup de base maintenu et aura de Yami du 30 novembre 2026 (suite)
+
+- **Changements.** Le coup de base (`dark_cloaked_slash`) se relance tant que la touche reste enfoncée, pendant 100 ticks au plus, soit cinq secondes : `Spell.holdRepeatTicks`, `ManaData.startHold` et `SpellCaster.tickHold`. Dégâts de l'estoc, de la cicatrice et de la Lune montés, tranchée de sillage et cratère de mur élargis dans `DarkCombat.slash`. Aura de ténèbres (`YamiMagic.onPlayerTick`) avec les particules existantes `dark_wisp`, sans nouvelle texture.
+- **Tests.** Le test `holdingTheSlashRepeatsItForFiveSecondsAndStops` passe quand il tourne seul. L'arène de test retire aussi les monstres hostiles, qui frappaient le lanceur de `blackMoonAbsorbsArrowsAndDampensMagic` (source de dégâts : un zombie, lue dans le journal).
+- **Résultat.** Un run à 97 tests passe ses 97. Deux autres runs, sans changement de code, ont fait échouer `swordComboSweepsAndKeepsWeaponDurability` ou `chronoBarrageHoldsTwoOrbsUntilRelease`. La base `main` a passé ses 61 tests dans une copie isolée. Ces tests de combat sont instables selon la charge de la machine, comme noté plus haut.
+- **Limites.** Aucune observation en client de l'aura, du maintien ni des nouveaux dégâts. Le clip du coup de base n'a pas été réécrit : il reste celui du lot (0,7 s), relancé toutes les 30 ticks.
+
+### Puissance de Yami et aura activable du 30 novembre 2026
+
+- **Portées.** Coup de base 28 → 48 blocs (`DarkCombat.SLASH_RANGE`), estoc 8 → 14 (`THRUST_BLAST`), trou noir 18 → 30 (`HOLE_RANGE`), ultime 36 → 50 (`DIMENSION_RANGE`).
+- **Destruction.** Rayons de cratère passés à 20 blocs pour le mur du coup de base, l'estoc et le trou noir (22), 25 pour la fin de l'ultime, avec tranchées de 4 à 10 blocs. Diamètre visé : 40 à 50 blocs. Les valeurs sont dans `DarkCombat` (`crater`, `trench`), et restent multipliées par `effects.destructionScale`.
+- **Aura.** Elle n'est plus envoyée par le serveur. `client/DarkAura` la fait apparaître côté client pendant une pose de sort, une charge et 20 ticks après. La touche **K** (`BCKeys.DARK_AURA`, traduite « Aura de ténèbres » / « Dark aura ») la masque ou l'affiche pour le joueur local. Les autres joueurs ne la voient pas.
+- **Commandes.** `./gradlew build renameJar runGameTestServer --offline --console=plain`.
+- **Résultat.** `All 97 required tests passed :)`.
+- **Limites.** La taille de 40 à 50 blocs n'est pas mesurée : l'arène de test fait 9×9. Aucune nouvelle texture n'a été créée ; les particules `dark_wisp`, `dark_shard` et `dark_streak` existantes sont réutilisées. Les clips d'animation n'ont pas été modifiés. Aucune observation en client. Un grand cratère retire plusieurs milliers de blocs et les enregistre dans `BlockHistory` : à surveiller en jeu.
+
+### Fourreau à gauche et entailles de Yami du 30 novembre 2026 (suite)
+
+- **Fourreau.** L'os `katana` et `katana_hilt` passent de x=-4,7 à x=+4,7 dans `geo/yami_sukehiro.geo.json` ; la rotation (14, 0, -20) devient (14, 0, 20). Miroir équivalent dans `blockbench/yami_sukehiro.bbmodel` (origine de groupe et éléments). Aucun clip n'anime ces os. Le fourreau est donc sur la hanche gauche, du côté de `arm_left`.
+- **Entailles.** `DarkCombat.horizontalGash` (coup de base) creuse trois sillons parallèles au ras du sol, espacés de 4 blocs sur la largeur de la lame. `DarkCombat.verticalGash` (ultime) creuse deux colonnes qui descendent de 14 blocs au-dessus du point de coupe jusqu'à 2 blocs sous le sol. Les deux utilisent `trench`, donc `Destruction` et `BlockHistory`.
+- **Commandes.** `./gradlew build renameJar runGameTestServer --offline --console=plain`.
+- **Résultat.** `All 97 required tests passed :)`.
+- **Limites.** Aucun test ne vérifie la forme : les tests de terrain comptent des blocs retirés, pas leur disposition. La forme n'est pas observée en client. `Destruction` plafonne à 48 chantiers par monde : plusieurs entailles lancées ensemble peuvent perdre des sillons.
+
+### Trou noir et ultime de Yami du 30 novembre 2026 (suite)
+
+- **Trou noir.** Durée 44 → 88 ticks (`HOLE_IMPLODE`), attraction 10 → 22 blocs (`HOLE_PULL`) avec une force qui croît vers le centre (`DarkCombat.pull`), explosion 6 → 12 blocs (`HOLE_BLAST`), cratère final de rayon 34, sphère de débris et secousse à l'implosion. Le test `blackHolePullsThenImplodes` est mis à jour au tick 88 et passe.
+- **Ultime.** La coupe verticale est seule (`verticalGash`) : la tranchée horizontale et le cratère de fin sont retirés de `DarkCombat.dimension` (au tick de coupe).
+- **Résultat.** `97 GAME TESTS` : 95 passent. `holeTerrain` et `dimensionTerrain` échouent (`removed 0 blocks`).
+- **Cause des échecs de terrain.** `Destruction.MAX_JOBS_PER_LEVEL` = 48, et la file n'est vidée qu'à la fin du monde. Les chantiers des autres lots (sabre, tranchée de rayon 2,5 répétée) saturent la file ; 27 cratères ont été refusés pendant le run. Le test mesure le monde, pas le sort : il dépend de l'ordre des lots.
+- **Non réglé.** Aucune des deux options n'est appliquée : (A) vider la file au début du test de terrain, ce qui demande un hook dans `Destruction` ; (B) relever la limite, ce qui change le comportement de Julius et de la lumière.
+
+### Trou noir qui aspire le monde et coupe dimensionnelle de Yami du 30 novembre 2026 (suite)
+
+- **Trou noir.** `DarkCombat.suck` arrache une partie des blocs de la sphère de rayon 22 (entre 12 et 22 blocs du centre) : un bloc sur quatre par tick, au plus 24 par tick (`HOLE_BLOCKS_PER_TICK`). Chaque bloc est retiré par `Destruction.removeBlock`, puis devient un `FallingBlockEntity` (`FallingBlockEntity.fall`) poussé vers le centre. Résistance plafonnée à 9 (`HOLE_RESISTANCE`).
+- **Coupe dimensionnelle.** `DarkCombat.slashWorld` retire les blocs de la ligne `origine → extrémité`, sur trois hauteurs (y−1 à y+1), avec la résistance 12 (`DIMENSION_RESISTANCE`).
+- **Règles.** `Destruction.removeBlock` réutilise `allowed` et `canRemove` (résistance, `bcSpellDestruction`, permissions, `BlockEvent`) et enregistre dans `BlockHistory` : Chrono Anastasis peut les restaurer.
+- **Test.** `stones()` mesure désormais un volume de −24 à +32 blocs, car le trou aspire hors du cube 9×9. Le test `holeTerrain` passait pour une mauvaise raison de mesure, pas pour un défaut du sort.
+- **Résultat.** `All 97 required tests passed :)`. Le trou noir a retiré 1 440 blocs dans le test de terrain.
+- **Limites.** Aucune observation en client. La coupe dimensionnelle n'a pas de test dédié de forme. Les `FallingBlockEntity` se remettent en place au sol selon le moteur ; leur durée de vie et leur nombre sont à surveiller sur serveur.
+
+### Vortex du trou noir et fente verticale de Yami du 2 décembre 2026
+
+- **Constat sur vidéo** (`~/Movies/2026-12-02 15-20-46.mov`, 40 images extraites). Pendant l'attraction, aucun bloc ne bougeait autour du trou noir ; le cratère visible venait de l'implosion. Le dimension slash ne laissait aucune entaille dans le sol.
+- **Causes.** `suck` donnait une poussée unique de 0,35 puis la gravité reposait le bloc sur place, et la boucle épuisait son budget dans un coin de la sphère, à plus de 12 blocs du centre. `slashWorld` coupait 3 blocs de haut à hauteur des yeux : surtout de l'air.
+- **Trou noir.** `DarkCombat.suck` tire 40 positions au hasard par tick dans toute la sphère (2 à 22 blocs). Chaque bloc arraché devient un `FallingBlockEntity` sans gravité ni collision (`noPhysics`), tiré chaque tick vers le centre en spirale, puis avalé à moins de 1,4 bloc. Au plus 140 débris en vol (`HOLE_MAX_DEBRIS`). Les objets au sol sont aspirés aussi. Les débris restants sont avalés à l'implosion ou à l'annulation (`swallow`).
+- **Dimension slash.** `slashWorld` coupe un plan vertical, de 6 blocs au-dessus des yeux à 10 blocs dessous, qui avance sur les 50 blocs pendant les 12 ticks de la coupe.
+- **Tests.** La fente laissait une tranchée sous les structures des lots suivants et faisait échouer `swordComboSweepsAndKeepsWeaponDurability`, ce qu'a confirmé une exécution sans coupe. `DarkMagicTests` restaure désormais tout le terrain retiré (`BlockHistory.rewind`) après chaque lot `dark_*` (`@AfterBatch`).
+- **Résultat.** `./gradlew build renameJar runGameTestServer --offline --console=plain` : `All 97 required tests passed :)`, deux exécutions consécutives.
+- **Limites.** Le rendu du vortex et de la fente n'a pas été observé en client. Le nombre de débris en vol reste à mesurer sur serveur.
+
+### Rebase du lot yami-tenebres sur main du 2 décembre 2026
+
+- **Conflits résolus en suivant main.** `BCNetwork` : les paquets de main gardent leur ordre et leurs identifiants, ceux de Yami (`DarkFxPacket`, `KiSensePacket`, `AppearancePacket`) passent en fin de liste, et le protocole passe de `15` à `16` (les entrées précédentes de ce lot citent `11`, la valeur avant rebase). `Destruction` garde l'horloge de budget de main et ajoute `removeBlock`. `CombatAnimations` garde le rythme de lecture de main et ajoute l'accès aux clips de ténèbres. Les langues réunissent les clés des deux côtés (196 clés, mêmes clés en français et en anglais). `DarkPoses` construit `CombatClient.Frame` avec les deux nouveaux champs de main (`origin` à `null`, poids 0).
+- **Commande.** `./gradlew build renameJar runGameTestServer --offline --console=plain`, deux exécutions.
+- **Résultat.** `All 110 required tests passed :)` les deux fois (74 de main, 36 de Yami).
+- **Limites.** Les interactions entre la magie des ténèbres et les ajouts de main (esquive par téléportation, posture, pas éclair, ultime de Licht) ne sont pas couvertes par un test dédié et n'ont pas été vues en client.

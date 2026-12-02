@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.combat.CombatStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -19,6 +20,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
@@ -64,6 +66,7 @@ public final class CombatRenderEvents {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
             if (player == null || player.isInvisible() || event.getHand() != InteractionHand.MAIN_HAND) return;
+            if (renderDarkHand(event, mc, player)) return;
             CombatClient.Frame frame = CombatClient.frame(player, event.getPartialTick());
             if (frame == null || !frame.style().matches(event.getItemStack())) return;
             CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
@@ -71,7 +74,7 @@ public final class CombatRenderEvents {
             event.setCanceled(true);
             HumanoidArm main = player.getMainArm();
             if (frame.style() == CombatStyle.SWORD) {
-                drawSword(event, mc, player, renderer, main, clip, frame);
+                drawSword(event, mc, player, renderer, main, clip, frame, event.getItemStack());
             } else {
                 Vector3f root = clip.sample("root", frame.progress());
                 if (frame.step() == 2) drawKick(event, player, renderer.getModel(), main,
@@ -90,6 +93,18 @@ public final class CombatRenderEvents {
                             torso, root, frame.blend());
                 }
             }
+        }
+
+        /** Sort de tenebres : la lame apparait en main pendant le sort, meme sans l'objet. */
+        private static boolean renderDarkHand(RenderHandEvent event, Minecraft mc, LocalPlayer player) {
+            DarkPoses.Frame dark = DarkPoses.frame(player, event.getPartialTick());
+            CombatAnimations.Clip clip = dark == null || !dark.blade() ? null : CombatAnimations.dark(dark.clip());
+            if (clip == null || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
+            event.setCanceled(true);
+            ItemStack held = event.getItemStack();
+            drawSword(event, mc, player, renderer, player.getMainArm(), clip, dark.asCombat(),
+                    CombatStyle.SWORD.matches(held) ? held : DarkPlayerAnimation.blade());
+            return true;
         }
 
         private static void drawBlenderFist(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
@@ -152,7 +167,7 @@ public final class CombatRenderEvents {
         }
 
         private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, PlayerRenderer renderer,
-                                      HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame) {
+                                      HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame, ItemStack sword) {
             boolean left = handSide == HumanoidArm.LEFT;
             float sign = left ? -1 : 1;
             float weight = frame.blend();
@@ -194,8 +209,8 @@ public final class CombatRenderEvents {
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));
                 pose.translate(sign / 16, .125, -.625);
-                if (clip.baked()) SwordBladeTrail.firstPerson(mc, player, event.getItemStack(), pose, left, frame);
-                mc.getItemRenderer().renderStatic(player, event.getItemStack(),
+                if (clip.baked()) SwordBladeTrail.firstPerson(mc, player, sword, pose, left, frame);
+                mc.getItemRenderer().renderStatic(player, sword,
                         left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
                         left, pose, event.getMultiBufferSource(), player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,
                         player.getId());

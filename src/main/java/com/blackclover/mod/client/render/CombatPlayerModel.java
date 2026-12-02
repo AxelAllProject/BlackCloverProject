@@ -1,6 +1,7 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.combat.CombatStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,16 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         super.setupAnim(player, swing, amount, age, yaw, pitch);
         // PlayerRenderer passe des zéros quand il rend séparément la main de première personne.
         if (age == 0) return;
+        // La pose d'un sort de tenebres est deja appliquee par Player Animator ; il reste le poignet.
+        DarkPoses.Frame dark = DarkPoses.frame(player, Minecraft.getInstance().getFrameTime());
+        if (dark != null && player instanceof AbstractClientPlayer) {
+            CombatAnimations.Clip clip = CombatAnimations.dark(dark.clip());
+            if (clip != null) {
+                swordHand = player.getMainArm();
+                swordWrist = swordWrist(clip, dark.asCombat(), player.getMainArm() == HumanoidArm.LEFT);
+            }
+            return;
+        }
         CombatClient.Frame frame = CombatClient.frame(player, Minecraft.getInstance().getFrameTime());
         poseFrame(player, frame);
         if (frame != null && frame.origin() != null) {

@@ -30,6 +30,9 @@ public abstract class Spell {
     public int cooldownTicks() { return cooldownTicks; }
     public int maxChargeTicks() { return maxChargeTicks; }
     public boolean chargeable() { return maxChargeTicks > 0; }
+
+    /** Duree maximale d'un maintien qui relance le sort a chaque fin de recharge (0 : le sort ne se relance pas). */
+    public int holdRepeatTicks() { return 0; }
     public int storedTimeCost() { return storedTimeCost; }
     public boolean isUltimate() { return ultimate; }
 

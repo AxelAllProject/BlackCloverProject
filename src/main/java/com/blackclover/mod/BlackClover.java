@@ -33,6 +33,7 @@ public class BlackClover {
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerCaps);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, BCConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, com.blackclover.mod.config.BCClientConfig.SPEC);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

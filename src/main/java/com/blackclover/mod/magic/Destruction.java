@@ -53,6 +53,14 @@ public final class Destruction {
 
     private Destruction() {}
 
+    /**
+     * Vide les cratères en attente d'un monde. Reserve aux GameTests : sans cela, les chantiers d'un lot
+     * saturent la file de {@link #MAX_JOBS_PER_LEVEL} et un autre lot ne creuse plus rien. Sans effet en jeu.
+     */
+    public static void clearJobs(ServerLevel level) {
+        JOBS.remove(level);
+    }
+
     private static final class Job {
         final UUID caster;
         final BlockPos origin;
@@ -88,6 +96,20 @@ public final class Destruction {
      * autant que le tick le permet sans retarder le serveur, et reprennent au tick suivant.
      */
     private static final Map<ServerLevel, long[]> CLOCK = new HashMap<>();
+
+    /**
+     * Retire un bloc isole (arrache par un sort, ligne de coupe) avec les memes regles que les cratères :
+     * resistance, bcSpellDestruction, permissions, BlockEvent. Renvoie true si le bloc a ete retire ; il est
+     * alors enregistre dans BlockHistory pour une restauration. Aucun loot.
+     */
+    public static boolean removeBlock(ServerLevel level, LivingEntity caster, BlockPos pos, double resistance) {
+        if (!allowed(level, caster)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!canRemove(level, caster, pos, state, resistance)) return false;
+        if (!level.removeBlock(pos, false)) return false;
+        BlockHistory.recordDestroyed(level, pos, state);
+        return true;
+    }
 
     /** La destruction est-elle autorisee ici, pour ce lanceur ? */
     public static boolean allowed(ServerLevel level, LivingEntity caster) {
@@ -215,6 +237,7 @@ public final class Destruction {
         }
         for (Iterator<Job> it = jobs.iterator(); it.hasNext();) {
             Job job = it.next();
+            if (job.radius >= 30 && level.getEntity(job.caster) == null) System.out.println("DESTDBG gone t=" + level.getGameTime() + " uuid=" + job.caster + " carved=" + job.carved);
             if (!(level.getEntity(job.caster) instanceof LivingEntity caster) || !caster.isAlive()) {
                 it.remove();
                 continue;

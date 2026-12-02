@@ -127,6 +127,13 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
         return owner == null || owner.equals(player.getUUID());
     }
 
+    /** Lame que ce grimoire materialise, ou null. */
+    @Nullable
+    private static Item materializedBlade(MagicAttribute attribute) {
+        if (attribute == MagicAttributes.LIGHT) return ModItems.LIGHT_SWORD.get();
+        return attribute == MagicAttributes.DARK ? ModItems.YAMI_KATANA.get() : null;
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -147,15 +154,16 @@ public class GrimoireItem extends Item implements software.bernie.geckolib.anima
         if (data == null) return InteractionResultHolder.fail(stack);
 
         if (attr.id().equals(data.attributeId()) && owner != null) {
-            if (attr == MagicAttributes.LIGHT && sp.isShiftKeyDown() && hand == InteractionHand.OFF_HAND
+            Item blade = materializedBlade(attr);
+            if (blade != null && sp.isShiftKeyDown() && hand == InteractionHand.OFF_HAND
                     && sp.getMainHandItem().isEmpty() && !data.isCharging() && !sp.getCooldowns().isOnCooldown(this)) {
-                if (sp.getInventory().contains(new ItemStack(ModItems.LIGHT_SWORD.get()))) return InteractionResultHolder.pass(stack);
+                if (sp.getInventory().contains(new ItemStack(blade))) return InteractionResultHolder.pass(stack);
                 if (!sp.isCreative() && data.mana() < 18) return InteractionResultHolder.fail(stack);
                 if (!sp.isCreative()) {
                     data.addMana(-18);
                     com.blackclover.mod.rpg.RpgProgression.manaSpent(sp, data, 18);
                 }
-                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.LIGHT_SWORD.get()));
+                sp.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(blade));
                 sp.getCooldowns().addCooldown(this, 60);
                 return InteractionResultHolder.consume(stack);
             }

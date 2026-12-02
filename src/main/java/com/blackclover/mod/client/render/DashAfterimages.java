@@ -61,6 +61,8 @@ public final class DashAfterimages {
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || living.isInvisible()) continue;
             if (firstPerson && living == mc.getCameraEntity()) continue;
+            // L'image remanente serait celle du skin, que le modele de Yami remplace.
+            if (living instanceof Player player && YamiPlayerRenderer.replaces(player)) continue;
             float alpha = DashFx.afterimageAlpha(living);
             if (alpha <= .02f) continue;
             draw(mc, living, alpha, partialTick, camera, event.getPoseStack(), buffers);

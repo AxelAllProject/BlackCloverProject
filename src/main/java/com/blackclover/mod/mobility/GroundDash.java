@@ -11,6 +11,7 @@ import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.magic.dark.DarkCombat;
 import com.blackclover.mod.magic.light.LightCombat;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.ScreenFxPacket;
@@ -90,7 +91,8 @@ public final class GroundDash {
         // Un corps projete peut encore dasher pendant la fenetre de reprise : c'est la sortie de juggle.
         return player.isAlive() && !player.isSpectator()
                 && (player.onGround() || usesLight(player) || CombatEngine.canEscapeProjection(player))
-                && !player.isPassenger() && !LightCombat.committed(player) && !CombatEngine.isStunned(player)
+                && !player.isPassenger() && !LightCombat.committed(player) && !DarkCombat.committed(player)
+                && !CombatEngine.isStunned(player)
                 && !player.getAbilities().flying && !player.isInWaterOrBubble() && !player.isInLava()
                 && !player.isSleeping() && !player.isUsingItem() && !TimeStop.isFrozen(player)
                 && !ManaCapability.get(player).map(ManaData::isCharging).orElse(false);

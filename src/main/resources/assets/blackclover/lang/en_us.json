@@ -182,5 +182,17 @@
   "subtitles.blackclover.judgment.strike": "Light arrow strikes",
   "subtitles.blackclover.judgment.colossus_fall": "A colossal arrow descends",
   "subtitles.blackclover.judgment.colossus_impact": "Judgment impact",
-  "subtitles.blackclover.judgment.closure": "The seal closes"
+  "subtitles.blackclover.judgment.closure": "The seal closes",
+  "attribute.blackclover.dark": "Dark Magic",
+  "rpg.blackclover.character.yami_sukehiro": "Yami Sukehiro",
+  "item.blackclover.yami_katana": "Yami's Katana",
+  "entity.blackclover.dark_effect": "Dark Effect",
+  "spell.blackclover.dark_cloaked_slash": "Dark Cloaked Slash",
+  "spell.blackclover.death_thrust": "Death Thrust",
+  "spell.blackclover.ki_perception": "Ki Perception",
+  "spell.blackclover.black_hole": "Black Hole",
+  "spell.blackclover.black_moon": "Black Moon",
+  "spell.blackclover.dimension_slash": "Dark Cloaked Dimension Slash",
+  "item.blackclover.yami_bull_cape": "Black Bull Cape",
+  "key.blackclover.dark_aura": "Dark aura"
 }
