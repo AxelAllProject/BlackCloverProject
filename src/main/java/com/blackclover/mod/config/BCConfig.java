@@ -117,6 +117,8 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_RADIUS;
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
     public static final ForgeConfigSpec.BooleanValue CINEMATIC_CAMERA;
+    public static final ForgeConfigSpec.BooleanValue WITNESS_CAMERA;
+    public static final ForgeConfigSpec.DoubleValue WITNESS_CAMERA_TILT;
     public static final ForgeConfigSpec.BooleanValue CINEMATIC_POST;
     public static final ForgeConfigSpec.BooleanValue LIGHT_BEAM_TRENCH;
     public static final ForgeConfigSpec.DoubleValue LIGHT_BLOCK_RESISTANCE;
@@ -151,6 +153,10 @@ public final class BCConfig {
         SCREEN_SHAKE = b.comment("Tremblement d'ecran lors des impacts").define("screenShake", true);
         CINEMATIC_CAMERA = b.comment("Plans de camera scriptes pendant un ultime lance par le joueur (cote client ; Accroupi pour passer)")
                 .define("cinematicCamera", true);
+        WITNESS_CAMERA = b.comment("Aide de cadrage pour qui subit un ultime : camera degagee du feuillage et inclinee vers le sceau, sans perte de controle (cote client ; Accroupi pour passer)")
+                .define("witnessCamera", true);
+        WITNESS_CAMERA_TILT = b.comment("Part de l'inclinaison reprise par l'aide de cadrage (0 : pas d'inclinaison, 1 : vue entierement guidee vers le sceau)")
+                .defineInRange("witnessCameraTilt", 0.45, 0, 1);
         CINEMATIC_POST = b.comment("Etalonnage, eclairage et halo lumineux des ultimes (cote client ; a couper avec un pack de shaders)")
                 .define("cinematicPostEffects", true);
         IMPACT_FRAMES = b.comment("Eclat en volume au point de contact des coups decisifs, avec une onde au sol (cote client)")

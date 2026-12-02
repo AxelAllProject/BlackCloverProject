@@ -5,6 +5,8 @@ import com.blackclover.mod.config.BCConfig;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,19 +25,32 @@ import com.blackclover.mod.magic.light.JudgmentTimeline;
 import static com.blackclover.mod.magic.light.JudgmentTimeline.*;
 
 /**
- * Plans de camera du lanceur. Quatre plans scriptes (contre-plongee sur l'ascension, plan large du
- * firmament, gros plan du silence, plan exterieur de la fleche colossale) ; entre eux, la camera
- * revient a la troisieme personne du joueur, qui garde la main sur l'orientation pendant la pluie.
+ * Camera du Jugement, en deux pistes exclusives.
  *
- * <p>Purement visuel : la position du joueur, ses collisions et le serveur ne voient rien de ces plans.
- * Accroupi rend la camera ; {@code cinematicCamera = false} les coupe tous.</p>
+ * <p><b>Le lanceur</b> recoit six plans scriptes enchaines en coupes franches (ascension, firmament,
+ * silence, pluie, fleche colossale, plan aerien), du debut jusqu'a {@code RELEASE}, puis la camera
+ * revient a sa vue en fondu.</p>
+ *
+ * <p><b>Celui qui le subit</b> ne recoit aucun plan : il garde ses deplacements et sa visee, parce
+ * qu'il doit pouvoir esquiver pendant les 3,6 s de pluie. Il recoit seulement une aide de cadrage,
+ * {@link #assistWitness} : la camera est degagee du feuillage et inclinee vers le sceau.</p>
+ *
+ * <p>Purement visuel : la position du joueur, ses collisions et le serveur ne voient rien de ces
+ * plans. Accroupi rend la camera ; {@code cinematicCamera = false} coupe les plans du lanceur et
+ * {@code witnessCamera = false} l'aide de cadrage.</p>
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class JudgmentCamera {
+    /** Relevement maximal de la camera d'un temoin, en blocs : une camera d'epaule, pas une vue aerienne. */
+    private static final double ASSIST_LIFT = 4;
+
     private static final Method SET_POSITION = findSetPosition();
+    private static final Method SET_ROTATION = findSetRotation();
     private static float weight, weightO;
+    private static float assist, assistO;
     private static CameraType saved;
     private static long skippedSeed = Long.MIN_VALUE;
+    private static long assistSkippedSeed = Long.MIN_VALUE;
     private static boolean wasScripted;
 
     private JudgmentCamera() {}
@@ -46,14 +61,38 @@ public final class JudgmentCamera {
     /** Poids du plan scripte, 0 (vue du joueur) a 1 (plan scripte). */
     public static float weight(float partial) { return Mth.lerp(partial, weightO, weight); }
 
+    /** Poids de l'aide de cadrage du temoin, 0 (vue intacte) a 1 (aide pleine). */
+    public static float assistWeight(float partial) { return Mth.lerp(partial, assistO, assist); }
+
+    /**
+     * Entree et sortie de l'aide de cadrage. Plus lente que les coupes du lanceur : le temoin ne doit
+     * pas sentir sa vue bouger d'un coup. Les deux pistes sont exclusives, le lanceur prime.
+     */
+    private static void tickAssist() {
+        Minecraft mc = Minecraft.getInstance();
+        assistO = assist;
+        JudgmentClient.Active active = JudgmentClient.watched();
+        boolean enabled = active != null && JudgmentClient.mine() == null && BCConfig.WITNESS_CAMERA.get()
+                && active.packet.seed() != assistSkippedSeed;
+        if (enabled && mc.options.keyShift.isDown()) {
+            assistSkippedSeed = active.packet.seed();
+            enabled = false;
+        }
+        if (!enabled || active.age >= RELEASE) assist = Math.max(0, assist - .09f);
+        else assist = Math.min(1, assist + .07f);
+    }
+
     static void reset() {
         weight = weightO = 0;
+        assist = assistO = 0;
         restore();
         skippedSeed = Long.MIN_VALUE;
+        assistSkippedSeed = Long.MIN_VALUE;
         framingSeed = Long.MIN_VALUE;
     }
 
     static void tick() {
+        tickAssist();
         Minecraft mc = Minecraft.getInstance();
         JudgmentClient.Active active = JudgmentClient.mine();
         weightO = weight;
@@ -109,7 +148,10 @@ public final class JudgmentCamera {
         float partial = (float) event.getPartialTick();
         float w = weight(partial);
         JudgmentClient.Active active = JudgmentClient.mine();
-        if (w <= 0 || active == null || SET_POSITION == null) return;
+        if (w <= 0 || active == null || SET_POSITION == null) {
+            assistWitness(event, partial);
+            return;
+        }
         Shot shot = shot(active, active.time(partial), partial);
         Camera camera = event.getCamera();
         Vec3 from = camera.getPosition();
@@ -123,6 +165,73 @@ public final class JudgmentCamera {
         } catch (ReflectiveOperationException failure) {
             BlackClover.LOGGER.warn("Camera de cinematique indisponible", failure);
         }
+        orient(camera, event.getYaw(), event.getPitch());
+    }
+
+    /**
+     * L'evenement ne change que les angles du rendu du monde : les vecteurs de la camera gardent
+     * l'orientation du joueur. Les halos et eclats du Jugement, orientes sur ces vecteurs, se voyaient
+     * alors de profil des qu'un plan regardait ailleurs que le joueur (une trainee en biais, un eclat
+     * d'impact invisible). On les realigne sur le plan.
+     */
+    private static void orient(Camera camera, float yaw, float pitch) {
+        if (SET_ROTATION == null) return;
+        try {
+            SET_ROTATION.invoke(camera, yaw, pitch);
+        } catch (ReflectiveOperationException failure) {
+            BlackClover.LOGGER.warn("Orientation de la camera de cinematique indisponible", failure);
+        }
+    }
+
+    /**
+     * Aide de cadrage pour qui subit le Jugement sans le lancer : la camera est degagee du feuillage
+     * et inclinee vers le sceau. Aucun plan, aucune prise de controle : le joueur garde ses
+     * deplacements et sa visee, et sa rotation n'est jamais touchee, donc le serveur ne voit rien.
+     */
+    private static void assistWitness(ViewportEvent.ComputeCameraAngles event, float partial) {
+        float w = assistWeight(partial);
+        JudgmentClient.Active active = JudgmentClient.watched();
+        if (w <= 0 || active == null) return;
+        Camera camera = event.getCamera();
+        Vec3 from = camera.getPosition();
+        Vec3 cleared = clearFoliage(from);
+        if (SET_POSITION != null && cleared != from) {
+            try {
+                SET_POSITION.invoke(camera, from.lerp(cleared, w));
+            } catch (ReflectiveOperationException failure) {
+                BlackClover.LOGGER.warn("Camera de temoin indisponible", failure);
+            }
+        }
+        // Le sceau est la ou tout se joue. L'inclinaison est plafonnee : regarder droit au zenith
+        // ferait perdre le sol, et le temoin a besoin de voir ou il court.
+        Vec3 seal = new Vec3(active.center().x, active.ceiling(), active.center().z);
+        float tilt = Math.max(pitch(seal.subtract(from)), -35);
+        event.setPitch(Mth.lerp(w * BCConfig.WITNESS_CAMERA_TILT.get().floatValue(), event.getPitch(), tilt));
+        orient(camera, event.getYaw(), event.getPitch());
+    }
+
+    /**
+     * Degage la camera du feuillage, comme {@link #aboveGround} pour les plans scriptes, mais sans
+     * jamais traverser autre chose que de l'air et des feuilles : un temoin peut etre sous un toit
+     * ou dans une grotte, ou relever la camera la mettrait dans la pierre et laisserait voir a
+     * travers. Le relevement est plafonne a {@link #ASSIST_LIFT} et abandonne s'il est bloque.
+     *
+     * <p>En premiere personne il n'y a pas de recul de camera a degager, donc rien a faire.</p>
+     */
+    private static Vec3 clearFoliage(Vec3 from) {
+        var minecraft = Minecraft.getInstance();
+        var level = minecraft.level;
+        if (level == null || minecraft.options.getCameraType().isFirstPerson()) return from;
+        double lift = Math.min(aboveGround(from).y - from.y, ASSIST_LIFT);
+        if (lift <= .1) return from;
+        var cursor = new BlockPos.MutableBlockPos();
+        int x = Mth.floor(from.x), z = Mth.floor(from.z);
+        for (int y = Mth.floor(from.y); y <= Mth.floor(from.y + lift); y++) {
+            cursor.set(x, y, z);
+            var state = level.getBlockState(cursor);
+            if (!state.isAir() && !state.is(BlockTags.LEAVES)) return from;
+        }
+        return from.add(0, lift, 0);
     }
 
     @SubscribeEvent
@@ -167,30 +276,27 @@ public final class JudgmentCamera {
             Vec3 target = p.add(0, 1.5, 0).lerp(sky.add(0, 4, 0), Mth.lerp(k, .9, 1));
             shot = new Shot(at, target, Mth.lerp(k, 88, 96), Mth.lerp(k, 3, 0));
         } else if (t < RAIN) {
-            // Silence : gros plan, la main s'abaisse.
-            float k = (float) ramp(t, SILENCE, RAIN);
-            shot = new Shot(p.add(d.scale(Mth.lerp(k, 2.5, 2))).add(s.scale(.9)).add(0, 1.35, 0), p.add(0, 1.55, 0),
-                    Mth.lerp(k, 44, 38), -4);
+            // Silence : par-dessus l'epaule de Licht, en contre-plongee vers le sceau. Pas de gros plan
+            // sur le visage : a deux blocs, le personnage remplissait l'ecran de sa texture.
+            shot = silence(p, c, d, s, active.ceiling(), (float) smooth(ramp(t, SILENCE, RAIN)));
         } else if (t < COLOSSUS + 4) {
             // Pluie : on recule derriere Licht, presque a l'horizontale, pour que les fleches tombent
-            // droit a l'ecran comme au sol, jusqu'a l'horizon. Lente orbite ; le gros plan du silence
-            // s'ouvre en travelling arriere sur les premiers ticks.
+            // droit a l'ecran comme au sol, jusqu'a l'horizon. Lente orbite ; le plan du silence
+            // s'ouvre en travelling arriere sur les premiers ticks, sans coupe.
             float k = (float) ramp(t, RAIN, COLOSSUS + 4);
-            float open = (float) smooth(ramp(t, RAIN, RAIN + 10));
+            float open = (float) smooth(ramp(t, RAIN, RAIN + 12));
             Vec3 back = rotate(d.scale(-1), Mth.lerp(k, -28, 18));
-            double pull = Mth.lerp(open, 2.5, Mth.lerp(k, 9, 12));
-            Vec3 at = p.add(back.scale(pull)).add(rotate(s, Mth.lerp(k, -28, 18)).scale(Mth.lerp(open, .9, 3.5)))
-                    .add(0, Mth.lerp(open, 1.35, 2.2), 0);
+            Vec3 at = p.add(back.scale(Mth.lerp(k, 9, 12))).add(rotate(s, Mth.lerp(k, -28, 18)).scale(3.5)).add(0, 2.2, 0);
             // Licht reste dans le tiers bas du cadre, la pluie et le sceau occupent le reste.
-            Vec3 ahead = p.add(d.scale(40)).add(0, Mth.lerp(open, 1.5, 2), 0);
-            shot = new Shot(at, p.add(0, 1.55, 0).lerp(ahead, open), Mth.lerp(open, 38, 82), 0);
+            Vec3 ahead = p.add(d.scale(40)).add(0, 2, 0);
+            Shot from = silence(p, c, d, s, active.ceiling(), 1);
+            shot = new Shot(from.position.lerp(at, open), from.target.lerp(ahead, open), Mth.lerp(open, from.fov, 82),
+                    Mth.lerp(open, from.roll, 0));
         } else if (t < IMPACT + 14) {
             // Fleche colossale : plan exterieur, on suit sa chute jusqu'au dome.
             float k = (float) smooth(ramp(t, COLOSSUS + 4, IMPACT + 14));
-            float fall = (float) smooth(ramp(t, COLOSSUS + 4, IMPACT));
             Vec3 at = colossusPosition(active, d, s, k, colossusFraming(active, d, s));
-            double lift = active.ceiling() - c.y;
-            shot = new Shot(at, c.add(0, Mth.lerp(fall, lift * .62, 9), 0), Mth.lerp(k, 72, 80), 0);
+            shot = new Shot(at, colossusAim(active, t), Mth.lerp(k, 70, 78), 0);
         } else {
             // Bilan : la camera s'eleve au-dessus de la zone ravagee et tourne lentement, cratere au centre.
             float k = (float) smooth(ramp(t, IMPACT + 14, RELEASE));
@@ -213,7 +319,26 @@ public final class JudgmentCamera {
         Vec3 c = active.center();
         double back = JudgmentTimeline.blast(active.radius()) * 1.25 + Mth.lerp(k, 22, 30);
         Vec3 offset = rotate(s.scale(-back).add(d.scale(Mth.lerp(k, 20, 12))), f.angle);
-        return c.add(offset).add(0, Mth.lerp(k, 7, 15) + f.lift, 0);
+        // Au-dessus des arbres : a hauteur d'homme, la moindre lisiere cachait la chute.
+        double height = Math.max(Mth.lerp(k, 7, 15), (active.ceiling() - c.y) * Mth.lerp(k, .3, .22));
+        return c.add(offset).add(0, height + f.lift, 0);
+    }
+
+    /** Point vise pendant la fleche colossale : son corps, puis sa pointe dans la chute, puis le dome. */
+    private static Vec3 colossusAim(JudgmentClient.Active active, float t) {
+        Vec3 c = active.center();
+        double fall = smooth(ramp(t, DROP, IMPACT));
+        double tip = JudgmentRenderer.colossusTip(active, t).y;
+        double body = tip + JudgmentRenderer.colossusSize(active) * .4 * (1 - fall);
+        return new Vec3(c.x, Math.max(body, c.y + 6), c.z);
+    }
+
+    /** Plan du silence : derriere Licht, sous son epaule, le regard monte de Licht vers le sceau. */
+    private static Shot silence(Vec3 p, Vec3 c, Vec3 d, Vec3 s, double ceiling, float k) {
+        Vec3 at = p.add(d.scale(-Mth.lerp(k, 5.5, 4.2))).add(s.scale(Mth.lerp(k, 1.9, 1.5))).add(0, Mth.lerp(k, .2, .5), 0);
+        Vec3 sky = new Vec3(c.x, ceiling, c.z);
+        Vec3 target = p.add(0, 1.6, 0).lerp(sky, Mth.lerp(k, .18, .3));
+        return new Shot(at, target, Mth.lerp(k, 62, 54), Mth.lerp(k, -2, -4));
     }
 
     /**
@@ -238,13 +363,18 @@ public final class JudgmentCamera {
             for (float angle : angles) {
                 Framing candidate = new Framing(angle, lift);
                 int blocked = 0;
-                for (float k : new float[] {0, .5f, 1}) {
+                for (float k : new float[] {0, .35f, .7f, 1}) {
                     Vec3 at = aboveGround(colossusPosition(active, d, s, k, candidate));
-                    for (double h : new double[] {.25, .5, .8, 1}) {
-                        Vec3 point = c.add(0, Math.max(4, height * h), 0);
-                        var hit = level.clip(new ClipContext(at, point, ClipContext.Block.VISUAL,
-                                ClipContext.Fluid.NONE, Minecraft.getInstance().player));
-                        if (hit.getType() != HitResult.Type.MISS) blocked++;
+                    // La colonne de la fleche, puis le point d'impact : le dome et le cratere sont la
+                    // conclusion du plan, un arbre devant eux compte double.
+                    double[][] points = {{height * .25, 1}, {height * .5, 1}, {height * .8, 1}, {height, 1}, {3, 2}, {8, 2}};
+                    for (double[] point : points) {
+                        // Le rayon s'arrete deux blocs avant la cible : un arbre au centre meme sera rase par l'impact.
+                        Vec3 target = c.add(0, Math.max(3, point[0]), 0);
+                        Vec3 end = target.add(at.subtract(target).normalize().scale(2));
+                        var hit = level.clip(new ClipContext(at, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
+                                Minecraft.getInstance().player));
+                        if (hit.getType() != HitResult.Type.MISS) blocked += (int) point[1];
                     }
                 }
                 // Degagement d'abord, puis le moins de deviation et de hauteur possible.
@@ -289,6 +419,20 @@ public final class JudgmentCamera {
 
     static float pitch(Vec3 look) {
         return (float) -(Mth.atan2(look.y, Math.sqrt(look.x * look.x + look.z * look.z)) * Mth.RAD_TO_DEG);
+    }
+
+    /**
+     * Camera.setRotation(float, float) (m_90572_) met a jour les angles et les vecteurs. Elle est
+     * cherchee par son nom : Forge ajoute setAnglesInternal, de meme signature, qui ne touche pas aux
+     * vecteurs, et la visibilite de setRotation change selon les transformations d'acces chargees.
+     */
+    private static Method findSetRotation() {
+        try {
+            return net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(Camera.class, "m_90572_", float.class, float.class);
+        } catch (RuntimeException failure) {
+            BlackClover.LOGGER.warn("Camera.setRotation introuvable : effets du Jugement orientes sur le joueur", failure);
+            return null;
+        }
     }
 
     /** Camera.setPosition(Vec3) est protegee ; elle est la seule methode a prendre un unique Vec3. */

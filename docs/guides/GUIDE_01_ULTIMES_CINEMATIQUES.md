@@ -58,6 +58,7 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
 ## 4. Caméra
 
 - **Position** : `Camera.setPosition(Vec3)` est protégée. On la trouve par réflexion, comme la seule méthode qui prend un unique `Vec3`. On l'appelle dans `ViewportEvent.ComputeCameraAngles` avec une priorité HIGH, pour que le tremblement d'écran s'ajoute ensuite. Les angles passent par `event.setYaw/Pitch/Roll`, le champ de vision par `ComputeFov`.
+- **Orientation** : appeler aussi `Camera.setRotation(yaw, pitch)` (protégée, `m_90572_`), par `ObfuscationReflectionHelper.findMethod` avec ce nom. L'événement ne fait que `setAnglesInternal`, qui change les angles du rendu du monde mais pas les vecteurs gauche, haut et avant de la caméra. Tout sprite orienté sur ces vecteurs (halos, éclats) reste tourné vers le regard du joueur : vu de profil, il devient une traînée en biais. Ne pas chercher la méthode par signature : `setAnglesInternal` a la même, et la visibilité de `setRotation` change selon les transformations d'accès chargées (en jeu, elle était publique et le filtre « non publique » ne trouvait rien).
 - Passer en `THIRD_PERSON_BACK` pendant le sort pour que le joueur soit dessiné, puis restaurer le mode d'origine.
 - Pendant un plan, orienter le joueur vers le centre (`setYRot/XRot` et `yRotO/xRotO`) pour que la vue rendue ensuite soit déjà cadrée.
 - **Leçons apprises** :
@@ -66,13 +67,17 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
   - Ce qui est au-dessus du lanceur doit le rester. Calculer la hauteur du sceau depuis le lanceur, pas seulement depuis le point visé, sinon un lanceur sur une colline se retrouve au-dessus de son propre sceau.
   - Les nuages vanilla traversent un ciel nocturne : les retirer pendant le sort (option `cloudStatus`) et restaurer le réglage à la fin ou à la déconnexion.
   - Terminer par un plan aérien du bilan, avec le jour qui revient juste après l'impact. Sinon, on ne voit pas les ravages.
+  - Pas de gros plan sur le visage du personnage : à deux blocs, sa texture remplit l'écran et, désaturée puis voilée par un flash, elle se lit comme un bug. Préférer un plan par-dessus l'épaule, en contre-plongée vers l'effet, et l'ouvrir sans coupe sur le plan suivant.
+  - **Un plan extérieur se cadre sur l'objet, pas sur un point fixe.** La flèche colossale est suivie (corps, puis pointe, puis dôme). La caméra est placée au-dessus des arbres, et son cadrage choisi une fois par sort par lancers de rayon vers l'objet **et vers le point d'impact** (le moment fort compte double), arrêtés deux blocs avant la cible. Choisi une fois : recalculé à chaque image, il ferait sauter la caméra.
+  - Vérifier l'angle réel entre l'axe de visée et l'objet, pas seulement le code : une sonde qui journalise `camera.getLookVector()` et l'angle vers l'objet tranche en un lancement.
 
 ## 5. Image : lumière, ciel, post-traitement
 
 - **Effets additifs** à la fin du rendu (`RenderLevelStageEvent.Stage.AFTER_LEVEL`) :
   - mélange `SRC_ALPHA, ONE`, test de profondeur actif, écriture de profondeur coupée ;
   - shaders vanilla `position_color_tex` (textures) et `position_color` (maillages) ;
-  - sommets relatifs à la caméra, multipliés par `event.getPoseStack().last().pose()`.
+  - sommets relatifs à la caméra, multipliés par **une matrice de vue reconstruite**, jamais par `event.getPoseStack()`.
+- **Piège principal de Forge 1.20.1** : à l'étape `AFTER_LEVEL`, l'événement reçoit la pile de **projection** (créée dans `GameRenderer.renderLevel` avec `getProjectionMatrix`) au lieu de la pile de vue. Sa pose ne contient aucune rotation de caméra. Dessiner avec elle applique la projection deux fois : tant que la caméra regarde à peu près comme le joueur, l'erreur passe inaperçue ; dès qu'un plan regarde ailleurs, les effets partent hors de l'écran ou se déforment, et l'objet visé disparaît. Reconstruire la vue depuis `RenderSystem.getInverseViewRotationMatrix()` (inversée), publiée par le jeu juste après les rotations de la caméra (`JudgmentRenderer.view()`), et s'en servir aussi pour `ViewInv` dans l'étalonnage. À l'étape `AFTER_ENTITIES`, la pose transmise est bien celle de la vue.
 - **Pas de sprites face caméra pour ce qui doit paraître physique** :
   - maillage complet à moins de 96 blocs ;
   - deux plans croisés fixes au-delà ;
@@ -85,10 +90,13 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
   - les décalcomanies (glyphe, onde de choc, fissures) sont projetées sur le relief, seulement sur les surfaces tournées vers le ciel, grâce à une normale reconstruite par `dFdx/dFdy`.
 - **Halo lumineux** : extraction des pixels clairs en quart de résolution, flou séparable, recomposition additive.
 - **Shaders** : enregistrés par `RegisterShadersEvent`, JSON sans clé `blend`, sinon le mode de mélange perturbe le rendu vanilla. Prévoir un repli sans shaders (voile multiplicatif) et une option pour les couper (packs de shaders).
-- **Doser** :
+- **Doser, une fois tout bien placé.** Un effet mal placé ne se voit pas ; corriger la matrice fait réapparaître d'un coup tout ce qui était hors champ, et l'image sature. Doser après la correction, sur les captures :
   - lumière de la pluie faible (sinon le terrain repasse en plein jour) ;
-  - flash d'impact court (0,6, 12 ticks) ;
-  - halo plafonné à 130 blocs (au-delà, il est tronqué par le plan lointain).
+  - halo du ciel discret dans l'étalonnage (`pow(toward, 90) * 0.3`) : plus fort, il devient un soleil au zénith ;
+  - halo en sprite réduit (80 blocs au plus), éteint à l'impact ;
+  - flash au déclenchement de la pluie doré et bref (0,18 sur 6 ticks), pas un écran blanc ; flash d'impact 0,38 sur 12 ticks ;
+  - désaturation légère (0,45), sinon le plan devient gris.
+- **Rien de lumineux contre la caméra** : un volume additif qui traverse le plan proche se lit comme une tache ou un flash. Effacer halos, éclats et colonnes à moins de six blocs au-delà de leur taille (`Brush.near`). Un sprite face caméra très grand (halo de plusieurs dizaines de blocs) dont la caméra frôle le plan devient une ellipse à bord net : le réduire et l'effacer de la même façon.
 - **Particules vanilla** : les particules de fumée pixelisées attrapent la lumière dorée et font des carrés jaunes ; les éviter. Limiter particules et débris aux impacts à moins de 72 blocs.
 
 ## 6. Serveur : impacts, dégâts, destruction sans retard
@@ -160,7 +168,10 @@ Le harnais est **temporaire** : il ne doit pas rester dans le dépôt. Principe 
    - enfin `mc.stop()`.
 3. `./gradlew runClient`, puis convertir en JPEG (`sips`) et assembler (`contact_sheet.swift`). Lire la planche, corriger, recommencer.
 4. Pour un PNJ : le faire apparaître avec une cible hostile (Julius) en ligne de vue et appeler `SpellCaster.castNpc`. Lire les journaux `[Diag]` pour voir qui a été touché.
-5. À la fin : supprimer la classe, le marqueur, le monde copié et les captures de `run/`. Garder les meilleures captures dans `build/reports/<ultime>/`.
+5. Pour un défaut de cadrage, ajouter une sonde temporaire qui journalise la position et le vecteur de visée de la caméra, la position de l'objet et l'angle entre les deux, et au besoin les matrices utilisées pour dessiner (`view`, `RenderSystem.getProjectionMatrix()`, `getModelViewMatrix()`). Une matrice de vue égale à la projection, ou un `w` différent de 1 après la vue, trahit le piège de la section 5.
+6. Si une vidéo de l'utilisateur montre encore un défaut corrigé, son client tourne peut-être sur une autre branche ou un autre worktree : vérifier le dossier du client (`lsof -p <pid> | grep cwd`) avant de conclure qu'une correction ne marche pas.
+7. Les carrés violets près de la caméra viennent de l'effet Résistance donné par le harnais, pas du mod.
+8. À la fin : supprimer la classe, le marqueur, le monde copié et les captures de `run/`. Garder les meilleures captures dans `build/reports/<ultime>/`.
 
 Les GameTests peuvent échouer ponctuellement : `juliusengagesanenemypatrol` est instable, et d'autres le deviennent si un ultime géant n'est pas confiné. Relancer avant de conclure, et noter dans `TESTING.md`.
 
@@ -201,6 +212,8 @@ Pas de commit. Mets à jour la doc de l'ultime et la consignation de TESTING.md.
 - [ ] PNJ : `castNpc` accepté en jeu, vol et animation visibles.
 - [ ] Aucun sprite face caméra pour ce qui doit paraître physique.
 - [ ] Caméra : relief et canopée contournés, plan large lisible, bilan aérien, retour au joueur, option pour couper.
+- [ ] Effets dessinés avec la vue reconstruite (pas la pose d'`AFTER_LEVEL`) et `Camera.setRotation` appelé : vérifié sur un plan qui regarde ailleurs que le joueur.
+- [ ] Objet principal de chaque plan extérieur au centre du cadre, impact non masqué ; pas de gros plan sur une texture, pas d'écran blanc, rien de lumineux contre la caméra.
 - [ ] Ciel : nuages masqués puis restaurés ; étalonnage coupable (`cinematicPostEffects`).
 - [ ] Destruction en budget de temps ; mesure « au repos contre avec le sort » notée.
 - [ ] GameTest confiné, 61 tests ou plus passés (relance si un test connu pour être instable échoue).

@@ -218,6 +218,28 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 Pour chaque lot, noter date, environnement, commande, résultat, couverture et limites. Séparer : inspection statique, compilation, GameTests, lancement client/serveur et validation visuelle. Consigner les tests bloqués avec leur cause exacte.
 
+### Caméra et rendu de la fin du Jugement du 2 décembre 2026
+
+- **Environnement.** macOS, Forge 47.4.29, Java 17, `./gradlew runClient` dans une copie du monde de l'utilisateur (`JudgmentTest`, supprimée ensuite), avec un harnais de capture temporaire retiré avant livraison. Six lancements.
+- **Symptômes de départ** (deux vidéos de l'utilisateur) : la flèche colossale n'apparaissait jamais dans son plan, une traînée lumineuse en biais partait du bord du cadre, l'éclat d'impact manquait, et le plan du silence montrait la texture du visage de Licht en très gros plan, désaturée puis blanchie par un flash.
+- **Causes trouvées par sonde** (position et visée de la caméra, matrices de dessin) :
+  - à `AFTER_LEVEL`, Forge 1.20.1 transmet la pile de projection au lieu de la pile de vue ; les effets étaient projetés deux fois et ne suivaient pas la caméra. La caméra visait pourtant la flèche à moins de 12° ;
+  - `setAnglesInternal` ne met pas à jour les vecteurs de la caméra, donc les halos restaient orientés vers le regard du joueur ;
+  - le filtre « méthode non publique » pour trouver `Camera.setRotation` ne trouvait rien en jeu (journal `Camera.setRotation introuvable`) : elle est cherchée par son nom `m_90572_`.
+- **Corrections.** Vue reconstruite depuis `RenderSystem.getInverseViewRotationMatrix()` ; `setRotation` appelé à chaque plan ; plan du silence par-dessus l'épaule ; plan de la flèche colossale au-dessus des arbres, qui suit la flèche, cadrage testé aussi vers le point d'impact ; halo du ciel, halo en sprite, pointes, flashs et désaturation redosés ; effets effacés près de la caméra.
+- **Captures.** Après correction, la flèche colossale est au centre du plan de sa sortie du sceau à l'impact, puis le dôme et le cratère sont visibles sans arbre devant. Plus de soleil au centre du sceau, plus d'écran blanc. Planche dans `build/reports/judgment-camera/`.
+- **GameTests.** `./gradlew runGameTestServer` : `All 61 required tests passed :)`.
+- **Limites.** Un seul terrain (forêt, lac et colline, rayon 150). Pas de serveur dédié, de second joueur témoin ni de pack de shaders. Le son n'a pas été écouté.
+
+### Aide de cadrage pour celui qui subit le Jugement du 1er décembre 2026
+
+- **Environnement.** Windows 11, Forge 47.4.29, Java 17, Gradle 9.8.2 par le wrapper. Travail fait dans un worktree isolé (`BlackCloverProject-judgment`), la copie principale étant prise par un autre lot.
+- **Portée.** Rendu client uniquement, trois fichiers de code. `JudgmentClient.watched()` désigne le Jugement subi par le joueur local ; `JudgmentCamera.assistWitness` dégage sa caméra du feuillage et l'incline vers le sceau. Aucun changement de protocole : `JudgmentPacket` portait déjà tout ce qu'il faut et arrive à tous les clients proches. Le sort, ses dégâts, ses collisions et sa destruction ne sont pas touchés. La rotation du joueur n'est jamais modifiée, contrairement à `face()` qui ne sert qu'au lanceur.
+- **Réglages ajoutés.** `[effects] witnessCamera` (vrai) et `witnessCameraTilt` (0,45). `cinematicCamera` est inchangée.
+- **Compilation.** `.\gradlew.bat compileJava --offline --console=plain` réussit, avec les treize avertissements de dépréciation déjà connus de la branche et aucun nouveau.
+- **GameTests.** `.\gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 61 tests requis, bilan `All 61 required tests passed :)`. Les seules erreurs du journal sont un `server.properties` absent au premier lancement dans le worktree, sans rapport avec ce lot.
+- **Limites.** **Aucune validation visuelle, et aucun GameTest ne peut en couvrir** : tout est côté client. Restent à juger en jeu, sous des arbres, en première et troisième personne : le relèvement de la caméra, son plafond de 4 blocs, le refus de relèvement sous un toit plein, l'inclinaison plafonnée à 35°, les fondus d'entrée et de sortie, et l'échappatoire Accroupi. Le cas de deux Jugements simultanés autour du joueur n'est pas testé non plus : `watched()` retient le plus proche.
+
 ### Pression et poursuite aérienne des PNJ du 30 novembre 2026
 
 - **Forge 47.4.29, Java 17, Windows.** `./gradlew.bat build renameJar runGameTestServer --offline --console=plain` a produit le JAR remappé et validé les 36 GameTests, dont l’interception d’une cible en hauteur et l’arrêt du dash devant un mur ajouté en cours de déplacement.

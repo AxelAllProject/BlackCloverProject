@@ -187,7 +187,7 @@ public final class JudgmentRenderer {
             darken(main, strongest, partial);
         }
         mc.getMainRenderTarget().bindWrite(true);
-        Matrix4f view = event.getPoseStack().last().pose();
+        Matrix4f view = view();
         for (JudgmentClient.Active active : JudgmentClient.active()) {
             light(active, view, camera, eye, partial);
         }
@@ -200,6 +200,17 @@ public final class JudgmentRenderer {
         mc.getMainRenderTarget().bindWrite(true);
     }
 
+    /**
+     * Matrice de vue de la camera. A l'etape AFTER_LEVEL, Forge 1.20.1 passe la pile de projection au
+     * lieu de la pile de vue : sa pose ne contient aucune rotation de camera. Tout ce qui etait dessine
+     * avec elle (fleche colossale, halos, eclats, glyphe au sol) etait mal place des que la camera ne
+     * regardait pas comme le joueur. On reprend la rotation que le jeu vient d'appliquer au monde
+     * (roulis, tangage, lacet), publiee par RenderSystem.
+     */
+    private static Matrix4f view() {
+        return new Matrix4f().set(new org.joml.Matrix3f(RenderSystem.getInverseViewRotationMatrix()).invert());
+    }
+
     /** Valeurs de l'etalonnage a l'instant t. */
     private static void uniforms(JudgmentClient.Active active, float weight, RenderLevelStageEvent event, Vec3 eye, float partial) {
         var shader = JudgmentPost.grade;
@@ -207,11 +218,11 @@ public final class JudgmentRenderer {
         float presence = weight;
         float dark = (float) (smooth(ramp(t, 4, 34)) * (1 - smooth(ramp(t, IMPACT + 8, IMPACT + 40)))) * presence;
         float amber = (float) (smooth(ramp(t, 0, 10)) * (1 - ramp(t, 12, 40))) * presence;
-        float desat = (float) (smooth(ramp(t, SILENCE, SILENCE + 4)) * (1 - ramp(t, RAIN - 1, RAIN + 1))) * .85f * presence;
+        float desat = (float) (smooth(ramp(t, SILENCE, SILENCE + 4)) * (1 - ramp(t, RAIN - 1, RAIN + 1))) * .45f * presence;
         float open = (float) (smooth(ramp(t, FIRMAMENT, FIRMAMENT + 22)) * (1 - smooth(ramp(t, CLOSE, CLOSE + 26))));
         float flash = flash(active, t) * presence;
         Matrix4f projectionInverse = new Matrix4f(event.getProjectionMatrix()).invert();
-        Matrix4f viewInverse = new Matrix4f(event.getPoseStack().last().pose()).invert();
+        Matrix4f viewInverse = view().invert();
         Vec3 center = active.center().subtract(eye);
         shader.safeGetUniform("ProjInv").set(projectionInverse);
         shader.safeGetUniform("ViewInv").set(viewInverse);
@@ -262,8 +273,10 @@ public final class JudgmentRenderer {
     }
 
     private static float flash(JudgmentClient.Active active, float t) {
-        float flash = (float) Math.max(0, 1 - Math.abs(t - RAIN) / 4) * .55f;
-        if (t >= IMPACT) flash += (float) Math.pow(1 - ramp(t, IMPACT, IMPACT + 12), 2.5) * .6f;
+        // Le declenchement de la pluie : un eclat dore bref, pas un ecran blanc. La flèche colossale
+        // garde le seul vrai flash, et sans voiler l'image.
+        float flash = t >= RAIN ? (float) Math.pow(1 - ramp(t, RAIN, RAIN + 6), 2) * .18f : 0;
+        if (t >= IMPACT) flash += (float) Math.pow(1 - ramp(t, IMPACT, IMPACT + 12), 2.5) * .38f;
         return flash;
     }
 
@@ -326,6 +339,16 @@ public final class JudgmentRenderer {
 
         void vertex(double x, double y, double z, float u, float v, float r, float g, float b, float a) {
             buffer.vertex(view, (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)).color(r, g, b, a).uv(u, v).endVertex();
+        }
+
+        /**
+         * Effacement d'un effet trop proche de la camera : 0 quand elle est dedans ou presque, 1 a
+         * partir de six blocs au-dela de sa taille. Un volume lumineux qui traverse le plan proche
+         * se lit comme une tache ou un flash, pas comme un objet.
+         */
+        float near(Vec3 at, double size) {
+            double distance = at.distanceTo(eye) - size;
+            return (float) smooth(Mth.clamp((distance - 1) / 5, 0, 1));
         }
 
         /** Disque horizontal tournant. */
@@ -416,9 +439,14 @@ public final class JudgmentRenderer {
         }
 
         brush.begin(GLOW);
-        brush.billboard(caster.add(0, 1.1, 0), 4.2 * on, 1, .82f, .45f, .55f * on);
+        // Le halo de Licht s'efface quand la camera s'en approche : de pres, il voilait tout l'ecran.
+        brush.billboard(caster.add(0, 1.1, 0), 4.2 * on, 1, .82f, .45f, .55f * on * brush.near(caster.add(0, 1.1, 0), 4.2));
         // Halo plafonne : un sprite de plusieurs centaines de blocs serait tronque par le plan lointain.
-        brush.billboard(sky, Math.min(sealRadius * 2.1, 130) * open + .01, 1, .76f, .36f, .38f * open);
+        // Discret : une fois la camera vraiment orientee, un halo plein ecrasait tout le centre du ciel.
+        // Il s'eteint avec l'impact, quand le jour revient, et s'efface si la camera passe pres de son plan.
+        double halo = Math.min(sealRadius * 1.1, 80) * open + .01;
+        float haloFade = (float) (1 - smooth(ramp(t, IMPACT, IMPACT + 10))) * brush.near(sky, halo);
+        brush.billboard(sky, halo, 1, .76f, .36f, .15f * open * haloFade);
         // Rideau de lumiere : colonnes faibles sur le pourtour du cercle.
         float curtain = (float) (ramp(t, FIRMAMENT + 10, SILENCE) * (1 - ramp(t, IMPACT, IMPACT + 8))) * presence;
         brush.end();
@@ -454,7 +482,7 @@ public final class JudgmentRenderer {
                 Vec3 root = new Vec3(c.x + Math.cos(angle) * rad, ceiling - .2 + sway, c.z + Math.sin(angle) * rad);
                 Vec3 point = root.add(0, -length * k, 0);
                 float a = (float) (k * (1 - spent)) * tipsAlpha;
-                brush.cross(root, point, (.32 + .12 * seed) * scale, seed * Math.PI, 1, .93f, .74f, .9f * a);
+                brush.cross(root, point, (.32 + .12 * seed) * scale, seed * Math.PI, 1, .93f, .74f, .6f * a);
             }
             brush.end();
         }
@@ -522,7 +550,8 @@ public final class JudgmentRenderer {
             float fade = (float) Math.pow(1 - after / 9, 2);
             double height = (strike.heavy() ? 30 : 16) * scale;
             double width = (strike.heavy() ? 1.1 : .45) * (.4 + .6 * fade) * scale;
-            cylinder(buffer, brush, foot, foot.add(0, height, 0), width, .9f * fade * presence, .15f * fade * presence);
+            float closeness = brush.near(new Vec3(foot.x, Mth.clamp(eye.y, foot.y, foot.y + height), foot.z), width);
+            cylinder(buffer, brush, foot, foot.add(0, height, 0), width, .9f * fade * presence * closeness, .15f * fade * presence * closeness);
         }
         BufferUploader.drawWithShader(buffer.end());
         // Eclats d'impact : demi-spheres qui s'ouvrent et s'effacent.
@@ -533,7 +562,8 @@ public final class JudgmentRenderer {
             if (after < 0 || after > 7 || far(c, strike, eye, near)) continue;
             Vec3 foot = new Vec3(c.x + strike.dx(), active.ground(strike), c.z + strike.dz());
             float grow = 1 - (float) Math.pow(1 - after / 7, 3);
-            hemisphere(buffer, brush, foot, (strike.heavy() ? 5 : 2.4) * (.3 + .7 * grow), (1 - after / 7) * presence);
+            double radius = (strike.heavy() ? 5 : 2.4) * (.3 + .7 * grow);
+            hemisphere(buffer, brush, foot, radius, (1 - after / 7) * presence * brush.near(foot, radius));
         }
         BufferUploader.drawWithShader(buffer.end());
         RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
