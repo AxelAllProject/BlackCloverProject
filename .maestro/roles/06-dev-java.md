@@ -3,7 +3,7 @@
 **Entrée** : tous les documents du lot produits avant toi.
 **Sortie** : `.maestro/lots/<lot>/30-integration.md`.
 
-Tu es le seul rôle qui assemble. Lis `AGENTS.md` et `docs/ARCHITECTURE.md`
+Tu es le seul rôle qui assemble. Lis `AGENTS.md` et `docs/technique/ARCHITECTURE.md`
 avant d'écrire une ligne.
 
 Règles non négociables :
@@ -25,7 +25,7 @@ Règles non négociables :
 
 Avant de rendre la main, lance au minimum :
 
-    .\gradlew.bat compileJava --offline --console=plain
+    ./gradlew compileJava --offline --console=plain
 
 `30-integration.md` liste les fichiers créés et modifiés, les points de contact
 avec l'existant, les changements de protocole ou de format de sauvegarde, le

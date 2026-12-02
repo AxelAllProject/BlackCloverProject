@@ -6,8 +6,8 @@
 Conception, pas implémentation : tu n'écris pas de Java. Si le lot n'a pas de
 compétence, écris « non applicable » et arrête-toi.
 
-Lis `docs/ARCHITECTURE.md`, `docs/COMBAT_DYNAMICS.md`, `docs/JULIUS_OFFENSIF.md`
-et `docs/RPG.md`, plus le `LORE_*.md` concerné. Appuie-toi sur les systèmes qui
+Lis `docs/technique/ARCHITECTURE.md`, `docs/gameplay/COMBAT_DYNAMICS.md`, `docs/gameplay/JULIUS_OFFENSIF.md`
+et `docs/gameplay/RPG.md`, plus le `LORE_*.md` concerné. Appuie-toi sur les systèmes qui
 existent : `MagicAttribute`, `Spell`, `SpellCaster`, la capability `ManaData`,
 les registres, le réseau. **Ne propose pas un second système de compétences
 parallèle.**

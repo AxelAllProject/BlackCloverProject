@@ -4,7 +4,7 @@ Mod Minecraft **Forge 1.20.1** qui apporte la magie de *Black Clover* : mana, gr
 
 > Projet de fan, non officiel, sans lien avec Yūki Tabata, Shueisha ou Mojang.
 
-L'état détaillé du code et des modèles 3D est dans [ETAT_AVANCEMENT.md](ETAT_AVANCEMENT.md).
+Toute la documentation part de [docs/README.md](docs/README.md). L'état détaillé du code et des modèles 3D est dans [docs/projet/ETAT_AVANCEMENT.md](docs/projet/ETAT_AVANCEMENT.md).
 
 Le [guide pratique PDF](output/pdf/BlackClover_Guide_Developpement.pdf) présente l'architecture et les étapes pour ajouter un kit de personnage, un sort, un boss, des ressources, un HUD ou un menu. Ses huit pages distinguent les systèmes existants des évolutions proposées et contiennent trois classes d'exemple vérifiées par compilation Java 17.
 
@@ -13,10 +13,10 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 ## Fonctionnalités
 
 - **Combat** : combos universels aux poings et à l’épée, cinq coups animés, projection au dernier coup et enchaînement avec les sorts.
-- **RPG** : niveau global jusqu’à 50, création du personnage, cinq races, quatre royaumes, entraînement, neuf rangs et exploits. Le [guide RPG](docs/RPG.md) décrit le menu, les réglages et les points d’extension.
+- **RPG** : niveau global jusqu’à 50, création du personnage, cinq races, quatre royaumes, entraînement, neuf rangs et exploits. Le [guide RPG](docs/gameplay/RPG.md) décrit le menu, les réglages et les points d’extension.
 - **Mana** : barre et régénération. Les coups au corps-à-corps sont renforcés par le mana (Mana Reinforcement).
 - **Grimoire** : il choisit son porteur, flotte à côté de lui et s'ouvre quand il lance un sort (modèle 3D Blockbench et GeckoLib).
-- **Magie du Temps** : 10 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
+- **Magie du Temps** : 10 sorts actifs et un passif de résurrection. Julius combine contrôle temporel, mobilité, soin et quatre attaques explosives. Le [guide de l'arsenal](docs/gameplay/JULIUS_OFFENSIF.md) décrit les sorts, les cratères et leurs réglages.
 - **PNJ** : Julius et trois mages génériques apparaissent selon les biomes, la rareté et la diplomatie. Ils utilisent le moteur de mêlée commun et les sorts compatibles.
 - **Effets visuels** : sphères cyan, cadrans à plat, ennemis figés en bleu froid et tremblement d’écran.
 - **Destruction** activable ou non (gamerule `bcSpellDestruction` et config).
@@ -53,7 +53,7 @@ Pour le duel d’élite, utilise les œufs de **Licht** et de **Julius** dans un
 
 ## Développement
 
-Le mod cible **Java 17**, résolu par la toolchain Gradle. Utiliser le wrapper fourni. La procédure complète, les limites des tests et les résultats récents sont dans [docs/TESTING.md](docs/TESTING.md) et [docs/BASELINE.md](docs/BASELINE.md).
+Le mod cible **Java 17**, résolu par la toolchain Gradle. Utiliser le wrapper fourni. La procédure complète, les limites des tests et les résultats récents sont dans [docs/technique/TESTING.md](docs/technique/TESTING.md) et [docs/technique/BASELINE.md](docs/technique/BASELINE.md).
 
 macOS / Linux :
 
@@ -99,9 +99,8 @@ Les mixins de GeckoLib visent les noms SRG de Minecraft. La tâche `prepareDevMi
 | `src/main/resources/assets/blackclover` | Modèles GeckoLib (`geo/`, `animations/`), textures, langues (fr/en) |
 | `blockbench/` | Sources Blockbench (`.bbmodel`) et captures de validation |
 | `tools/` | Outils de développement |
-| `.maestro/` | Orchestration d’agents Maestro : déclencheurs Cue et documents Auto Run ([guide](docs/MAESTRO.md)) |
-| `docs/` | Contexte, architecture, procédure de test, problèmes connus et migration |
-| `LORE_*.md` | Recherche lore et listes de sorts validées |
+| `.maestro/` | Orchestration d’agents Maestro : déclencheurs Cue et documents Auto Run ([guide](docs/maestro/README.md), [fiches de lancement](docs/maestro/README.md#lancer-un-workflow)) |
+| `docs/` | Toute la documentation, rangée par thème : [docs/README.md](docs/README.md) |
 
 ## Ajouter un personnage
 
@@ -111,4 +110,4 @@ Le [modèle de personnage à copier](examples/character/README.md) contient une 
 2. L'enregistrer dans `MagicAttributes`.
 3. Ajouter les traductions dans `assets/blackclover/lang/`.
 
-Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Déclare le personnage dans `RpgCharacters` pour lui donner son propre nom dans la sélection. Le [guide RPG](docs/RPG.md) détaille les réglages et le branchement d’un PNJ.
+Le HUD, les touches, le réseau et la progression utilisent déjà l'attribut. Les ressources du nouveau grimoire doivent être ajoutées ; le renderer de l'objet en main reste actuellement fixé à Julius. Déclare le personnage dans `RpgCharacters` pour lui donner son propre nom dans la sélection. Le [guide RPG](docs/gameplay/RPG.md) détaille les réglages et le branchement d’un PNJ.

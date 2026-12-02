@@ -19,7 +19,7 @@ aucune contrainte : Epic Fight les derive du reste de la chaine.
 Licence des sources : Mixamo autorise l'usage des animations dans un projet, y compris
 commercial, mais pas la rediffusion des fichiers d'origine. Un clip exporte ici est une
 pose recible sur notre propre armature ; verifier les conditions Adobe en vigueur avant
-de publier le resultat. Voir docs/ANIMATION_LIBRARIES.md.
+de publier le resultat. Voir docs/technique/ANIMATION_LIBRARIES.md.
 
 Non valide contre un FBX Mixamo reel dans ce depot : la premiere importation doit etre
 controlee visuellement avant d'etre retenue.

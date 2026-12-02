@@ -21,7 +21,7 @@ Tu reprends le cahier des charges et tu confrontes, critère par critère, ce qu
    raison en une phrase.
 
 Enfin, ajoute une entrée datée à la section « Consignation » de
-`docs/TESTING.md`, dans le style des entrées existantes : date, environnement,
+`docs/technique/TESTING.md`, dans le style des entrées existantes : date, environnement,
 commande, résultat, couverture, limites. N'y écris que ce qui a été réellement
 exécuté.
 

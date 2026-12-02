@@ -5,8 +5,8 @@ Chaque lot doit rester compilable, préserver Julius et être vérifié avant de
 1. **Référence de développement** : compilation, huit GameTests, lancement client, serveur dédié et contrôle du JAR ; procédure et résultats explicites dans `TESTING.md` et `BASELINE.md`.
 2. **Cycle de vie** : nettoyer les états aux transitions sans supprimer les effets censés survivre. Faire valider ces règles avant modification.
 3. **Persistance** : définir recharges et résurrection hors connexion ; préserver les clés existantes et tester les anciennes sauvegardes.
-4. **Combat** : les quatre attaques de [l’arsenal de Julius](JULIUS_OFFENSIF.md) utilisent des impacts magiques. La restauration après les explosions vanilla reste à traiter.
-5. **Catalogue de personnages** : livré avec le RPG. Le personnage sélectionnable référence un kit dans `MagicAttributes`. Voir [RPG.md](RPG.md).
+4. **Combat** : les quatre attaques de [l’arsenal de Julius](../gameplay/JULIUS_OFFENSIF.md) utilisent des impacts magiques. La restauration après les explosions vanilla reste à traiter.
+5. **Catalogue de personnages** : livré avec le RPG. Le personnage sélectionnable référence un kit dans `MagicAttributes`. Voir [RPG.md](../gameplay/RPG.md).
 6. **HUD modulaire** : décomposer `ManaHud`, ajouter neuf ancrages et une configuration client simple.
 7. **Ability Template** : enrichir `Spell` et extraire seulement les composants réellement partagés ; garder les mécaniques temporelles spécialisées.
 8. **Menus RPG** : création initiale et grimoire RPG livrés. Les prochains contenus pourront ajouter missions, compagnies et capacités raciales.

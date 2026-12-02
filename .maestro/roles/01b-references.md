@@ -27,7 +27,7 @@ souvent quel passage regarder.
 **Tu ne sais pas regarder une vidéo.** Découpe-la en images :
 
 ```
-py tools/refs/extract_frames.py references/combat/<personnage>/<competence>/<clip>.mp4 --fps 4 --start 0:12 --end 0:21
+python3 tools/refs/extract_frames.py references/combat/<personnage>/<competence>/<clip>.mp4 --fps 4 --start 0:12 --end 0:21
 ```
 
 Les images arrivent dans `frames/` à côté de la vidéo ; ouvre-les une par une.
@@ -84,7 +84,7 @@ compétence étudiée :
   en basse résolution. Si l'effet n'est pas identifiable en silhouette, il ne
   le sera pas en jeu.
 - **Cadrage** : plans serrés ou larges, immobiles ou suivis, et les arrêts.
-  `docs/GUIDE_01_ULTIMES_CINEMATIQUES.md` décrit la caméra déjà en place —
+  `docs/guides/GUIDE_01_ULTIMES_CINEMATIQUES.md` décrit la caméra déjà en place —
   ce guide arrive avec la branche `licht-ultime-jugement` et peut manquer sur
   la tienne ; dis-le plutôt que de l'inventer.
 - **Son** : registre et durée des trois temps forts (charge, décharge, impact).
@@ -94,8 +94,8 @@ compétence étudiée :
   jouable et dis ce qu'elle perd.
 
 Compare enfin à l'existant du mod : quel sort déjà implémenté s'en approche le
-plus, et en quoi celui-ci doit se distinguer. Lis `docs/COMBAT_DYNAMICS.md`
-(section « Référence visuelle »), et `docs/ULTIME_JUGEMENT.md` s'il existe sur
+plus, et en quoi celui-ci doit se distinguer. Lis `docs/gameplay/COMBAT_DYNAMICS.md`
+(section « Référence visuelle »), et `docs/gameplay/ULTIME_JUGEMENT.md` s'il existe sur
 ta branche : la même méthode y a déjà été appliquée une fois, le vocabulaire
 visuel du mod en vient.
 

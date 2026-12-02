@@ -1,7 +1,7 @@
 # Prompt — Refonte des sorts de Julius et de la lumière (Licht / Patry)
 
 > Prompt validé par l'utilisateur le 2026-11-30. Il décrit le lot à réaliser ; il ne remplace pas
-> [AGENTS.md](AGENTS.md) ni les guides de `docs/`.
+> [AGENTS.md](../../AGENTS.md) ni les guides de `docs/`.
 
 ## Objectif
 
@@ -119,5 +119,5 @@ réassigner sur le clic gauche dans les contrôles).
   fusionné (prise d'une flèche, puis flèche repartie vers la cible à plus de 2 blocs/tick) ; le test
   de `time_stop` devient un test de `chrono_stasis` chargé ; les tests de lumière restent verts.
 - Les textes `en_us` / `fr_fr` suivent les sorts retirés et le sort fusionné.
-- Documentation mise à jour : `ETAT_AVANCEMENT.md`, `docs/ARCHITECTURE.md`, `docs/JULIUS_OFFENSIF.md`.
+- Documentation mise à jour : `docs/projet/ETAT_AVANCEMENT.md`, `docs/technique/ARCHITECTURE.md`, `docs/gameplay/JULIUS_OFFENSIF.md`.
 - Rapport final : fichiers touchés, ce qui a été compilé, ce qui n'a pas pu être vérifié en jeu.

@@ -2,8 +2,8 @@
 
 *Mis à jour le 27/11/2026*
 
-> Ce document conserve l'historique des lots. La référence de validation du 28/11/2026 est suivie dans [docs/BASELINE.md](docs/BASELINE.md), avec les limites de chaque contrôle. Les captures ajoutées dans `capture/` montrent désormais plusieurs rendus en jeu ; elles ne valident pas tous les comportements.
-> Le lot de refonte resserre Julius à 10 sorts actifs (Mana Zone retirée, arrêt du temps fondu dans Chrono Stasis, Grigora et Renvoi accéléré fusionnés, horloge colossale fondue dans Anastasis). Voir [l'arsenal et ses réglages](docs/JULIUS_OFFENSIF.md) et [le prompt de refonte](PROMPT_refonte_julius_licht.md).
+> Ce document conserve l'historique des lots. La référence de validation du 28/11/2026 est suivie dans [docs/technique/BASELINE.md](../technique/BASELINE.md), avec les limites de chaque contrôle. Les captures ajoutées dans `capture/` montrent désormais plusieurs rendus en jeu ; elles ne valident pas tous les comportements.
+> Le lot de refonte resserre Julius à 10 sorts actifs (Mana Zone retirée, arrêt du temps fondu dans Chrono Stasis, Grigora et Renvoi accéléré fusionnés, horloge colossale fondue dans Anastasis). Voir [l'arsenal et ses réglages](../gameplay/JULIUS_OFFENSIF.md) et [le prompt de refonte](../archives/PROMPT_refonte_julius_licht.md).
 
 Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences de Jujutsu Craft dans l'univers de **Black Clover**. Premier personnage : **Julius Novachrono** (Magie du Temps). Deuxième personnage prévu : **Nacht Faust** (Magie de l'Ombre).
 
@@ -11,14 +11,14 @@ Mod Minecraft **Forge 1.20.1** autonome. Il reprend le système de compétences 
 
 | Domaine | Avancement | Commentaire |
 |---|---|---|
-| Recherche lore de Julius | ✅ Terminé | Liste validée : [LORE_julius_sorts.md](LORE_julius_sorts.md) |
+| Recherche lore de Julius | ✅ Terminé | Liste validée : [docs/lore/LORE_julius_sorts.md](../lore/LORE_julius_sorts.md) |
 | Système générique (mana, grimoire, sorts) | ✅ Terminé | Lot 1 |
 | Sorts de Julius (7 + ultime + passifs) | ✅ Codés et testés automatiquement | Lot 2. Pas encore essayés en jeu par l'utilisateur |
 | Modèles 3D de Julius (grimoire, boss, cadran) | ✅ Modélisés, exportés et branchés | Des captures en jeu existent ; validation complète à poursuivre |
 | Boss Julius et son IA | ✅ Codé et testé automatiquement | Utilise ses vrais sorts |
 | Effets 3D des sorts (sphère, dôme...) | 🟡 En cours | Sphère et cadran de Grigora branchés ; dôme à valider, horloge colossale à faire |
 | Animations du joueur (playerAnimator) | ⬜ À faire | Dépendance pas encore ajoutée |
-| Recherche lore de Nacht Faust | 🟡 En attente de validation | [LORE_nacht_sorts.md](LORE_nacht_sorts.md) |
+| Recherche lore de Nacht Faust | 🟡 En attente de validation | [docs/lore/LORE_nacht_sorts.md](../lore/LORE_nacht_sorts.md) |
 | Code, modèles et boss de Nacht | ⬜ À faire | Après validation de sa liste |
 | Équilibrage et polish | ⬜ À faire | Dernière étape du plan |
 
@@ -95,7 +95,7 @@ Effets visuels : particules custom (éclats dorés figés, traînées, poussièr
 
 ### Tests
 
-`gradlew runGameTestServer` lance **8 GameTests**. Leur réussite est rapportée dans l'historique du lot ; les résultats de la nouvelle vérification sont dans [docs/BASELINE.md](docs/BASELINE.md) :
+`gradlew runGameTestServer` lance **8 GameTests**. Leur réussite est rapportée dans l'historique du lot ; les résultats de la nouvelle vérification sont dans [docs/technique/BASELINE.md](../technique/BASELINE.md) :
 
 | Test | Ce qu'il vérifie |
 |---|---|
@@ -125,7 +125,7 @@ Les tests ont déjà révélé et permis de corriger 3 vrais bugs :
 
 ## 2. Modèles 3D (Blockbench)
 
-Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib 4. Les sources `.bbmodel` et les captures de validation sont dans [blockbench](blockbench).
+Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib 4. Les sources `.bbmodel` et les captures de validation sont dans [blockbench](../../blockbench).
 
 | Modèle | Modélisé | Validé | Exporté | Branché en jeu | Animations |
 |---|---|---|---|---|---|

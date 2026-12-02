@@ -62,4 +62,4 @@ Identifiants des exploits livrés :
 
 Minecraft 1.20.1, Forge et Java 17 restent les cibles. Le protocole de combat est la version 9. En multijoueur, installer le même JAR côté client et serveur. Les royaumes sont des affiliations dans le monde Minecraft. Leur construction, les missions et les transformations raciales sont des chantiers distincts.
 
-Voir [les commandes et critères de validation](TESTING.md), ainsi que [l’architecture du mod](ARCHITECTURE.md).
+Voir [les commandes et critères de validation](../technique/TESTING.md), ainsi que [l’architecture du mod](../technique/ARCHITECTURE.md).

@@ -1,7 +1,7 @@
 # Bibliothèques d'animations externes
 
 Étude de réutilisation des animations existantes pour le combat physique, et prototype
-de la chaîne de déclenchement. Complète `ANIMATION_ANALYSIS.md`, qui compare les poses
+de la chaîne de déclenchement. Complète `docs/technique/ANIMATION_ANALYSIS.md`, qui compare les poses
 elles‑mêmes.
 
 ## 1. Licences vérifiées
@@ -92,7 +92,7 @@ recharges et l'autorité serveur restent inchangés.
 - `EpicFightMobilityRenderer` accepte désormais le rendu Epic Fight pendant un clip de la
   bibliothèque, comme il le fait déjà pour les dashs.
 
-**Clips de démonstration** — trois emplacements que `ANIMATION_ANALYSIS.md` signale comme les
+**Clips de démonstration** — trois emplacements que `docs/technique/ANIMATION_ANALYSIS.md` signale comme les
 plus faibles : garde (12 ticks), recul (5 ticks, `Reaction.RECOIL`), projection (10 ticks,
 `Reaction.LAUNCHED`). Ils sont dérivés de **nos propres** dashs par
 `tools/anim/make_prototype_clips.py`, donc sans aucun asset tiers : appui bas du dash avant

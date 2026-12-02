@@ -10,7 +10,8 @@ Deux moteurs, essayes dans cet ordre :
 2. **Blender en arriere-plan** (sequenceur video), qui embarque ses propres
    decodeurs. C'est le chemin utilise sur ce poste, ou ffmpeg n'est pas
    installe. Blender est cherche dans le PATH, dans la variable
-   d'environnement `BLENDER`, puis sous `C:\\Program Files\\Blender Foundation`.
+   d'environnement `BLENDER`, puis dans `/Applications/Blender.app` (macOS) et
+   sous `C:\\Program Files\\Blender Foundation` (Windows).
 
 Usage, avec le Python du systeme :
 
@@ -92,6 +93,10 @@ def find_blender() -> Path | None:
     in_path = shutil.which("blender")
     if in_path:
         return Path(in_path)
+    for app in (Path("/Applications/Blender.app"), Path.home() / "Applications/Blender.app"):
+        binary = app / "Contents/MacOS/Blender"
+        if binary.is_file():
+            return binary
     for root in (
         Path(r"C:\Program Files\Blender Foundation"),
         Path(r"C:\Program Files (x86)\Blender Foundation"),

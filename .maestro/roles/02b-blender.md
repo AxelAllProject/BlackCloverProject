@@ -16,7 +16,7 @@ contente de particules vanilla et du modèle du personnage.
 - **Blender** (ici) : ce qui se fabrique par script et ne se dessine pas à la
   main — géométrie lumineuse, tours, lames, éclats, gravats, textures
   dégradées, sons synthétisés. La section 7 de
-  `docs/GUIDE_01_ULTIMES_CINEMATIQUES.md` décrit le format déjà en production ;
+  `docs/guides/GUIDE_01_ULTIMES_CINEMATIQUES.md` décrit le format déjà en production ;
   ce guide arrive avec la branche `licht-ultime-jugement`, et s'il manque sur
   la tienne, les règles ci-dessous suffisent.
 
@@ -27,14 +27,14 @@ Ne refais pas dans Blender un modèle que Blockbench a déjà produit pour ce lo
 1. **Le serveur MCP `blender`** (`uvx mcp-for-blender`, avec l'extension
    chargée dans Blender) : pour inspecter une scène, essayer une forme,
    prendre une capture. `.mcp.json` ne déclare aujourd'hui que `blockbench` ;
-   l'entrée à ajouter est donnée dans `docs/MAESTRO.md`. Si elle n'y est pas,
+   l'entrée à ajouter est donnée dans `docs/maestro/README.md`. Si elle n'y est pas,
    ne t'arrête pas pour autant : la ligne de commande ci-dessous suffit à tout
    produire.
 2. **Blender en arrière-plan**, pour la production — c'est la voie qui compte,
    parce qu'elle est reproductible :
 
 ```
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P tools/<ton script>.py -- <arguments>
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/<ton script>.py -- <arguments>
 ```
 
 Si le MCP ne répond pas, **ne simule rien** : passe en ligne de commande, ou

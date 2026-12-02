@@ -29,13 +29,13 @@ subscriptions:
 
       Exécute exactement cette commande, depuis la racine du dépôt :
 
-          .\gradlew.bat compileJava --offline --console=plain
+          ./gradlew compileJava --offline --console=plain
 
       Puis rapporte, en trois lignes au plus :
       1. succès ou échec, avec le code de sortie ;
       2. les erreurs de compilation, fichier et ligne ;
       3. les avertissements NOUVEAUX uniquement. Huit avertissements de
-         dépréciation sont connus et attendus (voir docs/TESTING.md).
+         dépréciation sont connus et attendus (voir docs/technique/TESTING.md).
 
       Ne modifie aucun fichier. Ne corrige rien. Ne commite rien.
       Si la commande échoue pour une raison d'environnement (réseau, cache
@@ -54,10 +54,10 @@ subscriptions:
   #   prompt: |
   #     Lance, depuis la racine du dépôt :
   #
-  #         .\gradlew.bat build renameJar runGameTestServer --offline --console=plain
+  #         ./gradlew build renameJar runGameTestServer --offline --console=plain
   #
   #     Lis le BILAN des GameTests, pas seulement le code de sortie :
-  #     `BUILD SUCCESSFUL` sans bilan ne prouve rien (docs/TESTING.md).
+  #     `BUILD SUCCESSFUL` sans bilan ne prouve rien (docs/technique/TESTING.md).
   #     Rapporte le nombre de tests requis, ceux en échec et leur raison.
   #     Ne modifie aucun fichier et ne commite rien.
   #
@@ -187,4 +187,4 @@ subscriptions:
       Lis .maestro/roles/09-validation-pm.md, puis tous les documents de
       .maestro/lots/<LOT>/. Confronte chaque critère d'acceptation à sa
       preuve, produis 50-validation.md avec un verdict, et ajoute l'entrée
-      datée à la section « Consignation » de docs/TESTING.md.
+      datée à la section « Consignation » de docs/technique/TESTING.md.
