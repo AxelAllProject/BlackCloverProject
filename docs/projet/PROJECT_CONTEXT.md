@@ -14,8 +14,8 @@ Le multijoueur n'est pas prioritaire ; les règles serveur et les synchronisatio
 
 Le premier lot établit une référence de compilation et de tests, documente le lancement et prépare la reprise du contexte. Il ne décide pas de la persistance des recharges, du changement de personnage ou de l'équilibrage.
 
-Le [modèle de personnage à copier](../examples/character/README.md) montre comment ajouter une magie jouable, un PNJ, son œuf et ses ressources 3D. Le grimoire RPG, la création initiale et la base de PNJ sont documentés dans [RPG.md](RPG.md). Yami est un exemple théorique d’extension. Nacht figure dans les notes historiques.
+Le [modèle de personnage à copier](../../examples/character/README.md) montre comment ajouter une magie jouable, un PNJ, son œuf et ses ressources 3D. Le grimoire RPG, la création initiale et la base de PNJ sont documentés dans [RPG.md](../gameplay/RPG.md). Yami est un exemple théorique d’extension. Nacht figure dans les notes historiques.
 
 ## État des preuves
 
-Les GameTests couvrent la Magie du Temps, les deux combos et le RPG. Les captures dans `capture/` montrent plusieurs éléments en jeu. Consulter `docs/BASELINE.md` pour la référence initiale et `docs/JULIUS_OFFENSIF.md` pour les vérifications du lot offensif.
+Les GameTests couvrent la Magie du Temps, les deux combos et le RPG. Les captures dans `capture/` montrent plusieurs éléments en jeu. Consulter `docs/technique/BASELINE.md` pour la référence initiale et `docs/gameplay/JULIUS_OFFENSIF.md` pour les vérifications du lot offensif.

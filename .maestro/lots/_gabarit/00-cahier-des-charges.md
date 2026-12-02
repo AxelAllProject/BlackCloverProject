@@ -12,12 +12,19 @@
 <Personnage, sort, système, boss, écran, outil, correctif, équilibrage.>
 <En une phrase : ce que le joueur verra ou ressentira de différent.>
 
+## Références
+
+<Vidéos ou images de `references/combat/<personnage>/<compétence>/`, sources en
+ligne, sorts existants du mod qui servent de repère. Renvoyer à
+`05-references.md` s'il existe, plutôt que de recopier son contenu.>
+
 ## Rôles concernés
 
 | Rôle | Concerné | Raison |
 | --- | --- | --- |
 | Blockbench | ? | |
 | Skills Designer | ? | |
+| Blender | ? | |
 | Animation | ? | |
 | VFX | ? | |
 | Développeur Java | ? | |

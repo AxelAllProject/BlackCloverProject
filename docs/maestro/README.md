@@ -8,10 +8,23 @@ l'utilise pas n'a rien à installer.
 
 Ce document décrit ce qui est versionné dans `.maestro/` et comment le brancher.
 
+## Lancer un workflow
+
+Une fiche de trois lignes par document Auto Run :
+
+| Je veux… | Fiche |
+| --- | --- |
+| Un lot complet (personnage, système, correctif) | [lancer-pipeline-lot.md](lancer-pipeline-lot.md) |
+| Un ultime cinématique avec animation Blender | [lancer-ultime-cinematique.md](lancer-ultime-cinematique.md) |
+| Une compétence qui détruit le terrain | [lancer-competence-destructrice.md](lancer-competence-destructrice.md) |
+| Un sort simple | [lancer-nouveau-sort.md](lancer-nouveau-sort.md) |
+| Vérifier tout le mod | [lancer-verification-complete.md](lancer-verification-complete.md) |
+| Un agent par rôle | [lancer-multi-agents.md](lancer-multi-agents.md) |
+
 ## État de l'installation
 
-Maestro est installé dans `%LOCALAPPDATA%\Programs\Maestro` et tourne sur ce
-poste. Le dépôt y est branché par onze agents Claude Code, tous à la racine
+Maestro a d'abord été installé sous Windows (`%LOCALAPPDATA%\Programs\Maestro`) ;
+le travail continue sur macOS, où il faut recréer les agents. Le dépôt y est branché par onze agents Claude Code, tous à la racine
 `C:\Users\axel\Desktop\BlackCloverProject`, avec `.maestro/playbooks` comme
 dossier Auto Run :
 
@@ -38,11 +51,11 @@ restent dans le dossier de configuration.
 Dans Maestro, un projet est porté par un **agent** dont le répertoire de travail
 est la racine du dépôt.
 
-1. **New Agent** (en bas de la barre latérale, ou `Ctrl+N`).
+1. **New Agent** (en bas de la barre latérale, ou `Cmd+N` sur macOS, `Ctrl+N` sous Windows).
 2. **Manual Setup**, puis choisir l'agent de code et le répertoire
-   `C:\Users\axel\Desktop\BlackCloverProject`. Maestro détecte le dépôt Git et
+   racine du dépôt (`~/Desktop/BlackCloverProject` sur macOS). Maestro détecte le dépôt Git et
    active diffs, journaux et worktrees.
-3. Onglet **Auto Run** (`Ctrl+Shift+1`) : sélectionner le dossier
+3. Onglet **Auto Run** (`Cmd+Shift+1`) : sélectionner le dossier
    `.maestro/playbooks`. Chaque `.md` y devient un document exécutable.
 
 Prérequis : au moins un agent de code installé et authentifié. `gh` authentifié
@@ -73,6 +86,16 @@ elle-même : elle redonne son contexte et nomme ses fichiers. Maestro coche
 - `nouveau-sort.md` : gabarit d'ajout d'un sort à une magie existante. À
   dupliquer et à remplir — les marqueurs `<SORT>` et `<MAGIE>` arrêtent la
   première tâche tant qu'ils sont présents.
+- `competence-destructrice.md` : gabarit d'ajout ou de refonte d'une
+  compétence qui détruit le terrain et se voit de loin, à l'échelle de
+  l'animé. Même principe de marqueurs. Il reprend le pipeline complet et lui
+  ajoute une étape de **références** en tête et une étape **Blender** après la
+  conception (voir plus bas).
+- `ultime-cinematique.md` : gabarit d'un ultime cinématique, qui met sous
+  Maestro le [GUIDE_01](../guides/GUIDE_01_ULTIMES_CINEMATIQUES.md) : références,
+  proposition de phases, timeline, assets et chorégraphie produits par script
+  Blender, caméra et image, intégration, GameTest confiné, puis **captures en
+  jeu** par un harnais temporaire (rôle `07b-captures.md`).
 
 ## Pipeline de production
 
@@ -114,6 +137,64 @@ tâche Auto Run tourne sans personne en face, et lui a besoin de réponses.
 
 Chaque case cochée est une étape franchie, et le fichier coché est versionné :
 l'avancement se lit dans `git diff`.
+
+### Compétence destructrice : deux étapes en plus
+
+`competence-destructrice.md` sert aux sorts qui arrachent le terrain et se
+lisent de loin — ceux pour lesquels la fidélité à l'animé est l'enjeu. La
+chaîne devient :
+
+    Références → PM → Blockbench ∥ Skills Designer → Blender
+       → Animation ∥ VFX → Développeur Java → QA → correctifs → validation
+
+**Références** (`.maestro/roles/01b-references.md`) passe avant le PM et ne
+décide de rien : il relève ce que montre la source, en secondes *et en ticks*,
+en blocs, en couleurs hexadécimales, puis dit ce qui ne passera pas en jeu. Il
+cherche d'abord les vidéos déposées par l'utilisateur dans
+`references/combat/<personnage>/<compétence>/`, et se rabat sur une recherche
+en ligne sourcée s'il n'y a rien. Ce dossier est **ignoré par Git**, sauf son
+`README.md` : les vidéos restent locales et ne sont jamais copiées dans le mod.
+
+Un agent ne regarde pas une vidéo. `tools/refs/extract_frames.py` la découpe en
+PNG numérotés qu'il peut ouvrir un par un :
+
+```sh
+python3 tools/refs/extract_frames.py references/combat/licht/fleches/clip.mp4 --fps 4 --start 1:08 --end 1:19
+```
+
+Le script prend ffmpeg s'il est dans le `PATH` ; sinon il relance Blender en
+arrière-plan, dont le séquenceur embarque les décodeurs. Sur ce poste, ffmpeg
+n'est pas installé et c'est la voie Blender qui a été vérifiée.
+
+**Blender** (`.maestro/roles/02b-blender.md`) passe après la conception, pour
+les maillages, textures et sons produits par script — le format décrit en
+section 7 de `GUIDE_01_ULTIMES_CINEMATIQUES.md`, guide qui arrive avec la
+branche `licht-ultime-jugement` et manque donc encore sur `main`. Blockbench
+garde les sources éditables et le rig. Chaque asset doit être régénérable par un script de
+`tools/`, sinon il ne passe pas.
+
+`.mcp.json` ne déclare que `blockbench`. Pour le second MCP, ajouter :
+
+```json
+"blender": {
+  "type": "stdio",
+  "command": "uvx",
+  "args": ["mcp-for-blender"]
+}
+```
+
+Le paquet s'appelait `blender-mcp` ; `uvx blender-mcp` renvoie désormais vers
+`mcp-for-blender`. `uvx mcp-for-blender install-addon` installe l'extension
+dans Blender, qui doit être **ouvert** pour que le serveur réponde. La
+production, elle, ne dépend pas du MCP : `Blender -b --factory-startup -P
+<script>` suffit, et reste reproductible.
+
+Enfin, la destruction ne se réinvente pas : elle passe par
+`com.blackclover.mod.magic.Destruction` (`crater` et `trench` sur `main`,
+`burst` et `pit` sur la branche de l'ultime de Licht), qui met les cratères en
+file sous un budget de blocs par tick, ne lâche aucun
+butin et enregistre chaque retrait dans `BlockHistory` pour qu'Anastasis puisse
+tout restaurer.
 
 ### Variante multi-agents
 
@@ -180,7 +261,7 @@ la main. Les points qui comptent ici :
 
 `maestro-cli` est fourni avec l'application et doit tourner sous son binaire
 Electron. L'installer depuis **Settings > General > Maestro CLI > Install /
-Update CLI** : le raccourci est écrit dans `%USERPROFILE%\.local\bin` et ce
+Update CLI** : le raccourci est écrit dans `~/.local/bin` (`%USERPROFILE%\.local\bin` sous Windows) et ce
 dossier est ajouté au `PATH`. La version portable ne peut pas servir de support
 au raccourci.
 

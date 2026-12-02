@@ -12,11 +12,14 @@ Fichiers produits, dans l'ordre :
 
 | Fichier | Rôle |
 | --- | --- |
+| `05-references.md` | Références (lots qui visent une fidélité à l'animé) |
 | `00-cahier-des-charges.md` | PM |
 | `10-modele.md` | Blockbench |
 | `11-competences.md` | Skills Designer |
+| `12-assets-blender.md` | Blender (lots avec assets procéduraux) |
 | `20-animations.md` | Animation |
 | `21-vfx.md` | VFX |
+| `45-captures.md` | Captures en jeu (ultimes cinématiques) |
 | `30-integration.md` | Développeur Java |
 | `40-qa.md` | QA |
 | `41-correctifs.md` | Correctifs |

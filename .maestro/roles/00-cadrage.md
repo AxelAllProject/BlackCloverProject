@@ -14,7 +14,7 @@ chaîne**, et il vaut ce que valent ses tâches.
 
 ## 1. Comprendre la demande
 
-Lis `AGENTS.md`, `docs/PROJECT_CONTEXT.md` et `docs/ROADMAP.md`, plus le
+Lis `AGENTS.md`, `docs/projet/PROJECT_CONTEXT.md` et `docs/projet/ROADMAP.md`, plus le
 `LORE_*.md` concerné s'il y en a un. Puis pose à l'utilisateur les questions
 qui manquent — **cinq au maximum, en une seule fois**, et uniquement celles
 dont la réponse change le pipeline :
@@ -88,7 +88,7 @@ Ce qu'une tâche ne doit pas faire :
 - Dépendre du contexte d'une autre tâche. Le relais passe par les fichiers.
 - Regrouper deux rôles. Une session, une responsabilité, un document.
 - Rester vague sur la vérification : « tester » ne veut rien dire, « lancer
-  `.\gradlew.bat runGameTestServer --offline --console=plain` et lire le
+  `./gradlew runGameTestServer --offline --console=plain` et lire le
   bilan » veut dire quelque chose.
 - Demander un commit ou une publication.
 
@@ -102,7 +102,7 @@ Vérifie, et corrige si besoin :
       bien c'est la dernière.
 - [ ] Tous les chemins cités existent : les `.maestro/roles/*.md` et les
       documents de `docs/`. Un chemin faux fait dérailler une session entière.
-- [ ] Les commandes sont en PowerShell, depuis la racine du dépôt.
+- [ ] Les commandes sont écrites pour macOS (`./gradlew`, `python3`), depuis la racine du dépôt.
 - [ ] Aucune tâche ne commite.
 - [ ] Les étapes retirées sont listées en tête avec leur raison.
 

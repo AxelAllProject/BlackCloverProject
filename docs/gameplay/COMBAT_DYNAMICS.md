@@ -85,7 +85,7 @@ Les douze créneaux du lot B ont leur clip, dans
 Huit viennent de captations Mixamo reciblées sur les os du modèle vanilla par
 `tools/anim/mixamo_to_bedrock.py` ; quatre reprennent une pose déjà écrite à la main,
 faute de source, avec exactement le rendu que le moteur empruntait avant. Voir
-[ANIMATION_LIBRARIES.md](ANIMATION_LIBRARIES.md) pour le pipeline et les licences.
+[ANIMATION_LIBRARIES.md](../technique/ANIMATION_LIBRARIES.md) pour le pipeline et les licences.
 
 | Créneau | Budget | Contact | Source |
 |---|---|---|---|

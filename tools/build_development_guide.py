@@ -236,7 +236,7 @@ y = ay * screenHeight - ay * displayedHeight + offsetY'''),
         ("p", "La référence du 28/11/2026 compile, produit les deux JAR et passe huit GameTests ; le client se charge après correction macOS. Les trois classes d'exemple sont vérifiées par compilation isolée, sans ajout au mod ni validation en jeu. Le serveur normal attend l'accord EULA ; le chargement du JAR distribué et la validation visuelle complète restent à faire."),
         ("note", "Risques prioritaires : recharges non sauvegardées, recharge de résurrection perdue à la déconnexion, zones sans dimension, nettoyage incomplet au reset, collision/rayon des sphères et duplication possible lors de la restauration des blocs. Ne pas transformer ces décisions de gameplay en corrections silencieuses."),
         ("h", "Références pour approfondir"),
-        ("p", "Dépôt : docs/ARCHITECTURE.md, TESTING.md, BASELINE.md, KNOWN_ISSUES.md et ROADMAP.md. Références de code : TimeMagic, SpellCaster, JuliusBossEntity, BCGeoModel, ManaHud, BCNetwork et ManaData."),
+        ("p", "Dépôt : docs/technique/ARCHITECTURE.md, TESTING.md, BASELINE.md, KNOWN_ISSUES.md et ROADMAP.md. Références de code : TimeMagic, SpellCaster, JuliusBossEntity, BCGeoModel, ManaHud, BCNetwork et ManaData."),
         ("links", [
             ("Forge 1.20.1 : écrans", "https://docs.minecraftforge.net/en/1.20.1/gui/screens/"),
             ("Forge 1.20.1 : touches", "https://docs.minecraftforge.net/en/1.20.1/misc/keymappings/"),
