@@ -153,9 +153,9 @@ public final class BCConfig {
                 .define("cinematicCamera", true);
         CINEMATIC_POST = b.comment("Etalonnage, eclairage et halo lumineux des ultimes (cote client ; a couper avec un pack de shaders)")
                 .define("cinematicPostEffects", true);
-        IMPACT_FRAMES = b.comment("Image d'impact sur les coups decisifs : silhouettes noires sur fond blanc puis rouge (cote client ; a couper avec un pack de shaders)")
+        IMPACT_FRAMES = b.comment("Eclat en volume au point de contact des coups decisifs, avec une onde au sol (cote client)")
                 .define("impactFrames", true);
-        IMPACT_FRAME_TICKS = b.comment("Duree de l'image d'impact, en ticks")
+        IMPACT_FRAME_TICKS = b.comment("Duree d'ouverture de l'eclat d'impact, en ticks ; l'eclat s'eteint deux ticks plus tard, l'onde au sol dure moitie plus")
                 .defineInRange("impactFrameTicks", 4, 1, 10);
         SHAKE_INTENSITY = b.comment("Intensite locale du tremblement (0 : desactive)").defineInRange("shakeIntensity", 1.0, 0, 2);
         PARTICLE_INTENSITY = b.comment("Densite locale des fragments et etincelles des impacts de Julius")

@@ -1,6 +1,6 @@
 # Guide 03 : esquive des compétences et téléportation
 
-Ce guide décrit l'esquive des compétences par téléportation, sa mise en scène, et la refonte des effets de téléportation et d'impact. **La mécanique, le saut, le vacillement et le HUD sont implémentés** (1er décembre 2026) ; l'image d'impact et les poses Blender restent à faire (section 8). Les chiffres sont des valeurs de départ, toutes réglables dans la configuration. Il complète le [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) (combat dynamique) ; l'état du code est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md).
+Ce guide décrit l'esquive des compétences par téléportation, sa mise en scène, et la refonte des effets de téléportation et d'impact. **La mécanique, le saut, le vacillement et le HUD sont implémentés** (1er décembre 2026) ; l'effet de vitesse commun et l'éclat d'impact le sont depuis le 2 décembre. Les poses Blender restent à faire (section 8). Les chiffres sont des valeurs de départ, toutes réglables dans la configuration. Il complète le [GUIDE_02](GUIDE_02_COMBAT_DYNAMIQUE.md) (combat dynamique) ; l'état du code est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. Pourquoi
 
@@ -20,8 +20,8 @@ Trois constats, faits en regardant les captures en jeu :
 | Anti-abus | Une **réserve d'esquive** qui se vide à chaque esquive et se remplit en **20 s**. |
 | Ce qui s'esquive | Les **compétences** : sorts et ultimes. Le corps à corps se pare ou s'évite au dash. |
 | Parade parfaite | Elle **garde la riposte** (dégâts ×1,6) avec un pas de côté, mais **ne téléporte plus**. La téléportation devient celle de l'esquive. |
-| Image d'impact | Le plein écran est **supprimé**, remplacé par un effet dans le monde. |
-| Style | Les téléportations prennent **la matière de la magie** du personnage : fines, colorées, brèves. |
+| Image d'impact | Le plein écran est **supprimé**, remplacé par un éclat en volume au point de contact (fait le 2 décembre). |
+| Style | **Un seul effet de vitesse pour tous** (décision du 2 décembre) : des traits fins, une image rémanente, un peu de poussière. Un style par magie viendra plus tard. |
 
 ## 3. Les règles
 
@@ -135,26 +135,34 @@ Une pluie, c'est des dizaines de coups. Téléporter le corps à chaque flèche 
 
 | Tick | Ce qui se passe |
 |---|---|
-| 0 | Le coup est esquivé. Le corps s'illumine de la couleur de sa magie et commence à se dissoudre ; des fragments partent des membres. |
-| 1 | Le corps a disparu. Le trait fin apparaît du départ vers l'arrivée ; les images rémanentes sont posées le long du trajet. |
-| 2 | Réapparition à l'arrivée, en pose de réception accroupie. Onde au sol, éclat bref de la magie. |
-| 3 à 8 | Le trait et les images s'éteignent ; la pose de réception revient en garde. |
+| 0 | Le coup est esquivé. Une image rémanente reste à la place du corps, un peu de poussière se soulève. |
+| 1 | Le corps a disparu. Les traits de vitesse filent du départ vers l'arrivée. |
+| 2 | Réapparition à l'arrivée (pose de réception accroupie quand le clip existera), bouffée de poussière aux pieds. |
+| 3 à 6 | Les traits se résorbent et l'image rémanente s'efface. |
 
 Le vacillement est la version courte : dissolution aux ticks 0 et 1, reformation au tick 2 au même endroit, image rémanente qui s'éteint en 4 ticks.
 
-### 4.3 La matière de chaque magie
+### 4.3 Un effet commun à tous
+
+**Décision du 2 décembre 2026 : une seule téléportation pour tout le monde.** Il y aura beaucoup de personnages ; modéliser une matière par magie (plumes, fumée, cadran…) coûterait cher pour peu de gain tant que le jeu n'est pas plus avancé. Toutes les téléportations (saut d'esquive, vacillement, contre-téléportation, dash instantané) partagent donc le même petit effet de vitesse :
+
+- un faisceau de **traits de vitesse** fins, blanc à peine bleuté, qui file du départ à l'arrivée en un tick et demi puis se résorbe, 0,3 s en tout (`cinematic/speed_lines.json`) ;
+- une **image rémanente** du corps à l'endroit quitté (esquive et vacillement ; le dash a déjà les siennes) ;
+- une petite **bouffée de poussière** aux pieds, au départ et à l'arrivée ;
+- un **souffle** bref, le même pour tous.
+
+Un effet propre à chaque magie (tableau ci-dessous, gardé comme piste) pourra venir quand l'application sera plus finalisée.
 
 | Magie | Dissolution | Trait | Arrivée | Son |
 |---|---|---|---|---|
-| Lumière (Licht, Patry) | Grains de lumière et plumes | Fil doré, éclair blanc au départ | Éclat doré bref | Cloche claire |
-| Ténèbres (Yami) | Volutes de fumée noire | Déchirure sombre, liseré violet | Fumée qui retombe au sol | Note grave |
-| Temps (Julius) | Images figées en ambre | Fil ambre | Cadran d'horloge qui se referme | Tic d'horloge |
+| Lumière (Licht, Patry) | Grains de lumière et plumes | Fil doré | Éclat doré bref | Cloche claire |
+| Ténèbres (Yami) | Volutes de fumée noire | Déchirure sombre, liseré violet | Fumée qui retombe | Note grave |
+| Temps (Julius) | Images figées en ambre | Fil ambre | Cadran qui se referme | Tic d'horloge |
 | Épée | Éclats d'acier | Fil acier | Gerbe d'étincelles | Tintement de lame |
-| Sans magie | Bourrasque de vent | Fil blanc | Poussière soulevée | Souffle |
 
 ### 4.4 Règles visuelles
 
-- **Fin, coloré, bref** : rien ne dure plus de 0,4 s. On ne voit plus un gros anneau blanc posé au sol.
+- **Fin, bref** : rien ne dure plus de 0,4 s. On ne voit plus un gros anneau blanc posé au sol.
 - **En volume et fixe dans le monde**, jamais une image plaquée à l'écran.
 - **Lisible de loin** : c'est surtout l'adversaire qui doit voir l'esquive. Celui qui esquive, caméra derrière lui, voit surtout la dissolution et l'arrivée.
 - **Rien de plein écran.**
@@ -164,44 +172,43 @@ Le vacillement est la version courte : dissolution aux ticks 0 et 1, reformation
 | Élément | Outil | Détail |
 |---|---|---|
 | Poses du corps | **Blender** | Trois clips courts sur notre rig : inclinaison (4 ticks), disparition (2 ticks), réception accroupie (6 ticks). Références : extraits `references/combat/extraits/4_aerien_vitesse/11_yami_esquive_trainee`, `3_poings/07_julius_esquive`, plus des vidéos réelles à fournir (inclinaison de boxe, réception roulée ou accroupie). Même chaîne d'export que les autres clips, dans trois nouveaux créneaux d'animation placés après le brise-garde. |
-| Volumes d'effet | **Blender**, par script | Fil fin, onde au sol, éclats d'acier, cadran d'horloge. Même format que les maillages du Jugement, dans `cinematic/`, script dans `tools/cinematic/`. |
-| Petites pièces | **Blockbench** (MCP) | Plumes, volutes de fumée : formes plus faciles à retoucher à la main. |
-| Dissolution | Code client | Le modèle passe en lumière additive pendant qu'il s'efface ; de petits fragments en volume partent des os du modèle. |
-| Images rémanentes | Code client | Elles gardent déjà la pose des membres : il suffit de les placer le long du trajet, avec un fondu. |
-| Sons | Synthèse (comme le Jugement) ou enregistrements | Un souffle commun et une note par magie. |
+| Volumes d'effet | **Blender**, par script | **Fait** : traits de vitesse, éclat et onde d'impact, par `tools/cinematic/build_combat_fx.py` (source `blockbench/blender/combat_fx.blend`), même format que les maillages du Jugement, dans `cinematic/`. |
+| Images rémanentes | Code client | **Fait** : `DashAfterimages.post` pose une image du corps, avec la pose de ses membres, qui s'efface en 5 ticks. |
+| Sons | Sons vanilla | **Fait** : un souffle commun. |
 | HUD | Code client | Barre de réserve sous la barre de posture. |
 
-Côté serveur, rien de nouveau n'est nécessaire pour l'animation elle-même : un paquet de téléportation enrichi (niveau, magie, départ, arrivée) suffit, et chaque client dessine.
+Côté serveur, rien de nouveau n'est nécessaire pour l'animation elle-même : le paquet de téléportation porte le type (dash, saut, vacillement), le départ et l'arrivée, et chaque client dessine.
 
 ## 5. L'image d'impact, remplacée
 
-Le plein écran disparaît. Sur un coup décisif (coup final, riposte, brise-garde) :
+**Fait le 2 décembre 2026.** Le plein écran (`ImpactFrame` et son shader) est supprimé. Sur un coup décisif (coup final, riposte, brise-garde), `client/ImpactBurstFx` joue :
 
-- un **éclat lumineux en volume** au point d'impact, qui grossit puis s'éteint en 3 ticks ;
-- une **onde fine** qui court au sol sur 2 ou 3 blocs ;
-- la **pause d'impact**, la **secousse** et le zoom bref, qui existent déjà ;
-- un **léger contraste** de l'image pendant 0,15 s (environ 25 %), sans rien remplacer.
+- un **éclat en volume** au point de contact : 22 éclats fins qui jaillissent surtout dans le sens du coup, un cœur lumineux et un anneau de choc discret autour de l'axe du coup. Il s'ouvre sur le premier tiers puis s'éteint, en `impactFrameTicks` + 2 ticks (6 par défaut) ;
+- une **onde fine** au sol qui s'élargit jusqu'à 2,6 blocs, moitié plus lente, si le coup porte à moins de 3 blocs du sol ;
+- une teinte chaude pour les poings, acier pour l'épée ;
+- la **pause d'impact**, la **secousse** et le zoom bref, qui existaient déjà.
 
-L'effet se lit dans le monde, chez tous les témoins, sans masquer le combat.
+Le léger contraste de l'image prévu au départ n'a pas été fait : l'éclat se lit seul. Les volumes sont modélisés dans Blender (`impact_burst.json`, `impact_wave.json`). L'effet se lit dans le monde, chez tous les témoins à moins de 48 blocs, sans masquer le combat. Les clés `[effects] impactFrames` et `impactFrameTicks` gardent leur nom et pilotent l'éclat.
 
 ## 6. La parade parfaite
 
 Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaquant au corps à corps, posture qui monte chez lui, riposte (dégâts ×1,6) et série de parades qui facilite la suivante. Elle ne téléporte plus : le pareur fait un pas de côté. Le réglage `parryCounterTeleport` passe à `false` par défaut ; le code reste disponible.
 
-## 7. Mise en œuvre technique prévue
+## 7. Mise en œuvre technique
 
 | Fichier | Changement |
 |---|---|
 | `combat/CombatEvasion.java` (nouveau) | Chance, écart de grade, réserve, recharge ; tirage sur `LivingAttackEvent`, après la parade ; choix entre vacillement et saut ; recherche d'une place libre hors de la ligne d'attaque. |
 | `combat/CombatEngine.java` | Ordre parade, esquive, garde ; parade sans téléportation par défaut. |
-| `combat/FlashStep.java`, `network/FlashStepPacket.java` | Niveau (vacillement ou saut) et magie dans le paquet. |
-| `client/FlashStepFx.java` | Refonte : dissolution, trait fin, images rémanentes le long du trajet, onde au sol, matière par magie. |
-| `tools/cinematic/build_flashstep_assets.py` | Nouveaux volumes fins : fil, onde, éclats, cadran. Remplace le gros anneau à pointes. |
-| `client/ImpactFrame.java`, `shaders/core/impact_frame.*` | Remplacés par l'éclat dans le monde et le léger contraste. |
+| `combat/FlashStep.java`, `network/FlashStepPacket.java` | Type de déplacement (dash, saut, vacillement) dans le paquet ; plus de magie. |
+| `client/FlashStepFx.java` | Effet de vitesse commun : traits, image rémanente, poussière. |
+| `client/VolumeMesh.java` | Chargement et rendu additif communs des maillages d'effet. |
+| `tools/cinematic/build_combat_fx.py` | Traits de vitesse, éclat et onde d'impact. Remplace `build_flashstep_assets.py` et son gros anneau à pointes. |
+| `client/ImpactBurstFx.java` | Remplace `ImpactFrame` et `shaders/core/impact_frame.*`, supprimés. |
 | `combat/CombatAction.java`, `client/render/CombatAnimations.java` | Trois créneaux d'animation d'esquive. |
 | `network/PosturePacket.java`, `client/ClientPosture.java` | Réserve d'esquive dans le paquet et au HUD. |
 | `config/BCConfig.java` | Section `[evasion]`. |
-| `network/BCNetwork.java` | Protocole 14. |
+| `network/BCNetwork.java` | Protocole 14 (réserve d'esquive), puis 15 (paquet de téléportation sans magie). |
 
 **GameTests à écrire**
 - **Statistique** : sur 200 sorts légers, un Empereur-Mage esquive environ 85 % de ceux d'un Mage légendaire, à quelques points près.
@@ -214,13 +221,13 @@ Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaqua
 
 ## 8. Ce qu'il reste à faire, dans l'ordre
 
-**0. État de la branche `combat-dynamisme`** (poussée jusqu'à `8046bc8`, socle et dynamisme). Le lot suivant est **fait mais pas commité** : posture et brise-garde, parades enchaînées, parade et garde des sorts, barres de posture au HUD, téléportations en volumes Blender (`flash_streak`, `flash_burst`), lots dédiés pour les tests de combo. 69 GameTests passent. **À commiter en premier.**
+**0. État de la branche `combat-dynamisme`** : socle, dynamisme, posture et esquive sont commités et poussés ; l'effet de vitesse commun et l'éclat d'impact suivent (2 décembre).
 
 **1. Implémenter ce guide**, par étapes vérifiables :
 1. **Fait.** Mécanique d'esquive (chance, écart, réserve, Agilité) et ses GameTests.
-2. **Fait, à juger en jeu.** Vacillement et saut d'esquive. Face à un lanceur à plus de 5 blocs, le saut gagne aussi du terrain. Les cinq magies ont leur couleur, leurs particules et leur note ; les volumes propres (cadran, plumes) restent à modéliser.
-3. Remplacement de l'image d'impact **(à faire)** ; parade sans téléportation **(fait : `parryCounterTeleport` vaut `false` par défaut, une configuration existante garde sa valeur)**.
-4. Volumes propres aux styles ténèbres, temps et épée.
+2. **Fait, filmé avec un harnais.** Vacillement et saut d'esquive. Face à un lanceur à plus de 5 blocs, le saut gagne aussi du terrain. Un seul effet de vitesse pour tous (section 4.3).
+3. **Fait.** Éclat d'impact en volume à la place du plein écran (section 5) ; parade sans téléportation (`parryCounterTeleport` vaut `false` par défaut, une configuration existante garde sa valeur).
+4. **Plus tard, quand l'application sera plus finalisée.** Effets de téléportation propres à chaque magie.
 5. Poses d'esquive dans Blender, dès que des références réelles sont disponibles.
 
 **2. Suite du GUIDE_02**
@@ -245,7 +252,7 @@ Réalise l'étape <N> de la section 8, point 1 : <intitulé>.
 Décisions déjà prises (section 2) : tout repose sur le grade ; chance de base par grade
 (0 à 80 %), ±5 points par grade d'écart plafonnés à 3, bornes 0 et 90 % ; réserve en dégâts
 esquivables par 20 s selon le grade ; seules les compétences s'esquivent, ultimes compris ;
-parade sans téléportation ; image d'impact plein écran supprimée ; style par magie.
+parade sans téléportation ; image d'impact plein écran supprimée ; effet de vitesse commun à tous.
 
 Vérifie par GameTests (section 7) et en jeu avec un harnais temporaire : Licht lance sa pluie
 sur Julius, compte des flèches esquivées dans le journal, planche des vacillements et des sauts.

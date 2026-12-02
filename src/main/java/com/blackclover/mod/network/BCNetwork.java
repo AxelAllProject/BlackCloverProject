@@ -10,12 +10,13 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 15 : FlashStepPacket ne porte plus de magie (effet de vitesse commun).
     // 14 : EvasionPacket publie la reserve d'esquive ; FlashStepPacket porte le type de deplacement et la magie.
     // 13 : PosturePacket publie la posture et la serie de parades.
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "14";
+    private static final String PROTOCOL = "15";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 

@@ -11,16 +11,15 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Pas eclair : le corps de {@code entityId} est masque {@code hide} ticks, et un trait de la couleur de sa
- * magie relie {@code from} a {@code to} quand les deux points different. Purement visuel : le deplacement
+ * Teleportation : le corps de {@code entityId} est masque {@code hide} ticks, et des traits de vitesse relient
+ * {@code from} a {@code to} quand les deux points different. Purement visuel : le deplacement
  * lui-meme reste celui du serveur.
  */
-public record FlashStepPacket(int entityId, Vec3 from, Vec3 to, FlashStep.Matter matter,
-                              FlashStep.Kind kind, int hide) {
+public record FlashStepPacket(int entityId, Vec3 from, Vec3 to, FlashStep.Kind kind, int hide) {
     public FlashStepPacket(FriendlyByteBuf buf) {
         this(buf.readVarInt(), new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
                 new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
-                buf.readEnum(FlashStep.Matter.class), buf.readEnum(FlashStep.Kind.class), buf.readUnsignedByte());
+                buf.readEnum(FlashStep.Kind.class), buf.readUnsignedByte());
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -31,7 +30,6 @@ public record FlashStepPacket(int entityId, Vec3 from, Vec3 to, FlashStep.Matter
         buf.writeDouble(to.x);
         buf.writeDouble(to.y);
         buf.writeDouble(to.z);
-        buf.writeEnum(matter);
         buf.writeEnum(kind);
         buf.writeByte(hide);
     }

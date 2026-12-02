@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 
 /**
  * One visual event for a confirmed contact. Clients lay out particles locally. {@code decisive} marque un
- * coup final ou une riposte apres parade : les clients proches y jouent l'image d'impact.
+ * coup final ou une riposte apres parade : les clients proches y jouent l'eclat d'impact.
  */
 public record CombatImpactPacket(Vec3 center, float yaw, boolean sword, boolean heavy, int density, boolean decisive,
                                  double floor) {

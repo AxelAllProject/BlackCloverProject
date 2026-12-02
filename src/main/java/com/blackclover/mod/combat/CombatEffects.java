@@ -105,7 +105,7 @@ final class CombatEffects {
         int density = (int) Math.round(BCConfig.COMBAT_EFFECTS.get() * 10);
         if (density > 0 || decisive) {
             var point = new PacketDistributor.TargetPoint(center.x, center.y, center.z, 36, level.dimension());
-            // Le sol sous les deux combattants borne les silhouettes de l'image d'impact.
+            // Le sol sous les deux combattants porte l'onde de l'eclat d'impact.
             double floor = Math.min(player.getY(), target.getY());
             BCNetwork.CHANNEL.send(PacketDistributor.NEAR.with(() -> point),
                     new CombatImpactPacket(center, player.getYRot(), sword, finisher, density, decisive, floor));

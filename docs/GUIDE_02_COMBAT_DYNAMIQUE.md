@@ -114,7 +114,7 @@ Cadrage, si l'on filme : un geste par vidéo, 3 à 8 s, téléphone fixe à haut
   - verrouillage de cible optionnel ;
   - troisième personne dynamique qui recule quand la distance augmente ;
   - petites poussées de champ de vision sur les dashs, zoom bref et pause d'impact sur les coups lourds.
-- **Image d'impact** : sur un coup décisif, une ou deux images en contraste extrême (silhouettes noires sur fond blanc). C'est un effet signature d'anime, faisable avec le post-traitement du `GUIDE_01`.
+- **Image d'impact** (remplacée le 2 décembre 2026 par un éclat en volume au point de contact, voir le [GUIDE_03](GUIDE_03_ESQUIVE_ET_TELEPORTATION.md)) : sur un coup décisif, une ou deux images en contraste extrême (silhouettes noires sur fond blanc). C'est un effet signature d'anime, faisable avec le post-traitement du `GUIDE_01`.
 
 ## 5. Techniques de combat : faut-il des « compétences » de mêlée ?
 

@@ -137,6 +137,12 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Effet de vitesse commun et éclat d'impact du 2 décembre 2026
+
+- **GameTests.** `./gradlew runGameTestServer` : 74 tests requis passés, avant et après le retrait du harnais.
+- **Client.** Scène filmée avec un harnais temporaire, retiré ensuite (GUIDE_01, section 8) : plateforme, chevalier contre Licht, saut d'esquive, vacillement, contre-téléportation, puis un coup décisif à l'épée et un aux poings, une image par tick. Le corps disparaît, les traits de vitesse filent puis se résorbent, l'image rémanente reste au départ et la poussière se soulève ; l'éclat s'ouvre au point de contact et l'onde court au sol. Après une première prise, traits épaissis, éclat agrandi et anneau de choc réduit (il dominait). Planches dans `build/reports/combat-dynamisme/` (`teleportation_commune.jpg`, `eclat_impact.jpg`), non versionnées.
+- **Limites.** La dernière prise est sombre : l'éclairage de la plateforme créée par le harnais n'a pas été recalculé, l'effet n'y est pour rien. Le contour rouge visible sur l'entité visée dans certaines images vient d'un autre mod, avant tout effet. Rien n'a été joué à la main, ni en multijoueur, ni avec un pack de shaders.
+
 ### Esquive des compétences du 1er décembre 2026
 
 - **GameTests.** `./gradlew runGameTestServer --offline --console=plain` : 74 tests requis passés, trois exécutions de suite. `CombatEvasionTests` en ajoute cinq : taux observé sur 300 coups, réserve et recharge, exclusions (mêlée, mal contracté, brise-garde, civil), saut et délai de grâce, plafonds de l’Agilité. Les tests de lumière et de parade de sort vident la réserve de leur cible, sans quoi ils échouent au hasard.

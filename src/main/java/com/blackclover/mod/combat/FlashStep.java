@@ -1,12 +1,9 @@
 package com.blackclover.mod.combat;
 
-import com.blackclover.mod.entity.RpgNpcEntity;
-import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.FlashStepPacket;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -21,9 +18,10 @@ import net.minecraftforge.network.PacketDistributor;
 import java.util.Set;
 
 /**
- * Pas eclair, commun au joueur et aux PNJ : le corps disparait, un trait de la couleur de sa magie traverse
+ * Teleportation, la meme pour le joueur et tous les PNJ : le corps disparait, des traits de vitesse traversent
  * l'espace, et il reapparait sur une pose nette. Sert a l'esquive des competences, a la contre-teleportation
- * apres une parade parfaite (si elle est activee) et au dash instantane a Tempo eleve. Le serveur decide de tout ; le client ne fait que dessiner.
+ * apres une parade parfaite (si elle est activee) et au dash instantane a Tempo eleve. Le serveur decide de
+ * tout ; le client ne fait que dessiner. Un effet propre a chaque magie pourra venir plus tard.
  */
 public final class FlashStep {
     /** Ticks pendant lesquels le corps reste masque apres une contre-teleportation. */
@@ -34,44 +32,16 @@ public final class FlashStep {
     /** Nature du deplacement : pas eclair (dash, riposte), saut d'esquive ou vacillement sur place. */
     public enum Kind { DASH, DODGE, FLICKER }
 
-    /** Matiere dans laquelle le corps se dissout, selon la magie du combattant. */
-    public enum Matter {
-        NEUTRAL(0xDDEBFF), LIGHT(0xFFF0B8), TIME(0xF2C45A), SWORD(0xB8D6FF), DARK(0x8A4DFF);
-
-        public final int color;
-
-        Matter(int color) { this.color = color; }
-    }
-
-    public static Matter matter(LivingEntity entity) {
-        String magic = null;
-        if (entity instanceof ServerPlayer player) {
-            MagicAttribute attribute = SpellUtil.attributeOf(player);
-            if (attribute != null) magic = attribute.id().getPath();
-        } else if (entity instanceof RpgNpcEntity npc) {
-            ResourceLocation id = npc.definition().magic();
-            if (id != null) magic = id.getPath();
-        }
-        if (magic == null) return Matter.NEUTRAL;
-        return switch (magic) {
-            case "light" -> Matter.LIGHT;
-            case "time" -> Matter.TIME;
-            case "sword" -> Matter.SWORD;
-            case "dark" -> Matter.DARK;
-            default -> Matter.NEUTRAL;
-        };
-    }
-
     /** Masque le corps le temps d'un trajet. */
     public static void hide(LivingEntity entity, int ticks) {
-        send(entity, new FlashStepPacket(entity.getId(), entity.position(), entity.position(), matter(entity),
+        send(entity, new FlashStepPacket(entity.getId(), entity.position(), entity.position(),
                 Kind.DASH, Mth.clamp(ticks, 0, 40)));
     }
 
     /** Trait entre deux points, a hauteur de buste. */
     public static void streak(LivingEntity entity, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < .25) return;
-        send(entity, new FlashStepPacket(entity.getId(), from, to, matter(entity), Kind.DASH, 0));
+        send(entity, new FlashStepPacket(entity.getId(), from, to, Kind.DASH, 0));
     }
 
     /**
@@ -134,9 +104,9 @@ public final class FlashStep {
                         Vec3 look = attacker.position().subtract(spot);
                         yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
                     }
-                    send(defender, new FlashStepPacket(defender.getId(), from, spot, matter(defender), Kind.DODGE, BLINK_HIDE));
+                    send(defender, new FlashStepPacket(defender.getId(), from, spot, Kind.DODGE, BLINK_HIDE));
                     place(defender, spot, yaw);
-                    sound(defender, level, from, .8f);
+                    sound(level, from, .8f);
                     return true;
                 }
             }
@@ -148,20 +118,14 @@ public final class FlashStep {
     static void flicker(LivingEntity defender) {
         if (!(defender.level() instanceof ServerLevel level)) return;
         send(defender, new FlashStepPacket(defender.getId(), defender.position(), defender.position(),
-                matter(defender), Kind.FLICKER, 2));
-        sound(defender, level, defender.position(), .4f);
+                Kind.FLICKER, 2));
+        sound(level, defender.position(), .4f);
     }
 
-    /** Souffle commun, et une note par magie. */
-    private static void sound(LivingEntity entity, ServerLevel level, Vec3 at, float volume) {
+    /** Souffle bref, commun a tous. */
+    private static void sound(ServerLevel level, Vec3 at, float volume) {
         SpellUtil.sound(level, at, SoundEvents.PLAYER_ATTACK_SWEEP, volume * .7f, 1.8f);
-        switch (matter(entity)) {
-            case LIGHT -> SpellUtil.sound(level, at, SoundEvents.AMETHYST_BLOCK_CHIME, volume, 1.8f);
-            case TIME -> SpellUtil.sound(level, at, SoundEvents.AMETHYST_BLOCK_HIT, volume, 1.5f);
-            case SWORD -> SpellUtil.sound(level, at, SoundEvents.ANVIL_LAND, volume * .2f, 2f);
-            case DARK -> SpellUtil.sound(level, at, SoundEvents.ENDERMAN_TELEPORT, volume * .7f, .55f);
-            case NEUTRAL -> SpellUtil.sound(level, at, SoundEvents.ENDERMAN_TELEPORT, volume * .5f, 1.8f);
-        }
+        SpellUtil.sound(level, at, SoundEvents.ENDERMAN_TELEPORT, volume * .45f, 1.8f);
     }
 
     /** Place libre et posee : le corps tient sans collision et un bloc le porte. */
