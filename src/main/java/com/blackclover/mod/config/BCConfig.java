@@ -116,6 +116,8 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_ARROW_CRATER;
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_RADIUS;
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
+    public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_SCALE;
+    public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_DAMAGE_TAKEN;
     public static final ForgeConfigSpec.BooleanValue CINEMATIC_CAMERA;
     public static final ForgeConfigSpec.BooleanValue WITNESS_CAMERA;
     public static final ForgeConfigSpec.DoubleValue WITNESS_CAMERA_TILT;
@@ -377,6 +379,12 @@ public final class BCConfig {
                 .define("beamTrench", true);
         LIGHT_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs detruits par la lumiere")
                 .defineInRange("blockResistance", 9.0, 0, 100);
+        b.pop();
+        b.push("dark");
+        DARK_DIMENSION_SCALE = b.comment("Echelle de la zone tranchee par la Taillade dimensionnelle (ultime de Yami) : course au-dela de la cible, profondeur et hauteur des coupes, rayon de la zone d'impact")
+                .defineInRange("dimensionZoneScale", 1.0, 0.1, 3);
+        DARK_DIMENSION_DAMAGE_TAKEN = b.comment("Part des degats encaissee par Yami pendant la Taillade dimensionnelle, qui ne peut pas etre interrompue")
+                .defineInRange("dimensionDamageTaken", 0.4, 0, 1);
         b.pop();
         com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();

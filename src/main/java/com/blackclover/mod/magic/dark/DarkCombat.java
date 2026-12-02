@@ -87,12 +87,6 @@ public final class DarkCombat {
     private static final int MOON_RISE = 16, MOON_TICKS = 160;
     private static final double MOON_RADIUS = 12, MOON_ABSORB = 4;
     private static final float MOON_DAMPEN = .65f;
-    private static final int DIMENSION_CUT = 10, DIMENSION_CLOSE = 22, SLOW_LEVEL = 3, SLOW_TICKS = 12;
-    private static final double DIMENSION_RANGE = 50;
-    /** Resistance maximale des blocs que la coupe dimensionnelle traverse. */
-    private static final double DIMENSION_RESISTANCE = 12;
-    /** Hauteur de la fente au-dessus et au-dessous des yeux du lanceur. */
-    private static final int DIMENSION_CUT_UP = 6, DIMENSION_CUT_DOWN = 10;
 
     private static final Map<ServerLevel, List<Cast>> ACTIVE = new HashMap<>();
     /** Charges de l'ultime annoncees aux clients, pour annoncer aussi leur annulation. */
@@ -111,6 +105,8 @@ public final class DarkCombat {
         final List<Riposte> ripostes = new ArrayList<>();
         /** Blocs arraches par le trou noir, en vol vers le centre. */
         final List<FallingBlockEntity> debris = new ArrayList<>();
+        /** Cinematique de l'ultime, de son relachement a la liberation de Yami. */
+        DimensionSlash slash;
         int age;
         int engaged;
         Vec3 direction = Vec3.ZERO;
@@ -121,6 +117,8 @@ public final class DarkCombat {
         boolean rushing;
         int charges = KI_CHARGES;
         long nextDodge;
+        /** Monde du lancer, pour prevenir les clients quand son lanceur a disparu. */
+        ServerLevel level;
 
         Cast(ServerPlayer owner, Technique technique, float damage) {
             this.owner = owner.getUUID();
@@ -165,8 +163,10 @@ public final class DarkCombat {
                 if (!level.getWorldBorder().isWithinBounds(BlockPos.containing(cast.origin))) return false;
             }
             case DIMENSION -> {
-                cast.direction = look;
-                if (!loaded(level, eyes, eyes)) return false;
+                // L'ultime tranche une cible : sans etre vise, il est refuse et rien n'est depense.
+                LivingEntity target = DimensionSlash.lock(level, caster);
+                if (target == null || !loaded(level, caster.position(), target.position())) return false;
+                cast.slash = DimensionSlash.start(level, caster, target, damage);
             }
             default -> { }
         }
@@ -221,11 +221,10 @@ public final class DarkCombat {
     private static void discard(ServerPlayer player, Cast cast) {
         for (DarkEffectEntity effect : cast.effects) effect.discard();
         swallow(cast);
-        if (cast.technique != Technique.DIMENSION || player == null) return;
-        MobEffectInstance slow = player.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-        if (slow != null && slow.getAmplifier() == SLOW_LEVEL && slow.getDuration() <= SLOW_TICKS) {
-            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
-        }
+        // Ultime interrompu avant son terme : les clients coupent la cinematique.
+        if (cast.slash == null || cast.age >= DimensionTimeline.RELEASE) return;
+        if (player != null) cast.slash.cancel(player.serverLevel(), player);
+        else if (cast.level != null) cast.slash.abandon(cast.level);
     }
 
     private static Cast find(LivingEntity caster, Predicate<Cast> filter) {
@@ -250,6 +249,7 @@ public final class DarkCombat {
             if (!casts.contains(cast)) continue;
             if (!(level.getEntity(cast.owner) instanceof ServerPlayer caster)) {
                 casts.remove(cast);
+                cast.level = level;
                 discard(null, cast);
             } else if (!sustained(caster)) {
                 clear(caster);
@@ -265,10 +265,26 @@ public final class DarkCombat {
         if (!charging || player.isRemoved() || !sustained(player)) cancelCharge(player);
     }
 
-    /** Un lanceur mort, gele ou passe a une autre magie perd tous ses etats. */
+    /**
+     * Un lanceur mort, gele ou passe a une autre magie perd tous ses etats. L'ultime ne s'interrompt pas : le
+     * gel du temps ne le coupe pas, comme les Fleches du jugement.
+     */
     private static boolean sustained(ServerPlayer caster) {
-        return caster.isAlive() && !caster.isSpectator() && !TimeStop.isFrozen(caster)
+        return caster.isAlive() && !caster.isSpectator() && (!TimeStop.isFrozen(caster) || slashing(caster))
                 && SpellUtil.attributeOf(caster) == MagicAttributes.DARK;
+    }
+
+    /** Yami est dans la cinematique de son ultime, entre le relachement et sa liberation. */
+    public static boolean slashing(LivingEntity caster) {
+        return find(caster, cast -> cast.slash != null && cast.age <= DimensionTimeline.RELEASE) != null;
+    }
+
+    /** Pendant l'ultime, qui ne peut pas etre interrompu, Yami encaisse une part reduite des degats. */
+    @SubscribeEvent
+    public static void steel(LivingHurtEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && slashing(player)) {
+            event.setAmount(event.getAmount() * BCConfig.DARK_DIMENSION_DAMAGE_TAKEN.get().floatValue());
+        }
     }
 
     private static boolean advance(ServerLevel level, ServerPlayer caster, Cast cast) {
@@ -279,7 +295,7 @@ public final class DarkCombat {
             case KI -> ki(level, caster, cast, tick);
             case HOLE -> hole(level, caster, cast, tick);
             case MOON -> moon(level, caster, cast, tick);
-            case DIMENSION -> dimension(level, caster, cast, tick);
+            case DIMENSION -> cast.slash.tick(level, caster, tick, cast.technique.id);
         };
     }
 
@@ -459,7 +475,7 @@ public final class DarkCombat {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onAttack(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0
-                || player.invulnerableTime > 10 || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || com.blackclover.mod.combat.CombatEvasion.isUnavoidable() || player.invulnerableTime > 10 || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                 || !(event.getSource().getEntity() instanceof LivingEntity attacker) || !attacker.isAlive()) return;
         Cast cast = find(player, Cast::stance);
         long now = player.level().getGameTime();
@@ -669,65 +685,6 @@ public final class DarkCombat {
         cue(player, DarkCue.MOON_FAIL, Vec3.ZERO, Vec3.ZERO, 0, 0);
     }
 
-    // ---------------------------------------------------------------- taillade dimensionnelle
-
-    private static boolean dimension(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
-        Vec3 dir = cast.direction;
-        if (tick == 0) {
-            Vec3 eyes = caster.getEyePosition();
-            cue(caster, DarkCue.DIM_RELEASE, eyes, eyes.add(dir.scale(DIMENSION_RANGE)), DIMENSION_CUT, 0);
-            caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_LEVEL, false, false));
-        }
-        Frame frame = Frame.of(dir, caster);
-        if (tick == 6) {
-            Vec3 eyes = caster.getEyePosition();
-            for (int i = 0; i < 9; i++) {
-                Vec3 at = eyes.add(dir.scale(2 + i * 4));
-                if (!level.hasChunkAt(BlockPos.containing(at))) break;
-                spawn(level, cast, Form.RIFT, at, frame.side, 1.35f, 24);
-            }
-        }
-        if (tick == DIMENSION_CUT) {
-            cast.origin = caster.getEyePosition();
-            cast.end = truncate(level, cast.origin, dir);
-            cue(caster, DarkCue.DIM_CUT, cast.origin, cast.end, DIMENSION_CLOSE - DIMENSION_CUT, 0);
-            sever(level, caster, cast, frame, 1.5, cast.damage, 1.6, false);
-            verticalGash(level, caster, cast.end, cast.direction);
-        SpellUtil.screenFx(level, cast.end, 22, 2.6f, 12, .3f, 4);
-        }
-        if (tick >= DIMENSION_CUT && tick < DIMENSION_CLOSE) {
-            double span = DIMENSION_CLOSE - DIMENSION_CUT;
-            Vec3 a = cast.origin.lerp(cast.end, (tick - DIMENSION_CUT) / span);
-            Vec3 b = cast.origin.lerp(cast.end, (tick - DIMENSION_CUT + 1) / span);
-            slashWorld(level, caster, a, b);
-        }
-        if (tick < DIMENSION_CLOSE) return true;
-        cue(caster, DarkCue.DIM_CLOSE, cast.origin, cast.end, 0, 0);
-        sever(level, caster, cast, frame, 2.5, cast.damage * .5f, .8, true);
-        return false;
-    }
-
-    /** Seul contact qui ignore les murs : la contrepartie est la charge et la direction figee. */
-    private static void sever(ServerLevel level, ServerPlayer caster, Cast cast, Frame frame, double thickness,
-                              float damage, double knockback, boolean inward) {
-        int left = 16;
-        for (LivingEntity target : slab(level, caster, cast.origin, frame, 0, cast.origin.distanceTo(cast.end), thickness, 2.5)) {
-            double offset = target.getBoundingBox().getCenter().subtract(cast.origin).dot(frame.side);
-            Vec3 away = frame.side.scale((offset < 0 ? -1 : 1) * (inward ? -1 : 1));
-            if (hurt(caster, target, cast, damage)) {
-                push(target, away, knockback);
-                impact(caster, target, away, 1);
-            }
-            if (--left == 0) return;
-        }
-    }
-
-    private static Vec3 truncate(ServerLevel level, Vec3 origin, Vec3 dir) {
-        double reach = 0;
-        while (reach < DIMENSION_RANGE && level.hasChunkAt(BlockPos.containing(origin.add(dir.scale(reach + 1))))) reach++;
-        return origin.add(dir.scale(reach));
-    }
-
     // ---------------------------------------------------------------- nettoyage
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -856,32 +813,6 @@ public final class DarkCombat {
         for (double offset = -4; offset <= 4; offset += 4) {
             Vec3 shift = side.scale(offset).add(0, -1.1, 0);
             trench(level, caster, from.add(shift), to.add(shift), 2.5, 2, 8);
-        }
-    }
-
-    /** Coupe verticale : deux sillons qui descendent du ciel jusqu'au sol, au point ou la lame s'arrete. */
-    /**
-     * Coupe le monde sur un plan vertical : le long du segment, de 6 blocs au-dessus des yeux jusqu'a 10 blocs
-     * sous eux, sur une epaisseur d'un bloc. Appelee tick apres tick, la fente avance sur les 50 blocs.
-     */
-    private static void slashWorld(ServerLevel level, ServerPlayer caster, Vec3 from, Vec3 to) {
-        double length = from.distanceTo(to);
-        int steps = Math.max(1, (int) Math.ceil(length * 2));
-        java.util.Set<BlockPos> cut = new java.util.HashSet<>();
-        for (int i = 0; i <= steps; i++) {
-            Vec3 point = from.lerp(to, i / (double) steps);
-            for (int dy = -DIMENSION_CUT_DOWN; dy <= DIMENSION_CUT_UP; dy++) {
-                BlockPos pos = BlockPos.containing(point.x, point.y + dy, point.z);
-                if (cut.add(pos)) Destruction.removeBlock(level, caster, pos, DIMENSION_RESISTANCE);
-            }
-        }
-    }
-
-    private static void verticalGash(ServerLevel level, ServerPlayer caster, Vec3 at, Vec3 dir) {
-        Vec3 side = lateral(dir);
-        for (double offset = -1.5; offset <= 1.5; offset += 3) {
-            Vec3 column = at.add(side.scale(offset));
-            trench(level, caster, column.add(0, 14, 0), column.add(0, -2, 0), 3, 2, 12);
         }
     }
 

@@ -56,6 +56,9 @@ public final class VolumeMesh {
         return triangles != null;
     }
 
+    /** Triangles bruts ({@code stride} 7), ou null si le maillage manque. Pour les rendus qui ont leur propre pinceau. */
+    public float[] triangles() { return ready() ? triangles : null; }
+
     /** Etat de rendu additif commun ; a refermer par {@link #end}. */
     public static BufferBuilder begin() {
         RenderSystem.enableBlend();

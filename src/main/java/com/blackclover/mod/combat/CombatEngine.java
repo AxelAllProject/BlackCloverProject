@@ -818,7 +818,8 @@ public final class CombatEngine {
     public static void onParry(LivingAttackEvent event) {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();
-        if (defender.level().isClientSide || !parryable(source) || !perfectParry(defender, source)) return;
+        if (defender.level().isClientSide || CombatEvasion.isUnavoidable() || !parryable(source)
+                || !perfectParry(defender, source)) return;
         event.setCanceled(true);
         CombatEffects.parry(defender, source.getSourcePosition());
         streak(defender);

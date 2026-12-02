@@ -37,7 +37,8 @@ public final class YamiMagic extends MagicAttribute {
         KI("ki_perception", 30, 260, 10, -1),
         HOLE("black_hole", 45, 240, 22, 10),
         MOON("black_moon", 60, 640, 0, 17),
-        DIMENSION("dimension_slash", 95, 760, 46, 15);
+        /** Ultime cinematique : Yami reste engage jusqu'a sa liberation (voir DimensionTimeline). */
+        DIMENSION("dimension_slash", 200, 1200, 52, DimensionTimeline.RELEASE);
 
         final String id;
         final int mana;

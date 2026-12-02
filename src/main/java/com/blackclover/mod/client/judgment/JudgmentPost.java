@@ -55,8 +55,24 @@ public final class JudgmentPost {
 
     static boolean available() { return !failed && grade != null && bloom != null; }
 
+    /** Halo disponible pour les autres ultimes (Taillade dimensionnelle). */
+    public static boolean bloomAvailable() { return !failed && bloom != null; }
+
+    /**
+     * Passe plein ecran d'un autre ultime sur l'image capturee par {@link #captureScene} : couleur et profondeur
+     * sont branchees sur DiffuseSampler et DepthSampler, les autres uniformes sont poses par l'appelant.
+     */
+    public static void drawPass(ShaderInstance shader) {
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+        main.bindWrite(true);
+        shader.setSampler("DiffuseSampler", scene.getColorTextureId());
+        shader.setSampler("DepthSampler", scene.getDepthTextureId());
+        RenderSystem.disableBlend();
+        fullscreen(shader);
+    }
+
     /** Copie la couleur et la profondeur de l'image courante, a lire par l'etalonnage. */
-    static RenderTarget captureScene() {
+    public static RenderTarget captureScene() {
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         scene = fit(scene, main.width, main.height, true);
         if (main.isStencilEnabled() && !scene.isStencilEnabled()) scene.enableStencil();
@@ -79,7 +95,7 @@ public final class JudgmentPost {
     }
 
     /** Halo : les pixels les plus lumineux de l'image bavent autour d'eux. */
-    static void drawBloom(float strength) {
+    public static void drawBloom(float strength) {
         if (strength <= 0.01f) return;
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         int w = Math.max(1, main.width / 4);

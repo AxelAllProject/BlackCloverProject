@@ -78,5 +78,86 @@
         "attenuation_distance": 64
       }
     ]
+  },
+  "dimension.rumble": {
+    "subtitle": "subtitles.blackclover.dimension.rumble",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/rumble",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.tear": {
+    "subtitle": "subtitles.blackclover.dimension.tear",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/tear",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.surge": {
+    "subtitle": "subtitles.blackclover.dimension.surge",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/surge",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.hum": {
+    "subtitle": "subtitles.blackclover.dimension.hum",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/hum",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.form": {
+    "subtitle": "subtitles.blackclover.dimension.form",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/form",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.crack": {
+    "subtitle": "subtitles.blackclover.dimension.crack",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/crack",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.split": {
+    "subtitle": "subtitles.blackclover.dimension.split",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/split",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.cut": {
+    "subtitle": "subtitles.blackclover.dimension.cut",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/cut",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dimension.pillars": {
+    "subtitle": "subtitles.blackclover.dimension.pillars",
+    "sounds": [
+      {
+        "name": "blackclover:dimension/pillars",
+        "attenuation_distance": 96
+      }
+    ]
   }
 }

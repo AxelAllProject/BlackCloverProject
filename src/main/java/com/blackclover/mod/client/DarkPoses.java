@@ -22,11 +22,19 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class DarkPoses {
     private static final String CHARGE = "dimension_slash_charge", HOLD = "dimension_slash_hold";
+    /** Clip de la cinematique de l'ultime (tools/anim/make_yami_clips.py). */
+    public static final String ULTIMATE = "dimension_slash_ultimate";
     private static final Map<Integer, Playing> PLAYING = new HashMap<>();
 
     private DarkPoses() {}
 
     /** Clip, duree, contact et sortie d'engagement, en ticks (voir 11-competences.md et 20-animations.md). */
+    /**
+     * Horloge des poses, en ticks du client. L'heure du monde suit le serveur et saute quand il rame : la pose de
+     * l'ultime se decalerait alors de sa cinematique, qui compte les ticks du client.
+     */
+    private static long clock;
+
     private record Playing(Entity entity, String clip, long start, int length, int contact, int exit) {
         boolean charge() { return clip.equals(CHARGE); }
     }
@@ -56,16 +64,24 @@ public final class DarkPoses {
         }
     }
 
+    /** Pose de la cinematique de l'ultime : un seul clip sur toute la duree, engage jusqu'a la liberation. */
+    public static void cinematic(int ownerId, String clip, int length, int contact) {
+        start(ownerId, clip, length, contact, length);
+    }
+
+    /** Fin anticipee de la cinematique : la pose est rendue. */
+    public static void stop(int ownerId) { PLAYING.remove(ownerId); }
+
     private static void start(int ownerId, String clip, int length, int contact, int exit) {
         Minecraft mc = Minecraft.getInstance();
         Entity owner = mc.level == null ? null : mc.level.getEntity(ownerId);
-        if (owner != null) PLAYING.put(ownerId, new Playing(owner, clip, mc.level.getGameTime(), length, contact, exit));
+        if (owner != null) PLAYING.put(ownerId, new Playing(owner, clip, clock, length, contact, exit));
     }
 
     /** Le lanceur est engage : sa pose passe devant toute autre. */
     public static boolean engaged(Entity entity) {
         Playing playing = playing(entity);
-        return playing != null && entity.level().getGameTime() - playing.start < playing.exit;
+        return playing != null && clock - playing.start < playing.exit;
     }
 
     private static Playing playing(Entity entity) {
@@ -76,7 +92,7 @@ public final class DarkPoses {
     public static Frame frame(Entity entity, float partialTick) {
         Playing playing = playing(entity);
         if (playing == null) return null;
-        float elapsed = entity.level().getGameTime() - playing.start + partialTick;
+        float elapsed = clock - playing.start + partialTick;
         String clip = playing.clip;
         float length = playing.length, contact = playing.contact, time = elapsed;
         float blend = Mth.clamp(elapsed * .8f, 0, 1);
@@ -90,7 +106,7 @@ public final class DarkPoses {
         } else {
             if (elapsed >= length) return null;
             // Le relachement enchaine sur la derniere image de la charge : pas de fondu d'entree.
-            if (clip.equals("dimension_slash")) blend = 1;
+            if (clip.equals("dimension_slash") || clip.equals(ULTIMATE)) blend = 1;
             blend = Math.min(blend, Mth.clamp((length - elapsed) * .5f, 0, 1));
         }
         float progress = time <= contact ? .5f * time / contact : .5f + .5f * (time - contact) / (length - contact);
@@ -107,7 +123,8 @@ public final class DarkPoses {
             PLAYING.clear();
             return;
         }
-        long now = mc.level.getGameTime();
+        if (!mc.isPaused()) clock++;
+        long now = clock;
         PLAYING.values().removeIf(pose -> {
             if (mc.level.getEntity(pose.entity.getId()) != pose.entity || !pose.entity.isAlive()) return true;
             long elapsed = now - pose.start;

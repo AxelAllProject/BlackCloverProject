@@ -137,6 +137,35 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Préparation allongée et coup de sabre vu de dos, Taillade dimensionnelle du 2 décembre 2026
+
+- **Demande.** La lame géante ne plaisait pas. Elle est retirée. La caméra se place juste derrière Yami pour qu'on voie son coup de sabre, et la préparation passe de 1 s à plus de 3 s pour montrer l'aura autour de lui et dans le katana. La cinématique dure 206 ticks au lieu de 162 ; les temps du serveur suivent la timeline (impact 148, libération 206).
+- **GameTests.** 112 tests requis passés, à deux exécutions après le retrait du harnais. Les délais des tests de l’ultime se déduisent maintenant de `DimensionTimeline` au lieu de valeurs fixes.
+- **Client.** Sept lancements avec un harnais temporaire, retiré ensuite, dans une copie du monde dont la forêt est dégagée autour du joueur. Corrections tirées des captures : les volutes rondes (particules de l'aura de la lame et `DarkAura`) bouchaient les plans rapprochés, elles sont retirées pendant l'ultime ; le gros plan se place hors de la couronne de flammes ; le sabre reste dressé au-dessus de la tête pendant l'aura, car armé dans le dos il était caché par le corps ; la traînée n'apparaît que sur un mouvement rapide de la lame. Bogue trouvé : la pose suivait l'heure du monde, qui suit le serveur, et se décalait de 25 à 33 ticks de la cinématique ; `DarkPoses` a maintenant sa propre horloge client. Planches dans `build/reports/dimension-slash/` : `planche_aura.jpg`, `planche_coup.jpg`, `planche_aura_ensemble.jpg`.
+- **Limites.** Rien n'a été écouté. Le client du joueur ciblé n'a pas été vu (deux clients nécessaires). Sans le modèle de Yami (apparence vanilla), l'aura se cale sur un sabre supposé au-dessus de sa tête.
+
+### Lame géante et cible joueur de la Taillade dimensionnelle du 2 décembre 2026
+
+- **Demande.** On ne voyait pas l'épée trancher la sphère. La sphère se forme désormais au silence (tick 58), et le prolongement géant du katana la traverse de haut en bas (ticks 64 à 72), avec son sillage, la fissure qui suit le tranchant et un croissant blanc qui reste jusqu'à la fente. Le serveur ne change pas : dégâts et destruction gardent leurs ticks.
+- **GameTests.** 112 tests requis passés, à deux exécutions après le retrait du harnais. Nouveau test `dimensionslashonaplayer`, dans un lot `dark_pvp` qui autorise le combat entre joueurs puis le rend : un joueur est verrouillé et ralenti ; quand il frappe Yami, la cinématique continue et Yami n'encaisse qu'une part réduite ; sa posture de Ki, ouverte juste avant l'impact, n'esquive pas la coupe et n'y perd aucune charge. Le faux joueur des tests suit maintenant la règle de combat entre joueurs (le `FakePlayer` de Forge refuse toujours de blesser un joueur, d'où l'échec de l'essai précédent). Une exécution sur six a vu `dimensionterrain` échouer (la seconde coupe n'a rien retiré) ; non reproduit sur les cinq autres. Le test signale désormais un lancement refusé.
+- **Client.** Cinq lancements avec un harnais temporaire, retiré ensuite. Corrections tirées des captures : la lame, cachée par la sphère qu'elle traverse, est dessinée sans test de profondeur ; elle est élargie ; son sillage, rouge sur rouge, passe en blanc ; le plan de trois quarts reste au-dessus de la canopée ; le plan qui suit la coupe ne traverse plus les moitiés de la sphère. Planche dans `build/reports/dimension-slash/planche_lame.jpg`.
+- **Limites.** Le joueur ciblé n'a été vérifié que côté serveur (GameTest) : la cinématique vue depuis le client de la cible reste à essayer à deux joueurs.
+
+### Taillade dimensionnelle, ultime cinématique de Yami du 2 décembre 2026
+
+- **Environnement.** macOS, Forge 47.4.29, Java 17 par toolchain, Blender 5.3 sans interface pour les maillages et les sons (le MCP Blender n'était pas disponible dans la session).
+- **Compilation.** `./gradlew compileJava` réussit, sans nouvel avertissement.
+- **GameTests.** `./gradlew runGameTestServer` : 111 tests requis passés, à deux exécutions consécutives après le retrait du harnais. `DarkMagicTests` couvre le verrouillage de la cible, le refus sans cible et la charge courte sans coût, le coût de 200 et la recharge de 1200, l'absence de dégâts avant l'impact (tick 104) et le coup à l'impact, Yami engagé jusqu'à la libération (tick 162), le drapeau `CombatEvasion.isUnavoidable()` sur le coup (une esquive qui le respecte ne l'arrête pas), la destruction verticale soumise à la règle de jeu et enregistrée dans `BlockHistory`, et l'aller-retour de `DimensionPacket`. Le serveur de test interdit le combat entre joueurs : l'esquive de Ki n'est pas testée de joueur à joueur, seulement le drapeau qu'elle lit.
+- **Confinement.** Les lots `dark_rules`, `dark_terrain` et `dark_ultimate` ramènent `dimensionZoneScale` à 0,1 (`@BeforeBatch`), puis restaurent la valeur. `dimensionTerrain` a son propre lot (`dark_ultimate`), car les autres scènes du terrain rendent la règle de destruction au tick 60, avant la coupe.
+- **Correction issue des GameTests.** Les colonnes de coupe lisaient la surface sur la carte des hauteurs : sous un plafond (ici l'océan au-dessus des arènes), elles tranchaient la surface au lieu de la ligne de coupe. Une colonne garde désormais la hauteur de la ligne de coupe quand la surface sort de la hauteur de la coupe, côté serveur comme côté client.
+- **Client de développement.** Cinq lancements de `./gradlew runClient` dans une copie du monde (`DimensionTest`, supprimée ensuite), avec un harnais de capture temporaire retiré avant livraison : le joueur, niveau 30, lance l'ultime sur un vindicateur à environ 28 blocs, en forêt dense (aucune clairière à moins de 256 blocs). Aucune erreur de shader ni d'exécution dans les journaux. Planches dans `build/reports/dimension-slash/` (`planche.jpg`, et `planche_avant_corrections.jpg`). Corrections tirées des captures :
+  - le plan qui suit la coupe frôlait la sphère : caméra plus haute et plus à l'écart, moitiés effacées plus tôt ;
+  - la fente vue de face emplissait l'écran de blanc : elle s'efface selon l'angle de vue ;
+  - assombrissement de la montée réduit de 40 % ;
+  - en forêt, les plans rapprochés montaient au-dessus de la canopée et perdaient Yami : ils restent sous les feuilles.
+- **Ticks serveur pendant le sort** (serveur intégré, client en capture) : 25 à 37 ms en moyenne, pire tick entre 68 et 186 ms selon l'essai, sans alerte « Can't keep up ».
+- **Limites.** Rien n'a été écouté : le mixage des neuf sons reste à juger en jeu. Pas de second joueur témoin, ni de joueur ciblé, ni de serveur dédié. Pas de lanceur PNJ (`DarkCombat` n'en a pas). Les plans n'ont été vus qu'en forêt dense : à revoir en plaine.
+
 ### Effet de vitesse commun et éclat d'impact du 2 décembre 2026
 
 - **GameTests.** `./gradlew runGameTestServer` : 74 tests requis passés, avant et après le retrait du harnais.

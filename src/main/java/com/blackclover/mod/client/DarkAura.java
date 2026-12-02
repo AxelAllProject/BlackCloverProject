@@ -14,7 +14,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * Aura de tenebres de Yami, uniquement cote client : la touche {@link BCKeys#DARK_AURA} la masque ou
  * l'affiche pour le joueur local. Le serveur n'envoie aucune particule, donc les autres joueurs ne la
- * voient pas. L'aura apparait pendant une pose de sort, une charge et les vingt ticks qui suivent.
+ * voient pas. L'aura apparait pendant une pose de sort, une charge et les vingt ticks qui suivent, sauf pendant
+ * la cinematique de la Taillade dimensionnelle, qui dessine la sienne.
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class DarkAura {
@@ -38,6 +39,8 @@ public final class DarkAura {
                 || (ClientManaData.charging() && ClientManaData.attribute() == MagicAttributes.DARK);
         if (casting) lastActive = now;
         if (!enabled || now - lastActive > LINGER_TICKS || now % 2 != 0) return;
+        // L'ultime a sa propre aura, dessinee autour de la lame : les volutes passives encombreraient ses plans.
+        if (com.blackclover.mod.client.dimension.DimensionClient.mine() != null) return;
         for (int i = 0; i < 3; i++) {
             double angle = mc.level.random.nextDouble() * Math.PI * 2;
             double radius = .7 + mc.level.random.nextDouble() * .5;

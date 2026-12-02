@@ -77,7 +77,8 @@ public final class TimeEvents {
     /** Chrono Stasis Grigora : les attaques visant Julius sont prevues et figees. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onAttack(LivingAttackEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !isTimeMage(player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !isTimeMage(player)
+                || com.blackclover.mod.combat.CombatEvasion.isUnavoidable()) return;
         TimeState state = TimeState.of(player.getUUID());
         if (player.level().getGameTime() >= state.grigoraUntil) return;
 

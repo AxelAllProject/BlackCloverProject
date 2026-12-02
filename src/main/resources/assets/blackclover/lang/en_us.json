@@ -194,5 +194,14 @@
   "spell.blackclover.black_moon": "Black Moon",
   "spell.blackclover.dimension_slash": "Dark Cloaked Dimension Slash",
   "item.blackclover.yami_bull_cape": "Black Bull Cape",
-  "key.blackclover.dark_aura": "Dark aura"
+  "key.blackclover.dark_aura": "Dark aura",
+  "subtitles.blackclover.dimension.rumble": "The world turns red",
+  "subtitles.blackclover.dimension.tear": "The sky tears",
+  "subtitles.blackclover.dimension.surge": "Darkness surges",
+  "subtitles.blackclover.dimension.hum": "A blade trembles",
+  "subtitles.blackclover.dimension.form": "A dimension forms",
+  "subtitles.blackclover.dimension.crack": "The dimension cracks",
+  "subtitles.blackclover.dimension.split": "The dimension splits",
+  "subtitles.blackclover.dimension.cut": "Dimension slash",
+  "subtitles.blackclover.dimension.pillars": "Light rises from the cuts"
 }
