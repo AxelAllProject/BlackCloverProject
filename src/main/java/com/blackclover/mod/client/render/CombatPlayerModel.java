@@ -4,6 +4,8 @@ import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.combat.CombatStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.kosmx.playerAnim.core.util.Pair;
+import dev.kosmx.playerAnim.impl.animation.IBendHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -18,8 +20,14 @@ import org.joml.Vector3f;
 final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
     private Quaternionf swordWrist;
     private HumanoidArm swordHand;
+    /** Pliage applique aux bras ce rendu-ci (axe * angle, repere local), pour placer l'objet tenu. */
+    private final Vector3f rightBend = new Vector3f(), leftBend = new Vector3f();
+    private final boolean slim;
 
-    CombatPlayerModel(ModelPart root, boolean slim) { super(root, slim); }
+    CombatPlayerModel(ModelPart root, boolean slim) {
+        super(root, slim);
+        this.slim = slim;
+    }
 
     @Override
     public void setupAnim(T player, float swing, float amount, float age, float yaw, float pitch) {
@@ -31,6 +39,8 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         rightLeg.resetPose();
         leftLeg.resetPose();
         super.setupAnim(player, swing, amount, age, yaw, pitch);
+        // Remis droits a chaque rendu : la main de premiere personne et le PNJ suivant partagent ces parties.
+        straighten();
         // PlayerRenderer passe des zéros quand il rend séparément la main de première personne.
         if (age == 0) return;
         // La pose d'un sort de tenebres est deja appliquee par Player Animator ; il reste le poignet.
@@ -66,11 +76,13 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
 
         // Player Animator has already applied the sword layer inside PlayerModel.setupAnim.
         if (player instanceof AbstractClientPlayer && frame.style() == CombatStyle.SWORD) {
+            boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
             if (CombatStyle.SWORD.matches(player.getMainHandItem())) {
-                boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
-                swordWrist = swordWrist(clip, frame, mirror);
+                swordWrist = bentWrist(clip, frame, mirror);
                 swordHand = player.getMainArm();
             }
+            // Player Animator a pose le haut des membres ; le pliage se fait ici, la ou l'objet tenu le suit.
+            bendLimbs(clip, frame, mirror, !player.getOffhandItem().isEmpty());
             return;
         }
 
@@ -80,7 +92,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         if (clip.baked()) {
             if (frame.style() == CombatStyle.SWORD && CombatStyle.SWORD.matches(player.getMainHandItem())) {
                 swordHand = player.getMainArm();
-                swordWrist = swordWrist(clip, frame, mirror);
+                swordWrist = bentWrist(clip, frame, mirror);
             }
             bakedPose(body, clip, "body", time, weight, mirror, false);
             bakedPose(head, clip, "head", time, weight, mirror, true);
@@ -89,6 +101,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
             bakedPose(rightLeg, clip, mirror ? "leg_left" : "leg_right", time, weight, mirror, false);
             bakedPose(leftLeg, clip, mirror ? "leg_right" : "leg_left", time, weight, mirror, false);
             copySkinLayers();
+            bendLimbs(clip, frame, mirror, false);
             return;
         }
         Vector3f root = clip.sample("root", time).mul(weight);
@@ -109,6 +122,43 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         pose(rightLeg, mirror(clip.sample(mirror ? "leg_left" : "leg_right", time), mirror), root, weight);
         pose(leftLeg, mirror(clip.sample(mirror ? "leg_right" : "leg_left", time), mirror), root, weight);
         copySkinLayers();
+    }
+
+    /** Coudes et genoux du clip, par bendy-lib ; le bras de la main gauche reste libre s'il tient un objet. */
+    private void bendLimbs(CombatAnimations.Clip clip, CombatClient.Frame frame, boolean mirror, boolean offhand) {
+        if (!CombatAnimations.bendable()) return;
+        float time = frame.progress();
+        float weight = frame.blend();
+        String right = mirror ? "arm_left" : "arm_right", left = mirror ? "arm_right" : "arm_left";
+        bend(rightArm, rightSleeve, rightBend.set(limbBend(clip, right, time, weight, mirror)));
+        if (!(offhand && left.equals("arm_left"))) {
+            bend(leftArm, leftSleeve, leftBend.set(limbBend(clip, left, time, weight, mirror)));
+        }
+        if (offhand && right.equals("arm_left")) bend(rightArm, rightSleeve, rightBend.zero());
+        bend(rightLeg, rightPants, limbBend(clip, mirror ? "leg_left" : "leg_right", time, weight, mirror));
+        bend(leftLeg, leftPants, limbBend(clip, mirror ? "leg_right" : "leg_left", time, weight, mirror));
+    }
+
+    private static Vector3f limbBend(CombatAnimations.Clip clip, String bone, float time, float weight, boolean mirror) {
+        return mirror(clip.bend(bone, time), mirror).mul(weight);
+    }
+
+    private void straighten() {
+        rightBend.zero();
+        leftBend.zero();
+        if (!CombatAnimations.bendable()) return;
+        for (ModelPart part : new ModelPart[]{rightArm, leftArm, rightLeg, leftLeg, rightSleeve, leftSleeve, rightPants, leftPants}) {
+            IBendHelper.INSTANCE.bend(part, (Pair<Float, Float>) null);
+        }
+    }
+
+    /** bendy-lib tourne la moitie basse du cube de {@code |bend|} autour de l'axe (cos a, 0, sin a). */
+    private static void bend(ModelPart part, ModelPart layer, Vector3f bend) {
+        float angle = bend.length();
+        if (angle < 1e-4f) return;
+        float axis = (float) Math.atan2(bend.z, bend.x);
+        IBendHelper.INSTANCE.bend(part, axis, angle);
+        IBendHelper.INSTANCE.bend(layer, axis, angle);
     }
 
     private ModelPart[] posedParts() {
@@ -160,11 +210,27 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
     @Override
     public void translateToHand(HumanoidArm hand, PoseStack pose) {
         super.translateToHand(hand, pose);
+        Vector3f bend = hand == HumanoidArm.LEFT ? leftBend : rightBend;
+        float angle = bend.length();
+        if (angle > 1e-4f) {
+            // Meme pivot que bendy-lib : le centre du cube du bras, 4 pixels sous l'epaule.
+            float x = (hand == HumanoidArm.LEFT ? 1 : -1) * (slim ? .5f : 1) / 16f;
+            float axis = (float) Math.atan2(bend.z, bend.x);
+            pose.translate(x, 4 / 16f, 0);
+            pose.mulPose(new Quaternionf().rotationAxis(angle, Mth.cos(axis), 0, Mth.sin(axis)));
+            pose.translate(-x, -4 / 16f, 0);
+        }
         if (hand == swordHand && swordWrist != null) rotateItemAtWrist(pose, hand, swordWrist);
     }
 
+    /** Poignet relatif au bras droit, tel que le dessine la main de premiere personne. */
     static Quaternionf swordWrist(CombatAnimations.Clip clip, CombatClient.Frame frame, boolean mirror) {
         return new Quaternionf().slerp(rotation(mirror(clip.sample("weapon", frame.progress()), mirror)), frame.blend());
+    }
+
+    /** Poignet relatif a l'avant-bras plie quand le modele plie le coude, sinon au bras droit. */
+    private static Quaternionf bentWrist(CombatAnimations.Clip clip, CombatClient.Frame frame, boolean mirror) {
+        return new Quaternionf().slerp(rotation(mirror(clip.limb("weapon", frame.progress()), mirror)), frame.blend());
     }
 
     static void rotateItemAtWrist(PoseStack pose, HumanoidArm hand, Quaternionf wrist) {
@@ -185,10 +251,10 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
 
     private static void bakedPose(ModelPart part, CombatAnimations.Clip clip, String bone, float time,
                                   float weight, boolean mirror, boolean followsLook) {
-        Vector3f offset = clip.position(bone, time).mul(weight);
+        Vector3f offset = clip.limbPosition(bone, time).mul(weight);
         if (mirror) offset.x = -offset.x;
         Quaternionf vanilla = new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
-        Quaternionf authored = rotation(mirror(clip.sample(bone, time), mirror));
+        Quaternionf authored = rotation(mirror(clip.limb(bone, time), mirror));
         if (followsLook) vanilla.mul(authored, authored);
         pose(part, vanilla.slerp(authored, weight).getEulerAnglesZYX(new Vector3f()), offset, 1);
     }

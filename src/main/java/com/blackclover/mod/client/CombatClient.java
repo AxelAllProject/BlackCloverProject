@@ -33,6 +33,9 @@ public final class CombatClient {
     /** Tick de jeu de la derniere pose memorisee : une pose plus ancienne ne decrit plus l'entite. */
     private static final Map<Entity, Long> LAST_POSE_TICK = new WeakHashMap<>();
 
+    /** C enfonce au dernier tick, tel qu'envoye au serveur. */
+    private static boolean guarding;
+
     private CombatClient() {}
 
     @SubscribeEvent
@@ -43,10 +46,7 @@ public final class CombatClient {
                 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
-        // La direction tenue au clic ouvre une variante : le serveur n'a pas les axes d'un joueur.
-        int forward = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
-        int left = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
-        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK, forward, left));
+        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK));
     }
 
     @SubscribeEvent
@@ -58,8 +58,15 @@ public final class CombatClient {
         while (BCKeys.TECHNIQUE.consumeClick()) {
             if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.TECHNIQUE));
         }
-        while (BCKeys.GUARD.consumeClick()) {
-            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.GUARD));
+        while (BCKeys.PROJECTION.consumeClick()) {
+            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.PROJECTION));
+        }
+        // Garde d'esquive tenue : seuls l'appui et le relachement partent au serveur.
+        while (BCKeys.GUARD.consumeClick()) {}
+        boolean guard = BCKeys.GUARD.isDown() && mc.screen == null;
+        if (guard != guarding) {
+            guarding = guard;
+            BCNetwork.sendToServer(new CombatInputPacket(guard ? Intent.GUARD : Intent.GUARD_RELEASE));
         }
         long now = mc.level.getGameTime();
         PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.tail());
@@ -68,6 +75,7 @@ public final class CombatClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         PLAYING.clear();
+        guarding = false;
         LAST_POSE.clear();
         LAST_POSE_TICK.clear();
         style = CombatStyle.FISTS;

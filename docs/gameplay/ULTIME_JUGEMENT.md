@@ -33,7 +33,7 @@ Les flèches sont physiques : chacune a un point d'impact réel, le même chez l
   - flèche colossale : `judgmentFinisherDamage` au centre, 45 % à 40 blocs, rien au-delà ;
   - le tout plafonné par cible à `judgmentDamageCap` (120) ;
   - le niveau et la puissance du lanceur s'appliquent.
-- **Destruction** : `magic/Destruction`, donc soumise à la règle de jeu de destruction, à `bossDestruction` pour les PNJ et à l'historique d'Anastasis.
+- **Destruction** : `magic/Destruction`, donc soumise à la règle de jeu de destruction, à `npcDestruction` pour les PNJ et à l'historique d'Anastasis.
   - Le cratère central fait 30 blocs de rayon et 16 de profondeur (`judgmentCraterRadius`, `judgmentCraterDepth`).
   - Chaque flèche creuse un petit cratère à l'instant de son impact (`Destruction.pitNow`, `judgmentArrowCraterRadius` 1,8 bloc, presque double pour les lourdes), dans la limite de `judgmentArrowCraters`. Ces cratères sont creusés sans mise à jour des voisins : le sable ne tombe pas et l'eau ne coule pas aussitôt.
   - Le grand cratère s'ouvre en vague, environ un bloc de rayon par tick, en un peu plus d'une seconde (`Destruction.burst`).

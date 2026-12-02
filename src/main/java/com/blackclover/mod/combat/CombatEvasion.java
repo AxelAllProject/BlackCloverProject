@@ -31,9 +31,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Esquive des competences par teleportation, commune aux joueurs et aux PNJ (GUIDE_03). Chaque coup d'un sort
- * est tire a part : le grade donne la chance, l'ecart de grade et l'Agilite la modulent, et une reserve en
- * degats, pleine en vingt secondes, empeche d'esquiver sans fin. La melee ne s'esquive pas ainsi.
+ * Esquive par teleportation, commune aux joueurs et aux PNJ (GUIDE_03, GUIDE_04 section 3). Elle ne part que de
+ * la garde d'esquive (C maintenu) : chaque coup, de melee ou de sort, est tire a part ; le grade donne la chance,
+ * l'ecart de grade et l'Agilite la modulent, et une reserve en degats, pleine en vingt secondes, empeche
+ * d'esquiver sans fin. Un tirage rate laisse la garde bloquer le coup.
  *
  * <p>Etat transitoire cote serveur, comme la posture : rien n'est serialise.</p>
  */
@@ -120,7 +121,7 @@ public final class CombatEvasion {
         DamageSource source = event.getSource();
         if (blocked > 0 || defender.level().isClientSide || event.getAmount() <= 0 || !applies(defender)
                 || !(source.getEntity() instanceof LivingEntity attacker) || attacker == defender
-                || !spell(source, attacker) || !able(defender, source)) return;
+                || !evadable(source, attacker) || !CombatEngine.isGuardHeld(defender) || !able(defender, source)) return;
         long now = defender.level().getGameTime();
         State state = STATES.get(defender);
         boolean ultimate = LightCombat.committed(attacker);
@@ -144,6 +145,7 @@ public final class CombatEvasion {
         state.graceUntil = now + GRACE;
         state.graceDamage = event.getAmount();
         move(defender, attacker, state, now);
+        CombatEngine.guardReaction(defender, CombatAction.Reaction.EVADE);
         BCNetwork.sendNear(defender, new EvasionPacket(defender.getId(), (float) state.ratio,
                 BCConfig.EVASION_RECHARGE.get()));
     }
@@ -151,7 +153,8 @@ public final class CombatEvasion {
     /** Saut d'esquive quand il est pret et qu'une place est libre, sinon simple vacillement. */
     private static void move(LivingEntity defender, LivingEntity attacker, State state, long now) {
         boolean free = !(defender instanceof ServerPlayer player && GroundDash.isDashing(player))
-                && !CombatEngine.hasActiveStrike(defender) && !LightCombat.committed(defender);
+                && (!CombatEngine.hasActiveStrike(defender) || CombatEngine.isGuardHeld(defender))
+                && !LightCombat.committed(defender);
         if (free && now >= state.jumpReady && FlashStep.dodge(defender, attacker)) {
             state.jumpReady = now + BCConfig.EVASION_JUMP_INTERVAL.get();
             state.flickerReady = now + FLICKER_INTERVAL;
@@ -161,9 +164,11 @@ public final class CombatEvasion {
         }
     }
 
-    private static boolean spell(DamageSource source, LivingEntity attacker) {
+    /** Coups et sorts d'un joueur ou d'un PNJ ; ni potion ni nuage, qui ne viennent d'aucun geste. */
+    private static boolean evadable(DamageSource source, LivingEntity attacker) {
         return (attacker instanceof Player || attacker instanceof RpgNpcEntity)
-                && (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC))
+                && (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC)
+                || source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK))
                 && !(source.getDirectEntity() instanceof ThrownPotion)
                 && !(source.getDirectEntity() instanceof AreaEffectCloud);
     }
@@ -178,9 +183,7 @@ public final class CombatEvasion {
     }
 
     private static RpgRank rank(LivingEntity entity) {
-        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank();
-        return entity instanceof Player player
-                ? ManaCapability.get(player).map(data -> data.rpg().rank()).orElse(RpgRank.CIVIL) : RpgRank.CIVIL;
+        return RpgStats.rank(entity);
     }
 
     /** Points d'Agilite hors bonus de grade : le grade est deja compte par la table. */

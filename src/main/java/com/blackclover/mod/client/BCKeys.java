@@ -30,8 +30,12 @@ public final class BCKeys {
     /** Affiche ou masque l'aura de tenebres de Yami (rendu local, aucun effet sur le jeu). */
     public static final KeyMapping DARK_AURA = new KeyMapping("key.blackclover.dark_aura",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    /** Garde d'esquive : tenue tant que la touche est enfoncee. */
     public static final KeyMapping GUARD = new KeyMapping("key.blackclover.guard",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY);
+    /** Projection. Touche physique a gauche de X : W sur AZERTY, Z sur QWERTY. */
+    public static final KeyMapping PROJECTION = new KeyMapping("key.blackclover.projection",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
 
     private BCKeys() {}
 }

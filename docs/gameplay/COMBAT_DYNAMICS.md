@@ -1,5 +1,7 @@
 # Dynamisation du combat
 
+> Depuis le 2 décembre 2026, le [GUIDE_04](../guides/GUIDE_04_COMMANDES_DE_COMBAT.md) remplace les branches de combo, `HEAVY`, `BARRAGE`, `RUSH`, `AIR` et `DIVE` par trois coups de base, l'Assaut, la Projection et la garde d'esquive. Les passages ci-dessous qui les citent décrivent l'historique des lots.
+
 Ce document est une proposition de gameplay. Les **lots A et B sont implémentés** ; `ARCHITECTURE.md` en décrit la forme retenue et la configuration. Le lot C reste une proposition. Ce document ne remplace pas `ARCHITECTURE.md`, qui décrit l'existant, ni `ROADMAP.md`, qui ordonne les lots déjà décidés. Les arbitrages listés en fin de document doivent être tranchés avant tout code, conformément à `AGENTS.md`.
 
 ## Référence visuelle

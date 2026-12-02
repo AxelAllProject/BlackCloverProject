@@ -24,6 +24,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
@@ -58,7 +59,7 @@ import java.util.WeakHashMap;
 public final class CombatEngine {
     private static final String STYLE_KEY = "BlackCloverCombatStyle";
     private static final int CHAIN_GRACE_TICKS = 5;
-    private static final int NPC_FINISHER_RECOVERY_TICKS = 6;
+    private static final UUID GUARD_SLOW = UUID.fromString("5b9e2d41-7c3a-4f8e-a1d6-0e4c8b2f7a93");
     /** Distance a laquelle l'avancee d'un coup s'arrete devant sa cible, en blocs. */
     private static final double ADVANCE_STOP_DISTANCE = 1.35;
     /** Part de la portee du coup a laquelle son avancee s'arrete devant la cible. */
@@ -67,6 +68,16 @@ public final class CombatEngine {
     private static final Map<LivingEntity, EnumMap<CombatAction, Long>> ACTION_READY = new WeakHashMap<>();
     private static final Map<LivingEntity, Projection> PROJECTIONS = new WeakHashMap<>();
     private static final Map<LivingEntity, Telegraph> TELEGRAPHS = new WeakHashMap<>();
+    /** Garde d'esquive tenue, jusqu'a ce tick ; un joueur la tient jusqu'au relachement de C. */
+    private static final Map<LivingEntity, Long> GUARD_HELD = new WeakHashMap<>();
+    /**
+     * Instant ou la parade parfaite se rearme. La garde d'esquive se reprend vite (recharge courte, elle se tient) ;
+     * sa fenetre de parade, elle, ne revient qu'apres {@link #PARRY_REARM_TICKS} si la garde precedente n'a rien
+     * pare : on ne pare pas en tapotant C. Une parade reussie la rearme aussitot (serie de parades).
+     */
+    private static final Map<LivingEntity, Long> PARRY_ARMED_AT = new WeakHashMap<>();
+    /** Ancienne recharge de la garde, avant le GUIDE_04. */
+    private static final int PARRY_REARM_TICKS = 42;
     private static final Map<LivingEntity, Long> STUNS = new WeakHashMap<>();
     /** Fenetre de riposte ouverte par une parade parfaite : premier coup du pareur sur son attaquant. */
     private static final Map<LivingEntity, Counter> COUNTERS = new WeakHashMap<>();
@@ -83,41 +94,76 @@ public final class CombatEngine {
     private CombatEngine() {}
 
     public static void press(ServerPlayer player) {
-        press(player, selectedStyle(player), ComboBranch.NONE);
+        press(player, selectedStyle(player));
     }
 
-    /** Les axes tenus au clic ouvrent une variante de combo. Hors plage, ils sont ignores. */
-    public static void press(ServerPlayer player, int forward, int left) {
-        if (Math.abs(forward) > 1 || Math.abs(left) > 1) {
-            press(player, selectedStyle(player), ComboBranch.NONE);
-            return;
-        }
-        press(player, selectedStyle(player), ComboBranch.of(forward, left));
-    }
-
+    /** X : l'Assaut. */
     public static void technique(ServerPlayer player) {
+        request(player, CombatAction.ASSAULT);
+    }
+
+    /** W : la Projection. */
+    public static void projection(ServerPlayer player) {
+        request(player, CombatAction.PROJECTION);
+    }
+
+    /** Une technique demandee avant la fenetre d'annulation attend son ouverture, puis coupe la sortie. */
+    private static void request(ServerPlayer player, CombatAction action) {
         CombatStyle style = selectedStyle(player);
         Combo combo = COMBOS.get(player);
         long now = player.level().getGameTime();
-        // Une technique demandee avant la fenetre d'annulation attend son ouverture, puis coupe la sortie.
-        if (combo != null && now < combo.ends && !canCancelRecovery(player) && combo.matches(player, style)
-                && canAttack(player) && (combo.remainingContacts() || combo.ends - now <= 4)) {
-            combo.techniqueBuffered = true;
+        if (combo != null && now < combo.ends && combo.action != CombatAction.GUARD && !canCancelRecovery(player)
+                && combo.matches(player, style) && canAttack(player)
+                && (combo.remainingContacts() || combo.ends - now <= 4)) {
+            combo.bufferedAction = action;
             return;
         }
-        startAction(player, style, techniqueFor(player));
+        startAction(player, style, action);
     }
 
-    private static CombatAction techniqueFor(ServerPlayer player) {
-        if (airFollowUp(player)) return CombatAction.AIR;
-        if (!player.onGround()) return player.getDeltaMovement().y < -.18 ? CombatAction.DIVE : CombatAction.AIR;
-        if (player.isShiftKeyDown()) return CombatAction.BARRAGE;
-        if (GroundDash.isDashing(player) || player.isSprinting()) return CombatAction.RUSH;
-        return CombatAction.HEAVY;
-    }
-
+    /** C enfonce : garde d'esquive tenue jusqu'au relachement. */
     public static void guard(ServerPlayer player) {
-        startAction(player, selectedStyle(player), CombatAction.GUARD);
+        holdGuard(player, Long.MAX_VALUE);
+    }
+
+    /** C relache : la main revient aussitot. */
+    public static void releaseGuard(LivingEntity entity) {
+        if (GUARD_HELD.remove(entity) == null) return;
+        slowForGuard(entity, false);
+        Combo combo = COMBOS.get(entity);
+        if (combo != null && combo.action == CombatAction.GUARD) clear(entity);
+    }
+
+    /** Garde d'esquive tenue par un PNJ pendant {@code ticks}. */
+    public static boolean holdNpcGuard(RpgNpcEntity npc, int ticks) {
+        return holdGuard(npc, npc.level().getGameTime() + Math.max(1, ticks));
+    }
+
+    private static boolean holdGuard(LivingEntity entity, long until) {
+        CombatStyle style = entity instanceof ServerPlayer player ? selectedStyle(player)
+                : entity instanceof RpgNpcEntity npc ? npc.definition().style() : null;
+        if (style == null) return false;
+        Combo combo = COMBOS.get(entity);
+        boolean guarding = combo != null && combo.action == CombatAction.GUARD;
+        if (!guarding && !startAction(entity, style, CombatAction.GUARD)) return false;
+        GUARD_HELD.put(entity, until);
+        slowForGuard(entity, true);
+        return true;
+    }
+
+    /** La garde d'esquive est-elle tenue ? On ne frappe ni ne lance de sort tant qu'on la tient. */
+    public static boolean isGuardHeld(LivingEntity entity) {
+        Long until = GUARD_HELD.get(entity);
+        return until != null && entity.level().getGameTime() < until;
+    }
+
+    private static void slowForGuard(LivingEntity entity, boolean slow) {
+        var speed = entity.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) return;
+        speed.removeModifier(GUARD_SLOW);
+        if (slow) speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(GUARD_SLOW,
+                "Black Clover evade guard", BCConfig.GUARD_MOVE_SPEED.get() - 1,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL));
     }
 
     public static boolean startNpcAction(RpgNpcEntity npc, CombatAction action) {
@@ -128,27 +174,15 @@ public final class CombatEngine {
         return startAction(entity, style, action, false);
     }
 
-    /**
-     * Le coup d'appel de la branche avant autorise l'enchainement aerien depuis le sol, le temps de sa
-     * fenetre de chaine. C'est la seule regle existante que les branches modifient.
-     */
-    private static boolean airFollowUp(LivingEntity entity) {
-        if (BCConfig.BRANCH_AIR_LIFT.get() <= 0) return false;
-        Combo combo = COMBOS.get(entity);
-        return combo != null && combo.branch == ComboBranch.FORWARD && !combo.remainingContacts()
-                && entity.level().getGameTime() <= combo.expires(entity);
-    }
-
     private static boolean startAction(LivingEntity entity, CombatStyle style, CombatAction action, boolean charged) {
-        boolean grounded = action == CombatAction.AIR && airFollowUp(entity);
         if (entity.level().isClientSide || !canAttack(entity) || !style.matches(entity.getMainHandItem())
-                || !action.availableIn(entity, grounded)) return false;
+                || !action.availableIn(entity) || action != CombatAction.GUARD && isGuardHeld(entity)) return false;
         if (!charged && hasActiveStrike(entity) && !cancelsInto(entity, action)) return false;
         long now = entity.level().getGameTime();
         var ready = ACTION_READY.computeIfAbsent(entity, unused -> new EnumMap<>(CombatAction.class));
         if (!charged) {
             if (now < ready.getOrDefault(action, 0L)) return false;
-            ready.put(action, now + action.cooldown());
+            ready.put(action, now + Math.round(action.cooldown() * rankCooldown(entity)));
             int charge = telegraphTicks(entity, action);
             if (charge > 0) {
                 TELEGRAPHS.put(entity, new Telegraph(action, now, now + charge));
@@ -160,9 +194,33 @@ public final class CombatEngine {
         Combo combo = previous != null && previous.matches(entity, style) && now <= previous.expires(entity)
                 ? previous : new Combo(style, entity.getMainHandItem().getItem());
         combo.action = action;
-        combo.groundedAir = grounded;
-        begin(entity, combo, action.slot(), now, ComboBranch.NONE);
+        begin(entity, combo, action.slot(), now);
+        if (action == CombatAction.GUARD) {
+            combo.parried = now < PARRY_ARMED_AT.getOrDefault(entity, 0L);
+            PARRY_ARMED_AT.put(entity, now + PARRY_REARM_TICKS);
+        }
         return true;
+    }
+
+    /** Portee d'approche de l'Assaut pour ce grade, en blocs. */
+    public static double assaultRange(LivingEntity entity) {
+        List<? extends Double> table = BCConfig.ASSAULT_RANGE_BY_RANK.get();
+        return table.isEmpty() ? 3 : table.get(Math.min(rank(entity), table.size() - 1));
+    }
+
+    /** Grade de 0 (Civil) a 8 (Empereur-Mage). */
+    private static int rank(LivingEntity entity) {
+        return com.blackclover.mod.rpg.RpgStats.rank(entity).ordinal();
+    }
+
+    /** Part de la recharge gardee : -3 % par echelon de grade par defaut. */
+    public static double rankCooldown(LivingEntity entity) {
+        return Math.max(.2, 1 - rank(entity) * BCConfig.RANK_COOLDOWN.get());
+    }
+
+    /** Cadence des coups : -3 % de duree par echelon de grade par defaut. */
+    private static double rankSpeed(LivingEntity entity) {
+        return 1 / Math.max(.2, 1 - rank(entity) * BCConfig.RANK_STRIKE_SPEED.get());
     }
 
     public static boolean isWindingUp(LivingEntity entity) {
@@ -179,7 +237,7 @@ public final class CombatEngine {
 
     /**
      * Une action coupe la recuperation du coup en cours une fois sa fenetre d'annulation ouverte. La garde
-     * ne se quitte que par le dash ou une nouvelle garde : elle ne se change pas en attaque.
+     * ne se quitte qu'en la relachant, par le dash ou une nouvelle garde : elle ne se change pas en attaque.
      */
     private static boolean cancelsInto(LivingEntity entity, CombatAction action) {
         if (!canCancelRecovery(entity)) return false;
@@ -189,13 +247,13 @@ public final class CombatEngine {
 
     /** Un coup de combo en attente part des que la fenetre d'annulation s'ouvre : sortie et pose tenue coupees. */
     private static boolean chains(LivingEntity entity, Combo combo, long now) {
-        return combo.action != CombatAction.GUARD && !combo.finisher() && canCancelRecovery(entity)
+        return combo.action != CombatAction.GUARD && canCancelRecovery(entity)
                 && now >= combo.lastContact + BCConfig.COMBAT_RECOVERY_CANCEL.get();
     }
 
-    /** Les attaques lourdes des PNJ se chargent visiblement avant de partir. Le joueur garde ses timings. */
+    /** L'Assaut et la Projection des PNJ se chargent visiblement avant de partir. Le joueur garde ses timings. */
     private static int telegraphTicks(LivingEntity entity, CombatAction action) {
-        if (!(entity instanceof RpgNpcEntity) || !action.heavyImpact()) return 0;
+        if (!(entity instanceof RpgNpcEntity) || !action.telegraphed()) return 0;
         return BCConfig.COMBAT_TELEGRAPH.get();
     }
 
@@ -223,18 +281,6 @@ public final class CombatEngine {
                 && attacker.getUUID().equals(projection.attacker);
     }
 
-    public static void trackNpcBarrage(RpgNpcEntity npc, LivingEntity target) {
-        Combo combo = COMBOS.get(npc);
-        if (combo == null || combo.action != CombatAction.BARRAGE || !npc.onGround()) return;
-        Vec3 delta = target.position().subtract(npc.position()).multiply(1, 0, 1);
-        double advance = Mth.clamp((delta.horizontalDistance() - 2.1) * .22, 0, .26);
-        if (advance <= .025 || npc.getDeltaMovement().horizontalDistance() > .28) return;
-        Vec3 step = GroundMotion.clipStep(npc, delta.normalize().scale(advance), true);
-        if (step.lengthSqr() == 0) return;
-        npc.setDeltaMovement(step.x, npc.getDeltaMovement().y, step.z);
-        npc.hurtMarked = true;
-    }
-
     public static void onDashStart(ServerPlayer player, int dashTicks) {
         Combo combo = COMBOS.get(player);
         long now = player.level().getGameTime();
@@ -243,60 +289,58 @@ public final class CombatEngine {
             // Annulation en recuperation : la fin du coup est abandonnee, la chaine survit par resumeUntil.
             combo.ends = now;
             combo.buffered = false;
-            combo.techniqueBuffered = false;
+            combo.bufferedAction = null;
         }
         combo.resumeUntil = now + dashTicks + CHAIN_GRACE_TICKS;
         broadcast(player, new CombatPosePacket(player.getId(), combo.style, -1, 0, 0, 0, false));
     }
 
     public static boolean pressNpc(RpgNpcEntity npc) {
-        CombatStyle style = npc.definition().style();
-        Combo previous = COMBOS.get(npc);
-        if (previous != null && previous.finisher()
-                && npc.level().getGameTime() < previous.ends + NPC_FINISHER_RECOVERY_TICKS) return false;
+        Combo combo = COMBOS.get(npc);
+        // Apres le troisieme coup, un PNJ souffle : sans cette pause, les coups de base bouclent sans fin et son IA
+        // ne repasse jamais par la decision (sort, garde, Assaut).
+        if (combo != null && combo.action == null && combo.step == CombatStyle.COMBO_LENGTH - 1
+                && npc.level().getGameTime() < combo.ends + NPC_SEQUENCE_PAUSE_TICKS) return false;
         npc.setYRot(npc.getYHeadRot());
-        press(npc, style, ComboBranch.NONE);
+        press(npc, npc.definition().style());
         return hasActiveStrike(npc);
     }
 
+    /** Un PNJ enchaine ses trois coups de base, pas davantage : le troisieme clot la sequence. */
     public static boolean canBufferNpcStrike(RpgNpcEntity npc) {
         if (TELEGRAPHS.containsKey(npc)) return false;
         Combo combo = COMBOS.get(npc);
-        return combo != null && combo.action == null && !combo.finisher() && !combo.buffered;
+        return combo != null && combo.action == null && !combo.buffered && combo.step < CombatStyle.COMBO_LENGTH - 1;
     }
 
     public static double npcReach(RpgNpcEntity npc) {
         CombatStyle style = npc.definition().style();
         Combo combo = COMBOS.get(npc);
-        int step = combo != null && combo.action == null && !combo.finisher()
-                && combo.matches(npc, style) ? combo.step + 1 : 0;
+        int step = combo != null && combo.action == null && combo.matches(npc, style)
+                ? (combo.step + 1) % CombatStyle.COMBO_LENGTH : 0;
         return reach(style.strike(step));
     }
 
-    private static void press(LivingEntity player, CombatStyle style, ComboBranch branch) {
+    private static void press(LivingEntity player, CombatStyle style) {
         if (!canAttack(player) || !style.matches(player.getMainHandItem())
-                || TELEGRAPHS.containsKey(player)) return;
+                || TELEGRAPHS.containsKey(player) || isGuardHeld(player)) return;
         long now = player.level().getGameTime();
         Combo combo = COMBOS.get(player);
-        if (combo == null || !combo.matches(player, style) || now > combo.expires(player)
-                || player instanceof RpgNpcEntity && combo.finisher()) {
-            begin(player, new Combo(style, player.getMainHandItem().getItem()), 0, now, branch);
+        if (combo == null || !combo.matches(player, style) || now > combo.expires(player)) {
+            begin(player, new Combo(style, player.getMainHandItem().getItem()), 0, now);
         } else if (now < combo.ends) {
-            if (chains(player, combo, now)) {
-                beginNext(player, combo, now, branch);
-            } else if (!combo.finisher()) {
-                combo.buffered = true;
-                combo.bufferedBranch = branch;
-            }
+            if (chains(player, combo, now)) beginNext(player, combo, now);
+            else if (combo.action != CombatAction.GUARD) combo.buffered = true;
         } else {
-            beginNext(player, combo, now, branch);
+            beginNext(player, combo, now);
         }
     }
 
-    private static void beginNext(LivingEntity entity, Combo combo, long now, ComboBranch branch) {
-        int step = combo.action != null || combo.finisher() ? 0 : combo.step + 1;
+    /** Les coups de base s'alternent sans fin : le troisieme repart sur le premier. */
+    private static void beginNext(LivingEntity entity, Combo combo, long now) {
+        int step = combo.action != null ? 0 : (combo.step + 1) % CombatStyle.COMBO_LENGTH;
         combo.action = null;
-        begin(entity, combo, step, now, branch);
+        begin(entity, combo, step, now);
     }
 
     /** L'etourdissement d'une parade parfaite ferme les attaques et le dash, pas le deplacement. */
@@ -314,15 +358,13 @@ public final class CombatEngine {
                 && (!(player instanceof RpgNpcEntity npc) || npc.getTarget() != null && npc.mayFight(npc.getTarget()));
     }
 
-    private static void begin(LivingEntity player, Combo combo, int step, long now, ComboBranch branch) {
+    private static void begin(LivingEntity player, Combo combo, int step, long now) {
         combo.lastHits.keySet().removeIf(id -> !(((ServerLevel) player.level()).getEntity(id) instanceof LivingEntity target)
                 || target.invulnerableTime <= 10 || target.getLastDamageSource() != combo.lastHits.get(id));
         CombatAction action = combo.action;
-        // Le coup final garde toujours son propre clip : une branche n'y emprunterait pas le bon poids.
-        combo.branch = action != null || step == CombatStyle.COMBO_LENGTH - 1 ? ComboBranch.NONE : branch;
         Technique strike = action == null ? combo.style.strike(step) : action.technique(combo.style);
-        // Le Tempo raccourcit le coup. La cadence est figee au depart pour que le contact reste aligne.
-        double speed = BCConfig.COMBAT_SPEED.get() * CombatTempo.speed(player);
+        // Le Tempo et le grade raccourcissent le coup. La cadence est figee au depart pour que le contact reste aligne.
+        double speed = BCConfig.COMBAT_SPEED.get() * CombatTempo.speed(player) * rankSpeed(player);
         combo.speed = speed;
         int contacts = action == null ? 1 : action.contactCount();
         int motion = Math.max(Math.max(3, contacts + 2), (int) Math.round(strike.ticks() / speed));
@@ -337,21 +379,24 @@ public final class CombatEngine {
         combo.advanced = 0;
         combo.resumeUntil = 0;
         combo.start = now;
+        combo.poseAt = now;
         combo.impactAt = now + impact;
         combo.lastContact = now + impact;
         combo.ticks = ticks;
         combo.impactTick = impact;
         combo.contactIndex = 0;
         combo.buffered = false;
-        combo.techniqueBuffered = false;
+        combo.bufferedAction = null;
         combo.weaponWorn = false;
         combo.clashed = false;
         combo.parried = false;
         combo.decisive = false;
-        combo.bufferedBranch = ComboBranch.NONE;
+        combo.focus = -1;
+        combo.landed = false;
         combo.lastContactTarget = -1;
         COMBOS.put(player, combo);
         boolean fromDash = player instanceof ServerPlayer serverPlayer && GroundDash.yieldToStrike(serverPlayer);
+        if (action == CombatAction.ASSAULT) approach(player, combo, strike);
         pose(player, combo, false);
         if (action == CombatAction.GUARD) {
             SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.ARMOR_EQUIP_IRON, .55f, 1.35f);
@@ -359,22 +404,66 @@ public final class CombatEngine {
         }
         if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
         CombatEffects.swing(player, combo.style, action == null ? step : action.arc());
-
-        if (action != null) {
-            moveForAction(player, action, combo.groundedAir);
-            if (!fromDash) planAdvance(player, combo, strike);
+        if (action == CombatAction.ASSAULT) {
             advance(player, combo, now);
             return;
         }
-
         if (fromDash || !player.onGround() || player.isPassenger() || player.isInWater()) return;
-        // Une branche remplace l'avancee habituelle du coup : jamais de seconde impulsion.
-        if (combo.branch != ComboBranch.NONE) {
-            moveForBranch(player, combo.branch);
-            if (combo.branch != ComboBranch.FORWARD) return;
-        }
         planAdvance(player, combo, strike);
         advance(player, combo, now);
+    }
+
+    /**
+     * Approche de l'Assaut selon le grade (GUIDE_04, section 4.1) : la cible visee dans un cone de 30 degres,
+     * a portee d'approche, est rejointe par un bond ou un dash aux bas grades, par une teleportation face a
+     * elle a partir du Grand chevalier. Sans cible, l'Assaut part droit devant sur la distance du bond.
+     */
+    private static void approach(LivingEntity entity, Combo combo, Technique strike) {
+        int rank = rank(entity);
+        List<? extends Double> table = BCConfig.ASSAULT_RANGE_BY_RANK.get();
+        double range = assaultRange(entity);
+        Vec3 heading = forward(entity);
+        double stop = Math.max(ADVANCE_STOP_DISTANCE, reach(strike) * ADVANCE_STOP_REACH);
+        LivingEntity target;
+        if (entity instanceof Mob mob) {
+            // Un PNJ ne fond que sur sa propre cible : jamais sur un tiers croise dans le cone.
+            LivingEntity own = mob.getTarget();
+            target = own != null && own.isAlive() && entity.distanceTo(own) <= range + stop
+                    && mob.getSensing().hasLineOfSight(own) ? own : null;
+        } else {
+            List<LivingEntity> found = targets(entity, heading, range + stop, 30, 3);
+            target = found.isEmpty() ? null : found.get(0);
+        }
+        if (target == null) {
+            if (!entity.onGround()) return;
+            combo.advance = table.isEmpty() ? 3 : table.get(0);
+            combo.heading = heading;
+            return;
+        }
+        combo.focus = target.getId();
+        Vec3 delta = target.position().subtract(entity.position()).multiply(1, 0, 1);
+        double distance = delta.horizontalDistance();
+        if (distance > 1.0e-3) heading = delta.scale(1 / distance);
+        face(entity, heading);
+        if (distance <= stop + .3) return;
+        if (rank >= BCConfig.ASSAULT_TELEPORT_RANK.get() && FlashStep.blinkFacing(entity, target, stop)) return;
+        if (!entity.onGround()) return;
+        combo.advance = Math.min(range, distance - stop);
+        combo.heading = heading;
+        // Bond des bas grades : le corps decolle un peu au depart.
+        if (rank <= 1) {
+            entity.setDeltaMovement(entity.getDeltaMovement().x, Math.max(.32, entity.getDeltaMovement().y),
+                    entity.getDeltaMovement().z);
+            entity.hurtMarked = true;
+        }
+    }
+
+    /** Tourne le corps vers {@code heading} ; la camera d'un joueur suit au prochain paquet de position. */
+    private static void face(LivingEntity entity, Vec3 heading) {
+        float yaw = (float) Math.toDegrees(Math.atan2(-heading.x, heading.z));
+        entity.setYRot(yaw);
+        entity.setYHeadRot(yaw);
+        entity.yBodyRot = yaw;
     }
 
     /**
@@ -426,36 +515,6 @@ public final class CombatEngine {
         return (int) Math.round(tick * BCConfig.COMBAT_IMPACT_TIMING.get() / speed);
     }
 
-    /** Recul frappe et contournement : un pas court, borne par le terrain, a la place de l'avancee. */
-    private static void moveForBranch(LivingEntity entity, ComboBranch branch) {
-        double distance = BCConfig.BRANCH_STEP.get();
-        if (distance <= 0 || branch == ComboBranch.FORWARD) return;
-        Vec3 forward = forward(entity);
-        Vec3 heading = branch == ComboBranch.BACK ? forward.scale(-1)
-                : new Vec3(forward.z, 0, -forward.x).scale(branch == ComboBranch.SIDE_LEFT ? 1 : -1);
-        Vec3 allowed = GroundMotion.clipStep(entity, heading.normalize().scale(distance), true);
-        if (allowed.horizontalDistance() <= .02) return;
-        entity.setDeltaMovement(allowed.x, entity.getDeltaMovement().y, allowed.z);
-        entity.hurtMarked = true;
-    }
-
-    private static void moveForAction(LivingEntity entity, CombatAction action, boolean groundedAir) {
-        double impulse = switch (action) {
-            case RUSH -> .92;
-            case AIR -> .3;
-            case DIVE -> .24;
-            default -> 0;
-        };
-        if (impulse == 0 && !groundedAir) return;
-        Vec3 step = forward(entity).scale(impulse);
-        Vec3 allowed = GroundMotion.clipStep(entity, step, action == CombatAction.RUSH);
-        double vertical = action == CombatAction.DIVE ? Math.min(-.85, entity.getDeltaMovement().y)
-                : groundedAir ? Math.max(BCConfig.BRANCH_AIR_LIFT.get(), entity.getDeltaMovement().y)
-                : entity.getDeltaMovement().y;
-        entity.setDeltaMovement(allowed.x, vertical, allowed.z);
-        entity.hurtMarked = true;
-    }
-
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
@@ -471,6 +530,19 @@ public final class CombatEngine {
         tickProjection(player);
         if (tickTelegraph(player, style)) return;
         Combo combo = COMBOS.get(player);
+        Long held = GUARD_HELD.get(player);
+        if (held != null) {
+            long now = player.level().getGameTime();
+            if (now >= held || !player.isAlive()) {
+                releaseGuard(player);
+                combo = COMBOS.get(player);
+            }
+            // Une parade finit la garde : tant que C est tenu, elle se reprend aussitot.
+            else if ((combo == null || combo.action != CombatAction.GUARD) && !hasActiveStrike(player)) {
+                startAction(player, style, CombatAction.GUARD);
+                combo = COMBOS.get(player);
+            }
+        }
         if (combo == null) return;
         long now = player.level().getGameTime();
         if (!canAttack(player) || !combo.matches(player, style)) {
@@ -478,6 +550,11 @@ public final class CombatEngine {
             return;
         }
         advance(player, combo, now);
+        if (combo.action == CombatAction.GUARD) {
+            tickGuard(player, style, combo, now);
+            return;
+        }
+        if (combo.action == CombatAction.ASSAULT) follow(player, combo);
         if (combo.remainingContacts() && now >= combo.impactAt && now < combo.ends) {
             strike(player, combo);
             if (COMBOS.get(player) != combo) return;
@@ -489,17 +566,54 @@ public final class CombatEngine {
                 combo.impactAt = Math.min(combo.ends - combo.hold - remaining, Math.max(now + 1, combo.start + offset));
             }
         }
-        if (combo.techniqueBuffered && (now >= combo.ends || canCancelRecovery(player))
-                && player instanceof ServerPlayer serverPlayer) {
-            combo.techniqueBuffered = false;
-            if (startAction(player, style, techniqueFor(serverPlayer))) return;
+        if (combo.bufferedAction != null && (now >= combo.ends || canCancelRecovery(player))) {
+            CombatAction next = combo.bufferedAction;
+            combo.bufferedAction = null;
+            if (startAction(player, style, next)) return;
         }
         if (combo.buffered && (now >= combo.ends || chains(player, combo, now))) {
-            beginNext(player, combo, now, combo.bufferedBranch);
+            beginNext(player, combo, now);
         }
         else if (now > combo.expires(player)) {
             COMBOS.remove(player);
         }
+    }
+
+    /**
+     * Garde d'esquive tenue : la fenetre de protection est prolongee tick par tick et la posture en boucle
+     * relancee a chaque tour de son clip. Relachee, la garde finit a sa duree normale.
+     */
+    private static void tickGuard(LivingEntity entity, CombatStyle style, Combo combo, long now) {
+        if (!isGuardHeld(entity)) {
+            if (now > combo.expires(entity)) COMBOS.remove(entity);
+            return;
+        }
+        combo.ends = Math.max(combo.ends, now + 4);
+        int loop = CombatAction.GUARD.technique(style).ticks();
+        if (now - combo.poseAt >= loop) {
+            combo.poseAt = now;
+            pose(entity, combo, false);
+        }
+    }
+
+    /**
+     * Pendant l'Assaut, le corps reste sur sa cible : il se tourne vers elle et regagne le terrain perdu entre
+     * deux coups, sans jamais la traverser.
+     */
+    private static void follow(LivingEntity entity, Combo combo) {
+        if (combo.focus < 0 || !(entity.level().getEntity(combo.focus) instanceof LivingEntity target)
+                || !target.isAlive()) return;
+        Vec3 delta = target.position().subtract(entity.position()).multiply(1, 0, 1);
+        double distance = delta.horizontalDistance();
+        if (distance < 1.0e-3) return;
+        Vec3 heading = delta.scale(1 / distance);
+        if (!(entity instanceof ServerPlayer)) face(entity, heading);
+        double stop = Math.max(ADVANCE_STOP_DISTANCE, reach(combo.technique()) * ADVANCE_STOP_REACH);
+        if (combo.advance > 0 || !entity.onGround() || distance <= stop + .35 || distance > reach(combo.technique()) + 4) return;
+        Vec3 step = GroundMotion.clipStep(entity, heading.scale(Math.min(.55, distance - stop)), true);
+        if (step.horizontalDistance() <= .01) return;
+        entity.setDeltaMovement(step.x, entity.getDeltaMovement().y, step.z);
+        entity.hurtMarked = true;
     }
 
     /**
@@ -528,23 +642,32 @@ public final class CombatEngine {
     private static void strike(LivingEntity player, Combo combo) {
         CombatAction action = combo.action;
         Technique strike = combo.technique();
+        // Coup final de l'Assaut : plus de degats, une projection et une fissure au sol.
+        boolean finale = action == CombatAction.ASSAULT && combo.contactIndex == action.contactCount() - 1;
         Vec3 forward = forward(player);
-        List<LivingEntity> targets = targets(player, forward, reach(strike),
-                strike.halfAngle() * combo.branch.angleFactor(), strike.verticalReach());
+        if (combo.focus >= 0 && player.level().getEntity(combo.focus) instanceof LivingEntity focus && focus.isAlive()) {
+            Vec3 delta = focus.position().subtract(player.position()).multiply(1, 0, 1);
+            if (delta.lengthSqr() > 1.0e-4) forward = delta.normalize();
+        }
+        List<LivingEntity> targets = targets(player, forward, reach(strike), strike.halfAngle(), strike.verticalReach());
         ItemStack weapon = player.getMainHandItem();
         LivingEntity primary = null;
         int limit = strike.targets();
-        boolean heavy = combo.finisher() || action != null && action.heavyImpact();
-        float weight = CombatAction.impactWeight(combo.style, combo.slot());
+        boolean heavy = finale || action == CombatAction.PROJECTION;
+        float weight = finale ? 1 : CombatAction.impactWeight(combo.style, combo.slot());
+        double lift = finale ? BCConfig.ASSAULT_FINAL_LIFT.get() : strike.lift();
+        double knockback = finale ? BCConfig.ASSAULT_FINAL_KNOCKBACK.get() : strike.knockback();
+        double multiplier = finale ? BCConfig.ASSAULT_FINAL_DAMAGE.get() : 1;
         Counter counter = COUNTERS.get(player);
         long now = player.level().getGameTime();
         for (LivingEntity target : targets) {
             if (clash(player, target, combo, weight, now)) return;
             boolean riposte = counter != null && counter.target == target.getId() && now <= counter.until;
             boolean guarded = guardingAgainst(target, player.position());
-            if (!hurt(player, target, combo, strike, weapon, riposte ? BCConfig.COUNTER_DAMAGE.get() : 1)) continue;
+            if (!hurt(player, target, combo, strike, weapon, knockback,
+                    multiplier * (riposte ? BCConfig.COUNTER_DAMAGE.get() : 1))) continue;
             // Posture de la technique : une garde ordinaire protege les PV mais en encaisse davantage.
-            double posture = strike.posture() * (riposte ? BCConfig.POSTURE_RIPOSTE.get() : 1)
+            double posture = strike.posture() * (finale ? 2.5 : 1) * (riposte ? BCConfig.POSTURE_RIPOSTE.get() : 1)
                     * (guarded ? BCConfig.POSTURE_GUARD.get() : 1);
             if (CombatPosture.add(target, posture)) {
                 heavy = true;
@@ -559,44 +682,44 @@ public final class CombatEngine {
                 weight = Math.max(weight, .85f);
                 combo.decisive = true;
             }
-            react(player, target, strike.lift(), strike.knockback() * BCConfig.COMBAT_KNOCKBACK.get());
-            int barrageContact = player instanceof RpgNpcEntity && action == CombatAction.BARRAGE ? combo.contactIndex : -1;
-            CombatEffects.hit(player, target, combo.style, heavy, barrageContact, weight,
-                    combo.finisher() || combo.decisive);
+            react(player, target, lift, knockback * BCConfig.COMBAT_KNOCKBACK.get());
+            int chain = action == CombatAction.ASSAULT && !finale ? combo.contactIndex : -1;
+            CombatEffects.hit(player, target, combo.style, heavy, chain, weight, finale || combo.decisive);
             if (primary == null) primary = target;
             if (--limit == 0) break;
         }
-        if (primary != null) {
-            if (!combo.weaponWorn && combo.style == CombatStyle.SWORD && player instanceof Player p) {
-                weapon.hurtEnemy(primary, p);
-                combo.weaponWorn = true;
-            }
-            pose(player, combo, true);
-            combo.lastContactTarget = primary.getId();
-            CombatTempo.gain(player);
-            dig(player, primary, weight, action);
-            if (player instanceof ServerPlayer p) {
-                // Secousse indexee sur les degats du coup ; zoom bref reserve aux impacts lourds.
-                SpellUtil.screenFx(p, CombatEffects.shake(weight), 3 + Math.round(weight * 4), 0,
-                        heavy ? BCConfig.COMBAT_IMPACT_ZOOM.get() : 0);
-            }
+        if (primary == null) {
+            // Cible esquivee ou partie trop tot : l'Assaut s'arrete proprement au lieu de frapper le vide.
+            if (action == CombatAction.ASSAULT && combo.landed) end(player, combo, now);
+            return;
+        }
+        combo.landed = true;
+        if (!combo.weaponWorn && combo.style == CombatStyle.SWORD && player instanceof Player p) {
+            weapon.hurtEnemy(primary, p);
+            combo.weaponWorn = true;
+        }
+        pose(player, combo, true);
+        combo.lastContactTarget = primary.getId();
+        CombatTempo.gain(player);
+        if (finale) crack(player, primary);
+        if (player instanceof ServerPlayer p) {
+            // Secousse indexee sur les degats du coup ; zoom bref reserve aux impacts lourds.
+            SpellUtil.screenFx(p, CombatEffects.shake(weight), 3 + Math.round(weight * 4), 0,
+                    heavy ? BCConfig.COMBAT_IMPACT_ZOOM.get() : 0);
         }
     }
 
     /**
-     * Les coups lourds marquent le terrain par le service d'impact partage : meme file, meme budget et
-     * meme enregistrement dans l'historique des blocs que les sorts, donc Anastasis les restaure aussi.
-     * Un plongeon creuse d'autant plus qu'il vient de haut.
+     * Le coup final de l'Assaut fissure le sol autour de l'impact, sur un rayon qui grandit avec le grade, par le
+     * service d'impact partage : meme file, meme budget et meme historique que les sorts, donc Anastasis les
+     * restaure aussi.
      */
-    private static void dig(LivingEntity attacker, LivingEntity target, float weight, CombatAction action) {
-        double radius = BCConfig.MELEE_RADIUS.get();
-        if (radius <= 0 || weight < BCConfig.MELEE_MIN_WEIGHT.get()) return;
+    private static void crack(LivingEntity attacker, LivingEntity target) {
         if (!(attacker.level() instanceof ServerLevel level)) return;
-        double scale = weight;
-        if (action == CombatAction.DIVE) scale *= 1 + Math.min(1.5, attacker.fallDistance / 8.0);
+        double radius = Mth.lerp(rank(attacker) / 8.0, BCConfig.ASSAULT_CRATER_MIN.get(), BCConfig.ASSAULT_CRATER_MAX.get());
+        if (radius < 1) return;
         BlockPos center = BlockPos.containing(target.getX(), target.getY() - .1, target.getZ());
-        Destruction.crater(level, attacker, center, radius * scale,
-                Math.max(1, BCConfig.MELEE_DEPTH.get() * scale), BCConfig.MELEE_RESISTANCE.get());
+        Destruction.crater(level, attacker, center, radius, Math.max(1, radius * .5), BCConfig.MELEE_RESISTANCE.get());
     }
 
     /**
@@ -653,7 +776,7 @@ public final class CombatEngine {
         combo.contactIndex = combo.action == null ? 1 : combo.action.contactCount();
         combo.ends = now;
         combo.buffered = false;
-        combo.techniqueBuffered = false;
+        combo.bufferedAction = null;
     }
 
     private static void repel(LivingEntity a, LivingEntity b) {
@@ -744,6 +867,14 @@ public final class CombatEngine {
         SpellUtil.sound(level, entity.position(), SoundEvents.NETHERITE_BLOCK_BREAK, .9f, .7f);
     }
 
+    /** Bloc ou esquive depuis la garde tenue ; la posture d'esquive reprend a la fin de leur clip. */
+    static void guardReaction(LivingEntity entity, Reaction reaction) {
+        Combo guard = COMBOS.get(entity);
+        if (guard == null || guard.action != CombatAction.GUARD || !isGuardHeld(entity)) return;
+        reaction(entity, reaction);
+        guard.poseAt = entity.level().getGameTime() + reaction.ticks - CombatAction.GUARD.technique(guard.style).ticks();
+    }
+
     private static void reaction(LivingEntity entity, Reaction reaction) {
         CombatStyle style;
         if (entity instanceof ServerPlayer player) style = selectedStyle(player);
@@ -753,7 +884,7 @@ public final class CombatEngine {
     }
 
     private static boolean hurt(LivingEntity player, LivingEntity target, Combo combo, Technique strike, ItemStack weapon,
-                                double multiplier) {
+                                double knockback, double multiplier) {
         Player attacker = player instanceof Player p ? p : null;
         if (attacker != null && !ForgeHooks.onPlayerAttackTarget(attacker, target)) return false;
         DamageSource source = attacker == null ? player.damageSources().mobAttack(player) : player.damageSources().playerAttack(attacker);
@@ -774,13 +905,11 @@ public final class CombatEngine {
         }
         Vec3 direction = target.position().subtract(player.position()).multiply(1, 0, 1).normalize();
         if (direction.lengthSqr() < 1.0e-4) direction = forward(player);
-        // Le contournement pousse la cible de cote plutot que droit devant.
-        if (combo.branch.recoilTurn() != 0) direction = direction.yRot(combo.branch.recoilTurn());
         Impact prior = ACTIVE_IMPACT.get();
         boolean landed = false;
         double guardFactor = guardingAgainst(target, player.position()) ? .28 : 1;
         ACTIVE_IMPACT.set(new Impact(target, direction,
-                (float) (guardFactor * strike.knockback() * BCConfig.COMBAT_KNOCKBACK.get())));
+                (float) (guardFactor * knockback * BCConfig.COMBAT_KNOCKBACK.get())));
         try {
             landed = target.hurt(source, damage);
         } finally {
@@ -945,6 +1074,7 @@ public final class CombatEngine {
         Vec3 from = source.getSourcePosition();
         if (from == null || !facing(defender, from)) return false;
         combo.parried = true;
+        PARRY_ARMED_AT.remove(defender);
         return true;
     }
 
@@ -986,6 +1116,7 @@ public final class CombatEngine {
         if (defender.level().isClientSide || !(spell || blow) || !guardingAgainst(defender, source.getSourcePosition())) return;
         event.setAmount(event.getAmount() * .35f);
         SpellUtil.sound((ServerLevel) defender.level(), defender.position(), SoundEvents.SHIELD_BLOCK, .85f, 1.18f);
+        guardReaction(defender, Reaction.BLOCK);
     }
 
     public static boolean guardingAgainst(LivingEntity defender, Vec3 source) {
@@ -1068,7 +1199,7 @@ public final class CombatEngine {
     }
 
     private static void pose(LivingEntity player, Combo combo, boolean hit) {
-        int slot = combo.action == null ? combo.branch.slot(combo.step) : combo.step;
+        int slot = combo.step;
         broadcast(player, new CombatPosePacket(player.getId(), combo.style, slot, combo.ticks, combo.impactTick,
                 combo.hold, hit));
     }
@@ -1095,6 +1226,7 @@ public final class CombatEngine {
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             COMBOS.remove(player);
+            GUARD_HELD.remove(player);
             ACTION_READY.remove(player);
             PROJECTIONS.remove(player);
             TELEGRAPHS.remove(player);
@@ -1111,6 +1243,7 @@ public final class CombatEngine {
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide) return;
         clear(event.getEntity());
+        GUARD_HELD.remove(event.getEntity());
         ACTION_READY.remove(event.getEntity());
         PROJECTIONS.remove(event.getEntity());
         TELEGRAPHS.remove(event.getEntity());
@@ -1131,6 +1264,7 @@ public final class CombatEngine {
             CombatPosture.clear(player);
             CombatEvasion.clear(player);
             CombatTempo.clear(player);
+            releaseGuard(player);
             clear(player);
             sendStyle(player);
         }
@@ -1166,6 +1300,9 @@ public final class CombatEngine {
         }
     }
 
+    /** Pause d'un PNJ entre deux sequences de trois coups de base. */
+    private static final int NPC_SEQUENCE_PAUSE_TICKS = 6;
+
     private static final class Combo {
         private final CombatStyle style;
         private final Item item;
@@ -1176,9 +1313,11 @@ public final class CombatEngine {
         private long ends;
         private long resumeUntil;
 
+        /** Dernier envoi de la pose : la posture d'esquive tenue est relancee a chaque tour de son clip. */
+        private long poseAt;
+
         private long expires(LivingEntity entity) {
-            int grace = entity instanceof RpgNpcEntity && finisher() ? NPC_FINISHER_RECOVERY_TICKS : CHAIN_GRACE_TICKS;
-            return Math.max(ends + grace, resumeUntil);
+            return Math.max(ends + CHAIN_GRACE_TICKS, resumeUntil);
         }
         private long impactAt;
         /** Tick du dernier contact resolu : origine de la fenetre d'annulation en recuperation. */
@@ -1195,12 +1334,14 @@ public final class CombatEngine {
         private Vec3 heading = Vec3.ZERO;
         private int contactIndex;
         private double speed = 1;
-        private ComboBranch branch = ComboBranch.NONE;
-        private ComboBranch bufferedBranch = ComboBranch.NONE;
         private boolean buffered;
-        private boolean techniqueBuffered;
+        /** Technique demandee pendant le coup en cours, lancee des que la sortie peut etre coupee. */
+        private CombatAction bufferedAction;
         private boolean weaponWorn;
-        private boolean groundedAir;
+        /** Cible de l'Assaut, suivie pendant ses quatre coups ; -1 sans cible. */
+        private int focus = -1;
+        /** Un contact de ce coup a deja porte. */
+        private boolean landed;
         private boolean clashed;
         private boolean parried;
         /** Le coup en cours a porte une riposte : image d'impact chez les observateurs. */
@@ -1210,7 +1351,6 @@ public final class CombatEngine {
         private int slot() { return action == null ? step : action.slot(); }
         private Technique technique() { return action == null ? style.strike(step) : action.technique(style); }
         private boolean remainingContacts() { return contactIndex < (action == null ? 1 : action.contactCount()); }
-        private boolean finisher() { return step == CombatStyle.COMBO_LENGTH - 1; }
         private boolean matches(LivingEntity player, CombatStyle selected) {
             return style == selected && item == player.getMainHandItem().getItem() && style.matches(player.getMainHandItem());
         }

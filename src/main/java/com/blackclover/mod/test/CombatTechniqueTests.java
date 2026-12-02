@@ -30,22 +30,27 @@ import java.util.UUID;
 public final class CombatTechniqueTests {
     private CombatTechniqueTests() {}
 
-    /** Les budgets du GUIDE_02 : leger 8 a 10 ticks, lourd jusqu'a 24 avec six ticks d'anticipation au moins. */
+    /**
+     * Les durees du GUIDE_04 : coups de base de 8 a 10 ticks, Assaut en quatre contacts dont le dernier projette,
+     * Projection qui s'annonce six ticks au moins avant son contact.
+     */
     @GameTest(template = "platform", batch = "technique_budgets", timeoutTicks = 20)
     public static void techniquesFollowTheGuideBudgets(GameTestHelper h) {
         for (CombatStyle style : CombatStyle.values()) {
             for (int step = 0; step < CombatStyle.COMBO_LENGTH; step++) {
                 Technique strike = style.strike(step);
-                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= 24,
-                        style.id() + "." + strike.animation() + " sort du budget : " + strike.duration());
+                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= 10 && strike.lift() == 0,
+                        style.id() + "." + strike.animation() + " : coup de base hors budget ou projetant");
                 h.assertTrue(strike.impactTick() >= 3 && strike.impactTick() < strike.ticks(),
                         style.id() + "." + strike.animation() + " : contact au tick " + strike.impactTick());
             }
-            Technique finisher = style.strike(CombatStyle.COMBO_LENGTH - 1);
-            h.assertTrue(finisher.impactTick() >= 6 && finisher.hold() >= 2,
-                    style.id() + " : le coup final doit s'annoncer et finir sur une pose tenue");
-            Technique heavy = CombatAction.HEAVY.technique(style);
-            h.assertTrue(heavy.impactTick() >= 6 && heavy.hold() >= 2, style.id() + " : HEAVY sans telegraphe");
+            Technique assault = CombatAction.ASSAULT.technique(style);
+            h.assertTrue(assault.contactCount() == 4 && assault.duration() <= 32,
+                    style.id() + " : l'Assaut fait trois coups et un coup final en 1,5 s");
+            Technique projection = CombatAction.PROJECTION.technique(style);
+            h.assertTrue(projection.impactTick() >= 6 && projection.lift() > 0
+                            && projection.knockback() >= BCConfig.PROJECTION_MIN_KNOCKBACK.get(),
+                    style.id() + " : la Projection s'annonce, projette et casse le mur percute");
         }
         h.succeed();
     }

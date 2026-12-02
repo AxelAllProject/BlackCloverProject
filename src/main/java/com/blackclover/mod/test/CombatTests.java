@@ -4,6 +4,7 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.registry.ModEntities;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -32,8 +33,9 @@ public final class CombatTests {
     private CombatTests() {}
 
     // Lots dedies : en parallele, une cible du test voisin peut se retrouver plus proche que la sienne.
+    /** Les coups de base s'alternent sans fin (le quatrieme repart sur le premier) et ne projettent pas. */
     @GameTest(template = "platform", batch = "combo_fists", timeoutTicks = 55)
-    public static void fistComboBuffersFiveImpactsAndLaunches(GameTestHelper h) {
+    public static void baseStrikesAlternateWithoutLaunching(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
         target.setHealth(100);
@@ -41,29 +43,25 @@ public final class CombatTests {
         Vec3 mark = target.position();
         ServerPlayer player = player(h, mark);
         long first = h.getTick() + 1;
-        float[] expectedLoss = {3.5f, 7.5f, 12, 17, 25};
-        // Chaque coup en attente part deux ticks apres le contact du precedent, et la jauge de Tempo
-        // raccourcit les suivants : contacts a 3, 9, 15, 21 puis 29 avec les budgets de CombatStyle.
-        int[] impactTimes = {3, 9, 15, 21, 29};
+        double expected = 0;
+        for (int step = 0; step < 4; step++) expected += CombatStyle.FISTS.strike(step % CombatStyle.COMBO_LENGTH).damage();
+        double total = expected * BCConfig.COMBAT_DAMAGE.get();
         double[] peakRecoil = {0};
-        for (int t = 0; t <= 32; t++) {
+        for (int t = 0; t <= 42; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 target.setPos(mark);
                 target.setDeltaMovement(Vec3.ZERO);
-                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.press(player);
+                target.invulnerableTime = 0;
+                if (elapsed % 10 == 0 && elapsed < 40) CombatEngine.press(player);
                 // The FakePlayer is not attached to the level's player tick list.
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                double recoil = target.getDeltaMovement().horizontalDistance();
-                peakRecoil[0] = Math.max(peakRecoil[0], recoil);
-                for (int step = 0; step < impactTimes.length; step++) {
-                    if (elapsed != impactTimes[step]) continue;
-                    h.assertTrue(Math.abs(100 - target.getHealth() - expectedLoss[step]) < .01f,
-                            "Combo damage at step " + (step + 1) + " was " + (100 - target.getHealth()));
-                    if (step < 4) h.assertTrue(recoil < .35, "Unexpected knockback at step " + (step + 1) + ": " + recoil);
-                }
-                if (elapsed == 32) {
-                    h.assertTrue(peakRecoil[0] > 1, "The finisher must project the target: " + peakRecoil[0]);
+                peakRecoil[0] = Math.max(peakRecoil[0], target.getDeltaMovement().horizontalDistance());
+                if (elapsed == 42) {
+                    h.assertTrue(Math.abs(100 - target.getHealth() - total) < .01,
+                            "Quatre coups de base : " + (100 - target.getHealth()) + " au lieu de " + total);
+                    h.assertTrue(peakRecoil[0] < .5 && target.getDeltaMovement().y <= 0,
+                            "Un coup de base ne projette pas : " + peakRecoil[0]);
                     h.succeed();
                 }
             });
@@ -84,10 +82,11 @@ public final class CombatTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "combo_sword", timeoutTicks = 60)
-    public static void swordComboSweepsAndKeepsWeaponDurability(GameTestHelper h) {
+    /** A l'epee, le troisieme coup de base balaie deux cibles ; chaque coup use l'arme une fois. */
+    @GameTest(template = "platform", batch = "combo_sword", timeoutTicks = 50)
+    public static void swordBaseSweepsOnItsThirdStrike(GameTestHelper h) {
         Cow main = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
-        Cow side = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(6, 2, 3));
+        Cow side = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(6, 2, 4));
         for (Cow target : new Cow[]{main, side}) {
             target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
             target.setHealth(100);
@@ -101,33 +100,30 @@ public final class CombatTests {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         player.setItemInHand(InteractionHand.MAIN_HAND, sword);
         long first = h.getTick() + 1;
-        double[] peakRecoil = {0};
-        // Contacts a 4, 10, 17, 24 puis 33. La quatrieme pression arrive pendant le quatrieme coup : elle
-        // attend son contact au lieu de partir aussitot.
-        for (int t = 0; t <= 36; t++) {
+        for (int t = 0; t <= 32; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 main.setPos(mainMark);
                 side.setPos(sideMark);
                 main.setDeltaMovement(Vec3.ZERO);
                 side.setDeltaMovement(Vec3.ZERO);
-                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 20) CombatEngine.press(player);
+                main.invulnerableTime = 0;
+                side.invulnerableTime = 0;
+                if (elapsed == 0 || elapsed == 10 || elapsed == 20) CombatEngine.press(player);
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort.
-                peakRecoil[0] = Math.max(peakRecoil[0], main.getDeltaMovement().horizontalDistance());
-                if (elapsed == 23) h.assertTrue(side.getHealth() == 100, "First three strikes must be single-target");
-                if (elapsed == 24) h.assertTrue(side.getHealth() < 100, "The fourth strike must sweep the side target");
-                if (elapsed == 36) {
-                    h.assertTrue(peakRecoil[0] > 1.25, "Sword finisher recoil was too small: " + peakRecoil[0]);
-                    h.assertTrue(sword.getDamageValue() == 5, "Durability cost must be one per strike: " + sword.getDamageValue());
+                if (elapsed == 19) h.assertTrue(side.getHealth() == 100, "Les deux premiers coups touchent une cible");
+                if (elapsed == 32) {
+                    h.assertTrue(side.getHealth() < 100, "Le troisieme coup balaie la cible de cote");
+                    h.assertTrue(sword.getDamageValue() == 3, "Une usure par coup : " + sword.getDamageValue());
                     h.succeed();
                 }
             });
         }
     }
 
+    /** L'Assaut porte quatre contacts, use l'arme une fois et projette au coup final. */
     @GameTest(template = "platform", batch = "physical_techniques", timeoutTicks = 45)
-    public static void barrageHasThreeContactsAndOneWeaponCost(GameTestHelper h) {
+    public static void assaultHasFourContactsAndLaunchesAtTheEnd(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
         target.setHealth(100);
@@ -138,22 +134,26 @@ public final class CombatTests {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         player.setItemInHand(InteractionHand.MAIN_HAND, sword);
         player.setOnGround(true);
-        player.setShiftKeyDown(true);
+        int[] contacts = CombatAction.ASSAULT.technique(CombatStyle.SWORD).contacts();
+        int last = contacts[contacts.length - 1];
         long first = h.getTick() + 1;
         float[] prior = {100};
-        for (int t = 0; t <= 25; t++) {
+        for (int t = 0; t <= last + 4; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 target.setPos(mark);
                 target.setDeltaMovement(Vec3.ZERO);
-                if (elapsed == 0 || elapsed == 18) CombatEngine.technique(player);
+                player.setOnGround(true);
+                if (elapsed == 0) CombatEngine.technique(player);
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                boolean contact = elapsed == 4 || elapsed == 8 || elapsed == 12;
+                boolean contact = java.util.Arrays.stream(contacts).anyMatch(c -> c == elapsed);
                 h.assertTrue(contact ? target.getHealth() < prior[0] : target.getHealth() == prior[0],
-                        "Unexpected barrage HP at tick " + elapsed + ": " + target.getHealth());
+                        "PV inattendus au tick " + elapsed + " : " + target.getHealth());
                 prior[0] = target.getHealth();
-                if (elapsed == 25) {
-                    h.assertTrue(sword.getDamageValue() == 1, "One durability cost for the whole barrage");
+                if (elapsed < last) h.assertTrue(target.getDeltaMovement().y <= .05, "Seul le coup final projette");
+                if (elapsed == last) h.assertTrue(target.getDeltaMovement().y > .2, "Le coup final projette la cible");
+                if (elapsed == last + 4) {
+                    h.assertTrue(sword.getDamageValue() == 1, "Une seule usure pour tout l'Assaut");
                     h.succeed();
                 }
             });
@@ -185,33 +185,33 @@ public final class CombatTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "physical_aerial", timeoutTicks = 35)
-    public static void techniqueUsesAirborneStateAndDoesNotRepeatItsContact(GameTestHelper h) {
+    /** La Projection attend son contact, projette une fois et ne repete pas son contact. */
+    @GameTest(template = "platform", batch = "physical_projection", timeoutTicks = 35)
+    public static void projectionLaunchesOnce(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.setNoGravity(true);
         Vec3 mark = target.position();
         ServerPlayer player = player(h, mark);
-        player.moveTo(player.getX(), player.getY() + .6, player.getZ(), 0, 0);
-        player.setOnGround(false);
-        player.setDeltaMovement(0, -.3, 0);
-        CombatEngine.technique(player);
-        h.assertTrue(player.getDeltaMovement().y <= -.85, "A falling technique initiates the dive movement");
+        player.setOnGround(true);
+        CombatEngine.projection(player);
+        int contact = CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick();
         long first = h.getTick();
         float max = target.getHealth();
         float[] afterImpact = {max};
-        for (int t = 1; t <= 17; t++) {
+        for (int t = 1; t <= contact + 10; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 target.setPos(mark);
                 target.setDeltaMovement(Vec3.ZERO);
+                player.setOnGround(true);
                 CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                if (elapsed < 7) h.assertTrue(target.getHealth() == max, "Dive contact must wait for its impact frame");
-                if (elapsed == 7) {
+                if (elapsed < contact) h.assertTrue(target.getHealth() == max, "La Projection attend son contact");
+                if (elapsed == contact) {
                     afterImpact[0] = target.getHealth();
-                    h.assertTrue(afterImpact[0] < max && target.getDeltaMovement().y > .19, "A dive hits and projects upward");
+                    h.assertTrue(afterImpact[0] < max && target.getDeltaMovement().y > .19, "La Projection touche et projette");
                 }
-                if (elapsed == 17) {
-                    h.assertTrue(afterImpact[0] == target.getHealth(), "A dive resolves a single contact");
+                if (elapsed == contact + 10) {
+                    h.assertTrue(afterImpact[0] == target.getHealth(), "Un seul contact");
                     h.succeed();
                 }
             });
@@ -230,7 +230,8 @@ public final class CombatTests {
             h.assertTrue(knight.getTarget() == scout && scout.getTarget() == knight,
                     "The basic faction NPCs must acquire each other directly");
             h.assertTrue(knight.getHealth() < knightHealth && scout.getHealth() < scoutHealth,
-                    "Both factions must land physical hits without player input");
+                    "Both factions must land physical hits without player input: knight " + knight.getHealth() + "/"
+                            + knightHealth + ", scout " + scout.getHealth() + "/" + scoutHealth);
             knight.discard();
             scout.discard();
         });

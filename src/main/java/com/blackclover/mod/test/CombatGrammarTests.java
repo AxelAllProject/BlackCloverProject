@@ -112,7 +112,7 @@ public final class CombatGrammarTests {
         int deadline = settle + 10 + BCConfig.COMBAT_TELEGRAPH.get() + 20;
         // Le coup lourd porte apres sa charge et son anticipation. Le coup leger part deux ticks avant : son
         // contact, quatre ticks plus loin, tombe dans la fenetre de clash et doit donc etre annule.
-        int windup = BCConfig.COMBAT_TELEGRAPH.get() + CombatAction.HEAVY.technique(CombatStyle.FISTS).impactTick();
+        int windup = BCConfig.COMBAT_TELEGRAPH.get() + CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick();
         int[] started = {-1};
         int[] pressed = {-1};
         Vec3[] lightMark = {null};
@@ -127,7 +127,7 @@ public final class CombatGrammarTests {
                     light.setDeltaMovement(Vec3.ZERO);
                 }
                 if (started[0] < 0 && heavy.onGround()) {
-                    h.assertTrue(CombatEngine.startNpcAction(heavy, CombatAction.HEAVY),
+                    h.assertTrue(CombatEngine.startNpcAction(heavy, CombatAction.PROJECTION),
                             "L'attaque lourde doit partir");
                     started[0] = elapsed;
                 }
@@ -169,34 +169,23 @@ public final class CombatGrammarTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "combat_branch", timeoutTicks = 40)
-    public static void backBranchStepsBackAndKeepsTheStepDamage(GameTestHelper h) {
-        Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
-        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
-        target.setHealth(100);
-        target.setNoGravity(true);
-        Vec3 mark = target.position();
-        ServerPlayer player = player(h, mark);
-        player.setOnGround(true);
-        CombatEngine.press(player, -1, 0);
-        h.assertTrue(player.getDeltaMovement().z < -.1,
-                "La branche arriere doit reculer le lanceur : " + player.getDeltaMovement());
-        long first = h.getTick() + 1;
-        for (int t = 0; t <= 6; t++) {
-            int elapsed = t;
-            h.runAtTickTime(first + t, () -> {
-                target.setPos(mark);
-                target.setDeltaMovement(Vec3.ZERO);
-                CombatEngine.onPlayerTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player));
-                if (elapsed == 6) {
-                    float lost = 100 - target.getHealth();
-                    double expected = 3.5 * BCConfig.COMBAT_DAMAGE.get();
-                    h.assertTrue(Math.abs(lost - expected) < .01,
-                            "Une branche garde les degats de son etape : " + lost + " au lieu de " + expected);
-                    h.succeed();
-                }
-            });
-        }
+    /** Garde d'esquive tenue : ni coup ni technique jusqu'a sa fin, puis la main revient. */
+    @GameTest(template = "platform", batch = "combat_evade_guard", timeoutTicks = 40)
+    public static void theHeldGuardForbidsAttacksUntilReleased(GameTestHelper h) {
+        var npc = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 4), 0);
+        var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
+        npc.setTarget(enemy);
+        h.assertTrue(CombatEngine.holdNpcGuard(npc, 10), "La garde d'esquive doit partir");
+        h.assertTrue(CombatEngine.isGuardHeld(npc), "La garde doit etre tenue");
+        h.assertTrue(!CombatEngine.startNpcAction(npc, CombatAction.ASSAULT), "Pas d'Assaut en garde");
+        CombatEngine.pressNpc(npc);
+        h.assertTrue(!CombatEngine.isWindingUp(npc), "Pas de coup de base en garde");
+        h.runAfterDelay(12, () -> {
+            CombatEngine.tickNpc(npc);
+            h.assertTrue(!CombatEngine.isGuardHeld(npc), "La garde tombe a sa duree");
+            h.assertTrue(CombatEngine.pressNpc(npc) && CombatEngine.isWindingUp(npc), "Relachee, la garde rend la main aussitot");
+            h.succeed();
+        });
     }
 
     private static RpgNpcEntity duellist(GameTestHelper h, EntityType<? extends RpgNpcEntity> type,

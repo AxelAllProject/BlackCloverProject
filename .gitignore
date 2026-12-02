@@ -45,3 +45,7 @@ Thumbs.db
 # Maestro (orchestration d'agents) : artefacts locaux, pas la configuration
 .maestro/**/runs/
 .maestro/**/images/
+
+# Sauvegardes Blender et caches Python
+*.blend1
+__pycache__/

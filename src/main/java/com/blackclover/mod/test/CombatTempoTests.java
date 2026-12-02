@@ -62,6 +62,20 @@ public final class CombatTempoTests {
         });
     }
 
+    /**
+     * Coupe la destruction de terrain le temps d'un test de comportement autonome, puis la rend. Un PNJ au fond
+     * de ses propres crateres perd la vue de sa cible : ce n'est pas ce que ces tests mesurent.
+     * @return a appeler a la reussite ; la restauration est aussi programmee juste avant {@code timeout}.
+     */
+    static Runnable withoutTerrainDamage(GameTestHelper h, int timeout) {
+        var rule = h.getLevel().getGameRules().getRule(com.blackclover.mod.config.BCGameRules.SPELL_DESTRUCTION);
+        boolean previous = rule.get();
+        rule.set(false, h.getLevel().getServer());
+        Runnable restore = () -> rule.set(previous, h.getLevel().getServer());
+        h.runAfterDelay(timeout - 1, restore::run);
+        return restore;
+    }
+
     static void encloseArena(GameTestHelper h) {
         for (int x = 0; x <= 8; x++) {
             for (int z = 0; z <= 8; z++) {

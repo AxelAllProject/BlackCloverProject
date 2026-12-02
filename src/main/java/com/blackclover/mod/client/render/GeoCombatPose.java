@@ -1,0 +1,128 @@
+package com.blackclover.mod.client.render;
+
+import com.blackclover.mod.client.CombatClient;
+import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
+import software.bernie.geckolib.core.animation.AnimationProcessor;
+
+/**
+ * Joue un clip de melee partage sur un rig GeckoLib (Yami, Patry).
+ *
+ * Les clips cuits donnent des rotations et des decalages en espace du modele vanilla, ou chaque partie est a la
+ * racine. GeckoLib differe sur trois points :
+ * <ul>
+ *   <li>il dessine sans le {@code scale(-1, -1, 1)} du rendu vanilla : une rotation vanilla (x, y, z) devient
+ *       (-x, -y, z), et un decalage (x, y, z) devient la position d'os (x, -y, z) ;</li>
+ *   <li>la tete et les bras sont enfants du buste : leur rotation est ramenee dans le repere du buste ;</li>
+ *   <li>le buste pivote a la taille et non au cou : son decalage est recalcule pour que le cou tombe au meme
+ *       endroit que dans le clip.</li>
+ * </ul>
+ */
+final class GeoCombatPose {
+    private static final String[] ARMS = {"arm_right", "arm_left"};
+
+    /**
+     * Rig GeckoLib qui joue les clips.
+     *
+     * @param legacy   signes des anciens clips Bedrock, non cuits, propres a chaque rig
+     * @param weapon   os de la lame, enfant du bras droit
+     * @param legRight os de la jambe droite du personnage (celui de Yami s'appelle leg_left)
+     * @param waist    hauteur du pivot du buste sous le cou, en pixels
+     */
+    record Rig(Vector3f legacy, String weapon, String legRight, String legLeft, float waist) {}
+
+    static final Rig YAMI = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_left", "leg_right", 11);
+    static final Rig PATRY = new Rig(new Vector3f(-1, -1, 1), "sword", "leg_right", "leg_left", 11);
+
+    private GeoCombatPose() {}
+
+    static void apply(AnimationProcessor<?> processor, CombatAnimations.Clip clip, CombatClient.Frame frame, Rig rig) {
+        float weight = frame.blend();
+        float progress = frame.progress();
+        if (!clip.baked()) {
+            Vector3f s = rig.legacy();
+            for (String name : new String[]{"body", "arm_left", "arm_right"}) {
+                blend(processor.getBone(name), clip.sample(name, progress), weight, s);
+            }
+            blend(processor.getBone(rig.legRight()), clip.sample("leg_right", progress), weight, s);
+            blend(processor.getBone(rig.legLeft()), clip.sample("leg_left", progress), weight, s);
+            blend(processor.getBone(rig.weapon()), clip.sample("weapon", progress), weight, s);
+            return;
+        }
+        CoreGeoBone body = processor.getBone("body");
+        CoreGeoBone head = processor.getBone("head");
+        Quaternionf before = body == null ? new Quaternionf() : rotation(body);
+        Quaternionf torso = new Quaternionf(before);
+        if (body != null) {
+            Quaternionf authored = CombatPlayerModel.rotation(clip.sample("body", progress));
+            set(body, before.slerp(geo(authored), weight, torso));
+            // Cou du clip = taille + decalage + buste tourne autour de la taille.
+            Vector3f neck = new Vector3f(0, -rig.waist(), 0);
+            Vector3f offset = clip.position("body", progress).add(neck).sub(authored.transform(new Vector3f(neck)));
+            move(body, offset, weight);
+        }
+        Quaternionf toTorso = new Quaternionf(torso).conjugate();
+        for (String name : ARMS) {
+            CoreGeoBone bone = processor.getBone(name);
+            if (bone == null) continue;
+            Quaternionf current = new Quaternionf(before).mul(rotation(bone));
+            Quaternionf world = current.slerp(geo(CombatPlayerModel.rotation(clip.sample(name, progress))), weight);
+            set(bone, new Quaternionf(toTorso).mul(world));
+        }
+        if (head != null) {
+            // Comme le modele vanilla : regard compose avec la tete du clip.
+            Quaternionf look = rotation(head);
+            Quaternionf current = new Quaternionf(before).mul(look);
+            Quaternionf target = new Quaternionf(look).mul(geo(CombatPlayerModel.rotation(clip.sample("head", progress))));
+            set(head, new Quaternionf(toTorso).mul(current.slerp(target, weight)));
+        }
+        leg(processor.getBone(rig.legRight()), clip, "leg_right", progress, weight);
+        leg(processor.getBone(rig.legLeft()), clip, "leg_left", progress, weight);
+        CoreGeoBone weapon = processor.getBone(rig.weapon());
+        if (weapon != null) {
+            // Rotation deja relative au bras : seul le changement de repere s'applique.
+            Quaternionf current = rotation(weapon);
+            set(weapon, current.slerp(geo(CombatPlayerModel.rotation(clip.sample("weapon", progress))), weight));
+        }
+    }
+
+    private static void leg(CoreGeoBone bone, CombatAnimations.Clip clip, String name, float progress, float weight) {
+        if (bone == null) return;
+        Quaternionf current = rotation(bone);
+        set(bone, current.slerp(geo(CombatPlayerModel.rotation(clip.sample(name, progress))), weight));
+        move(bone, clip.position(name, progress), weight);
+    }
+
+    /** Rotation du repere vanilla vers celui de GeckoLib : conjugaison par le demi-tour autour de Z. */
+    private static Quaternionf geo(Quaternionf vanilla) {
+        return new Quaternionf(-vanilla.x, -vanilla.y, vanilla.z, vanilla.w);
+    }
+
+    /** Decalage vanilla en pixels ; GeckoLib translate de (-posX, posY, posZ) sans retourner le modele. */
+    private static void move(CoreGeoBone bone, Vector3f offset, float weight) {
+        bone.setPosX(Mth.lerp(weight, bone.getPosX(), offset.x));
+        bone.setPosY(Mth.lerp(weight, bone.getPosY(), -offset.y));
+        bone.setPosZ(Mth.lerp(weight, bone.getPosZ(), offset.z));
+    }
+
+    private static void blend(CoreGeoBone bone, Vector3f angles, float weight, Vector3f signs) {
+        if (bone == null) return;
+        bone.setRotX(Mth.lerp(weight, bone.getRotX(), signs.x * angles.x));
+        bone.setRotY(Mth.lerp(weight, bone.getRotY(), signs.y * angles.y));
+        bone.setRotZ(Mth.lerp(weight, bone.getRotZ(), signs.z * angles.z));
+    }
+
+    /** GeckoLib tourne un os en Z, puis Y, puis X : la meme composition que {@code rotationZYX}. */
+    private static Quaternionf rotation(CoreGeoBone bone) {
+        return new Quaternionf().rotationZYX(bone.getRotZ(), bone.getRotY(), bone.getRotX());
+    }
+
+    private static void set(CoreGeoBone bone, Quaternionf rotation) {
+        Vector3f angles = rotation.getEulerAnglesZYX(new Vector3f());
+        bone.setRotX(angles.x);
+        bone.setRotY(angles.y);
+        bone.setRotZ(angles.z);
+    }
+}

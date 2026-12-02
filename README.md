@@ -27,7 +27,8 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 2. Mettre dans le dossier `mods` :
    - le jar du mod (`blackclover-<version>.jar`) ;
    - **GeckoLib 4.8+** pour Forge 1.20.1 ;
-   - **Player Animator 1.0.2-rc1+1.20**, édition Forge.
+   - **Player Animator 1.0.2-rc1+1.20**, édition Forge ;
+   - **bendy-lib 4.0.0**, édition Forge (coudes et genoux des animations de combat).
 
 ## Commandes en jeu
 
@@ -35,9 +36,10 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 |---|---|
 | **J** | Ouvrir le grimoire RPG |
 | **B** | Alterner entre poings et épée |
-| **Clic gauche** | Enchaîner le combo du style choisi. Main principale vide aux poings, épée équipée pour le style à la lame |
-| **X** | Coup puissant. Accroupi, rafale. En sprint ou pendant un dash, ruée. En l’air, attaque sautée ou plongeante selon la descente |
-| **C** | Garde frontale brève |
+| **Clic gauche** | Enchaîner les trois coups de base du style choisi. Main principale vide aux poings, épée équipée pour le style à la lame |
+| **X** | Assaut : approche selon le rang (bond, dash, téléportation), quatre coups, le dernier projette et creuse |
+| **W** (Z en QWERTY) | Projection : un coup qui projette |
+| **C** (maintenir) | Garde d’esquive : seule façon d’esquiver, sorts comme mêlée ; aucune attaque tant qu’elle est tenue |
 | **H** + direction | Dash au sol. Sans direction, le dash part vers l’avant |
 | **R** (maintenir) | Charger puis lancer le sort sélectionné |
 | **V** / **G** | Sort suivant / précédent |

@@ -114,7 +114,7 @@ public final class Destruction {
     /** La destruction est-elle autorisee ici, pour ce lanceur ? */
     public static boolean allowed(ServerLevel level, LivingEntity caster) {
         return BCGameRules.destructionAllowed(level)
-                && (!(caster instanceof RpgNpcEntity) || BCConfig.BOSS_DESTRUCTION.get());
+                && (!(caster instanceof RpgNpcEntity) || BCConfig.NPC_DESTRUCTION.get());
     }
 
     /** Cratere en vagues decrit par la config d'une attaque (rayon, profondeur, resistance). */

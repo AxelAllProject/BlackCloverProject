@@ -118,6 +118,24 @@ public class RpgNpcEntity extends PathfinderMob {
         CombatEngine.tickNpc(this);
     }
 
+    /** Ecart maximal entre la tete et le buste, en degres, comme un joueur. */
+    private static final float HEAD_TWIST = 50;
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Le client deduit le buste du deplacement : en pas chasse ou en recul, il partait de cote pendant
+        // que la tete fixait l'adversaire (tete retournee, corps vu par la tranche). Il suit la tete.
+        if (level().isClientSide) {
+            float twist = net.minecraft.util.Mth.wrapDegrees(yHeadRot - yBodyRot);
+            if (Math.abs(twist) > HEAD_TWIST) {
+                float turn = twist - Math.copySign(HEAD_TWIST, twist);
+                yBodyRot += turn;
+                yBodyRotO += turn;
+            }
+        }
+    }
+
     private void findCombatTarget() {
         double range = getAttributeValue(Attributes.FOLLOW_RANGE);
         LivingEntity nearest = null;

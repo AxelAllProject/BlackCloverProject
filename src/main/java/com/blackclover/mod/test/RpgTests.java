@@ -209,8 +209,9 @@ public final class RpgTests {
         h.succeed();
     }
 
+    /** Un PNJ a l'epee enchaine les coups de base du joueur : ils portent tous et ne projettent pas. */
     @GameTest(template = "platform", batch = "rpg_npc_melee", timeoutTicks = 75)
-    public static void npcSwordUsesSharedFiveHitSequence(GameTestHelper h) {
+    public static void npcSwordUsesSharedBaseStrikes(GameTestHelper h) {
         var guard = h.spawnWithNoFreeWill(ModEntities.GUARD.get(), new BlockPos(4, 2, 2));
         var target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
@@ -223,38 +224,25 @@ public final class RpgTests {
         Vec3 origin = target.position();
         long first = h.getTick() + 1;
         float[] previous = {100};
-        // Le Tempo peut avancer le contact du dernier coup : on retient le recul le plus fort du combo.
+        int[] impacts = {0};
         double[] peakRecoil = {0};
-        int[] finisherEnd = {-1};
-        // Contacts a 4, 10, 17, 24 puis 33 : chaque coup en attente part deux ticks apres le contact du
-        // precedent. Le coup final dure jusqu'au tick 43, pose tenue comprise, et le combo repart six ticks plus
-        // tard ; son premier contact est verifie au tick 58.
-        for (int t = 0; t <= 58; t++) {
+        for (int t = 0; t <= 50; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 // The mob has already ticked when the GameTest callback runs.
-                double recoil = target.getDeltaMovement().horizontalDistance();
-                peakRecoil[0] = Math.max(peakRecoil[0], recoil);
-                target.setPos(origin);
-                target.setDeltaMovement(Vec3.ZERO);
-                if (elapsed == 0 || elapsed == 1 || elapsed == 7 || elapsed == 13 || elapsed == 19) CombatEngine.pressNpc(guard);
-                // Le Tempo raccourcit le combo : la fin du finisher est relevee au lieu d'etre figee.
-                if (finisherEnd[0] < 0 && elapsed >= 34 && !CombatEngine.hasActiveStrike(guard)) {
-                    finisherEnd[0] = elapsed;
-                }
-                if (finisherEnd[0] > 0 && (elapsed == finisherEnd[0] + 5 || elapsed == finisherEnd[0] + 6)) {
-                    CombatEngine.pressNpc(guard);
-                    h.assertTrue(CombatEngine.hasActiveStrike(guard) == (elapsed == finisherEnd[0] + 6),
-                            "The NPC can restart exactly six ticks after the finisher, tried at "
-                                    + (elapsed - finisherEnd[0]) + " ticks");
-                }
-                if (elapsed == 4 || elapsed == 10 || elapsed == 17 || elapsed == 24 || elapsed == 33 || elapsed == 58) {
-                    h.assertTrue(target.getHealth() < previous[0], "NPC combo impact missing at tick " + elapsed);
+                peakRecoil[0] = Math.max(peakRecoil[0], target.getDeltaMovement().horizontalDistance());
+                if (target.getHealth() < previous[0]) {
+                    impacts[0]++;
                     previous[0] = target.getHealth();
                 }
-                if (elapsed == 58) {
-                    h.assertTrue(peakRecoil[0] > 1,
-                            "NPC finisher launches the target, peak recoil was " + peakRecoil[0]);
+                target.setPos(origin);
+                target.setDeltaMovement(Vec3.ZERO);
+                target.invulnerableTime = 0;
+                if (!CombatEngine.hasActiveStrike(guard)) CombatEngine.pressNpc(guard);
+                CombatEngine.tickNpc(guard);
+                if (elapsed == 50) {
+                    h.assertTrue(impacts[0] >= 4, "Le PNJ doit enchainer ses coups de base : " + impacts[0] + " contacts");
+                    h.assertTrue(peakRecoil[0] < .6, "Un coup de base ne projette pas : " + peakRecoil[0]);
                     h.succeed();
                 }
             });
@@ -281,10 +269,18 @@ public final class RpgTests {
 
     @GameTest(template = "platform", batch = "rpg_npc_patrol", timeoutTicks = 145)
     public static void juliusEngagesAnEnemyPatrol(GameTestHelper h) {
+        Runnable restore = CombatTempoTests.withoutTerrainDamage(h, 145);
         var julius = h.spawn(ModEntities.JULIUS.get(), new BlockPos(2, 2, 4));
         var scout = h.spawn(ModEntities.SCOUT.get(), new BlockPos(7, 2, 4));
         var captain = h.spawn(ModEntities.CAPTAIN.get(), new BlockPos(7, 2, 6));
         captain.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        // Le test porte sur l'engagement et le sort tactique : la patrouille doit tenir assez longtemps face aux
+        // coups de l'Empereur-Mage pour qu'il ait a la controler.
+        for (var member : new net.minecraft.world.entity.LivingEntity[]{scout, captain}) {
+            var health = member.getAttribute(Attributes.MAX_HEALTH);
+            health.setBaseValue(health.getBaseValue() * 4);
+            member.setHealth(member.getMaxHealth());
+        }
         var neutral = h.spawnWithNoFreeWill(ModEntities.GUARD.get(), new BlockPos(3, 2, 5));
         float neutralHealth = neutral.getHealth();
         boolean[] controlled = {false};
@@ -297,6 +293,7 @@ public final class RpgTests {
             h.assertTrue(julius.getTarget() == scout || julius.getTarget() == captain, "Julius must find a hostile NPC");
             h.assertTrue(scout.getTarget() == julius || captain.getTarget() == julius, "The patrol must engage on its own");
             h.assertTrue(controlled[0], "Julius must use the shared tactical spell casting against the patrol");
+            restore.run();
         });
     }
 
@@ -362,7 +359,8 @@ public final class RpgTests {
         });
         h.runAfterDelay(30, () -> {
             h.assertTrue(dashed[0], "The NPC must use an engagement dash. Observed speed: " + maxSpeed[0] + ", target: " + scout.getTarget());
-            h.assertTrue(scout.position().subtract(start).dot(direction) < 1.52, "The dash must stop on its side of the wall");
+            h.assertTrue(scout.position().subtract(start).dot(direction) < 1.52, "The dash must stop on its side of the wall: "
+                    + scout.position().subtract(start).dot(direction) + " after a peak of " + maxSpeed[0]);
             scout.discard();
             target.discard();
             h.succeed();

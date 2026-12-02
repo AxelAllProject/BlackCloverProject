@@ -7,23 +7,18 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Le client envoie une intention. Le serveur choisit le coup, la cible et le moment de l'impact.
- * Les deux axes accompagnent l'attaque : ce sont des intentions de direction, comme pour le dash, et
- * ils ouvrent la variante de combo. Le serveur n'a pas les axes de deplacement d'un joueur autrement.
+ * Le client envoie une intention. Le serveur choisit le coup, la cible et le moment de l'impact (GUIDE_04) :
+ * clic gauche, Assaut (X), Projection (W), garde d'esquive enfoncee puis relachee (C).
  */
-public record CombatInputPacket(Intent intent, int forward, int left) {
-    public enum Intent { ATTACK, STYLE, TECHNIQUE, GUARD }
-
-    public CombatInputPacket(Intent intent) { this(intent, 0, 0); }
+public record CombatInputPacket(Intent intent) {
+    public enum Intent { ATTACK, STYLE, TECHNIQUE, PROJECTION, GUARD, GUARD_RELEASE }
 
     public CombatInputPacket(FriendlyByteBuf buf) {
-        this(buf.readEnum(Intent.class), buf.readByte(), buf.readByte());
+        this(buf.readEnum(Intent.class));
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeEnum(intent);
-        buf.writeByte(forward);
-        buf.writeByte(left);
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
@@ -31,10 +26,12 @@ public record CombatInputPacket(Intent intent, int forward, int left) {
         if (context.getSender() != null) {
             var player = context.getSender();
             switch (intent) {
-                case ATTACK -> CombatEngine.press(player, forward, left);
+                case ATTACK -> CombatEngine.press(player);
                 case STYLE -> CombatEngine.changeStyle(player);
                 case TECHNIQUE -> CombatEngine.technique(player);
+                case PROJECTION -> CombatEngine.projection(player);
                 case GUARD -> CombatEngine.guard(player);
+                case GUARD_RELEASE -> CombatEngine.releaseGuard(player);
             }
         }
         context.setPacketHandled(true);
