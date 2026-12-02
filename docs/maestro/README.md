@@ -173,7 +173,7 @@ branche `licht-ultime-jugement` et manque donc encore sur `main`. Blockbench
 garde les sources éditables et le rig. Chaque asset doit être régénérable par un script de
 `tools/`, sinon il ne passe pas.
 
-`.mcp.json` ne déclare que `blockbench`. Pour le second MCP, ajouter :
+`.mcp.json` déclare `blockbench` et `blender`. Il faut `uv` sur le poste (`brew install uv`). L'entrée Blender :
 
 ```json
 "blender": {

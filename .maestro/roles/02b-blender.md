@@ -26,9 +26,8 @@ Ne refais pas dans Blender un modèle que Blockbench a déjà produit pour ce lo
 
 1. **Le serveur MCP `blender`** (`uvx mcp-for-blender`, avec l'extension
    chargée dans Blender) : pour inspecter une scène, essayer une forme,
-   prendre une capture. `.mcp.json` ne déclare aujourd'hui que `blockbench` ;
-   l'entrée à ajouter est donnée dans `docs/maestro/README.md`. Si elle n'y est pas,
-   ne t'arrête pas pour autant : la ligne de commande ci-dessous suffit à tout
+   prendre une capture. il est déclaré dans `.mcp.json` et demande `uv` sur le
+   poste. S'il ne répond pas, ne t'arrête pas pour autant : la ligne de commande ci-dessous suffit à tout
    produire.
 2. **Blender en arrière-plan**, pour la production — c'est la voie qui compte,
    parce qu'elle est reproductible :
