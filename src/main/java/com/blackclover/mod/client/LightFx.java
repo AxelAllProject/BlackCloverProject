@@ -9,14 +9,20 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 public final class LightFx {
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .69f, .12f), 1.06f);
-    private static final DustParticleOptions WHITE = new DustParticleOptions(new Vector3f(1, .97f, .77f), .70f);
+    /** Or de la magie {@code #FFD65A} et ivoire chaud {@code #FFF1C9} (palette de 05-references). */
+    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, .839f, .353f), 1.06f);
+    private static final DustParticleOptions WHITE = new DustParticleOptions(new Vector3f(1, .945f, .788f), .70f);
 
     private LightFx() {}
 
     public static void play(LightFxPacket effect) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) return;
+        // Les volumes Blender portent l'effet ; il ne reste ici que des etincelles d'accent a l'impact.
+        if (LightTechniqueFx.receive(effect)) {
+            accent(effect);
+            return;
+        }
         int quality = switch (minecraft.options.particles().get()) {
             case ALL -> 1;
             case DECREASED -> 2;
@@ -73,6 +79,24 @@ public final class LightFx {
                     if (size > .6f) dust(point.subtract(rim), GOLD);
                 }
             }
+        }
+    }
+
+    private static void accent(LightFxPacket effect) {
+        if (effect.shape() != LightFxPacket.Shape.IMPACT) return;
+        var minecraft = Minecraft.getInstance();
+        int count = switch (minecraft.options.particles().get()) {
+            case ALL -> 8;
+            case DECREASED -> 4;
+            case MINIMAL -> 0;
+        };
+        Vec3 at = effect.start();
+        for (int i = 0; i < count; i++) {
+            double angle = i * 2.399963;
+            double y = 1 - 2 * (i + .5) / count;
+            double radius = Math.sqrt(1 - y * y);
+            minecraft.level.addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z,
+                    Math.cos(angle) * radius * .26, Math.abs(y) * .26, Math.sin(angle) * radius * .26);
         }
     }
 

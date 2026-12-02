@@ -867,7 +867,7 @@ public final class CombatEngine {
      * engage dans le sien ne se pare pas.
      */
     private static boolean parryable(DamageSource source) {
-        if (source.getEntity() instanceof LivingEntity caster && LightCombat.committed(caster)) return false;
+        if (source.getEntity() instanceof LivingEntity caster && LightCombat.ultimate(caster)) return false;
         return physical(source) || source.is(DamageTypeTags.IS_PROJECTILE) || magic(source);
     }
 
@@ -979,7 +979,7 @@ public final class CombatEngine {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();
         // La garde arrete aussi les sorts venus de face, a l'exception des ultimes.
-        boolean spell = magic(source) && !(source.getEntity() instanceof LivingEntity caster && LightCombat.committed(caster));
+        boolean spell = magic(source) && !(source.getEntity() instanceof LivingEntity caster && LightCombat.ultimate(caster));
         boolean blow = !source.is(DamageTypeTags.BYPASSES_ARMOR) && (source.is(DamageTypes.PLAYER_ATTACK)
                 || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)
                 || source.is(DamageTypeTags.IS_PROJECTILE));

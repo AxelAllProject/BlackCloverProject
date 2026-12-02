@@ -58,6 +58,15 @@ public abstract class Spell {
      */
     public abstract boolean cast(ServerPlayer caster, SpellContext ctx);
 
+    /**
+     * Sort tenu : en s'accroupissant, le sort se lance a l'appui de la touche et continue tant qu'elle reste
+     * enfoncee ({@link #holdStart}). Le relachement l'arrete (voir {@code SpellCaster.onCastReleased}).
+     */
+    public boolean holdable() { return false; }
+
+    /** Demarre un sort tenu. Renvoie true si la rafale est partie : le mana et la recharge ne se paient alors qu'une fois. */
+    public boolean holdStart(ServerPlayer caster, SpellContext ctx) { return false; }
+
     /** Optional NPC entry point for spells whose targeting supports a mob. */
     public boolean castNpc(com.blackclover.mod.entity.RpgNpcEntity caster, LivingEntity target) { return false; }
 

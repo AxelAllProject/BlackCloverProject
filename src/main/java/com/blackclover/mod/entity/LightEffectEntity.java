@@ -67,10 +67,10 @@ public class LightEffectEntity extends Entity implements GeoEntity {
         this.noCulling = true;
     }
 
-    /** Fait apparaitre un modele a `at`, tourne vers `heading`, pour `lifetime` ticks. */
-    public static void spawn(Level level, Form form, Vec3 at, Vec3 heading,
-                             float scale, float stretch, int lifetime) {
-        if (level.isClientSide) return;
+    /** Fait apparaitre un modele a `at`, tourne vers `heading`, pour `lifetime` ticks ; renvoie l'effet (null cote client). */
+    public static LightEffectEntity spawn(Level level, Form form, Vec3 at, Vec3 heading,
+                                          float scale, float stretch, int lifetime) {
+        if (level.isClientSide) return null;
         LightEffectEntity effect = new LightEffectEntity(ModEntities.LIGHT_EFFECT.get(), level);
         effect.setPos(at.x, at.y, at.z);
         effect.entityData.set(FORM, form.ordinal());
@@ -82,18 +82,23 @@ public class LightEffectEntity extends Entity implements GeoEntity {
         effect.entityData.set(AIM_Y, (float) aim.y);
         effect.entityData.set(AIM_Z, (float) aim.z);
         level.addFreshEntity(effect);
+        return effect;
     }
 
     /** Longueur du modele en blocs, pour etirer une lame ou un rayon jusqu'a sa portee reelle. */
     public static float stretchTo(Form form, double blocks) {
-        double length = switch (form) {
+        return (float) Math.max(.2, blocks / modelLength(form));
+    }
+
+    /** Longueur en blocs d'un modele a l'etirement 1 : le rendu client en deduit la portee affichee. */
+    public static double modelLength(Form form) {
+        return switch (form) {
             case SWORD -> 1.9;
             case WHIP -> 2.6;
             case SHAFT -> 4.15;
             case ARROW -> 1.2;
             default -> 1;
         };
-        return (float) Math.max(.2, blocks / length);
     }
 
     @Override

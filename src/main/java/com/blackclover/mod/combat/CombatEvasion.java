@@ -123,7 +123,7 @@ public final class CombatEvasion {
                 || !spell(source, attacker) || !able(defender, source)) return;
         long now = defender.level().getGameTime();
         State state = STATES.get(defender);
-        boolean ultimate = LightCombat.committed(attacker);
+        boolean ultimate = LightCombat.ultimate(attacker);
         // Un coup deja evite ne revient pas au tick suivant : un rayon continu ne retire pas la chance dix fois.
         if (!ultimate && state != null && state.graceFrom == attacker.getId() && now < state.graceUntil
                 && event.getAmount() <= state.graceDamage) {

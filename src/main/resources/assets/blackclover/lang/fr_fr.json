@@ -194,5 +194,17 @@
   "spell.blackclover.black_moon": "Lune noire",
   "spell.blackclover.dimension_slash": "Taillade dimensionnelle",
   "item.blackclover.yami_bull_cape": "Cape du Taureau noir",
-  "key.blackclover.dark_aura": "Aura de ténèbres"
+  "key.blackclover.dark_aura": "Aura de ténèbres",
+  "subtitles.blackclover.light.swords.arm": "Les épées de lumière s'arment",
+  "subtitles.blackclover.light.swords.fire": "Une épée de lumière fend l'air",
+  "subtitles.blackclover.light.swords.impact": "Une épée de lumière perce le décor",
+  "subtitles.blackclover.light.whip.arm": "Le fouet de lumière naît",
+  "subtitles.blackclover.light.whip.crack": "Le fouet de lumière claque",
+  "subtitles.blackclover.light.whip.collapse": "Le fouet s'abat",
+  "subtitles.blackclover.light.flash.charge": "La lumière se concentre",
+  "subtitles.blackclover.light.flash.beam": "Un éclair fend le ciel",
+  "subtitles.blackclover.light.shaft.charge": "Le rayon se charge",
+  "subtitles.blackclover.light.shaft.release": "Le rayon est libéré",
+  "subtitles.blackclover.light.shaft.impact": "Impact du rayon divin",
+  "subtitles.blackclover.light.heal.chime": "Lumière de guérison"
 }

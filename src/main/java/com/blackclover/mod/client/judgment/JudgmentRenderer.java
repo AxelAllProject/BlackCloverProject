@@ -1,10 +1,9 @@
 package com.blackclover.mod.client.judgment;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.client.CinematicMesh;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.magic.light.JudgmentTimeline.Strike;
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -41,7 +40,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import java.io.IOException;
 import java.util.List;
 
 import static com.blackclover.mod.magic.light.JudgmentTimeline.*;
@@ -57,7 +55,6 @@ import static com.blackclover.mod.magic.light.JudgmentTimeline.*;
  * Les debris volants sont des blocs dessines avec le monde, pour etre assombris comme lui.
  */
 public final class JudgmentRenderer {
-    private static final Gson GSON = new Gson();
     private static final ResourceLocation SEAL_OUTER = texture("seal_outer");
     private static final ResourceLocation SEAL_MID = texture("seal_mid");
     private static final ResourceLocation SEAL_CORE = texture("seal_core");
@@ -131,14 +128,7 @@ public final class JudgmentRenderer {
     }
 
     private static float[] mesh(ResourceManager resources, ResourceLocation file) {
-        try (var reader = resources.openAsReader(file)) {
-            JsonObject json = GSON.fromJson(reader, JsonObject.class);
-            float[] triangles = GSON.fromJson(json.get("triangles"), float[].class);
-            return triangles.length % 21 == 0 ? triangles : null;
-        } catch (IOException | RuntimeException failure) {
-            BlackClover.LOGGER.warn("Maillage du Jugement introuvable : {}", file, failure);
-            return null;
-        }
+        return CinematicMesh.read(resources, file, "du Jugement");
     }
 
     /** Hauteur des bandes noires : pleines pour le lanceur, discretes pour les temoins proches. */

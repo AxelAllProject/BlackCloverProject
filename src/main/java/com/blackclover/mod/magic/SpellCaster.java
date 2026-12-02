@@ -31,6 +31,10 @@ public final class SpellCaster {
         }
         if (!checkResources(player, data, spell)) return;
 
+        if (spell.holdable() && player.isShiftKeyDown()) {
+            if (spell.holdStart(player, new SpellContext(data, 0f, data.level()))) pay(player, data, spell);
+            return;
+        }
         if (spell.chargeable()) {
             if (data.isCharging()) return;
             data.startCharge(player.level().getGameTime(), data.selected());
@@ -48,6 +52,8 @@ public final class SpellCaster {
         ManaData data = ManaCapability.get(player).orElse(null);
         if (data == null) return;
         data.cancelHold();
+        // Une rafale tenue (sort accroupi) s'arrete ici, quel que soit le sort selectionne maintenant.
+        com.blackclover.mod.magic.light.LightCombat.endHold(player);
         if (!data.isCharging()) return;
         Spell spell = data.selectedSpell();
         if (spell == null || data.chargeSpell() != data.selected()) {
@@ -127,13 +133,17 @@ public final class SpellCaster {
         SpellContext ctx = new SpellContext(data, charge, data.level());
         if (!spell.cast(player, ctx)) return;
         GrimoireFamiliars.open(player, spell.isUltimate() ? 120 : 40);
+        pay(player, data, spell);
+    }
+
+    /** Mana, temps stocke, experience de mana et recharge d'un sort qui vient de partir. */
+    private static void pay(ServerPlayer player, ManaData data, Spell spell) {
         if (!player.isCreative()) {
             data.addMana(-spell.manaCost());
             RpgProgression.manaSpent(player, data, spell.manaCost());
             data.addStoredTime(-spell.storedTimeCost());
         }
         data.startCooldown(spell, player.level().getGameTime(), spell.cooldownTicks());
-
     }
 
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {

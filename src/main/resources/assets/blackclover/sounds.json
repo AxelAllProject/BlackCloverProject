@@ -78,5 +78,113 @@
         "attenuation_distance": 64
       }
     ]
+  },
+  "light.swords.arm": {
+    "subtitle": "subtitles.blackclover.light.swords.arm",
+    "sounds": [
+      {
+        "name": "blackclover:light/swords_arm",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "light.swords.fire": {
+    "subtitle": "subtitles.blackclover.light.swords.fire",
+    "sounds": [
+      {
+        "name": "blackclover:light/swords_fire",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "light.swords.impact": {
+    "subtitle": "subtitles.blackclover.light.swords.impact",
+    "sounds": [
+      {
+        "name": "blackclover:light/swords_impact",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "light.whip.arm": {
+    "subtitle": "subtitles.blackclover.light.whip.arm",
+    "sounds": [
+      {
+        "name": "blackclover:light/whip_arm",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "light.whip.crack": {
+    "subtitle": "subtitles.blackclover.light.whip.crack",
+    "sounds": [
+      {
+        "name": "blackclover:light/whip_crack",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "light.whip.collapse": {
+    "subtitle": "subtitles.blackclover.light.whip.collapse",
+    "sounds": [
+      {
+        "name": "blackclover:light/whip_collapse",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "light.flash.charge": {
+    "subtitle": "subtitles.blackclover.light.flash.charge",
+    "sounds": [
+      {
+        "name": "blackclover:light/flash_charge",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "light.flash.beam": {
+    "subtitle": "subtitles.blackclover.light.flash.beam",
+    "sounds": [
+      {
+        "name": "blackclover:light/flash_beam",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "light.shaft.charge": {
+    "subtitle": "subtitles.blackclover.light.shaft.charge",
+    "sounds": [
+      {
+        "name": "blackclover:light/shaft_charge",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "light.shaft.release": {
+    "subtitle": "subtitles.blackclover.light.shaft.release",
+    "sounds": [
+      {
+        "name": "blackclover:light/shaft_release",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "light.shaft.impact": {
+    "subtitle": "subtitles.blackclover.light.shaft.impact",
+    "sounds": [
+      {
+        "name": "blackclover:light/shaft_impact",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "light.heal.chime": {
+    "subtitle": "subtitles.blackclover.light.heal.chime",
+    "sounds": [
+      {
+        "name": "blackclover:light/heal_chime",
+        "attenuation_distance": 24
+      }
+    ]
   }
 }

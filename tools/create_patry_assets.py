@@ -412,6 +412,8 @@ animations = [
     ]),
     motion("dash", .32, {"body": ([14, 0, 0], [27, 0, 0]), "mantle": ([35, 0, 0], [64, 0, 0]),
                         "arm_right": ([22, 0, 13], [42, 0, 13]), "leg_left": ([-30, 0, 0], [-48, 0, 0])}),
+    # Clips provisoires : tools/anim/light_technique_poses.py ecrit les cinq techniques (lot lumiere-refonte).
+    # Le relancer apres ce script.
     motion("light_sword_of_judgment", .7, {
         "arm_left": ([-48, 0, -45], [-84, -10, -24]), "mantle": ([8, 0, -8], [24, 0, 6])}),
     motion("bright_judgment_whip", .38, {
