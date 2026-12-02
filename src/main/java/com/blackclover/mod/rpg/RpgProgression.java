@@ -98,6 +98,12 @@ public final class RpgProgression {
         } while (changed);
     }
 
+    /** Commande de test : fixe le rang sans passer par le niveau ni les exploits. */
+    public static void forceRank(ServerPlayer player, ManaData data, RpgRank rank) {
+        data.rpg().promote(rank);
+        RpgStats.applyAttributes(player);
+    }
+
     public static void syncAdvancements(ServerPlayer player, RpgProfile profile) {
         for (RpgAchievement achievement : RpgAchievement.values()) {
             if (profile.rewarded(achievement.id())) awardAdvancement(player, achievement);

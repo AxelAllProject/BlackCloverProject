@@ -67,6 +67,7 @@
   "entity.blackclover.floating_grimoire": "Grimoire",
   "entity.blackclover.julius_novachrono": "Julius Novachrono, l'Empereur-Mage",
   "item.blackclover.julius_novachrono_spawn_egg": "Œuf d'apparition de Julius Novachrono",
+  "command.blackclover.unknown_rank": "Rang inconnu",
   "command.blackclover.unknown_attribute": "Attribut magique inconnu",
   "command.blackclover.grimoire_given": "Grimoire %s donné à %s",
   "command.blackclover.done": "Données magiques de %s modifiées",

@@ -67,6 +67,7 @@
   "entity.blackclover.floating_grimoire": "Grimoire",
   "entity.blackclover.julius_novachrono": "Julius Novachrono, the Wizard King",
   "item.blackclover.julius_novachrono_spawn_egg": "Julius Novachrono Spawn Egg",
+  "command.blackclover.unknown_rank": "Unknown rank",
   "command.blackclover.unknown_attribute": "Unknown magic attribute",
   "command.blackclover.grimoire_given": "Gave %s grimoire to %s",
   "command.blackclover.done": "Updated magic data of %s",

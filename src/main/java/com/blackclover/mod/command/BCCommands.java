@@ -7,8 +7,11 @@ import com.blackclover.mod.magic.GrimoireFamiliars;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.rpg.RpgProgression;
+import com.blackclover.mod.rpg.RpgRank;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -22,6 +25,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 /**
@@ -31,6 +35,7 @@ import java.util.function.Consumer;
  * /blackclover reset <joueur>                : retire l'attribut
  * /blackclover mana <joueur>                 : remplit le mana et le temps stocke, remet les recharges a zero
  * /blackclover level <joueur> <niveau>
+ * /blackclover rank <joueur> <rang>          : fixe le rang sans exploits (test, ex. wizard_king)
  * /blackclover anim <joueur> <slot>          : joue un clip de la bibliotheque physique (test)
  */
 public final class BCCommands {
@@ -41,6 +46,10 @@ public final class BCCommands {
     private static final SuggestionProvider<CommandSourceStack> ATTRIBUTES = (ctx, b) ->
             SharedSuggestionProvider.suggestResource(MagicAttributes.all().stream()
                     .filter(MagicAttribute::offeredToPlayers).map(MagicAttribute::id), b);
+    private static final SimpleCommandExceptionType UNKNOWN_RANK = new SimpleCommandExceptionType(
+            Component.translatable("command.blackclover.unknown_rank"));
+    private static final SuggestionProvider<CommandSourceStack> RANKS = (ctx, b) ->
+            SharedSuggestionProvider.suggest(Arrays.stream(RpgRank.values()).map(RpgRank::id), b);
 
     private BCCommands() {}
 
@@ -77,6 +86,15 @@ public final class BCCommands {
                                 .executes(ctx -> {
                                     int lvl = IntegerArgumentType.getInteger(ctx, "level");
                                     return edit(ctx, d2 -> { d2.setLevel(lvl); d2.setMana(d2.maxMana()); });
+                                }))))
+                .then(Commands.literal("rank").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("rank", StringArgumentType.word()).suggests(RANKS)
+                                .executes(ctx -> {
+                                    String id = StringArgumentType.getString(ctx, "rank");
+                                    RpgRank rank = Arrays.stream(RpgRank.values()).filter(r -> r.id().equals(id))
+                                            .findFirst().orElseThrow(UNKNOWN_RANK::create);
+                                    ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+                                    return edit(ctx, d2 -> RpgProgression.forceRank(p, d2, rank));
                                 }))))
                 .then(AnimCommand.node()));
     }

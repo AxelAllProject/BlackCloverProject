@@ -4,7 +4,7 @@ Le premier accès propose un personnage et sa magie, une race, un royaume et un 
 
 Patry peut être invoqué avec son œuf ou `/summon blackclover:patry`. Pour un mage de lumière, `H` déclenche aussi les dashs en l’air. Le clic droit accroupi avec le grimoire lié en main secondaire et la main principale vide matérialise une épée pour 18 points de mana. Le style Épée donne accès aux combos habituels. La pluie de lames utilise le rayon, le plafond de dégâts par cible et le budget de blocs de la section `[light]`. Le budget de destruction est nul par défaut.
 
-Avec les commandes activées, tiens ton grimoire dans la main principale et tape `/blackclover rebind @s blackclover:light`. Pour revenir à la magie du Temps, utilise `/blackclover rebind @s blackclover:time`. La commande modifie le même objet et conserve le profil RPG, le mana et les délais de recharge en cours.
+Avec les commandes activées, tiens ton grimoire dans la main principale et tape `/blackclover rebind @s blackclover:light`. Pour revenir à la magie du Temps, utilise `/blackclover rebind @s blackclover:time`. La commande modifie le même objet et conserve le profil RPG, le mana et les délais de recharge en cours. Pour les essais, `/blackclover rank @s wizard_king` fixe directement le rang (`civil`, `apprentice`, `junior`, `intermediate`, `senior`, `grand`, `captain`, `legend`, `wizard_king`) sans passer par le niveau ni les exploits.
 
 Dans `J`, **Statistiques** affiche l’XP, les bonus et l’entraînement. Chaque **+** investit un point. **Exploits** affiche les conditions du prochain rang et les exploits, également visibles dans les progrès Minecraft. **Réputation** affiche la race, le royaume, le style et l’estime auprès des quatre royaumes.
 
