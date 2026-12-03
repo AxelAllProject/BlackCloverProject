@@ -136,6 +136,68 @@ public final class LightDestructionTests {
         });
     }
 
+    /**
+     * Entretien de la rafale tenue : chaque seconde preleve a nouveau le cout du sort, et la rafale s'arrete
+     * des que le mana ne suit plus. La recharge part a cet instant, pas au lancement.
+     *
+     * <p>Le FakePlayer n'est pas dans la liste de tick des joueurs du monde : {@code SpellCaster.tickCharge}
+     * est donc appele a la main, comme {@code CombatTechniqueTests.tick} le fait pour le moteur de combat.</p>
+     */
+    @GameTest(template = "platform", batch = "light_sword_upkeep", timeoutTicks = 140)
+    public static void theHeldSwordsEatManaEachSecondAndStopWhenItRunsOut(GameTestHelper h) {
+        clearLane(h);
+        var player = player(h, new Vec3(0.5, 2, LANE));
+        sneak(player, true);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(13.5, 2, LANE)));
+        var data = ManaCapability.get(player).orElseThrow();
+        Spell swords = data.selectedSpell();
+        int cost = swords.manaCost();
+        // De quoi payer le lancement et un seul palier : le deuxieme, au tick 40, doit manquer.
+        data.setMana(cost * 2.5f);
+        SpellCaster.onCastPressed(player);
+        h.assertTrue(LightCombat.barraging(player), "La rafale doit partir accroupi");
+        h.assertTrue(data.mana() <= cost * 1.5f + .01f, "Le lancement se paie une fois : " + data.mana());
+        for (int t = 1; t <= 60; t++) h.runAfterDelay(t, () -> SpellCaster.tickCharge(player, data));
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(LightCombat.barraging(player), "Un palier paye laisse la rafale partir");
+            h.assertTrue(data.mana() <= cost * .5f + .01f,
+                    "Le palier de la premiere seconde doit etre preleve : " + data.mana());
+        });
+        h.runAfterDelay(45, () -> {
+            h.assertTrue(!LightCombat.barraging(player), "Le mana epuise doit arreter la rafale");
+            h.assertTrue(data.cooldownRemaining(swords, h.getLevel().getGameTime()) > 0,
+                    "La recharge part a la fin de la rafale");
+            BlackClover.LOGGER.info("[LightTest] rafale tenue : entretien de {} mana par seconde, arret au tick 40", cost);
+            sneak(player, false);
+            player.discard();
+            clearLane(h);
+            h.succeed();
+        });
+    }
+
+    /** Se relever arrete la rafale, meme touche enfoncee : la tenue demande de rester accroupi. */
+    @GameTest(template = "platform", batch = "light_sword_standup", timeoutTicks = 120)
+    public static void standingUpStopsTheHeldSwords(GameTestHelper h) {
+        clearLane(h);
+        var player = player(h, new Vec3(0.5, 2, LANE));
+        sneak(player, true);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, h.absoluteVec(new Vec3(13.5, 2, LANE)));
+        var data = ManaCapability.get(player).orElseThrow();
+        Spell swords = data.selectedSpell();
+        SpellCaster.onCastPressed(player);
+        h.assertTrue(LightCombat.barraging(player), "La rafale doit partir accroupi");
+        for (int t = 1; t <= 40; t++) h.runAfterDelay(t, () -> SpellCaster.tickCharge(player, data));
+        h.runAfterDelay(20, () -> sneak(player, false));
+        h.runAfterDelay(25, () -> {
+            h.assertTrue(!LightCombat.barraging(player), "Se relever doit arreter la rafale");
+            h.assertTrue(data.cooldownRemaining(swords, h.getLevel().getGameTime()) > 0,
+                    "La recharge part a la fin de la rafale");
+            player.discard();
+            clearLane(h);
+            h.succeed();
+        });
+    }
+
     private static void clearLane(GameTestHelper h) {
         for (int x = 0; x <= 16; x++) {
             for (int z = 1; z <= 9; z++) {

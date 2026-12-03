@@ -60,12 +60,26 @@ public abstract class Spell {
 
     /**
      * Sort tenu : en s'accroupissant, le sort se lance a l'appui de la touche et continue tant qu'elle reste
-     * enfoncee ({@link #holdStart}). Le relachement l'arrete (voir {@code SpellCaster.onCastReleased}).
+     * enfoncee ({@link #holdStart}). Il s'arrete au relachement, quand le lanceur se releve, quand il change
+     * de sort ou quand son mana ne paie plus l'entretien ({@link #holdUpkeepTicks}) ; sa recharge ne part
+     * qu'a cet instant. Tout cela est tenu par {@code SpellCaster}.
      */
     public boolean holdable() { return false; }
 
-    /** Demarre un sort tenu. Renvoie true si la rafale est partie : le mana et la recharge ne se paient alors qu'une fois. */
+    /** Demarre un sort tenu. Renvoie true si la rafale est partie : le premier palier est alors paye. */
     public boolean holdStart(ServerPlayer caster, SpellContext ctx) { return false; }
+
+    /**
+     * Entretien d'un sort tenu : nombre de ticks entre deux prelevements de {@link #manaCost()}. 0 signifie
+     * qu'il n'y a rien a payer au-dela du lancement. C'est la limite reelle d'une rafale : la reserve de mana.
+     */
+    public int holdUpkeepTicks() { return 0; }
+
+    /** Le maintien de ce sort est-il encore en cours pour ce lanceur ? */
+    public boolean holdActive(ServerPlayer caster) { return false; }
+
+    /** Fin d'un sort tenu : relachement, lanceur releve, sort change, mana epuise ou mort du lanceur. */
+    public void holdEnd(ServerPlayer caster) {}
 
     /** Optional NPC entry point for spells whose targeting supports a mob. */
     public boolean castNpc(com.blackclover.mod.entity.RpgNpcEntity caster, LivingEntity target) { return false; }

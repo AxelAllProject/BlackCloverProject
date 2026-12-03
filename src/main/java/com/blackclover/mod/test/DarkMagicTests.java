@@ -344,6 +344,10 @@ public final class DarkMagicTests {
         SpellCaster.onCastPressed(mage);
         int release = 24;
         h.runAfterDelay(release, () -> {
+            // La vache vagabonde pendant les 24 ticks de charge et sort du cone de DimensionSlash.lock :
+            // le verrou ne trouvait alors aucune cible et l'ultime etait refuse. On la revise au relachement,
+            // comme le ferait un joueur. Sans cela le test depend du vagabondage, donc du tirage du monde.
+            mage.look(target);
             SpellCaster.onCastReleased(mage);
             h.assertTrue(DarkCombat.slashing(mage), "The ultimate must start");
         });

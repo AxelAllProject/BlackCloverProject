@@ -33,6 +33,8 @@ public class ManaData {
     private long chargeStart = -1;
     private long holdStart = -1;
     private int holdSpell = -1;
+    private int barrageSpell = -1;
+    private long barragePaid = 0;
     private int chargeSpell = -1;
     private boolean dirty = true;
     private long regenBlockedUntil = 0;
@@ -58,6 +60,8 @@ public class ManaData {
         rpg.markDirty();
         this.selected = 0;
         cancelCharge();
+        // Les indices de sorts changent avec l'attribut : une rafale tenue ne doit pas suivre.
+        cancelBarrage();
         dirty = true;
     }
 
@@ -116,6 +120,12 @@ public class ManaData {
         return attr == null ? null : attr.spell(selected);
     }
 
+    /** Sort de l'attribut courant a cet indice, ou null : pour retrouver celui qui porte une rafale tenue. */
+    public Spell spellAt(int index) {
+        MagicAttribute attr = attribute();
+        return attr == null ? null : attr.spell(index);
+    }
+
     public int cooldownRemaining(Spell spell, long gameTime) {
         Long end = cooldownEnds.get(spell.id());
         return end == null ? 0 : (int) Math.max(0, end - gameTime);
@@ -143,6 +153,13 @@ public class ManaData {
     public int holdSpell() { return holdSpell; }
     public void startHold(long gameTime, int spellIndex) { holdStart = gameTime; holdSpell = spellIndex; }
     public void cancelHold() { holdStart = -1; holdSpell = -1; }
+
+    /** Rafale tenue : le sort qui la porte et le dernier palier paye (aucun champ sauvegarde). */
+    public int barrageSpell() { return barrageSpell; }
+    public long barragePaid() { return barragePaid; }
+    public void startBarrage(int spellIndex, long gameTime) { barrageSpell = spellIndex; barragePaid = gameTime; }
+    public void payBarrage(long gameTime) { barragePaid = gameTime; }
+    public void cancelBarrage() { barrageSpell = -1; }
 
     public boolean isDirty() { return dirty; }
     public void markDirty() { dirty = true; }

@@ -88,6 +88,10 @@ public final class LightCombat {
     /** Rafale tenue : cinq secondes au plus, et au plus 72 PV par cible (douze coups de six, une lame sur deux). */
     static final int BARRAGE_MAX_TICKS = 100;
     static final int BARRAGE_DAMAGE_HITS = 12;
+    /** Un palier de mana par seconde tenue ({@code SpellCaster.tickBarrage}) : la reserve borne la rafale. */
+    static final int BARRAGE_UPKEEP_TICKS = 20;
+    /** Un cycle de rafale : le temps de tirer les vingt-quatre lames, donc la duree d'un rearmement. */
+    static final int BARRAGE_CYCLE = SWORD_COUNT / SWORDS_PER_TICK;
     /** Plafond de degats par cible : celui des trois claquements du cahier des charges. */
     static final int WHIP_DAMAGE_HITS = 3;
     static final int FLASH_ORBS = 5;
@@ -128,6 +132,8 @@ public final class LightCombat {
         /** Rafale tenue (sort accroupi) : les lames partent tant que {@link #held} reste vrai. */
         boolean barrage;
         boolean held;
+        /** Dernier tick ou le son de tir d'une lame a ete joue : il s'espace au lieu de partir a chaque lame. */
+        int fireSound = -100;
         Vec3 whipDirection;
         Vec3 whipContact;
         LivingEntity shaftSource;
@@ -156,7 +162,11 @@ public final class LightCombat {
         return true;
     }
 
-    /** Demarre une rafale tenue ; elle partira tant que {@link #endHold} n'est pas appele. */
+    /**
+     * Demarre une rafale tenue. Elle part tant que {@link #endHold} n'est pas appele, c'est-a-dire tant que la
+     * touche reste enfoncee, que le lanceur reste accroupi sur le meme sort et que son mana paie l'entretien
+     * (tout cela est tenu par {@code SpellCaster}), et au plus {@link #BARRAGE_MAX_TICKS} ticks.
+     */
     static boolean beginHold(LivingEntity caster, Vec3 aim, Technique technique, float damage) {
         if (technique != Technique.SWORDS || !begin(caster, aim, technique, damage)) return false;
         Cast cast = castOf(caster);
@@ -308,7 +318,7 @@ public final class LightCombat {
             cast.bladeOrigins = new Vec3[SWORD_COUNT];
             SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
         }
-        armSwords(level, caster, cast, tick);
+        armSwords(level, caster, cast, tick, SWORD_END - 2 - tick);
         int shot = tick - SWORD_FIRST_SHOT;
         for (int n = 0; shot >= 0 && n < SWORDS_PER_TICK; n++) {
             int j = shot * SWORDS_PER_TICK + n;
@@ -326,29 +336,40 @@ public final class LightCombat {
         return tick < SWORD_END;
     }
 
-    /** Armement des lames par vagues de six, aux ticks 0, 2, 4 et 6. */
-    private static void armSwords(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
+    /** Armement des lames par vagues de six, aux ticks 0, 2, 4 et 6, pour {@code lifetime} ticks. */
+    private static void armSwords(ServerLevel level, LivingEntity caster, Cast cast, int tick, int lifetime) {
         if (tick % 2 != 0 || tick / 2 * SWORD_ARM_WAVE >= SWORD_COUNT) return;
-        for (int j = tick / 2 * SWORD_ARM_WAVE; j < Math.min(SWORD_COUNT, (tick / 2 + 1) * SWORD_ARM_WAVE); j++) {
+        arm(level, caster, cast, tick / 2 * SWORD_ARM_WAVE, (tick / 2 + 1) * SWORD_ARM_WAVE, lifetime);
+    }
+
+    /** Pose la tranche {@code [from, to)} de la volee autour du lanceur, pour {@code lifetime} ticks. */
+    private static void arm(ServerLevel level, LivingEntity caster, Cast cast, int from, int to, int lifetime) {
+        for (int j = from; j < Math.min(SWORD_COUNT, to); j++) {
             int index = SWORD_ORDER[j];
             Vec3 origin = formation(caster, cast.aim, index);
             Vec3 heading = cast.aim.subtract(origin).normalize();
             cast.bladeOrigins[index] = origin;
             fx(caster, Shape.BLADE, origin, origin.add(heading.scale(2)), .22f);
-            LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, SWORD_END - 2 - tick);
+            LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, Math.max(2, lifetime));
         }
     }
 
     /**
      * Sort tenu : armement puis rafale de deux lames par tick, dans l'ordre de tir en boucle, tant que la touche
-     * reste enfoncee et sans depasser {@link #BARRAGE_MAX_TICKS}.
+     * reste enfoncee et sans depasser {@link #BARRAGE_MAX_TICKS}. La volee se repose entiere a chaque cycle :
+     * sinon les lames s'eteignaient au bout d'une seconde et demie et la rafale partait de positions vides.
      */
     private static boolean barrage(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
             cast.bladeOrigins = new Vec3[SWORD_COUNT];
             SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
         }
-        armSwords(level, caster, cast, tick);
+        if (tick < SWORD_FIRST_SHOT) {
+            // Premier armement en quatre vagues, assez durable pour couvrir le premier cycle de tir.
+            armSwords(level, caster, cast, tick, SWORD_FIRST_SHOT + BARRAGE_CYCLE - tick + 1);
+        } else if (tick > SWORD_FIRST_SHOT && (tick - SWORD_FIRST_SHOT) % BARRAGE_CYCLE == 0) {
+            arm(level, caster, cast, 0, SWORD_COUNT, BARRAGE_CYCLE + 1);
+        }
         if (tick >= SWORD_FIRST_SHOT) {
             for (int n = 0; n < SWORDS_PER_TICK; n++) {
                 int j = ((tick - SWORD_FIRST_SHOT) * SWORDS_PER_TICK + n) % SWORD_COUNT;
@@ -675,6 +696,11 @@ public final class LightCombat {
                 default -> impact(level, caster, end, (float) (.35 + Math.min(width, 1)));
             }
         }
+        // Deux lames par tick pendant cinq secondes joueraient le meme echantillon deux cents fois : le son
+        // de tir part une fois par tick en volee, une fois tous les trois ticks en rafale tenue.
+        int gap = cast.technique == Technique.SWORDS ? cast.barrage ? 3 : 1 : 0;
+        if (cast.age - cast.fireSound < gap) return;
+        cast.fireSound = cast.age;
         SpellUtil.sound(level, origin, switch (cast.technique) {
             case SWORDS -> ModSounds.LIGHT_SWORDS_FIRE.get();
             case FLASH -> ModSounds.LIGHT_FLASH_BEAM.get();

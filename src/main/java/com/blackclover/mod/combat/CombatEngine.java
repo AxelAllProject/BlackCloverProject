@@ -864,12 +864,17 @@ public final class CombatEngine {
     }
 
     /**
-     * Coups, projectiles et sorts se parent, competences comprises. Seuls les ultimes y echappent : un lanceur
-     * engage dans le sien ne se pare pas.
+     * Coups, projectiles et sorts se parent tous, competences et ultimes compris. Un ultime se pare seulement
+     * plus difficilement : fenetre deux fois plus courte et sans bonus de serie ({@link #perfectParry}), et la
+     * garde ne l'attenue qu'a moitie ({@link #onGuardHit}).
      */
     private static boolean parryable(DamageSource source) {
-        if (source.getEntity() instanceof LivingEntity caster && LightCombat.ultimate(caster)) return false;
         return physical(source) || source.is(DamageTypeTags.IS_PROJECTILE) || magic(source);
+    }
+
+    /** Ce coup vient-il d'un ultime en cours ? Il se pare et se garde, mais moins bien qu'un coup ordinaire. */
+    private static boolean ultimate(DamageSource source) {
+        return source.getEntity() instanceof LivingEntity caster && LightCombat.ultimate(caster);
     }
 
     private static boolean magic(DamageSource source) {
@@ -938,7 +943,10 @@ public final class CombatEngine {
     private static boolean perfectParry(LivingEntity defender, DamageSource source) {
         int window = BCConfig.PARRY_WINDOW.get();
         if (window <= 0) return false;
-        window += parryStreak(defender) * BCConfig.PARRY_STREAK_WINDOW.get();
+        // Un ultime se pare sur une fenetre deux fois plus courte, et la serie n'y donne aucun bonus :
+        // « plus on pare, plus on pare » ne doit pas rendre un ultime facile.
+        window = ultimate(source) ? Math.max(1, window / 2)
+                : window + parryStreak(defender) * BCConfig.PARRY_STREAK_WINDOW.get();
         Combo combo = COMBOS.get(defender);
         if (combo == null || combo.action != CombatAction.GUARD || combo.parried || !canAttack(defender)
                 || !combo.matches(defender, combo.style)) return false;
@@ -975,17 +983,22 @@ public final class CombatEngine {
         reaction(attacker, Reaction.STAGGER);
     }
 
+    /** Part du coup qui passe la garde : un tiers pour un coup ou un sort ordinaire. */
+    private static final float GUARD_BLOW = .35f;
+    /** Part du coup d'un ultime qui passe la garde : se garder aide, mais deux fois moins. */
+    private static final float GUARD_ULTIMATE = .70f;
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onGuardHit(LivingHurtEvent event) {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();
-        // La garde arrete aussi les sorts venus de face, a l'exception des ultimes.
-        boolean spell = magic(source) && !(source.getEntity() instanceof LivingEntity caster && LightCombat.ultimate(caster));
+        // La garde arrete aussi les sorts venus de face, ultimes compris ; elle attenue juste moins un ultime.
+        boolean spell = magic(source);
         boolean blow = !source.is(DamageTypeTags.BYPASSES_ARMOR) && (source.is(DamageTypes.PLAYER_ATTACK)
                 || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)
                 || source.is(DamageTypeTags.IS_PROJECTILE));
         if (defender.level().isClientSide || !(spell || blow) || !guardingAgainst(defender, source.getSourcePosition())) return;
-        event.setAmount(event.getAmount() * .35f);
+        event.setAmount(event.getAmount() * (ultimate(source) ? GUARD_ULTIMATE : GUARD_BLOW));
         SpellUtil.sound((ServerLevel) defender.level(), defender.position(), SoundEvents.SHIELD_BLOCK, .85f, 1.18f);
     }
 
