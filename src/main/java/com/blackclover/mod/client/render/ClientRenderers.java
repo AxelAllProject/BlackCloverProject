@@ -6,6 +6,7 @@ import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.LightTechniqueFx;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.item.ModItems;
 import com.blackclover.mod.magic.MagicAttributes;
@@ -104,6 +105,8 @@ public final class ClientRenderers {
             @Override
             public void render(LightEffectEntity effect, float yaw, float partialTick, PoseStack pose,
                                MultiBufferSource buffers, int light) {
+                // Les cinq techniques sont dessinees en volumes Blender par LightTechniqueFx ; l'ultime garde ce rendu.
+                if (LightTechniqueFx.drawsMesh(effect)) return;
                 float progress = effect.progress(partialTick);
                 // Apparition sur les 15 premiers pour cent, effacement sur les 25 derniers.
                 float grow = Math.min(1f, progress / .15f);

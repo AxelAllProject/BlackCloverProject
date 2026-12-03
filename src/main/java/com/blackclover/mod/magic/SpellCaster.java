@@ -31,6 +31,14 @@ public final class SpellCaster {
         }
         if (!checkResources(player, data, spell)) return;
 
+        if (spell.holdable() && player.isShiftKeyDown()) {
+            if (spell.holdStart(player, new SpellContext(data, 0f, data.level()))) {
+                pay(player, data, spell);
+                GrimoireFamiliars.open(player, 40);
+                data.startBarrage(data.selected(), player.level().getGameTime());
+            }
+            return;
+        }
         if (spell.chargeable()) {
             if (data.isCharging()) return;
             data.startCharge(player.level().getGameTime(), data.selected());
@@ -48,6 +56,8 @@ public final class SpellCaster {
         ManaData data = ManaCapability.get(player).orElse(null);
         if (data == null) return;
         data.cancelHold();
+        // Une rafale tenue (sort accroupi) s'arrete ici, quel que soit le sort selectionne maintenant.
+        endBarrage(player, data);
         if (!data.isCharging()) return;
         Spell spell = data.selectedSpell();
         if (spell == null || data.chargeSpell() != data.selected()) {
@@ -67,11 +77,56 @@ public final class SpellCaster {
     /** Appele chaque tick serveur pour les effets de charge. */
     public static void tickCharge(ServerPlayer player, ManaData data) {
         tickHold(player, data);
+        tickBarrage(player, data);
         if (!data.isCharging()) return;
         Spell spell = data.selectedSpell();
         if (spell == null) { data.cancelCharge(); return; }
         spell.chargeTick(player, new SpellContext(data, chargeRatio(player, data, spell), data.level()));
         GrimoireFamiliars.open(player, 10);
+    }
+
+    /**
+     * Entretien d'une rafale tenue. Chaque palier coute le prix du sort : tenir cinq secondes les Epees coute
+     * cinq fois le lancement, et la reserve de mana est la vraie limite. La rafale s'arrete aussi des que le
+     * lanceur se releve, change de sort ou meurt.
+     */
+    private static void tickBarrage(ServerPlayer player, ManaData data) {
+        int index = data.barrageSpell();
+        if (index < 0) return;
+        Spell spell = data.spellAt(index);
+        if (spell == null || data.selected() != index || !player.isAlive() || !player.isShiftKeyDown()
+                || !spell.holdActive(player)) {
+            endBarrage(player, data);
+            return;
+        }
+        int interval = spell.holdUpkeepTicks();
+        if (interval <= 0) return;
+        long now = player.level().getGameTime();
+        if (now - data.barragePaid() < interval) return;
+        if (!player.isCreative() && data.mana() < spell.manaCost()) {
+            fail(player, Component.translatable("message.blackclover.no_mana", spell.manaCost()));
+            endBarrage(player, data);
+            return;
+        }
+        data.payBarrage(now);
+        if (!player.isCreative()) {
+            data.addMana(-spell.manaCost());
+            RpgProgression.manaSpent(player, data, spell.manaCost());
+        }
+    }
+
+    /**
+     * Fin d'une rafale tenue : le sort est prevenu et sa recharge ne part qu'ici. Tenir la rafale n'avance
+     * donc pas la suivante, et relacher pour reappuyer ne contourne plus la recharge.
+     */
+    private static void endBarrage(ServerPlayer player, ManaData data) {
+        int index = data.barrageSpell();
+        if (index < 0) return;
+        data.cancelBarrage();
+        Spell spell = data.spellAt(index);
+        if (spell == null) return;
+        spell.holdEnd(player);
+        data.startCooldown(spell, player.level().getGameTime(), spell.cooldownTicks());
     }
 
     /** Relance le sort maintenu a chaque fin de recharge, jusqu'a la duree maximale ou la relache de la touche. */
@@ -127,13 +182,17 @@ public final class SpellCaster {
         SpellContext ctx = new SpellContext(data, charge, data.level());
         if (!spell.cast(player, ctx)) return;
         GrimoireFamiliars.open(player, spell.isUltimate() ? 120 : 40);
+        pay(player, data, spell);
+    }
+
+    /** Mana, temps stocke, experience de mana et recharge d'un sort qui vient de partir. */
+    private static void pay(ServerPlayer player, ManaData data, Spell spell) {
         if (!player.isCreative()) {
             data.addMana(-spell.manaCost());
             RpgProgression.manaSpent(player, data, spell.manaCost());
             data.addStoredTime(-spell.storedTimeCost());
         }
         data.startCooldown(spell, player.level().getGameTime(), spell.cooldownTicks());
-
     }
 
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {

@@ -16,6 +16,7 @@ import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.LightFxPacket;
 import com.blackclover.mod.network.LightFxPacket.Shape;
+import com.blackclover.mod.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,15 +54,92 @@ public final class LightCombat {
 
     private record RainHit(LivingEntity source, LivingEntity target, float remaining) {}
 
+    // Frise des cinq techniques (lot lumiere-refonte, .maestro/lots/lumiere-refonte/11-competences.md).
+    // t = age du sort ; le sort finit au premier t pour lequel advance renvoie faux.
+    // Retour en client du 2026-12-02 : echelle Black Clover. Trois rangs de huit lames au lieu de huit, un fouet
+    // plus long, plus large et plus durable, et des crateres bien plus grands. Le plafond de degats par cible
+    // reste celui du cahier des charges (8 lames, 3 claquements) : chaque coup en porte une part.
+    public static final int SWORD_ROWS = 3;
+    public static final int SWORDS_PER_ROW = 8;
+    public static final int SWORD_COUNT = SWORD_ROWS * SWORDS_PER_ROW;
+    /** Lames armees par vague, aux ticks 0, 2, 4 et 6. */
+    private static final int SWORD_ARM_WAVE = 6;
+    static final int SWORD_FIRST_SHOT = 10;
+    public static final int SWORDS_PER_TICK = 2;
+    static final int SWORD_LAST_SHOT = SWORD_FIRST_SHOT + SWORD_COUNT / SWORDS_PER_TICK - 1;
+    /** Les lames convergees ouvrent un cratere deux ticks apres la derniere. */
+    static final int SWORD_CRATER = SWORD_LAST_SHOT + 2;
+    static final int SWORD_END = 30;
+    static final double SWORD_RANGE = 36;
+    /** Plafond de degats par cible : celui des huit lames du cahier des charges. */
+    public static final int SWORD_DAMAGE_HITS = 8;
+    /** Les lames partent du centre vers les bords, en alternant les rangs. */
+    private static final int[] SWORD_ORDER = swordOrder();
+    static final int[] WHIP_CRACKS = {5, 11, 17, 23, 29, 36};
+    static final int WHIP_END = 48;
+    static final double WHIP_LENGTH = 24;
+    private static final int WHIP_SEGMENTS = 16;
+    private static final double WHIP_SWAY = 1.2;
+    /** Demi-largeur touchee de part et d'autre de la ligne du fouet. */
+    static final double WHIP_REACH = 1.6;
+    /** Entaille d'un claquement : cinq crateres de 2 blocs espaces de 1,5 le long du balayage. */
+    static final double[] WHIP_GASH = {-3, -1.5, 0, 1.5, 3};
+    static final double WHIP_GASH_RADIUS = 2.0;
+    /** Rafale tenue : cinq secondes au plus, et au plus 72 PV par cible (douze coups de six, une lame sur deux). */
+    static final int BARRAGE_MAX_TICKS = 100;
+    static final int BARRAGE_DAMAGE_HITS = 12;
+    /** Un palier de mana par seconde tenue ({@code SpellCaster.tickBarrage}) : la reserve borne la rafale. */
+    static final int BARRAGE_UPKEEP_TICKS = 20;
+    /** Un cycle de rafale : le temps de tirer les vingt-quatre lames, donc la duree d'un rearmement. */
+    static final int BARRAGE_CYCLE = SWORD_COUNT / SWORDS_PER_TICK;
+    /** Plafond de degats par cible : celui des trois claquements du cahier des charges. */
+    static final int WHIP_DAMAGE_HITS = 3;
+    static final int FLASH_ORBS = 5;
+    static final int FLASH_FIRST_BEAM = 14;
+    static final int FLASH_BEAM_INTERVAL = 3;
+    static final int FLASH_END = 30;
+    static final double FLASH_RANGE = 40;
+    private static final double[] FLASH_SIDE = {-1.75, -.875, 0, .875, 1.75};
+    private static final double[] FLASH_HEIGHT = {1.0, 1.45, 1.75, 1.45, 1.0};
+    private static final int[] FLASH_ORDER = {2, 1, 3, 0, 4};
+    /** Charge propre au PNJ ; celle du joueur a deja eu lieu dans SpellCaster. */
+    static final int SHAFT_NPC_CHARGE = 23;
+    static final int SHAFT_HIT = 4;
+    static final int SHAFT_CRATER = 7;
+    static final int SHAFT_END = 22;
+    static final double SHAFT_RANGE = 44;
+    static final double SHAFT_HALF_WIDTH = 2.2;
+    /** Largeur affichee de la colonne, a l'echelle de la demi-largeur touchee (1,3 a l'origine). */
+    private static final float SHAFT_SCALE = (float) (SHAFT_HALF_WIDTH / 1.3);
+    private static final double SHAFT_TRENCH_RADIUS = 4.0;
+    /** La tranchee commence assez loin pour ne pas creuser sous les pieds du lanceur (rayon + marge). */
+    private static final double SHAFT_TRENCH_START = SHAFT_TRENCH_RADIUS + 1;
+    static final int HEAL_EFFECT_LIFETIME = 42;
+
     private static final class Cast {
         final Technique technique;
         final Vec3 aim;
         final float damage;
-        final Map<UUID, Float> rainDamage = new HashMap<>();
+        /** Vie reellement retiree par cible, pour les techniques a coups multiples (et la pluie). */
+        final Map<UUID, Float> dealt = new HashMap<>();
         final boolean npc;
         int age;
         Vec3 flashOrigin;
         LightJudgment judgment;
+        Vec3[] bladeOrigins;
+        /** Premier point de decor touche par une lame : centre du cratere final. */
+        Vec3 swordImpact;
+        /** Rafale tenue (sort accroupi) : les lames partent tant que {@link #held} reste vrai. */
+        boolean barrage;
+        boolean held;
+        /** Dernier tick ou le son de tir d'une lame a ete joue : il s'espace au lieu de partir a chaque lame. */
+        int fireSound = -100;
+        Vec3 whipDirection;
+        Vec3 whipContact;
+        LivingEntity shaftSource;
+        Vec3 shaftOrigin, shaftDirection, shaftEnd;
+        boolean shaftBlocked;
+        LightEffectEntity healEffect;
 
         Cast(Technique technique, Vec3 aim, float damage, boolean npc) {
             this.technique = technique;
@@ -79,9 +157,38 @@ public final class LightCombat {
         Cast cast = new Cast(technique, aim, damage, caster instanceof RpgNpcEntity);
         if (technique == Technique.RAIN) cast.judgment = LightJudgment.start(level, caster, aim, damage);
         casts.put(caster.getUUID(), cast);
-        SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f,
-                technique.commitsCaster() ? .7f : 1.55f);
+        // L'ultime garde son carillon d'origine ; les autres techniques jouent leur propre son au tick 0.
+        if (technique == Technique.RAIN) SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f, .7f);
         return true;
+    }
+
+    /**
+     * Demarre une rafale tenue. Elle part tant que {@link #endHold} n'est pas appele, c'est-a-dire tant que la
+     * touche reste enfoncee, que le lanceur reste accroupi sur le meme sort et que son mana paie l'entretien
+     * (tout cela est tenu par {@code SpellCaster}), et au plus {@link #BARRAGE_MAX_TICKS} ticks.
+     */
+    static boolean beginHold(LivingEntity caster, Vec3 aim, Technique technique, float damage) {
+        if (technique != Technique.SWORDS || !begin(caster, aim, technique, damage)) return false;
+        Cast cast = castOf(caster);
+        cast.barrage = true;
+        cast.held = true;
+        return true;
+    }
+
+    /** Vrai tant que la rafale tenue de ce lanceur part. */
+    public static boolean barraging(LivingEntity caster) {
+        Cast cast = castOf(caster);
+        return cast != null && cast.barrage && cast.held;
+    }
+
+    /** Relachement de la touche : une rafale tenue s'arrete au prochain tick. Sans effet sur les autres sorts. */
+    public static void endHold(LivingEntity caster) {
+        Cast cast = castOf(caster);
+        if (cast != null) cast.held = false;
+    }
+
+    private static Cast castOf(LivingEntity caster) {
+        return ACTIVE.getOrDefault(caster.level(), Map.of()).get(caster.getUUID());
     }
 
     public static boolean committed(LivingEntity caster) {
@@ -89,9 +196,17 @@ public final class LightCombat {
         return cast != null && cast.technique.commitsCaster();
     }
 
+    /**
+     * Seuls les ultimes echappent a la parade, a la garde et au delai de grace de l'esquive (GUIDE_03) : le
+     * rayon et le soin bloquent leur lanceur ({@link #committed}) sans pour autant etre des ultimes.
+     */
+    public static boolean ultimate(LivingEntity caster) {
+        return judgment(caster) != null;
+    }
+
     static void cancel(ServerPlayer player) {
         var casts = ACTIVE.get(player.serverLevel());
-        if (casts != null) stop(casts, player, casts.get(player.getUUID()));
+        if (casts != null) stop(casts, player, casts.get(player.getUUID()), false);
     }
 
     /** Le Jugement en cours de ce lanceur, ou null. */
@@ -100,16 +215,24 @@ public final class LightCombat {
         return cast == null ? null : cast.judgment;
     }
 
-    /** Retire un sort actif ; un Jugement interrompu previent les clients et rend le vol au lanceur. */
-    private static void stop(Map<UUID, Cast> casts, LivingEntity caster, Cast cast) {
+    /**
+     * Retire un sort actif ; un Jugement interrompu previent les clients et rend le vol au lanceur. Un soin
+     * coupe avant son terme retire ses perles, qui ne doivent pas continuer a converger.
+     */
+    private static void stop(Map<UUID, Cast> casts, LivingEntity caster, Cast cast, boolean completed) {
         if (cast == null || !casts.remove(caster.getUUID(), cast)) return;
         if (cast.judgment != null) cast.judgment.finish(caster, cast.age < JudgmentTimeline.RELEASE);
+        if (!completed && cast.healEffect != null) cast.healEffect.discard();
     }
 
     public static void dashTrail(LivingEntity caster, Vec3 heading) {
         Vec3 center = caster.position().add(0, .85, 0);
         fx(caster, Shape.TRAIL, center.subtract(heading.scale(2)), center, .26f);
         SpellUtil.sound((ServerLevel) caster.level(), center, SoundEvents.TRIDENT_RIPTIDE_1, .55f, 1.65f);
+    }
+
+    static void chargeSound(LivingEntity caster) {
+        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), ModSounds.LIGHT_SHAFT_CHARGE.get(), 1f, 1f);
     }
 
     static void charge(LivingEntity caster, float ratio) {
@@ -132,8 +255,13 @@ public final class LightCombat {
             });
         }
         var casts = ACTIVE.get(level);
-        // L'ultime ne s'interrompt pas : le lanceur encaisse moins, sans perdre son sort.
-        if (casts != null && committed(caster) && judgment(caster) == null) stop(casts, caster, casts.get(caster.getUUID()));
+        Cast cast = casts == null ? null : casts.get(caster.getUUID());
+        // L'ultime ne s'interrompt pas : le lanceur encaisse moins, sans perdre son sort. Le rayon ne
+        // s'interrompt plus une fois son coup porte : la tranchee et l'effet vont a leur terme.
+        if (cast != null && cast.technique.commitsCaster() && cast.judgment == null
+                && (cast.technique != Technique.SHAFT || cast.age <= shaftRelease(cast) + SHAFT_HIT)) {
+            stop(casts, caster, cast, false);
+        }
     }
 
     @SubscribeEvent
@@ -160,8 +288,11 @@ public final class LightCombat {
             if (!(level.getEntity(casterId) instanceof LivingEntity caster)) {
                 casts.remove(casterId, cast);
                 if (cast.judgment != null) cast.judgment.abandon(level);
-            } else if (!caster.isAlive() || TimeStop.isFrozen(caster) && cast.judgment == null
-                    || !advance(level, caster, cast)) stop(casts, caster, cast);
+            } else if (!caster.isAlive() || TimeStop.isFrozen(caster) && cast.judgment == null) {
+                stop(casts, caster, cast, false);
+            } else if (!advance(level, caster, cast)) {
+                stop(casts, caster, cast, true);
+            }
         }
         if (casts.isEmpty()) ACTIVE.remove(level);
     }
@@ -169,7 +300,7 @@ public final class LightCombat {
     private static boolean advance(ServerLevel level, LivingEntity caster, Cast cast) {
         int tick = cast.age++;
         return switch (cast.technique) {
-            case SWORDS -> swords(level, caster, cast, tick);
+            case SWORDS -> cast.barrage ? barrage(level, caster, cast, tick) : swords(level, caster, cast, tick);
             case WHIP -> whip(level, caster, cast, tick);
             case FLASH -> flash(level, caster, cast, tick);
             case SHAFT -> shaft(level, caster, cast, tick);
@@ -178,107 +309,256 @@ public final class LightCombat {
         };
     }
 
+    /**
+     * Vingt-quatre lames 丰 en trois rangs, armees en quatre vagues, puis tirees deux par tick du centre vers
+     * les bords ; elles convergent sur la visee et y ouvrent un cratere.
+     */
     private static boolean swords(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
-            for (int i = 0; i < 5; i++) {
-                Vec3 origin = formation(caster, cast.aim, i, 1.35);
-                Vec3 heading = cast.aim.subtract(origin).normalize();
-                fx(caster, Shape.BLADE, origin, origin.add(heading.scale(1.9)), .22f);
-                LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, 14);
-            }
+            cast.bladeOrigins = new Vec3[SWORD_COUNT];
+            SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
         }
-        if (tick >= 3 && (tick - 3) % 3 == 0) {
-            Vec3 origin = formation(caster, cast.aim, (tick - 3) / 3, 1.15);
-            beam(level, caster, cast, visibleOrigin(level, caster, origin), cast.aim, 30, .20, true);
+        armSwords(level, caster, cast, tick, SWORD_END - 2 - tick);
+        int shot = tick - SWORD_FIRST_SHOT;
+        for (int n = 0; shot >= 0 && n < SWORDS_PER_TICK; n++) {
+            int j = shot * SWORDS_PER_TICK + n;
+            if (j >= SWORD_COUNT) break;
+            Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
+            beam(level, caster, cast, visibleOrigin(level, caster, origin), cast.aim, SWORD_RANGE, .20, true);
         }
-        return tick < 15;
+        if (tick == SWORD_CRATER && cast.swordImpact != null) {
+            rupture(level, caster, cast.swordImpact, 5.0, 3.5);
+            fx(caster, Shape.IMPACT, cast.swordImpact, cast.swordImpact, 2.6f);
+            fx(caster, Shape.RING, cast.swordImpact, cast.swordImpact, 3.2f);
+            SpellUtil.sound(level, cast.swordImpact, ModSounds.LIGHT_SWORDS_IMPACT.get(), 2f, .8f);
+            SpellUtil.screenFx(level, cast.swordImpact, 28, 1.8f, 8, .22f, 2);
+        }
+        return tick < SWORD_END;
     }
 
-    private static boolean whip(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
-        if (tick < 2) return true;
-        Vec3 hand = hand(caster);
-        Vec3 difference = cast.aim.subtract(hand);
-        Vec3 direction = new Vec3(difference.x, 0, difference.z).normalize();
-        if (tick == 2) {
-            LightEffectEntity.spawn(level, Form.WHIP, hand, direction.yRot(.35f).add(0, .16, 0), 1,
-                    LightEffectEntity.stretchTo(Form.WHIP, 8.5), 6);
+    /** Armement des lames par vagues de six, aux ticks 0, 2, 4 et 6, pour {@code lifetime} ticks. */
+    private static void armSwords(ServerLevel level, LivingEntity caster, Cast cast, int tick, int lifetime) {
+        if (tick % 2 != 0 || tick / 2 * SWORD_ARM_WAVE >= SWORD_COUNT) return;
+        arm(level, caster, cast, tick / 2 * SWORD_ARM_WAVE, (tick / 2 + 1) * SWORD_ARM_WAVE, lifetime);
+    }
+
+    /** Pose la tranche {@code [from, to)} de la volee autour du lanceur, pour {@code lifetime} ticks. */
+    private static void arm(ServerLevel level, LivingEntity caster, Cast cast, int from, int to, int lifetime) {
+        for (int j = from; j < Math.min(SWORD_COUNT, to); j++) {
+            int index = SWORD_ORDER[j];
+            Vec3 origin = formation(caster, cast.aim, index);
+            Vec3 heading = cast.aim.subtract(origin).normalize();
+            cast.bladeOrigins[index] = origin;
+            fx(caster, Shape.BLADE, origin, origin.add(heading.scale(2)), .22f);
+            LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, Math.max(2, lifetime));
         }
-        double angle = (tick - 4) * .44;
+    }
+
+    /**
+     * Sort tenu : armement puis rafale de deux lames par tick, dans l'ordre de tir en boucle, tant que la touche
+     * reste enfoncee et sans depasser {@link #BARRAGE_MAX_TICKS}. La volee se repose entiere a chaque cycle :
+     * sinon les lames s'eteignaient au bout d'une seconde et demie et la rafale partait de positions vides.
+     */
+    private static boolean barrage(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
+        if (tick == 0) {
+            cast.bladeOrigins = new Vec3[SWORD_COUNT];
+            SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
+        }
+        if (tick < SWORD_FIRST_SHOT) {
+            // Premier armement en quatre vagues, assez durable pour couvrir le premier cycle de tir.
+            armSwords(level, caster, cast, tick, SWORD_FIRST_SHOT + BARRAGE_CYCLE - tick + 1);
+        } else if (tick > SWORD_FIRST_SHOT && (tick - SWORD_FIRST_SHOT) % BARRAGE_CYCLE == 0) {
+            arm(level, caster, cast, 0, SWORD_COUNT, BARRAGE_CYCLE + 1);
+        }
+        if (tick >= SWORD_FIRST_SHOT) {
+            for (int n = 0; n < SWORDS_PER_TICK; n++) {
+                int j = ((tick - SWORD_FIRST_SHOT) * SWORDS_PER_TICK + n) % SWORD_COUNT;
+                Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
+                beam(level, caster, cast, visibleOrigin(level, caster, origin), cast.aim, SWORD_RANGE, .20, true);
+            }
+        }
+        return cast.held && tick < BARRAGE_MAX_TICKS;
+    }
+
+    /** Ordre de tir : du centre vers les bords, un rang apres l'autre a chaque colonne. */
+    private static int[] swordOrder() {
+        int[] columns = {3, 4, 2, 5, 1, 6, 0, 7};
+        int[] order = new int[SWORD_COUNT];
+        for (int k = 0; k < SWORD_COUNT; k++) order[k] = k % SWORD_ROWS * SWORDS_PER_ROW + columns[k / SWORD_ROWS];
+        return order;
+    }
+
+    /** Six claquements d'une ligne de 24 blocs en S, direction figee au lancement ; le dernier s'abat d'en haut. */
+    private static boolean whip(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
+        if (tick == 0) {
+            Vec3 hand = hand(caster);
+            Vec3 difference = cast.aim.subtract(hand);
+            Vec3 flat = new Vec3(difference.x, 0, difference.z);
+            cast.whipDirection = flat.lengthSqr() < 1e-6 ? Vec3.directionFromRotation(0, caster.getYRot()) : flat.normalize();
+            LightEffectEntity.spawn(level, Form.WHIP, hand, cast.whipDirection, 1,
+                    LightEffectEntity.stretchTo(Form.WHIP, 1.5), WHIP_END);
+            SpellUtil.sound(level, hand, ModSounds.LIGHT_WHIP_ARM.get(), 1f, 1f);
+        }
+        for (int crack = 0; crack < WHIP_CRACKS.length; crack++) {
+            if (tick == WHIP_CRACKS[crack]) crack(level, caster, cast, crack);
+        }
+        return tick < WHIP_END;
+    }
+
+    private static void crack(ServerLevel level, LivingEntity caster, Cast cast, int crack) {
+        boolean last = crack == WHIP_CRACKS.length - 1;
+        Vec3 hand = hand(caster);
+        Vec3 direction = cast.whipDirection;
+        Vec3 side = side(direction);
+        double sway = last ? 0 : crack % 2 == 0 ? WHIP_SWAY : -WHIP_SWAY;
+        SpellUtil.sound(level, hand, ModSounds.LIGHT_WHIP_CRACK.get(), 1.4f, 1f);
+        float cap = cap(caster, cast);
+        float damage = hitDamage(cast);
         var hit = new java.util.HashSet<UUID>();
         Vec3 from = hand;
-        for (int i = 1; i <= 8; i++) {
-            double part = i / 8d;
-            Vec3 heading = direction.yRot((float) (angle - .80 * part));
-            Vec3 to = hand.add(heading.scale(9 * part)).add(0, Math.sin(part * Math.PI) * .65, 0);
+        Vec3 contact = null;
+        BlockPos bitten = null;
+        for (int i = 1; i <= WHIP_SEGMENTS; i++) {
+            double part = i / (double) WHIP_SEGMENTS;
+            double lift = last ? 1.2 * Math.sin(part * Math.PI) - .4 * part : .65 * Math.sin(part * Math.PI);
+            Vec3 to = hand.add(direction.scale(WHIP_LENGTH * part))
+                    .add(side.scale(sway * Math.sin(part * Math.PI * 2))).add(0, lift, 0);
             BlockHitResult block = clip(level, caster, from, to);
             if (block == null) break;
             Vec3 end = block.getLocation();
             fx(caster, Shape.TRAIL, from, end, .12f);
-            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(.5),
-                    entity -> canHit(caster, entity))) {
-                var box = target.getBoundingBox().inflate(.43);
+            for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                    new AABB(from, end).inflate(WHIP_REACH + .5), entity -> canHit(caster, entity))) {
+                var box = target.getBoundingBox().inflate(WHIP_REACH);
                 if ((box.contains(from) || box.clip(from, end).isPresent())
                         && visible(level, caster, from, target.getBoundingBox().getCenter()) && hit.add(target.getUUID())
-                        && hurt(caster, target, cast.damage, cast.technique)) {
+                        && cappedHurt(caster, target, cast.dealt, cap, damage, cast.technique)) {
                     Vec3 push = caster.position().subtract(target.position());
-                    target.knockback(.95, push.x, push.z);
+                    target.knockback(last ? 1.8 : .9, push.x, push.z);
                     target.hurtMarked = true;
-                    impact(level, caster, target.getBoundingBox().getCenter(), .65f);
+                    impact(level, caster, target.getBoundingBox().getCenter(), 1.0f);
                 }
             }
             if (block.getType() != HitResult.Type.MISS) {
-                // Le fouet laboure le decor a l'endroit ou il mord.
-                rupture(level, caster, end, 2.2, 1.6);
+                contact = end;
+                bitten = block.getBlockPos();
                 break;
             }
             from = to;
         }
-        return tick < 6;
+        if (contact != null) {
+            // Entaille de 10 blocs le long du balayage : cinq crateres instantanes, sans chantier.
+            Vec3 along = last ? new Vec3(0, 1, 0) : side;
+            for (double offset : WHIP_GASH) {
+                Vec3 at = contact.add(along.scale(offset));
+                pit(level, caster, bitten.offset(BlockPos.containing(along.scale(offset).add(.5, .5, .5))), at,
+                        WHIP_GASH_RADIUS, WHIP_GASH_RADIUS, false);
+            }
+            fx(caster, Shape.IMPACT, contact, contact, 1.4f);
+            cast.whipContact = contact;
+        }
+        if (last) {
+            Vec3 collapse = cast.whipContact != null ? cast.whipContact : from;
+            if (cast.whipContact != null) {
+                rupture(level, caster, cast.whipContact, 7.0, 4.5);
+                fx(caster, Shape.IMPACT, collapse, collapse, 3f);
+                SpellUtil.screenFx(level, collapse, 32, 2.2f, 10, .28f, 2);
+            }
+            fx(caster, Shape.RING, collapse, collapse, 4f);
+            SpellUtil.sound(level, collapse, ModSounds.LIGHT_WHIP_COLLAPSE.get(), 2f, .9f);
+        }
     }
 
+    /** Couronne de cinq orbes, chacune s'etire en goutte puis crache un faisceau d'un bloc, a 3 ticks d'ecart. */
     private static boolean flash(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
-        if (tick == 0) cast.flashOrigin = hand(caster);
+        if (tick == 0) {
+            cast.flashOrigin = hand(caster);
+            SpellUtil.sound(level, cast.flashOrigin, ModSounds.LIGHT_FLASH_CHARGE.get(), 1f, 1f);
+        }
+        if (tick == 0 || tick == 3 || tick == 6) {
+            fx(caster, Shape.ORB, cast.flashOrigin, cast.flashOrigin, .25f + tick * .04f);
+        }
         Vec3 side = side(cast.aim.subtract(cast.flashOrigin));
-        for (int i = 0; i < 3; i++) {
-            Vec3 origin = cast.flashOrigin.add(side.scale((i - 1) * 1.6)).add(0, i == 1 ? 1.75 : 1.0, 0);
-            if (tick == 0 || tick == 4) fx(caster, Shape.ORB, origin, origin, tick == 0 ? .36f : .62f);
-            if (tick == 0) LightEffectEntity.spawn(level, Form.FLASH, origin, cast.aim.subtract(origin), 1.2f, 1, 16);
-            if (tick == 7 + i * 5) {
+        for (int k = 0; k < FLASH_ORBS; k++) {
+            int slot = FLASH_ORDER[k];
+            Vec3 origin = cast.flashOrigin.add(side.scale(FLASH_SIDE[slot])).add(0, FLASH_HEIGHT[slot], 0);
+            int beamTick = FLASH_FIRST_BEAM + k * FLASH_BEAM_INTERVAL;
+            if (tick == 7 + k) {
+                fx(caster, Shape.ORB, origin, origin, .5f);
+                // Duree de vie 23 - k : le client en deduit l'indice de tir (LightVfxPhases.flashIndex).
+                LightEffectEntity.spawn(level, Form.FLASH, origin, cast.aim.subtract(origin), 1.0f, 1, 23 - k);
+            }
+            if (tick == beamTick - 2) fx(caster, Shape.ORB, origin, origin, .62f);
+            if (tick == beamTick) {
                 Vec3 source = visible(level, caster, cast.flashOrigin, origin) ? origin : cast.flashOrigin;
-                beam(level, caster, cast, source, cast.aim, 36, .34, false);
+                beam(level, caster, cast, source, cast.aim, FLASH_RANGE, .8, false);
             }
         }
-        return tick < 17;
+        return tick < FLASH_END;
     }
 
+    static int shaftRelease(Cast cast) { return cast.npc ? SHAFT_NPC_CHARGE : 0; }
+
+    /** Filet, gonflement, coup unique a pleine largeur, tranchee etalee sur la tenue, puis cratere final. */
     private static boolean shaft(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
-        int release = cast.npc ? 23 : 5;
+        int release = shaftRelease(cast);
         if (tick < release) {
+            if (tick == 0) chargeSound(caster);
             if (tick % 3 == 0) charge(caster, tick / (float) release);
             return true;
         }
-        if (tick == release) {
+        int t = tick - release;
+        if (t == 0) {
             Vec3 origin = hand(caster);
             var launch = new LightBeamEvent(caster, origin, cast.aim.subtract(origin).normalize());
-            if (!MinecraftForge.EVENT_BUS.post(launch)) {
-                beam(level, launch.source(), cast, launch.origin(), launch.origin().add(launch.direction()), 38, 1.2, false);
-                LightEffectEntity.spawn(level, Form.SHAFT, launch.origin(), launch.direction(), 1,
-                        LightEffectEntity.stretchTo(Form.SHAFT, 34), 10);
-                // Le rayon ne s'arrete pas au decor : il creuse une tranchee jusqu'au point d'impact.
-                if (BCConfig.LIGHT_BEAM_TRENCH.get()) {
-                    Vec3 far = launch.origin().add(launch.direction().scale(38));
-                    BlockHitResult stop = clip(level, launch.source(), launch.origin(), far);
-                    Vec3 end = stop == null ? far : stop.getLocation();
-                    Destruction.trench(level, launch.source(), launch.origin(), end, 2.2, 2.4,
-                            BCConfig.LIGHT_BLOCK_RESISTANCE.get());
-                    rupture(level, launch.source(), end, 4.5, 3.5);
-                }
-            }
-            fx(caster, Shape.RING, origin, origin, 2.4f);
-            SpellUtil.sound(level, origin, SoundEvents.GENERIC_EXPLODE, 1.55f, .77f);
-            SpellUtil.screenFx(level, origin, 30, 2.6f, 12, .34f, 3);
+            // Un renvoi annule arrete le sort : ni coup, ni tranchee.
+            if (MinecraftForge.EVENT_BUS.post(launch)) return false;
+            cast.shaftSource = launch.source();
+            cast.shaftOrigin = launch.origin();
+            cast.shaftDirection = launch.direction().normalize();
+            Vec3 far = cast.shaftOrigin.add(cast.shaftDirection.scale(SHAFT_RANGE));
+            BlockHitResult stop = clip(level, cast.shaftSource, cast.shaftOrigin, far);
+            cast.shaftEnd = stop == null ? far : stop.getLocation();
+            cast.shaftBlocked = stop != null && stop.getType() == HitResult.Type.BLOCK;
+            LightEffectEntity.spawn(level, Form.SHAFT, cast.shaftOrigin, cast.shaftDirection, SHAFT_SCALE,
+                    LightEffectEntity.stretchTo(Form.SHAFT, SHAFT_RANGE), SHAFT_END);
+            fx(caster, Shape.RING, origin, origin, 3.6f);
+            fx(caster, Shape.RAY, cast.shaftOrigin, cast.shaftEnd, .3f);
+            SpellUtil.sound(level, origin, ModSounds.LIGHT_SHAFT_RELEASE.get(), 1.5f, 1f);
         }
-        return tick < release + 6;
+        if (cast.shaftOrigin == null) return false;
+        LivingEntity source = cast.shaftSource.isAlive() ? cast.shaftSource : caster;
+        if (t == SHAFT_HIT) {
+            beam(level, source, cast, cast.shaftOrigin, cast.shaftOrigin.add(cast.shaftDirection), SHAFT_RANGE,
+                    SHAFT_HALF_WIDTH, false);
+            SpellUtil.sound(level, cast.shaftEnd, ModSounds.LIGHT_SHAFT_IMPACT.get(), 2f, 1f);
+            SpellUtil.screenFx(level, cast.shaftOrigin, 40, 3.2f, 14, .4f, 3);
+        }
+        if (BCConfig.LIGHT_BEAM_TRENCH.get()) {
+            if (t >= SHAFT_HIT && t < SHAFT_HIT + 3) trench(level, source, cast, t - SHAFT_HIT);
+            if (t == SHAFT_CRATER && cast.shaftBlocked) {
+                rupture(level, source, cast.shaftEnd, 9.0, 6.0);
+                fx(caster, Shape.IMPACT, cast.shaftEnd, cast.shaftEnd, 3.5f);
+                fx(caster, Shape.RING, cast.shaftEnd, cast.shaftEnd, 5f);
+            }
+        }
+        return t < SHAFT_END;
+    }
+
+    /**
+     * Un tiers de la tranchee du rayon : petits crateres instantanes tous les 2 blocs, un bloc sous l'axe, de
+     * l'avant du lanceur jusqu'a 3 blocs du point d'impact (le cratere final couvre la fin).
+     */
+    private static void trench(ServerLevel level, LivingEntity source, Cast cast, int third) {
+        double length = cast.shaftOrigin.distanceTo(cast.shaftEnd) - 3 - SHAFT_TRENCH_START;
+        if (length < 0) return;
+        int points = (int) Math.ceil(length / 2) + 1;
+        // Tiers contigus : la tranchee avance du lanceur vers l'impact en trois ticks.
+        for (int i = third * points / 3; i < (third + 1) * points / 3; i++) {
+            double distance = SHAFT_TRENCH_START + Math.min(length, i * 2d);
+            Vec3 point = cast.shaftOrigin.add(cast.shaftDirection.scale(distance)).add(0, -1, 0);
+            pit(level, source, BlockPos.containing(point), point, SHAFT_TRENCH_RADIUS, SHAFT_TRENCH_RADIUS, false);
+        }
     }
 
     /** Cratere de lumiere, confie au moteur de destruction partage (sans loot, restaurable). */
@@ -288,9 +568,12 @@ public final class LightCombat {
                 BCConfig.LIGHT_BLOCK_RESISTANCE.get());
     }
 
+    /** Soin canalise : six impulsions ; les perles (vie 42) se dispersent cote client apres la fin serveur. */
     private static boolean heal(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
-            LightEffectEntity.spawn(level, Form.HEAL, caster.position(), new Vec3(0, 0, 1), 1.15f, 1, 36);
+            cast.healEffect = LightEffectEntity.spawn(level, Form.HEAL, caster.position(), new Vec3(0, 0, 1), 1.15f, 1,
+                    HEAL_EFFECT_LIFETIME);
+            SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_HEAL_CHIME.get(), .9f, 1f);
         }
         if (tick % 5 == 0) {
             Vec3 at = caster.position().add(0, .8, 0);
@@ -307,27 +590,64 @@ public final class LightCombat {
         return tick < 35 && caster.getHealth() < caster.getMaxHealth();
     }
 
-    /** Degats plafonnes : la vie reellement perdue s'ajoute au compteur de la cible. */
+    /** Degats plafonnes de la pluie : la vie reellement perdue s'ajoute au compteur de la cible. */
     static void cappedHurt(LivingEntity caster, LivingEntity target, Map<UUID, Float> dealt, float cap, float damage) {
+        cappedHurt(caster, target, dealt, cap, damage, Technique.RAIN);
+    }
+
+    /**
+     * Un coup d'une technique a coups multiples : l'invulnerabilite vanilla est levee pour ce coup, la vie
+     * reellement perdue s'ajoute au compteur de la cible et le total reste sous {@code cap}. Chaque coup passe
+     * par {@link #hurt}, donc par la parade, la garde et l'esquive : une esquive consomme ce coup, pas le sort.
+     */
+    static boolean cappedHurt(LivingEntity caster, LivingEntity target, Map<UUID, Float> dealt, float cap, float damage,
+                              Technique technique) {
         float remaining = cap - dealt.getOrDefault(target.getUUID(), 0f);
-        if (remaining <= 0 || damage <= 0) return;
+        if (remaining <= 0 || damage <= 0) return false;
         float before = target.getHealth();
         RainHit previous = RAIN_HIT.get();
         RAIN_HIT.set(new RainHit(caster, target, remaining));
         try {
-            // Les coups de la pluie se suivent plus vite que l'invulnerabilite vanilla.
+            // Les coups se suivent plus vite que l'invulnerabilite vanilla.
             target.invulnerableTime = 0;
             CombatEvasion.consumeEvaded(target);
-            if (hurt(caster, target, Math.min(remaining, damage), Technique.RAIN)) {
+            if (hurt(caster, target, Math.min(remaining, damage), technique)) {
                 dealt.merge(target.getUUID(), Math.max(0, before - target.getHealth()), Float::sum);
+                return true;
             } else if (CombatEvasion.consumeEvaded(target)) {
-                // Une fleche esquivee compte dans le plafond : sinon la pluie rattraperait chaque esquive.
+                // Un coup esquive compte dans le plafond : sinon le sort rattraperait chaque esquive.
                 dealt.merge(target.getUUID(), Math.min(remaining, damage), Float::sum);
             }
+            return false;
         } finally {
             if (previous == null) RAIN_HIT.remove();
             else RAIN_HIT.set(previous);
         }
+    }
+
+    /** Multiplicateur de puissance applique par {@link SpellUtil#hurt} aux sorts du joueur. */
+    private static float power(LivingEntity caster) {
+        return caster instanceof ServerPlayer player ? SpellUtil.powerFactor(player) : 1f;
+    }
+
+    /** Plafond par cible d'une technique a coups multiples : nombre de coups x degats d'un coup. */
+    private static float cap(LivingEntity caster, Cast cast) {
+        int hits = switch (cast.technique) {
+            case SWORDS -> cast.barrage ? BARRAGE_DAMAGE_HITS : SWORD_DAMAGE_HITS;
+            case WHIP -> WHIP_DAMAGE_HITS;
+            case FLASH -> FLASH_ORBS;
+            default -> 1;
+        };
+        return hits * cast.damage * power(caster);
+    }
+
+    /** Degats d'un coup : les lames et les claquements se partagent le plafond du cahier des charges. */
+    static float hitDamage(Cast cast) {
+        return switch (cast.technique) {
+            case SWORDS -> cast.barrage ? cast.damage / 2 : cast.damage * SWORD_DAMAGE_HITS / SWORD_COUNT;
+            case WHIP -> cast.damage * WHIP_DAMAGE_HITS / WHIP_CRACKS.length;
+            default -> cast.damage;
+        };
     }
 
     private static void beam(ServerLevel level, LivingEntity caster, Cast cast, Vec3 origin, Vec3 aim,
@@ -340,12 +660,16 @@ public final class LightCombat {
         var targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(origin, end).inflate(width),
                 entity -> canHit(caster, entity));
         targets.sort(java.util.Comparator.comparingDouble(target -> target.distanceToSqr(origin)));
+        boolean multi = cast.technique == Technique.SWORDS || cast.technique == Technique.FLASH;
+        float cap = cap(caster, cast);
         int remaining = blade ? 1 : 12;
         Vec3 bladeEnd = end;
         for (LivingEntity target : targets) {
             var collision = target.getBoundingBox().inflate(width).clip(origin, end);
             if (collision.isEmpty() || !visible(level, caster, origin, target.getBoundingBox().getCenter())) continue;
-            if (hurt(caster, target, cast.damage, cast.technique)) impact(level, caster, collision.get(), (float) (.4 + width));
+            boolean landed = multi ? cappedHurt(caster, target, cast.dealt, cap, hitDamage(cast), cast.technique)
+                    : hurt(caster, target, cast.damage, cast.technique);
+            if (landed) impact(level, caster, collision.get(), (float) (.4 + Math.min(width, 1)));
             if (--remaining == 0) {
                 bladeEnd = collision.get();
                 break;
@@ -354,18 +678,49 @@ public final class LightCombat {
         fx(caster, blade ? Shape.TRAIL : Shape.RAY, origin, blade ? bladeEnd : end, (float) width);
         if (blade) fx(caster, Shape.BLADE, bladeEnd.subtract(direction.scale(1.7)), bladeEnd, .18f);
         if (block.getType() == HitResult.Type.BLOCK && remaining > 0) {
-            impact(level, caster, end, (float) (.35 + width));
-            // Lames et eclairs percent le decor : petit cratere a l'endroit du choc.
-            rupture(level, caster, end, blade ? 1.8 : 2.6, blade ? 1.2 : 2);
+            switch (cast.technique) {
+                case SWORDS -> {
+                    // La lame perce le decor : un trou, puis une perforation trois blocs plus loin dans l'axe.
+                    Vec3 beyond = end.add(direction.scale(3));
+                    pit(level, caster, block.getBlockPos(), end, 2.4, 2.2, true);
+                    pit(level, caster, BlockPos.containing(beyond), beyond, 1.8, 1.8, true);
+                    SpellUtil.sound(level, end, ModSounds.LIGHT_SWORDS_IMPACT.get(), .9f, 1f);
+                    // Le cratere se centre sur le premier impact : les lames suivantes creusent un tunnel dans l'axe.
+                    if (cast.swordImpact == null) cast.swordImpact = end;
+                }
+                case FLASH -> {
+                    impact(level, caster, end, (float) (.35 + width));
+                    rupture(level, caster, end, 4.5, 3.5);
+                }
+                // Le rayon gere sa tranchee et son cratere final lui-meme.
+                default -> impact(level, caster, end, (float) (.35 + Math.min(width, 1)));
+            }
         }
-        SpellUtil.sound(level, origin, SoundEvents.TRIDENT_THROW, .63f, blade ? 1.75f : 1.15f);
+        // Deux lames par tick pendant cinq secondes joueraient le meme echantillon deux cents fois : le son
+        // de tir part une fois par tick en volee, une fois tous les trois ticks en rafale tenue.
+        int gap = cast.technique == Technique.SWORDS ? cast.barrage ? 3 : 1 : 0;
+        if (cast.age - cast.fireSound < gap) return;
+        cast.fireSound = cast.age;
+        SpellUtil.sound(level, origin, switch (cast.technique) {
+            case SWORDS -> ModSounds.LIGHT_SWORDS_FIRE.get();
+            case FLASH -> ModSounds.LIGHT_FLASH_BEAM.get();
+            default -> SoundEvents.TRIDENT_THROW;
+        }, .8f, 1f);
     }
 
-    private static Vec3 formation(LivingEntity caster, Vec3 target, int index, double radius) {
+    /**
+     * Eventail de trois rangs autour du lanceur : rayons 1,6, 2,7 et 3,8 blocs, rang du milieu decale d'une
+     * demi-colonne, chaque rang un peu plus en retrait que le precedent.
+     */
+    private static Vec3 formation(LivingEntity caster, Vec3 target, int index) {
+        int row = index / SWORDS_PER_ROW, column = index % SWORDS_PER_ROW;
+        double radius = 1.6 + row * 1.1;
+        double angle = (column - (SWORDS_PER_ROW - 1) / 2d) * .42 + (row == 1 ? .21 : 0);
         Vec3 hand = hand(caster);
-        Vec3 side = side(target.subtract(hand));
-        double angle = (index - 2) * .64;
-        return hand.add(side.scale(Math.sin(angle) * radius)).add(0, Math.cos(angle) * radius, 0);
+        Vec3 forward = target.subtract(hand);
+        Vec3 side = side(forward);
+        Vec3 back = new Vec3(forward.x, 0, forward.z).normalize().scale(-.6 * row);
+        return hand.add(side.scale(Math.sin(angle) * radius)).add(0, Math.cos(angle) * radius, 0).add(back);
     }
 
     private static Vec3 side(Vec3 direction) { return new Vec3(-direction.z, 0, direction.x).normalize(); }
@@ -383,9 +738,19 @@ public final class LightCombat {
         return result != null && result.getType() == HitResult.Type.MISS;
     }
 
+    /**
+     * Collision avec le decor, sans jamais charger de tronçon : un trait qui part vers des tronçons non charges
+     * est raccourci jusqu'au dernier point charge (un faisceau de 44 blocs ne doit pas disparaitre pour autant).
+     * Renvoie null seulement si le depart lui-meme n'est pas charge.
+     */
     static BlockHitResult clip(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
-        if (!level.hasChunksAt(BlockPos.containing(start), BlockPos.containing(end))) return null;
-        return level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
+        if (!level.hasChunkAt(BlockPos.containing(start))) return null;
+        Vec3 reach = end;
+        for (int i = 0; i < 12 && !level.hasChunksAt(BlockPos.containing(start), BlockPos.containing(reach)); i++) {
+            reach = start.lerp(reach, .5);
+        }
+        if (!level.hasChunksAt(BlockPos.containing(start), BlockPos.containing(reach))) return null;
+        return level.clip(new ClipContext(start, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
     }
 
     static boolean canHit(LivingEntity caster, LivingEntity target) {
@@ -403,6 +768,17 @@ public final class LightCombat {
     static void impact(ServerLevel level, LivingEntity caster, Vec3 point, float radius) {
         fx(caster, Shape.IMPACT, point, point, radius);
         SpellUtil.sound(level, point, SoundEvents.AMETHYST_BLOCK_HIT, .65f, 1.45f);
+    }
+
+    /**
+     * Petit cratere instantane (sans chantier), centre sur le bloc touche lui-meme (un petit cratere centre sur
+     * l'air devant la face ne creuserait que sa colonne centrale) ; {@code announce} envoie le paquet d'impact.
+     */
+    private static void pit(ServerLevel level, LivingEntity caster, BlockPos center, Vec3 point, double radius,
+                            double depth, boolean announce) {
+        double scale = BCConfig.DESTRUCTION_SCALE.get();
+        Destruction.pitNow(level, caster, center, radius * scale, depth * scale, BCConfig.LIGHT_BLOCK_RESISTANCE.get());
+        if (announce) fx(caster, Shape.IMPACT, point, point, (float) (radius * .5));
     }
 
     private static void fx(LivingEntity caster, Shape shape, Vec3 start, Vec3 end, float size) {

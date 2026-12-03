@@ -167,7 +167,9 @@ public final class Destruction {
         }
         long start = System.nanoTime();
         carveQuiet(level, caster, new Job(caster.getUUID(), center, radius, depth, resistance));
-        spend(level, System.nanoTime() - start);
+        long spent = System.nanoTime() - start;
+        spend(level, spent);
+        work(level, spent);
     }
 
     private static long[] clock(ServerLevel level) {
@@ -204,8 +206,42 @@ public final class Destruction {
         return tickStart == 0 || System.nanoTime() - tickStart < TICK_CEILING;
     }
 
+    /**
+     * Temps deja pris par la destruction limitee en temps (petits crateres, crateres d'ultime) dans le dernier
+     * tick enregistre pour ce monde, en millisecondes. Lecture seule, pour mesurer le budget dans les GameTests.
+     */
+    public static double spentMillis(ServerLevel level) {
+        long[] clock = CLOCK.get(level);
+        return clock == null ? 0 : clock[1] / 1_000_000d;
+    }
+
     private static void spend(ServerLevel level, long nanos) {
         clock(level)[1] += nanos;
+    }
+
+    /**
+     * Temps total passe dans la destruction pendant le tick courant, par monde : {tick, nanosecondes}. Compte tous
+     * les chantiers (crateres en vagues compris) et les petits crateres instantanes. Mesure seulement : rien ne
+     * s'y regle, le budget de blocs et le budget de temps restent les seules limites.
+     */
+    private static final Map<ServerLevel, long[]> WORK = new HashMap<>();
+
+    private static void work(ServerLevel level, long nanos) {
+        long[] work = WORK.computeIfAbsent(level, ignored -> new long[2]);
+        if (work[0] != level.getGameTime()) {
+            work[0] = level.getGameTime();
+            work[1] = 0;
+        }
+        work[1] += nanos;
+    }
+
+    /**
+     * Temps total pris par la destruction (crateres en vagues, crateres d'ultime et petits crateres) dans le tick
+     * courant de ce monde, en millisecondes ; 0 si rien n'a ete creuse dans ce tick. Lecture seule, pour les GameTests.
+     */
+    public static double workMillis(ServerLevel level) {
+        long[] work = WORK.get(level);
+        return work == null || work[0] != level.getGameTime() ? 0 : work[1] / 1_000_000d;
     }
 
     /**
@@ -273,7 +309,14 @@ public final class Destruction {
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+        if (!JOBS.containsKey(level) && !PITS.containsKey(level) && !COLUMNS.containsKey(level)) return;
+        long start = System.nanoTime();
         columns(level);
+        tickJobs(level);
+        work(level, System.nanoTime() - start);
+    }
+
+    private static void tickJobs(ServerLevel level) {
         List<Job> jobs = JOBS.get(level);
         int budget = BCConfig.DESTRUCTION_BUDGET.get();
         if (jobs == null) {
@@ -388,6 +431,7 @@ public final class Destruction {
             PITS.remove(level);
             COLUMNS.remove(level);
             CLOCK.remove(level);
+            WORK.remove(level);
         }
     }
 

@@ -24,10 +24,12 @@ public final class LightMagic extends MagicAttribute {
     }
 
     enum Technique {
-        SWORDS("light_sword_of_judgment", 22, 28, 9, Spell.NpcRole.RANGED, 3, 32),
-        WHIP("bright_judgment_whip", 26, 38, 14, Spell.NpcRole.AREA, 0, 11),
-        FLASH("heaven_splitting_flash", 40, 70, 13, Spell.NpcRole.RANGED, 5, 38),
-        SHAFT("light_shaft_of_divine_punishment", 75, 180, 38, Spell.NpcRole.RANGED, 9, 40),
+        // Lot lumiere-refonte : valeurs arbitrees par le PM (00-cahier-des-charges.md, « Arbitrages »).
+        SWORDS("light_sword_of_judgment", 26, 32, 6, Spell.NpcRole.RANGED, 3, 36),
+        // Fouet allonge en client (2026-12-02) : 48 ticks de sort, recharge 60 pour ne jamais chevaucher, 24 blocs.
+        WHIP("bright_judgment_whip", 30, 60, 6, Spell.NpcRole.AREA, 0, 22),
+        FLASH("heaven_splitting_flash", 44, 80, 8, Spell.NpcRole.RANGED, 5, 40),
+        SHAFT("light_shaft_of_divine_punishment", 85, 200, 42, Spell.NpcRole.RANGED, 9, 44),
         HEAL("healing_ray_of_light", 54, 440, 27, Spell.NpcRole.HEAL, 0, 48),
         RAIN("arrows_of_judgment", 160, 900, 15, Spell.NpcRole.AREA, 5, 30);
 
@@ -69,10 +71,38 @@ public final class LightMagic extends MagicAttribute {
         @Override
         public boolean cast(ServerPlayer caster, SpellContext context) {
             if (technique == Technique.SHAFT && context.charge() < .45f) return false;
-            Vec3 aim = SpellUtil.raycastEntity(caster, technique.use.maxRange(), entity ->
+            return LightCombat.begin(caster, aim(caster), technique, scaledDamage(context));
+        }
+
+        /** Les lames tenues en s'accroupissant : rafale continue jusqu'au relachement (cinq secondes au plus). */
+        @Override public boolean holdable() { return technique == Technique.SWORDS; }
+
+        @Override
+        public boolean holdStart(ServerPlayer caster, SpellContext context) {
+            return LightCombat.beginHold(caster, aim(caster), technique, scaledDamage(context));
+        }
+
+        /** Chaque seconde de rafale coute un lancement : la reserve de mana est la limite de la tenue. */
+        @Override
+        public int holdUpkeepTicks() {
+            return technique == Technique.SWORDS ? LightCombat.BARRAGE_UPKEEP_TICKS : 0;
+        }
+
+        @Override
+        public boolean holdActive(ServerPlayer caster) {
+            return technique == Technique.SWORDS && LightCombat.barraging(caster);
+        }
+
+        @Override
+        public void holdEnd(ServerPlayer caster) {
+            if (technique == Technique.SWORDS) LightCombat.endHold(caster);
+        }
+
+        /** Cible visee si elle est a portee, sinon le point vise. */
+        private Vec3 aim(ServerPlayer caster) {
+            return SpellUtil.raycastEntity(caster, technique.use.maxRange(), entity ->
                     entity instanceof LivingEntity target && LightCombat.canHit(caster, target)) instanceof LivingEntity target
                     ? target.getBoundingBox().getCenter() : SpellUtil.aimPoint(caster, technique.use.maxRange());
-            return LightCombat.begin(caster, aim, technique, scaledDamage(context));
         }
 
         @Override
@@ -90,6 +120,8 @@ public final class LightMagic extends MagicAttribute {
 
         @Override
         public void chargeTick(ServerPlayer caster, SpellContext context) {
+            // Une seule montee sonore par charge : le premier tick tenu, quel que soit le temps de charge.
+            if (Math.round(context.charge() * maxChargeTicks()) == 1) LightCombat.chargeSound(caster);
             if (caster.tickCount % 3 == 0) LightCombat.charge(caster, context.charge());
         }
     }
