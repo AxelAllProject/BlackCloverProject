@@ -45,7 +45,12 @@ import java.util.Map;
 public final class DarkFx {
     /** Position de la pointe de la lame, quand le rendu du lanceur la connait. Peut rendre null. */
     @FunctionalInterface
-    public interface BladeLocator { Vec3 tip(LivingEntity caster, float partialTick); }
+    public interface BladeLocator {
+        Vec3 tip(LivingEntity caster, float partialTick);
+
+        /** Garde de la lame, la ou elle sort de la poignee ; null si ce rendu ne la connait pas. */
+        default Vec3 base(LivingEntity caster, float partialTick) { return null; }
+    }
 
     private static final int MAX_EFFECTS = 96;
     private static final int PARTICLES_PER_TICK = 160;
@@ -284,6 +289,28 @@ public final class DarkFx {
 
     private static void drop(int owner, Group group) {
         EFFECTS.removeIf(fx -> fx.owner == owner && fx.group == group);
+    }
+
+    /** Fin de la charge de l'ultime : sa cinematique ({@code client.dimension}) prend le relais. */
+    public static void endCharge(int owner) { drop(owner, Group.CHARGE); }
+
+    /** Pointe de la lame d'un lanceur, pour les effets de l'ultime. Zero si l'entite est inconnue. */
+    public static Vec3 bladeTip(int owner, float partialTick) {
+        return level == null ? Vec3.ZERO : tip(owner, partialTick);
+    }
+
+    /**
+     * Garde de la lame d'un lanceur, pour l'aura de l'ultime : celle du modele de Yami s'il est dessine, sinon un
+     * point a mi-chemin entre la main et la pointe estimee. Zero si l'entite est inconnue.
+     */
+    public static Vec3 bladeBase(int owner, float partialTick) {
+        if (level == null || !(entity(owner) instanceof LivingEntity living)) return Vec3.ZERO;
+        if (!firstPerson(living)) {
+            Vec3 known = blade.base(living, partialTick);
+            if (known != null) return known;
+        }
+        Vec3 tip = tip(owner, partialTick);
+        return tip.lerp(living.getPosition(partialTick).add(0, living.getBbHeight() * .62, 0), .7);
     }
 
     private static Entity entity(int id) { return level == null || id < 0 ? null : level.getEntity(id); }

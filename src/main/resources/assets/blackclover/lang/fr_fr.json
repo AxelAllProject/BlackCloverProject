@@ -206,5 +206,14 @@
   "subtitles.blackclover.light.shaft.charge": "Le rayon se charge",
   "subtitles.blackclover.light.shaft.release": "Le rayon est libéré",
   "subtitles.blackclover.light.shaft.impact": "Impact du rayon divin",
-  "subtitles.blackclover.light.heal.chime": "Lumière de guérison"
+  "subtitles.blackclover.light.heal.chime": "Lumière de guérison",
+  "subtitles.blackclover.dimension.rumble": "Le monde vire au rouge",
+  "subtitles.blackclover.dimension.tear": "Le ciel se déchire",
+  "subtitles.blackclover.dimension.surge": "Les ténèbres jaillissent",
+  "subtitles.blackclover.dimension.hum": "Une lame tremble",
+  "subtitles.blackclover.dimension.form": "Une dimension se forme",
+  "subtitles.blackclover.dimension.crack": "La dimension se fissure",
+  "subtitles.blackclover.dimension.split": "La dimension se fend",
+  "subtitles.blackclover.dimension.cut": "Taillade dimensionnelle",
+  "subtitles.blackclover.dimension.pillars": "La lumière monte des coupes"
 }

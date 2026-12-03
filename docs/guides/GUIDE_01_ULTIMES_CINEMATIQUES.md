@@ -55,6 +55,8 @@ Tout est dans le dépôt : copier le schéma, pas réinventer.
 
 Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgment` en moteur commun : caméra, post-traitement, pinceau, maillages et harnais. Il suffit ensuite de garder par ultime une timeline, un « scénario » de plans et ses effets. Ne pas créer un second système de compétences : passer par `Spell` et `MagicAttribute` comme le demande `AGENTS.md`.
 
+- **Une seule horloge client.** La cinématique compte les ticks du client ; la pose aussi (`DarkPoses` a sa propre horloge, incrémentée à chaque tick non suspendu). L'heure du monde suit le serveur et saute quand il rame : une pose calée dessus s'est décalée de 25 à 33 ticks pendant les essais.
+
 ## 4. Caméra
 
 - **Position** : `Camera.setPosition(Vec3)` est protégée. On la trouve par réflexion, comme la seule méthode qui prend un unique `Vec3`. On l'appelle dans `ViewportEvent.ComputeCameraAngles` avec une priorité HIGH, pour que le tremblement d'écran s'ajoute ensuite. Les angles passent par `event.setYaw/Pitch/Roll`, le champ de vision par `ComputeFov`.
@@ -70,6 +72,8 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
   - Pas de gros plan sur le visage du personnage : à deux blocs, sa texture remplit l'écran et, désaturée puis voilée par un flash, elle se lit comme un bug. Préférer un plan par-dessus l'épaule, en contre-plongée vers l'effet, et l'ouvrir sans coupe sur le plan suivant.
   - **Un plan extérieur se cadre sur l'objet, pas sur un point fixe.** La flèche colossale est suivie (corps, puis pointe, puis dôme). La caméra est placée au-dessus des arbres, et son cadrage choisi une fois par sort par lancers de rayon vers l'objet **et vers le point d'impact** (le moment fort compte double), arrêtés deux blocs avant la cible. Choisi une fois : recalculé à chaque image, il ferait sauter la caméra.
   - Vérifier l'angle réel entre l'axe de visée et l'objet, pas seulement le code : une sonde qui journalise `camera.getLookVector()` et l'angle vers l'objet tranche en un lancement.
+  - **Le geste du personnage se montre de près, de dos.** Pour qu'on voie que c'est lui qui frappe, placer la caméra juste derrière lui, par-dessus l'épaule, à 4 ou 5 blocs, légèrement sous la hauteur de la tête, l'effet en fond. Préférer la vraie arme et sa traînée à une arme géante dessinée par-dessus : la lame géante de la Taillade a été retirée à la demande de l'utilisateur.
+  - **Prendre le temps de la préparation.** La montée de l'aura mérite plusieurs secondes et plusieurs plans (pied, gros plan sur l'arme, plan large), rythmés par des pulsations de plus en plus rapprochées. Tenir l'arme là où la caméra la voit : une lame armée dans le dos est cachée par le corps de face.
 
 ## 5. Image : lumière, ciel, post-traitement
 
@@ -117,6 +121,8 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
   - mesurer surtout le temps du sort lui-même par une sonde temporaire, pas seulement la durée globale des ticks.
 - **PNJ** : passer par `castNpc`, avec une ligne de vue nécessaire. Le serveur fait voler le PNJ (`setDeltaMovement` à chaque tick). Pour un joueur, c'est le client qui suit la même courbe ; une lévitation masquée évite l'expulsion pour vol sur serveur dédié.
 - **GameTests** : ils tournent en parallèle dans des structures voisines. Un ultime de 150 blocs détruit les autres tests. Le test de l'ultime ramène rayon et cratères au minimum pendant son exécution, puis restaure les valeurs.
+- **Destruction verticale** (Taillade dimensionnelle de Yami, [ULTIME_DIMENSION.md](../gameplay/ULTIME_DIMENSION.md)) : `Destruction.slice` met des colonnes en file, vidées dans le même budget de temps. Ne pas se fier à la seule carte des hauteurs : sous un plafond, elle donne la surface au-dessus de la scène. Garder la hauteur de la ligne de coupe quand la surface en sort. Un ultime qui se déroule après le tick 60 a son propre lot de GameTests si d'autres scènes changent la règle de destruction, et la réduction d'échelle passe par `@BeforeBatch` / `@AfterBatch`.
+- **Caméra en forêt** : un plan rapproché relevé au-dessus de la canopée perd le personnage. Relever les plans rapprochés au-dessus du sol solide seulement (`MOTION_BLOCKING_NO_LEAVES`), les plans larges au-dessus des feuilles.
 
 ## 7. Assets : Blender, Blockbench, sons
 
@@ -171,7 +177,9 @@ Le harnais est **temporaire** : il ne doit pas rester dans le dépôt. Principe 
 5. Pour un défaut de cadrage, ajouter une sonde temporaire qui journalise la position et le vecteur de visée de la caméra, la position de l'objet et l'angle entre les deux, et au besoin les matrices utilisées pour dessiner (`view`, `RenderSystem.getProjectionMatrix()`, `getModelViewMatrix()`). Une matrice de vue égale à la projection, ou un `w` différent de 1 après la vue, trahit le piège de la section 5.
 6. Si une vidéo de l'utilisateur montre encore un défaut corrigé, son client tourne peut-être sur une autre branche ou un autre worktree : vérifier le dossier du client (`lsof -p <pid> | grep cwd`) avant de conclure qu'une correction ne marche pas.
 7. Les carrés violets près de la caméra viennent de l'effet Résistance donné par le harnais, pas du mod.
-8. À la fin : supprimer la classe, le marqueur, le monde copié et les captures de `run/`. Garder les meilleures captures dans `build/reports/<ultime>/`.
+8. Une forêt dense masque tout : dans la copie du monde, dégager arbres et feuilles autour du joueur par des `fill … air replace #minecraft:leaves` (et `#minecraft:logs`) en tranches de moins de 32 768 blocs.
+9. Des captures à chaque tick bloquent le rendu : plusieurs fichiers identiques à l'octet près (`md5`) signalent qu'aucune image n'a été rendue entre elles. Espacer les captures de deux ticks, et journaliser `mc.getFps()`.
+10. À la fin : supprimer la classe, le marqueur, le monde copié et les captures de `run/`. Garder les meilleures captures dans `build/reports/<ultime>/`.
 
 Les GameTests peuvent échouer ponctuellement : `juliusengagesanenemypatrol` est instable, et d'autres le deviennent si un ultime géant n'est pas confiné. Relancer avant de conclure, et noter dans `TESTING.md`.
 

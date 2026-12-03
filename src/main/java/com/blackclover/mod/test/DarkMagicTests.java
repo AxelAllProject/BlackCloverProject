@@ -3,6 +3,8 @@ package com.blackclover.mod.test;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.DarkCue;
 import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.combat.CombatEvasion;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
@@ -15,11 +17,13 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.dark.DarkCombat;
+import com.blackclover.mod.magic.dark.DimensionTimeline;
 import com.blackclover.mod.magic.light.LightBeamEvent;
 import com.blackclover.mod.magic.time.BlockHistory;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.network.AppearancePacket;
 import com.blackclover.mod.network.DarkFxPacket;
+import com.blackclover.mod.network.DimensionPacket;
 import com.blackclover.mod.network.KiSensePacket;
 import com.blackclover.mod.rpg.RpgCharacters;
 import com.mojang.authlib.GameProfile;
@@ -27,6 +31,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.AfterBatch;
+import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -56,6 +61,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -89,6 +95,11 @@ public final class DarkMagicTests {
         }
 
         @Override public boolean isInvulnerableTo(DamageSource source) { return false; }
+
+        /** Le FakePlayer de Forge ne blesse jamais un joueur ; celui-ci suit la regle de combat entre joueurs. */
+        @Override public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) {
+            return getServer().isPvpAllowed();
+        }
 
         @Override
         public void tick() {
@@ -273,16 +284,11 @@ public final class DarkMagicTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "dark_rules", timeoutTicks = 110)
-    public static void dimensionSlashCrossesWallsAndClosesTwice(GameTestHelper h) {
+    @GameTest(template = "platform", batch = "dark_rules", timeoutTicks = 100 + DimensionTimeline.RELEASE + 30)
+    public static void dimensionSlashLocksATargetAndStrikesAtImpact(GameTestHelper h) {
         Mage mage = arena(h, 4.5, .5);
         var target = target(h, 4.5, 6.5);
-        wall(h, 4);
-        // Couloir : le recul de la coupe sortirait une cible libre de l'epaisseur de la fermeture.
-        for (int z = 5; z <= 8; z++) for (int y = 2; y <= 5; y++) {
-            h.setBlock(new BlockPos(3, y, z), Blocks.OBSIDIAN);
-            h.setBlock(new BlockPos(5, y, z), Blocks.OBSIDIAN);
-        }
+        Vec3 sky = h.absoluteVec(new Vec3(4.5, 40, .6));
         mage.look(target);
         select(mage, DIMENSION);
         float mana = mage.data().mana();
@@ -291,23 +297,108 @@ public final class DarkMagicTests {
             SpellCaster.onCastReleased(mage);
             h.assertTrue(mage.data().mana() == mana && cooldown(mage, DIMENSION) == 0 && !DarkCombat.committed(mage),
                     "A short charge spends nothing");
+            mage.look(sky);
             SpellCaster.onCastPressed(mage);
         });
-        int release = 40;
+        h.runAfterDelay(57, () -> {
+            SpellCaster.onCastReleased(mage);
+            h.assertTrue(mage.data().mana() == mana && cooldown(mage, DIMENSION) == 0 && !DarkCombat.committed(mage),
+                    "Without a locked target the ultimate is refused and spends nothing");
+            mage.look(target);
+            SpellCaster.onCastPressed(mage);
+        });
+        int release = 100;
         h.runAfterDelay(release, () -> {
             SpellCaster.onCastReleased(mage);
-            h.assertTrue(DarkCombat.committed(mage), "The release commits the caster");
+            h.assertTrue(DarkCombat.committed(mage) && DarkCombat.slashing(mage), "The release locks the target and commits Yami");
+            h.assertTrue(mage.data().mana() == mana - 200 && cooldown(mage, DIMENSION) == 1200, "Cost of the ultimate");
         });
-        float[] cut = new float[1];
-        h.runAfterDelay(release + 10, () -> h.assertTrue(full(target), "No damage before tick 10"));
-        h.runAfterDelay(release + 12, () -> {
-            h.assertTrue(!full(target), "The cut crosses an obsidian wall on tick 10");
-            cut[0] = target.getHealth();
+        int impact = release + DimensionTimeline.IMPACT;
+        h.runAfterDelay(impact - 1, () -> h.assertTrue(full(target), "No damage before the cut reaches the target"));
+        h.runAfterDelay(impact + 2, () -> h.assertTrue(!full(target) && target.getLastHurtByMob() == mage,
+                "The cut strikes the target on impact"));
+        h.runAfterDelay(release + DimensionTimeline.RELEASE - 2, () -> h.assertTrue(DarkCombat.committed(mage),
+                "Yami stays in the cinematic until its release"));
+        h.runAfterDelay(release + DimensionTimeline.RELEASE + 4, () -> {
+            h.assertTrue(!DarkCombat.committed(mage) && !DarkCombat.slashing(mage), "Yami is free after the release");
+            finish(h, mage, target);
         });
-        h.runAfterDelay(release + 18, () -> h.assertTrue(!DarkCombat.committed(mage), "The caster is free on tick 16"));
-        h.runAfterDelay(release + 22, () -> h.assertTrue(target.getHealth() == cut[0], "The rift closes on tick 22"));
-        h.runAfterDelay(release + 24, () -> {
-            h.assertTrue(target.getHealth() < cut[0], "The closing rift bites again");
+    }
+
+    @GameTest(template = "platform", batch = "dark_rules", timeoutTicks = 24 + DimensionTimeline.IMPACT + 30)
+    public static void dimensionSlashCannotBeDodged(GameTestHelper h) {
+        Mage mage = arena(h, 4.5, .5);
+        var target = target(h, 4.5, 6.5);
+        mage.look(target);
+        // Parade, esquive du grade, posture de Ki et Grigora renoncent toutes devant CombatEvasion.isUnavoidable() ;
+        // le serveur de test interdit le combat entre joueurs, on observe donc le drapeau sur une cible tiers.
+        boolean[] seen = new boolean[2];
+        Consumer<LivingAttackEvent> dodge = event -> {
+            if (event.getEntity() != target || event.getSource().getEntity() != mage) return;
+            seen[0] = true;
+            seen[1] |= CombatEvasion.isUnavoidable();
+            if (!CombatEvasion.isUnavoidable()) event.setCanceled(true);
+        };
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingAttackEvent.class, dodge);
+        select(mage, DIMENSION);
+        SpellCaster.onCastPressed(mage);
+        int release = 24;
+        h.runAfterDelay(release, () -> {
+            SpellCaster.onCastReleased(mage);
+            h.assertTrue(DarkCombat.slashing(mage), "The ultimate must start");
+        });
+        int impact = release + DimensionTimeline.IMPACT;
+        h.runAfterDelay(impact + 2, () -> {
+            MinecraftForge.EVENT_BUS.unregister(dodge);
+            h.assertTrue(seen[0] && seen[1], "The cut is flagged unavoidable");
+            h.assertTrue(!full(target), "A dodge that honours the flag cannot stop the cut");
+            finish(h, mage, target);
+        });
+    }
+
+    /**
+     * L'ultime sur un joueur, dans un lot a part ou le combat entre joueurs est autorise : verrouille, entrave, ni
+     * sa posture de Ki ni ses coups ne l'arretent, et Yami n'encaisse qu'une part des degats pendant la cinematique.
+     */
+    @GameTest(template = "platform", batch = "dark_pvp", timeoutTicks = 24 + DimensionTimeline.RELEASE + 30)
+    public static void dimensionSlashOnAPlayer(GameTestHelper h) {
+        Mage mage = arena(h, 4.5, .5);
+        Mage target = mage(h, 4.5, 6.5);
+        // Le coup tuerait un joueur de 20 points de vie : la mort fermerait sa posture avant qu'on la regarde.
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500);
+        target.setHealth(500);
+        target.look(mage);
+        mage.look(target);
+        h.assertTrue(com.blackclover.mod.magic.time.TimeOffense.canHit(mage, target), "PvP is on in this batch");
+        select(mage, DIMENSION);
+        SpellCaster.onCastPressed(mage);
+        int release = 24;
+        h.runAfterDelay(release, () -> {
+            SpellCaster.onCastReleased(mage);
+            h.assertTrue(DarkCombat.slashing(mage), "A player can be locked");
+        });
+        h.runAfterDelay(release + 10, () -> h.assertTrue(target.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN),
+                "The locked player is bound"));
+        float[] loss = new float[1];
+        h.runAfterDelay(release + 40, () -> {
+            // La cible frappe Yami : la cinematique continue et il n'encaisse qu'une part du coup.
+            heal(mage);
+            h.assertTrue(strike(mage, target), "The target can hit back");
+            loss[0] = mage.getMaxHealth() - mage.getHealth();
+            h.assertTrue(DarkCombat.slashing(mage) && loss[0] > 0 && loss[0] < 4 * .5f,
+                    "Yami is not interrupted and takes a reduced share, lost " + loss[0]);
+            heal(mage);
+        });
+        int impact = release + DimensionTimeline.IMPACT;
+        // La posture de Ki esquive deux coups : ouverte juste avant la coupe, elle ne doit rien esquiver.
+        h.runAfterDelay(impact - 20, () -> cast(h, target, KI));
+        h.runAfterDelay(impact - 1, () -> h.assertTrue(DarkCombat.inStance(target) && full(target), "The target waits in Ki stance"));
+        h.runAfterDelay(impact + 2, () -> {
+            h.assertTrue(target.isAlive() && !full(target) && target.getLastHurtByMob() == mage, "Neither dodge nor stance stops the cut");
+            h.assertTrue(DarkCombat.inStance(target), "The stance spent no dodge on it");
+        });
+        h.runAfterDelay(release + DimensionTimeline.RELEASE + 4, () -> {
+            h.assertTrue(!DarkCombat.slashing(mage), "Yami is free after the release");
             finish(h, mage, target);
         });
     }
@@ -363,7 +454,7 @@ public final class DarkMagicTests {
     public static void everySpellPaysItsCostAndStartsItsCooldown(GameTestHelper h) {
         arena(h, 4.5, 4.5).discard();
         List<String> ids = List.of(SLASH, THRUST, KI, HOLE, MOON, DIMENSION);
-        int[] mana = {20, 32, 30, 45, 60, 95}, cooldown = {30, 80, 260, 240, 640, 760};
+        int[] mana = {20, 32, 30, 45, 60, 200}, cooldown = {30, 80, 260, 240, 640, 1200};
         for (int i = 0; i < 5; i++) {
             Mage mage = mage(h, 1.5 + i, 1.5);
             float before = mage.data().mana();
@@ -374,15 +465,17 @@ public final class DarkMagicTests {
             h.assertTrue(mage.data().mana() == before - mana[i], "A committed or recharging caster pays nothing");
             mage.discard();
         }
-        Mage mage = mage(h, 4.5, 6.5);
+        Mage mage = mage(h, 4.5, 3.5);
+        var target = target(h, 4.5, 7.5);
+        mage.look(target);
         select(mage, DIMENSION);
         float before = mage.data().mana();
         SpellCaster.onCastPressed(mage);
         h.assertTrue(mage.data().isCharging() && mage.data().mana() == before, "The ultimate charges first");
         h.runAfterDelay(42, () -> {
             SpellCaster.onCastReleased(mage);
-            h.assertTrue(mage.data().mana() == before - 95 && cooldown(mage, DIMENSION) == 760, "Cost of the ultimate");
-            finish(h, mage);
+            h.assertTrue(mage.data().mana() == before - 200 && cooldown(mage, DIMENSION) == 1200, "Cost of the ultimate");
+            finish(h, mage, target);
         });
     }
 
@@ -467,7 +560,8 @@ public final class DarkMagicTests {
     @GameTest(template = "platform", batch = "dark_terrain", timeoutTicks = 210)
     public static void holeTerrain(GameTestHelper h) { terrain(h, HOLE, true); }
 
-    @GameTest(template = "platform", batch = "dark_terrain", timeoutTicks = 210)
+    /** Lot a part : les autres scenes du terrain rendent la regle de destruction au tick 60, avant la coupe. */
+    @GameTest(template = "platform", batch = "dark_ultimate", timeoutTicks = 2 * DIMENSION_SPAN + 40)
     public static void dimensionTerrain(GameTestHelper h) { terrain(h, DIMENSION, true); }
 
     @GameTest(template = "platform", batch = "dark_terrain", timeoutTicks = 150)
@@ -475,6 +569,9 @@ public final class DarkMagicTests {
 
     @GameTest(template = "platform", batch = "dark_terrain", timeoutTicks = 150)
     public static void moonTerrain(GameTestHelper h) { terrain(h, MOON, false); }
+
+    /** Charge de l'ultime (22 ticks) puis sa cinematique entiere, avec une marge. */
+    private static final int DIMENSION_SPAN = 22 + DimensionTimeline.RELEASE + 16;
 
     private static void terrain(GameTestHelper h, String id, boolean digs) {
         Mage mage = arena(h, 4.5, .5);
@@ -494,22 +591,24 @@ public final class DarkMagicTests {
             if (event.getPlayer() == mage) broken[0]++;
         };
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, BlockEvent.BreakEvent.class, counter);
+        // L'ultime dure RELEASE ticks apres sa charge, et ne tranche le sol qu'apres la fente de la sphere.
+        int span = id.equals(DIMENSION) ? DIMENSION_SPAN : 60;
         launch(h, mage, id, 0);
-        h.runAfterDelay(60, () -> {
+        h.runAfterDelay(span, () -> {
             boolean intact = broken[0] == 0;
             rule.set(true, h.getLevel().getServer());
             h.assertTrue(intact, "No block may break while the rule is off");
             DarkCombat.clear(mage);
             mage.data().clearCooldowns();
+            mage.data().setMana(mage.data().maxMana());
             Vec3 at = h.absoluteVec(new Vec3(4.5, 2, .5));
             mage.moveTo(at.x, at.y, at.z);
             Vec3 back = h.absoluteVec(new Vec3(4.5, 2, id.equals(THRUST) ? 4.5 : 5.5));
             target.moveTo(back.x, back.y, back.z);
             mage.look(target);
         });
-        h.runAfterDelay(1, () -> System.out.println("TESTDBG mage-uuid " + mage.getUUID() + " t=" + h.getLevel().getGameTime()));
-        launch(h, mage, id, 62);
-        h.runAfterDelay(130, () -> {
+        launch(h, mage, id, span + 2);
+        h.runAfterDelay(span + 2 + (id.equals(DIMENSION) ? DIMENSION_SPAN : 68), () -> {
             MinecraftForge.EVENT_BUS.unregister(counter);
             h.assertTrue(broken[0] > 0 == digs && (!digs || stones(h) < stones), id + " removed " + broken[0] + " blocks");
             h.assertTrue(!digs || !BlockHistory.rewind(h.getLevel(), h.absoluteVec(new Vec3(4.5, 2, 4.5)), 9, 120).isEmpty(),
@@ -526,7 +625,11 @@ public final class DarkMagicTests {
         };
         if (delay == 0) press.run();
         else h.runAfterDelay(delay, press);
-        if (id.equals(DIMENSION)) h.runAfterDelay(delay + 22, () -> SpellCaster.onCastReleased(mage));
+        if (id.equals(DIMENSION)) h.runAfterDelay(delay + 22, () -> {
+            SpellCaster.onCastReleased(mage);
+            h.assertTrue(DarkCombat.slashing(mage), "The ultimate must lock its target (delay " + delay + ", charging "
+                    + mage.data().isCharging() + ", mana " + mage.data().mana() + ", cooldown " + cooldown(mage, DIMENSION) + ")");
+        });
     }
 
     // ---------------------------------------------------------------- nettoyage
@@ -671,6 +774,11 @@ public final class DarkMagicTests {
         int[] ids = {3, 900, 12345};
         new KiSensePacket(ids).encode(buffer);
         h.assertTrue(Arrays.equals(new KiSensePacket(buffer).ids(), ids) && !buffer.isReadable(), "KiSensePacket");
+        for (boolean cancel : new boolean[]{true, false}) {
+            var sent = new DimensionPacket(-1, 42, new Vec3(1.5, 64, -3), new Vec3(-20, 70.25, 40), .5f, -123456789L, cancel);
+            sent.encode(buffer);
+            h.assertTrue(new DimensionPacket(buffer).equals(sent) && !buffer.isReadable(), "DimensionPacket");
+        }
         for (boolean yami : new boolean[]{true, false}) {
             var sent = new AppearancePacket(77, yami);
             sent.encode(buffer);
@@ -682,7 +790,7 @@ public final class DarkMagicTests {
     // ---------------------------------------------------------------- remise en etat
 
     /*
-     * La coupe dimensionnelle descend sous le sol sur 50 blocs et le trou noir arrache le terrain sur 22 blocs :
+     * La taillade dimensionnelle tranche le sol sur 22 blocs de profondeur et le trou noir arrache le terrain sur 22 blocs :
      * sans remise en etat, ces tranchees restent sous les structures des lots suivants. Apres chaque lot de
      * tenebres, tout ce qui a ete retire est repose depuis BlockHistory.
      */
@@ -690,10 +798,65 @@ public final class DarkMagicTests {
     public static void restoreAfterSpells(ServerLevel level) { restoreWorld(level); }
 
     @AfterBatch(batch = "dark_rules")
-    public static void restoreAfterRules(ServerLevel level) { restoreWorld(level); }
+    public static void restoreAfterRules(ServerLevel level) {
+        restoreWorld(level);
+        unconfine();
+    }
 
     @AfterBatch(batch = "dark_terrain")
-    public static void restoreAfterTerrain(ServerLevel level) { restoreWorld(level); }
+    public static void restoreAfterTerrain(ServerLevel level) {
+        restoreWorld(level);
+        unconfine();
+    }
+
+    /*
+     * A l'echelle 1, la coupe de l'ultime file 34 blocs au-dela de sa cible et ses coupes secondaires couvrent
+     * 22 blocs alentour : elle trancherait les scenes voisines, alignees a 9 blocs. Les lots qui la lancent la
+     * reduisent au dixieme, puis rendent la configuration.
+     */
+    private static double dimensionScale = -1;
+
+    @BeforeBatch(batch = "dark_rules")
+    public static void confineRules(ServerLevel level) { confine(); }
+
+    @BeforeBatch(batch = "dark_terrain")
+    public static void confineTerrain(ServerLevel level) { confine(); }
+
+    @BeforeBatch(batch = "dark_ultimate")
+    public static void confineUltimate(ServerLevel level) { confine(); }
+
+    private static boolean pvp;
+
+    @BeforeBatch(batch = "dark_pvp")
+    public static void openPvp(ServerLevel level) {
+        confine();
+        pvp = level.getServer().isPvpAllowed();
+        level.getServer().setPvpAllowed(true);
+    }
+
+    @AfterBatch(batch = "dark_pvp")
+    public static void closePvp(ServerLevel level) {
+        level.getServer().setPvpAllowed(pvp);
+        restoreWorld(level);
+        unconfine();
+    }
+
+    @AfterBatch(batch = "dark_ultimate")
+    public static void restoreAfterUltimate(ServerLevel level) {
+        restoreWorld(level);
+        unconfine();
+    }
+
+    private static void confine() {
+        if (dimensionScale < 0) dimensionScale = BCConfig.DARK_DIMENSION_SCALE.get();
+        BCConfig.DARK_DIMENSION_SCALE.set(.1);
+    }
+
+    private static void unconfine() {
+        if (dimensionScale < 0) return;
+        BCConfig.DARK_DIMENSION_SCALE.set(dimensionScale);
+        dimensionScale = -1;
+    }
 
     @AfterBatch(batch = "dark_clean")
     public static void restoreAfterClean(ServerLevel level) { restoreWorld(level); }

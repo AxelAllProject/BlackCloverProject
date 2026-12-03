@@ -58,7 +58,8 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
     private static final Map<Integer, Tip> TIPS = new HashMap<>();
     private static YamiPlayerRenderer instance;
 
-    private record Tip(Vec3 offset, long tick) {}
+    /** Pointe et garde relevees au dernier rendu ; {@code tick} : instant du rendu, en nanosecondes. */
+    private record Tip(Vec3 offset, Vec3 base, long tick) {}
 
     private YamiPlayerRenderer(EntityRendererProvider.Context context) {
         super(context, new YamiModel(), new YamiBody());
@@ -76,7 +77,11 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
         @SubscribeEvent
         public static void create(EntityRenderersEvent.AddLayers event) {
             instance = new YamiPlayerRenderer(event.getContext());
-            DarkFx.setBladeLocator(YamiPlayerRenderer::tip);
+            DarkFx.setBladeLocator(new DarkFx.BladeLocator() {
+                @Override public Vec3 tip(LivingEntity caster, float partialTick) { return YamiPlayerRenderer.tip(caster, partialTick, false); }
+
+                @Override public Vec3 base(LivingEntity caster, float partialTick) { return YamiPlayerRenderer.tip(caster, partialTick, true); }
+            });
         }
     }
 
@@ -94,12 +99,13 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
         }
     }
 
-    /** Pointe de la lame vue a la derniere image, ou null si ce rendu ne dessine pas le lanceur. */
-    private static Vec3 tip(LivingEntity caster, float partialTick) {
+    /** Pointe (ou garde) de la lame vue a la derniere image, ou null si ce rendu ne dessine pas le lanceur. */
+    private static Vec3 tip(LivingEntity caster, float partialTick, boolean base) {
         Tip tip = TIPS.get(caster.getId());
         if (tip == null || !(caster instanceof Player player) || !replaces(player)
-                || caster.level().getGameTime() - tip.tick() > 2) return null;
-        return caster.getPosition(partialTick).add(tip.offset());
+                || System.nanoTime() - tip.tick() > 250_000_000L) return null;
+        if (base && tip.base() == null) return null;
+        return caster.getPosition(partialTick).add(base ? tip.base() : tip.offset());
     }
 
     private static boolean drawn(Player player) {
@@ -119,6 +125,7 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
         boolean caped = com.blackclover.mod.item.YamiBullCape.worn(currentEntity);
         model.getBone("cape").ifPresent(bone -> bone.setHidden(!caped));
         model.getBone("blade_tip").ifPresent(bone -> bone.setTrackingMatrices(true));
+        model.getBone("blade_base").ifPresent(bone -> bone.setTrackingMatrices(true));
     }
 
     @Override
@@ -127,7 +134,11 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
         if (TIPS.size() > 64) TIPS.clear();
         getGeoModel().getBone("blade_tip").ifPresent(bone -> {
             Vector3d at = bone.getLocalPosition();
-            TIPS.put(player.getId(), new Tip(new Vec3(at.x, at.y, at.z), player.level().getGameTime()));
+            Vec3 base = getGeoModel().getBone("blade_base").map(b -> {
+                Vector3d p = b.getLocalPosition();
+                return new Vec3(p.x, p.y, p.z);
+            }).orElse(null);
+            TIPS.put(player.getId(), new Tip(new Vec3(at.x, at.y, at.z), base, System.nanoTime()));
         });
     }
 
@@ -191,7 +202,7 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
 
         private static RawAnimation spell(String clip) {
             // Charge et maintien forment une seule animation : le passage se fait au tick 40.
-            if (clip.startsWith("dimension_slash_")) {
+            if (clip.equals("dimension_slash_charge") || clip.equals("dimension_slash_hold")) {
                 return SPELLS.computeIfAbsent("charge", unused -> RawAnimation.begin()
                         .then("animation.dimension_slash_charge", Animation.LoopType.PLAY_ONCE)
                         .thenLoop("animation.dimension_slash_hold"));

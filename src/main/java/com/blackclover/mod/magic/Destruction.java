@@ -51,6 +51,13 @@ public final class Destruction {
 
     private record Pit(UUID caster, BlockPos origin, double radius, double depth, double resistance) {}
 
+    /** Plans verticaux en file (coupe dimensionnelle) : une colonne de blocs par entree, sous le meme budget. */
+    private static final int MAX_COLUMNS_PER_LEVEL = 60_000;
+    private static final Map<ServerLevel, java.util.ArrayDeque<Column>> COLUMNS = new HashMap<>();
+
+    /** Colonne a vider, du sol - below au sol + above ; le sol est lu au moment de la vider. */
+    private record Column(UUID caster, int x, int z, int fallback, int below, int above, double resistance) {}
+
     private Destruction() {}
 
     /**
@@ -59,6 +66,7 @@ public final class Destruction {
      */
     public static void clearJobs(ServerLevel level) {
         JOBS.remove(level);
+        COLUMNS.remove(level);
     }
 
     private static final class Job {
@@ -262,11 +270,48 @@ public final class Destruction {
         }
     }
 
+    /**
+     * Plan vertical le long d'un segment horizontal (coupe dimensionnelle) : chaque colonne de {@code half} blocs
+     * de part et d'autre de la ligne est videe de {@code below} blocs sous le sol a {@code above} blocs au-dessus,
+     * arbres, collines et batiments compris. Le sol est celui de chaque colonne : la coupe suit le relief. Les
+     * colonnes sont videes dans l'ordre, en budget de temps, sans mise a jour des voisins ; elles sont
+     * enregistrees dans {@link BlockHistory} comme les crateres.
+     */
+    public static void slice(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to, double half,
+                             double below, double above, double resistance) {
+        if (!allowed(level, caster) || caster == null || below + above < 1) return;
+        var columns = COLUMNS.computeIfAbsent(level, ignored -> new java.util.ArrayDeque<>());
+        Vec3 flat = new Vec3(to.x - from.x, 0, to.z - from.z);
+        double length = flat.length();
+        Vec3 side = length < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-flat.z / length, 0, flat.x / length);
+        int steps = Math.max(1, (int) Math.ceil(length * 2));
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        int width = (int) Math.round(half);
+        for (int i = 0; i <= steps && columns.size() < MAX_COLUMNS_PER_LEVEL; i++) {
+            Vec3 point = from.lerp(to, i / (double) steps);
+            for (int offset = -width; offset <= width; offset++) {
+                int x = net.minecraft.util.Mth.floor(point.x + side.x * offset);
+                int z = net.minecraft.util.Mth.floor(point.z + side.z * offset);
+                if (seen.add(BlockPos.asLong(x, 0, z))) {
+                    columns.addLast(new Column(caster.getUUID(), x, z, net.minecraft.util.Mth.floor(point.y),
+                            (int) Math.round(below), (int) Math.round(above), resistance));
+                }
+            }
+        }
+    }
+
+    /** Colonnes de coupe encore a vider dans ce monde (GameTests). */
+    public static int pendingColumns(ServerLevel level) {
+        var columns = COLUMNS.get(level);
+        return columns == null ? 0 : columns.size();
+    }
+
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
-        if (!JOBS.containsKey(level) && !PITS.containsKey(level)) return;
+        if (!JOBS.containsKey(level) && !PITS.containsKey(level) && !COLUMNS.containsKey(level)) return;
         long start = System.nanoTime();
+        columns(level);
         tickJobs(level);
         work(level, System.nanoTime() - start);
     }
@@ -316,6 +361,40 @@ public final class Destruction {
         if (pits.isEmpty()) PITS.remove(level);
     }
 
+    /** Vide les colonnes de coupe en attente, dans l'ordre, tant que le tick a du temps libre. */
+    private static void columns(ServerLevel level) {
+        var columns = COLUMNS.get(level);
+        if (columns == null) return;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        while (!columns.isEmpty() && timeLeft(level)) {
+            Column column = columns.removeFirst();
+            if (!(level.getEntity(column.caster) instanceof LivingEntity caster) || !caster.isAlive()
+                    || !level.hasChunk(column.x >> 4, column.z >> 4)) continue;
+            long start = System.nanoTime();
+            int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    column.x, column.z) - 1;
+            // La coupe suit le relief, mais seulement dans sa propre hauteur : sous un plafond (grotte, toit,
+            // ocean au-dessus d'une arene) ou au-dessus du vide, elle garde la hauteur de la ligne de coupe.
+            int line = column.fallback - 1;
+            int ground = surface <= level.getMinBuildHeight() || surface > line + column.above
+                    || surface < line - column.below ? line : surface;
+            int top = Math.min(level.getMaxBuildHeight() - 1, ground + column.above);
+            int bottom = Math.max(level.getMinBuildHeight(), ground - column.below);
+            for (int y = top; y >= bottom; y--) {
+                cursor.set(column.x, y, column.z);
+                BlockState state = level.getBlockState(cursor);
+                if (!canRemove(level, caster, cursor, state, column.resistance)) continue;
+                BlockPos pos = cursor.immutable();
+                if (level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE)) {
+                    BlockHistory.recordDestroyed(level, pos, state);
+                }
+            }
+            spend(level, System.nanoTime() - start);
+        }
+        if (columns.isEmpty()) COLUMNS.remove(level);
+    }
+
     /** Cratere entier, sans poussiere ni son : le client joue deja l'impact de chaque fleche. */
     private static int carveQuiet(ServerLevel level, LivingEntity caster, Job job) {
         int removed = 0;
@@ -350,6 +429,7 @@ public final class Destruction {
         if (event.getLevel() instanceof ServerLevel level) {
             JOBS.remove(level);
             PITS.remove(level);
+            COLUMNS.remove(level);
             CLOCK.remove(level);
             WORK.remove(level);
         }

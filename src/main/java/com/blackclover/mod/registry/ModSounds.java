@@ -38,6 +38,17 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> LIGHT_SHAFT_IMPACT = sound("light.shaft.impact");
     public static final RegistryObject<SoundEvent> LIGHT_HEAL_CHIME = sound("light.heal.chime");
 
+    // Taillade dimensionnelle de Yami : tools/cinematic/build_dimension_assets.py.
+    public static final RegistryObject<SoundEvent> DIMENSION_RUMBLE = dimension("rumble");
+    public static final RegistryObject<SoundEvent> DIMENSION_TEAR = dimension("tear");
+    public static final RegistryObject<SoundEvent> DIMENSION_SURGE = dimension("surge");
+    public static final RegistryObject<SoundEvent> DIMENSION_HUM = dimension("hum");
+    public static final RegistryObject<SoundEvent> DIMENSION_FORM = dimension("form");
+    public static final RegistryObject<SoundEvent> DIMENSION_CRACK = dimension("crack");
+    public static final RegistryObject<SoundEvent> DIMENSION_SPLIT = dimension("split");
+    public static final RegistryObject<SoundEvent> DIMENSION_CUT = dimension("cut");
+    public static final RegistryObject<SoundEvent> DIMENSION_PILLARS = dimension("pillars");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> judgment(String name) {
@@ -46,6 +57,10 @@ public final class ModSounds {
 
     private static RegistryObject<SoundEvent> sound(String id) {
         return SOUNDS.register(id, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(BlackClover.MODID, id)));
+    }
+
+    private static RegistryObject<SoundEvent> dimension(String name) {
+        return sound("dimension." + name);
     }
 
     public static void register(IEventBus bus) { SOUNDS.register(bus); }

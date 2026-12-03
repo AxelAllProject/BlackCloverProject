@@ -10,6 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 17 : DimensionPacket declenche la cinematique de la Taillade dimensionnelle de Yami.
     // 16 : magie des tenebres de Yami (DarkFxPacket, KiSensePacket) et apparence du joueur (AppearancePacket).
     // 15 : FlashStepPacket ne porte plus de magie (effet de vitesse commun).
     // 14 : EvasionPacket publie la reserve d'esquive ; FlashStepPacket porte le type de deplacement et la magie.
@@ -17,7 +18,7 @@ public final class BCNetwork {
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "16";
+    private static final String PROTOCOL = "17";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -82,9 +83,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(KiSensePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(KiSensePacket::encode).decoder(KiSensePacket::new)
                 .consumerMainThread(KiSensePacket::handle).add();
-        CHANNEL.messageBuilder(AppearancePacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(AppearancePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(AppearancePacket::encode).decoder(AppearancePacket::new)
                 .consumerMainThread(AppearancePacket::handle).add();
+        CHANNEL.messageBuilder(DimensionPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DimensionPacket::encode).decoder(DimensionPacket::new)
+                .consumerMainThread(DimensionPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {

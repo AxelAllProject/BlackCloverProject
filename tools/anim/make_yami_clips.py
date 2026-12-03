@@ -181,6 +181,12 @@ MOON_LOW = dict(arm=(-.38, -.28, .9), off=(.45, -.3, .85), cut=((0, 1, .04), (0,
 # Garde haute a deux mains, lame couchee vers l'arriere.
 HIGH = dict(body=(-9, 4, 0), head=(3, 0, 0), arm=(-.3, .9, .28), off=(.38, .87, .3),
             cut=((0, .62, -.78), (0, .78, .62)), legs=((-24, 4), (24, 4)))
+# Sabre tendu devant, pointe vers la cible, a mi-hauteur : le debut de la lente montee de l'ultime.
+RAISE_MID = dict(body=(-2, 2, 0), head=(2, 0, 0), arm=(-.32, .3, .9), off=(.38, .26, .9),
+                 cut=((0, .3, .95), (0, .95, -.3)), legs=((-24, 4), (24, 4)))
+# Lame dressee presque verticale au-dessus de la tete, a deux mains : l'aura de l'ultime s'y concentre.
+AURA_HOLD = dict(body=(-7, 3, 0), head=(4, 0, 0), arm=(-.28, .93, .22), off=(.36, .9, .24),
+                 cut=((0, .93, -.36), (0, .36, .93)), legs=((-24, 4), (24, 4)))
 HIGH_BACK = dict(body=(-18, 10, 0), head=(6, 0, 0), arm=(-.22, .95, -.16), off=(.36, .92, -.05),
                  cut=((.08, -.5, -.86), (0, .86, -.5)), legs=((-28, 4), (20, 4)))
 CLEAVE = dict(body=(36, -8, 0), head=(12, 0, 0), arm=(-.35, -.72, .6), off=(.34, -.74, .58),
@@ -190,8 +196,25 @@ CLEAVE_END = dict(body=(39, -9, 0), head=(14, 0, 0), arm=(-.34, -.8, .5), off=(.
 THRUST_BACK = dict(arm=(.5, .3, -.8), cut=((-.06, -.02, 1), (.7, -.7, 0)))
 DODGE = pose(body=(-6, 72, 10), head=(0, 0, 4), arm=(.35, -.9, -.2), off=(-.25, -.95, .2),
              cut=((.1, -.3, 1), (0, -1, -.3)), legs=((-20, 8), (22, 8)), crouch=.4)
+# Ultime : main sur la poignee, sabre au fourreau du cote gauche, lame couchee vers l'arriere (iai).
+GRIP = dict(body=(10, -22, -2), head=(6, 18, 0), arm=(-.62, -.62, .48), off=(-.5, -.7, .5),
+            cut=((.22, -.28, -.93), (0, -.96, .29)), legs=((-26, 7), (24, 7)), crouch=.6)
+# Fin de l'ultime : lame basse le long de la jambe, epaules relachees (« See ya »).
+SHEATHE = dict(body=(4, 6, 0), head=(-2, -10, 0), arm=(.25, -.95, .15), off=(-.1, -1, .05),
+               cut=((.1, -.98, .15), (0, -.15, -.98)), legs=((-8, 4), (8, 4)))
 KI = dict(body=(17, -14, -2), arm=(-.7, -.68, .34), off=(-.5, -.84, -.2),
           cut=((-.1, -.2, 1), (0, -1, -.2)), legs=((-20, 6), (18, 6)))
+
+
+def breathe(base, start, end, every):
+    """Respiration lente du torse, sabre leve : il se gonfle et se tasse, l'aura monte ; aucun hasard."""
+    keys, t, up = [], start, True
+    while t < end - 1e-6:
+        k = 2.2 if up else -.6
+        keys.append((t, pose(**{**base, "body": (base["body"][0] - k, base["body"][1], base["body"][2]),
+                                "head": (base["head"][0] - k * .6, base["head"][1], base["head"][2])}), "soft"))
+        up, t = not up, t + every
+    return keys
 
 
 def tremble(base, ticks, amplitude, start, every):
@@ -206,6 +229,9 @@ def tremble(base, ticks, amplitude, start, every):
         sign, t = -sign, t + every
     return keys
 
+
+# Temps de l'ultime, recopies de magic/dark/DimensionTimeline.java : les garder egaux.
+D_RAISE, D_GATHER, D_SILENCE, D_SLASH, D_IMPACT, D_RELEASE = 34, 62, 100, 112, 148, 206
 
 # nom -> (duree en ticks, tick de repere, boucle, cles (tick, pose, courbe d'arrivee))
 CLIPS = {
@@ -293,6 +319,34 @@ CLIPS = {
     ]),
     "dimension_slash_hold": (8, 4, True, [
         (0, pose(**HIGH), "lin"), *tremble(HIGH, 8, lambda p: 2, 1, 1), (8, pose(**HIGH), "lin"),
+    ]),
+    # Cinematique de l'ultime, calee sur DimensionTimeline (constantes D_* plus haut). Le clip enchaine sur la
+    # derniere image de la charge (HIGH). Le sabre se leve lentement, l'aura monte longtemps, puis le coup tombe.
+    "dimension_slash_ultimate": (D_RELEASE, D_SLASH, False, [
+        (0, pose(**HIGH), "lin"),
+        (8, pose(**GRIP), "soft"),
+        *[(t, pose(**{**GRIP, "body": (GRIP["body"][0] + (1.2 if i % 2 else 0), GRIP["body"][1], GRIP["body"][2])}), "soft")
+          for i, t in enumerate(range(14, D_RAISE, 6))],
+        (D_RAISE, pose(**GRIP), "lin"),
+        # Le sabre sort lentement devant lui, pointe vers la cible, puis monte au-dessus de la tete.
+        (D_RAISE + 12, pose(**RAISE_MID), "soft"),
+        (D_RAISE + 24, pose(**HIGH), "soft"),
+        (D_GATHER, pose(**AURA_HOLD), "soft"),
+        # L'aura monte, lame dressee au-dessus de la tete, bien visible : le torse respire lentement, puis
+        # tremble de plus en plus vite jusqu'au silence. L'armement en arriere ne vient qu'au dernier moment.
+        *breathe(AURA_HOLD, D_GATHER + 4, D_SILENCE - 8, 8),
+        *tremble(AURA_HOLD, D_SLASH - 8, lambda p: .3 + 1.9 * p, D_SILENCE - 8, 1),
+        (D_SLASH - 8, pose(**AURA_HOLD), "lin"),
+        (D_SLASH - 6, pose(**HIGH_BACK), "out"),
+        (D_SLASH - 4, pose(**{**HIGH_BACK, "body": (-21, 11, 0)}), "lin"),
+        (D_SLASH - 2.5, pose(**{**HIGH, "body": (-8, 6, 0), "legs": ((-30, 4), (34, 4))}), "in"),
+        (D_SLASH - 1.2, pose(body=(14, 0, 0), head=(6, 0, 0), arm=(-.36, .5, .8), off=(.4, .46, .8),
+                             cut=((0, .85, .5), (0, -.5, .85)), legs=((-34, 5), (40, 4))), "lin"),
+        (D_SLASH, pose(**CLEAVE), "lin"),
+        (D_SLASH + 3, pose(**CLEAVE_END), "out"),
+        (D_IMPACT + 14, pose(**{**CLEAVE_END, "body": (37, -8, 0)}), "lin"),
+        (D_IMPACT + 30, pose(**SHEATHE), "soft"),
+        (D_RELEASE, NEUTRAL, "soft"),
     ]),
     "dimension_slash": (26, 10, False, [
         (0, pose(**HIGH), "lin"),
@@ -440,7 +494,27 @@ def blockbench(clips, source):
     return json.dumps(source, separators=(",", ":"), ensure_ascii=False)
 
 
+def only():
+    """--only a,b : ne regenere que ces clips ; tous les autres restent octet pour octet."""
+    for i, arg in enumerate(sys.argv):
+        if arg == "--only" and i + 1 < len(sys.argv):
+            return set(sys.argv[i + 1].split(","))
+    return None
+
+
+def merged_player(chosen):
+    clips = build(True)
+    if not chosen:
+        return clips
+    current = json.loads(PLAYER.read_text(encoding="utf-8"))["animations"]
+    return {**{n: c for n, c in current.items() if n not in clips}, **clips}
+
+
 def main():
+    chosen = only()
+    if chosen:
+        global CLIPS
+        CLIPS = {n: c for n, c in CLIPS.items() if n in chosen}
     gecko = build(False)
     current = json.loads(GECKO.read_text(encoding="utf-8"))
     for name in [n for n in gecko if n in current["animations"]]:
@@ -453,7 +527,7 @@ def main():
     head = original.rsplit("\n  }\n}", 1)[0]
     outputs = {
         GECKO: head + "," + inner + "\n  }\n}",
-        PLAYER: dump({"format_version": "1.8.0", "animations": build(True)}),
+        PLAYER: dump({"format_version": "1.8.0", "animations": merged_player(chosen)}),
         SOURCE: blockbench(gecko, json.loads(SOURCE.read_text(encoding="utf-8"))),
     }
     stale = []

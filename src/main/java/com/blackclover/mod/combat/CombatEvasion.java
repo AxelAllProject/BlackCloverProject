@@ -105,6 +105,12 @@ public final class CombatEvasion {
         }
     }
 
+    /**
+     * Un coup inesquivable est-il en cours ? La parade, le pas de cote du Ki et Grigora le laissent passer aussi :
+     * la Taillade dimensionnelle de Yami tranche la dimension ou se trouve sa cible.
+     */
+    public static boolean isUnavoidable() { return blocked > 0; }
+
     /** Le dernier coup reçu ce tick a-t-il ete esquive ? Lu une seule fois, par les competences plafonnees. */
     public static boolean consumeEvaded(LivingEntity entity) {
         State state = STATES.get(entity);
