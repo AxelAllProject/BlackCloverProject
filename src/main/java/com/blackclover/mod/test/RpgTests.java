@@ -305,6 +305,8 @@ public final class RpgTests {
         var julius = h.spawn(ModEntities.JULIUS.get(), new BlockPos(2, 2, 4));
         var licht = h.spawn(ModEntities.LICHT.get(), new BlockPos(7, 2, 4));
         licht.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(licht.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
+        // Sans finalizeSpawn, Julius demarrerait a 300 PV sur 616 et se soignerait (Retour du temps) avant le premier coup.
+        julius.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(julius.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
         h.assertTrue(licht.getMainHandItem().is(ModItems.LICHT_SWORD.get()), "Licht spawns with his custom sword");
         h.assertTrue(RpgDiplomacy.between(julius, licht) == RpgKingdom.Relation.HOSTILE && licht.mayFight(julius)
                 && julius.mayFight(licht), "The two factions can fight without a player becoming hostile");
@@ -312,9 +314,15 @@ public final class RpgTests {
                 "A legendary NPC closes distance faster than a junior NPC");
         float healthLicht = licht.getHealth();
         float healthJulius = julius.getHealth();
+        // Un coup compte meme si un soin le referme ensuite.
+        boolean[] hit = new boolean[2];
+        h.onEachTick(() -> {
+            hit[0] |= licht.getHealth() < healthLicht;
+            hit[1] |= julius.getHealth() < healthJulius;
+        });
         h.succeedWhen(() -> {
             h.assertTrue(julius.getTarget() == licht && licht.getTarget() == julius, "Both NPCs acquire each other");
-            h.assertTrue(licht.getHealth() < healthLicht && julius.getHealth() < healthJulius, "Both duelists land damage");
+            h.assertTrue(hit[0] && hit[1], "Both duelists land damage");
             licht.discard();
             julius.discard();
         });

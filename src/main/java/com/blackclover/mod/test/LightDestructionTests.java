@@ -493,7 +493,9 @@ public final class LightDestructionTests {
             BlockState now = h.getLevel().getBlockState(pos);
             // L'eau qui coule depuis une structure voisine n'est pas le fait du sort (la destruction ne pose pas de
             // fluide hors des blocs gorges d'eau, qu'elle ne retire pas).
-            if (now != state && now.getFluidState().isEmpty()) differ.add(pos);
+            // Le bouton de depart d'un GameTest voisin peut tomber dans l'emprise mesuree (vu le 7 decembre 2026 : un
+            // bouton de pierre en z = -2 a la place de la terre) : il n'est pas non plus le fait du sort.
+            if (now != state && now.getFluidState().isEmpty() && !now.is(net.minecraft.tags.BlockTags.BUTTONS)) differ.add(pos);
         });
         return differ;
     }

@@ -243,5 +243,6 @@ public class RpgNpcEntity extends PathfinderMob {
         natural = tag.getBoolean("BlackCloverNaturalNpc");
         manualSpawn = tag.getBoolean("BlackCloverManualNpc");
         mana = tag.contains("BlackCloverNpcMana") ? Math.max(0, tag.getFloat("BlackCloverNpcMana")) : Float.NaN;
+        if (!level().isClientSide) RpgStats.applyAttributesOnLoad(this);
     }
 }

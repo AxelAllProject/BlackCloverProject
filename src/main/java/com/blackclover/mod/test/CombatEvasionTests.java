@@ -25,7 +25,10 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class CombatEvasionTests {
     private CombatEvasionTests() {}
 
-    /** Sur 300 coups legers, la part esquivee suit la chance annoncee, proche de 85 % pour Julius contre Licht. */
+    /**
+     * Sur 300 coups legers, la part esquivee suit la chance annoncee : environ 82 % pour Julius (8) contre Licht
+     * (Legendaire, 7,5), le demi-palier d'ecart valant la moitie des points d'ecart.
+     */
     @GameTest(template = "platform", batch = "evasion_chance", timeoutTicks = 20)
     public static void dodgeRateFollowsRankAndGap(GameTestHelper h) {
         CombatEvasion.forcedRoll = null;
@@ -38,8 +41,9 @@ public final class CombatEvasionTests {
     private static void dodgeRate(GameTestHelper h, RpgNpcEntity julius, RpgNpcEntity licht) {
         double up = CombatEvasion.chance(julius, licht);
         double down = CombatEvasion.chance(licht, julius);
-        h.assertTrue(up >= .849 && up <= .9, "Julius contre Licht : " + up);
-        h.assertTrue(down >= .649 && down <= .75, "Licht contre Julius : " + down);
+        h.assertTrue(up >= .824 && up <= .9, "Julius contre Licht : " + up);
+        h.assertTrue(down >= .724 && down <= .83, "Licht contre Julius : " + down);
+        h.assertTrue(up > down, "Le grade superieur esquive mieux");
         int dodged = 0;
         for (int i = 0; i < 300; i++) {
             CombatEvasion.clear(julius);

@@ -10,7 +10,7 @@ Julius dispose de 10 sorts actifs depuis la refonte ([prompt du lot](../archives
 | Grigora : Renvoi accéléré | Maintenir R ouvre la posture : les projectiles qui arrivent sont arrêtés net, leur sphère modélisée reste accrochée. Relâcher les renvoie accélérés vers le viseur, avec la salve d’orbes inversés. | 34 mana |
 | Chrono Cataclysm | Maintenir R charge une grande sphère en main. Elle part vers le point visé au relâchement et explose en trois vagues décalées. | 95 mana, 55 temps stocké |
 
-Le profil de Julius choisit Burst à courte portée, Blast et Barrage à distance, ainsi que ses sorts tactiques selon le danger, le mana et les recharges. Le coefficient de dégâts de base du PNJ est de 55 % avant ses statistiques RPG.
+Le profil de Julius choisit Burst à courte portée, Blast et Barrage à distance, ainsi que ses sorts tactiques selon le danger, le mana et les recharges. Le coefficient de dégâts de base du PNJ est réglé par `[julius] npcDamageFactor` (80 % par défaut depuis le 7 décembre 2026, 55 % avant) et s'applique avant ses statistiques RPG.
 
 Blast, Barrage et Cataclysm avancent respectivement de 5,6, 3,9 et 4,8 blocs par tick. Blast et Barrage peuvent suivre une cible visée. Cataclysm envoie trois orbes à sept ticks d’écart vers le même point : la première vague fait 62 % des dégâts et 62 % du rayon, les deux suivantes élargissent le cratère.
 
@@ -49,6 +49,23 @@ Dans les épisodes 92 et 93, Grigora et Chrono Stasis servent à anticiper et à
 - **Temps stocké**. Le PNJ commence avec 18 unités, gagne 8 par Stasis et 2 par interception, avec un plafond de 60. Son soin consomme 18 unités. Cette réserve dure tant que l’entité est chargée.
 - **Anastasis** ouvre un dôme de dix blocs pendant 50 ticks sous la moitié de la vie. L’ouverture ralentit et suspend brièvement les ennemis visibles. Le dôme dissout les entités de type projectile des adversaires pendant sa durée. Les techniques lumineuses qui utilisent un tracé instantané demandent un point d’intégration dans la Magie de Lumière.
 - **Cataclysm** est une adaptation Minecraft. Il fait maintenant partie des `spells` par défaut de `[rpg.npcs.julius_novachrono]` ; l’IA le privilégie quand la cible est figée ou sous 40 % de vie. Ses cratères sont soumis à `destruction.npcDestruction`, vrai par défaut. Julius dépense 28 unités, annonce la frappe pendant 16 ticks, puis tire vers la position visée à l’incantation. Le rayon d’impact PNJ est plafonné à 11 blocs. Les règles de cratère et leur budget sont ceux de la Magie du Temps.
+
+### Niveau Empereur-Mage (7 décembre 2026)
+
+Julius perdait contre Patry en duel. Mesuré sur terrain destructible : à 2 400 ticks, Julius avait 94 à 115 PV sur 308 et plus de mana, Patry encore 311 à 326 sur 556. Causes : Julius était exclu du multiplicateur de PV des PNJ, son mana s'épuisait vers 1 600 à 2 000 ticks (sous 18 % de réserve l'IA ne lance plus rien), ses attaques étaient réduites à 55 % et Patry était plus mobile. La refonte réutilise les mécanismes communs, sans asset propre :
+
+- **PV et statistiques.** Julius reçoit le multiplicateur `npcHealthMultiplier` comme les autres PNJ (616 PV contre 557 pour Patry), une armure de 12, une vitesse de base de 0,36 et 150 de mana supplémentaire (`[rpg.npcs.julius_novachrono.stats] mana`).
+- **Mobilité.** Dash de 8 blocs toutes les 20 ticks (Patry : 8 blocs toutes les 22 ticks). La recharge du dash des PNJ passe désormais par le Tempo (`CombatTempo.dashCooldown`), comme celle des joueurs.
+- **Accélération du temps.** Chrono Step devient un sort de soutien de l'IA (rôle `BUFF`, recharge 160 ticks). En plus du placement, il déclenche une poussée de Tempo (`CombatTempo.surge`) : le palier maximal du Tempo pendant `[julius] npcAccelerationTicks` (90 ticks). Les frappes, les recharges et le dash accélèrent par les règles communes. Si le trajet est trop court, Julius accélère sur place.
+- **Punition du gel.** Quand un sort fige la cible, l'IA ouvre la fenêtre de riposte commune (`CombatEngine.openCounter`, 40 ticks) et agit au tick suivant.
+- **Contre après esquive.** Une esquive réussie ouvre une riposte de 30 ticks pour les PNJ dont `counterOnEvade` est vrai (`[rpg.npcs.<id>]`, vrai par défaut pour Julius seul).
+- **Sauvegardes.** Un PNJ relu d'une sauvegarde sans le multiplicateur de PV garde sa proportion de PV (`RpgStats.applyAttributesOnLoad`) : un Julius plein à 300 PV se réveille à 616, pas à mi-vie.
+- **Passivité corrigée (commune à tous les PNJ).** Un PNJ qui perdait sa cible de vue plus de 80 ticks la relâchait à chaque tick, même après l'avoir retrouvée, et restait passif jusqu'à la fin du combat (Patry, dans les duels longs). `NpcCombatGoal` oublie désormais l'adversaire en même temps que la cible.
+- **Rang.** Julius reste Empereur-Mage (puissance 8) ; Licht et Patry sont Mages légendaires (7,5). Voir [RPG.md, section Rangs et puissance](RPG.md#rangs-et-puissance).
+
+Une configuration existante garde ses anciennes valeurs pour les clés déjà écrites : Forge n'en change pas les défauts. Pour reprendre les nouveaux réglages de Julius (dash, mana), supprimer la section `[rpg.npcs.julius_novachrono]` du fichier `config/blackclover-common.toml` ; les nouvelles clés (`npcDamageFactor`, `npcAccelerationTicks`, `counterOnEvade`) s'ajoutent seules.
+
+Le GameTest `juliusDefeatsPatryInADuel` (et sa seconde graine) fait combattre les deux PNJ jusqu'à la mort sur terrain destructible, endurance active, et exige la victoire de Julius. Résultats réels dans [TESTING.md](../technique/TESTING.md).
 
 Les cinq clips du PNJ sont disponibles dans la scène `blockbench/blender/julius_temporal_combat.blend` et dans le projet `blockbench/julius_novachrono.bbmodel`. Le fichier GeckoLib reprend les rotations de ce dernier.
 

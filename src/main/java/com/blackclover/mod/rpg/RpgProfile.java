@@ -76,7 +76,7 @@ public final class RpgProfile {
         return reputation.values().stream().mapToInt(Integer::intValue).max().orElse(0);
     }
     int victoriesAtLeast(RpgRank minimum) {
-        return rankedVictories.entrySet().stream().filter(entry -> entry.getKey().ordinal() >= minimum.ordinal())
+        return rankedVictories.entrySet().stream().filter(entry -> entry.getKey().atLeast(minimum))
                 .mapToInt(Map.Entry::getValue).sum();
     }
 

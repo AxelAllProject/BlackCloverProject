@@ -71,30 +71,30 @@ public final class NpcEndurance {
     }
 
     /** Grade d'un combattant : celui de sa fiche pour un PNJ, sa progression RPG pour un joueur, 0 sinon. */
-    public static int rank(Entity entity) {
-        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank().ordinal();
+    public static double rank(Entity entity) {
+        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank().power();
         if (entity instanceof Player player) {
-            return ManaCapability.get(player).map(data -> data.rpg().rank().ordinal()).orElse(0);
+            return ManaCapability.get(player).map(data -> data.rpg().rank().power()).orElse(0.0);
         }
         return 0;
     }
 
     /** Diviseur des degats subis par {@code target} quand ils viennent d'un combattant de grade {@code attacker}. */
-    public static double toughness(int target, int attacker) {
+    public static double toughness(double target, double attacker) {
         return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.min(target, attacker + 1);
     }
 
     /** Part maximale des PV qu'un coup retire ; elle remonte vite quand l'attaquant depasse sa cible. */
-    public static double maxHitFraction(int target, int attacker) {
-        int gap = Math.max(0, attacker - target);
+    public static double maxHitFraction(double target, double attacker) {
+        double gap = Math.max(0, attacker - target);
         return Math.min(1, BCConfig.NPC_MAX_HIT_FRACTION.get() * (1 + gap * gap));
     }
 
     /** Degats definitifs apres resistance et plafond, a partir des degats deja reduits par l'armure. */
     public static float endure(RpgNpcEntity npc, DamageSource source, float amount) {
         if (!enabled(npc) || amount <= 0 || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return amount;
-        int target = npc.definition().rank().ordinal();
-        int attacker = rank(source.getEntity());
+        double target = npc.definition().rank().power();
+        double attacker = rank(source.getEntity());
         double reduced = amount / toughness(target, attacker);
         double cap = npc.getMaxHealth() * maxHitFraction(target, attacker);
         return (float) Math.min(reduced, cap);
@@ -121,16 +121,34 @@ public final class NpcEndurance {
         if (percent > 0) npc.heal((float) (npc.getMaxHealth() * percent / 100));
     }
 
+    /** Combien un point ajoute rapporte de PV maximum, multiplicateurs compris. */
+    private static double scale(AttributeInstance health, double without) {
+        AttributeModifier probe = new AttributeModifier(HEALTH_ID, "probe", 1, AttributeModifier.Operation.ADDITION);
+        health.addTransientModifier(probe);
+        double gained = health.getValue() - without;
+        health.removeModifier(HEALTH_ID);
+        return gained > 1e-6 ? gained : 1;
+    }
+
     /** PV minimum du grade, ajoutes par un modificateur : les PV de base plus eleves (boss) ne bougent pas. */
     public static void applyHealth(RpgNpcEntity npc) {
         AttributeInstance health = npc.getAttribute(Attributes.MAX_HEALTH);
         if (health == null) return;
         AttributeModifier existing = health.getModifier(HEALTH_ID);
-        double without = health.getValue() - (existing == null ? 0 : existing.getAmount());
-        double floor = enabled(npc) ? BCConfig.NPC_HEALTH_PER_RANK.get() * npc.definition().rank().ordinal() : 0;
-        double bonus = Math.max(0, Math.floor(floor - without));
-        if (existing != null && existing.getAmount() == bonus) return;
+        double floor = enabled(npc) ? BCConfig.NPC_HEALTH_PER_RANK.get() * npc.definition().rank().power() : 0;
+        // Les PV sans ce bonus, mesures sans lui : le multiplicateur commun des PNJ multiplie aussi un ajout, si bien
+        // que soustraire le bonus de la valeur ne rend pas la valeur sans bonus (ancien calcul, plancher manque).
         if (existing != null) health.removeModifier(HEALTH_ID);
+        double without = health.getValue();
+        double bonus = 0;
+        if (floor > without) {
+            double scale = scale(health, without);
+            bonus = Math.ceil((floor - without) / scale);
+        }
+        if (existing != null && existing.getAmount() == bonus) {
+            health.addPermanentModifier(existing);
+            return;
+        }
         if (bonus > 0) health.addPermanentModifier(new AttributeModifier(HEALTH_ID, "Black Clover NPC endurance",
                 bonus, AttributeModifier.Operation.ADDITION));
         if (npc.getHealth() > npc.getMaxHealth()) npc.setHealth(npc.getMaxHealth());

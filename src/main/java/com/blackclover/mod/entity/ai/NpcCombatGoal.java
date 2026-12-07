@@ -3,6 +3,7 @@ package com.blackclover.mod.entity.ai;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEvasion;
+import com.blackclover.mod.combat.CombatTempo;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
@@ -25,6 +26,10 @@ import java.util.EnumSet;
 
 /** One server-side movement goal for all NPC combat profiles. */
 public final class NpcCombatGoal extends Goal {
+    /** Puissance de l'elite (Vice-capitaine) : esquives, interceptions et decisions rapides. */
+    private static final double ELITE_POWER = 6;
+    /** Fenetre de riposte sur une cible que le PNJ vient de figer : le temps d'un Assaut teleporte. */
+    private static final int FROZEN_PUNISH_TICKS = 40;
     private static final Spell.NpcUse DEFAULT_SPELL_USE = new Spell.NpcUse(Spell.NpcRole.RANGED, 0, 24);
     private final RpgNpcEntity npc;
     private final NpcDash dash = new NpcDash();
@@ -87,6 +92,9 @@ public final class NpcCombatGoal extends Goal {
         double follow = npc.getAttributeValue(Attributes.FOLLOW_RANGE);
         if (distance > follow + 4 || now - lastSeen > 80) {
             npc.setTarget(null);
+            // Oublier l'adversaire : sinon la meme cible, retrouvee aussitot, garde son vieux lastSeen et serait
+            // relachee a chaque tick (PNJ passif jusqu'a la fin du duel).
+            opponent = null;
             return;
         }
         npc.getLookControl().setLookAt(target, 40, 30);
@@ -105,8 +113,10 @@ public final class NpcCombatGoal extends Goal {
 
         var definition = npc.definition();
         CombatProfile profile = definition.combatProfile();
-        int rank = definition.rank().ordinal();
-        boolean elite = rank >= RpgRank.CAPTAIN.ordinal();
+        // Les seuils de l'IA comptent en paliers entiers de puissance ; l'elite commence au Vice-capitaine (6).
+        double power = definition.rank().power();
+        int rank = (int) Math.floor(power);
+        boolean elite = power >= ELITE_POWER;
         double combatSpeed = profile.speed * definition.combatMobility();
         Vec3 delta = target.position().subtract(npc.position());
         double horizontal = delta.horizontalDistance();
@@ -134,7 +144,8 @@ public final class NpcCombatGoal extends Goal {
         boolean inReach = sees && close;
         boolean caster = profile == CombatProfile.RANGED && definition.magic() != null && npc.hasManaReserve()
                 && (!definition.spells().isEmpty() || !definition.tacticalSpells().isEmpty());
-        boolean counter = now < counterUntil;
+        // Riposte ouverte par sa propre esquive, une parade, ou une cible qu'il vient de figer.
+        boolean counter = now < counterUntil || CombatEngine.hasCounterOn(npc, target);
         boolean ranged = caster && !counter && (now >= nextSpell || distance > reach + 1.5);
         boolean pressure = sees && distance < reach + .45 && CombatEngine.isWindingUp(target);
         Vec3 incoming = null;
@@ -169,10 +180,16 @@ public final class NpcCombatGoal extends Goal {
                 }
                 if (now >= nextSpell && (counter || now >= nextSpellCheck)) {
                     nextSpellCheck = now + (elite ? 4 : 8);
+                    boolean wasFrozen = TimeStop.isFrozen(target);
                     if (trySpell(target, profile, rank, distance, sees, retreat, danger, inReach, counter)) {
                         castingUntil = now + (elite ? 3 : 6);
                         nextSpell = now + Math.max(16, 47 - rank * 4) + npc.getRandom().nextInt(6);
                         counterUntil = 0;
+                        // Arret du temps puis punition : la cible figee prend une riposte (Assaut ou coup au contact).
+                        if (!wasFrozen && TimeStop.isFrozen(target)) {
+                            CombatEngine.openCounter(npc, target, FROZEN_PUNISH_TICKS);
+                            nextDecision = now + 1;
+                        }
                         return;
                     }
                 }
@@ -301,6 +318,7 @@ public final class NpcCombatGoal extends Goal {
                 case AREA -> lowMana && !pressure ? 0 : (distance < 2.8 || counter ? 62 : 46);
                 case RANGED -> lowMana ? 0 : (profile == CombatProfile.RANGED || counter ? 55 : inReach ? 12 : 37);
                 case MOBILITY -> lowMana || retreat || distance <= profile.far ? 0 : (profile == CombatProfile.RANGED ? 28 : 54);
+                case BUFF -> lowMana || CombatTempo.surging(npc) || distance > 10 ? 0 : (pressure || counter ? 72 : 58);
             };
             if (finisher && score > 0 && (use.role() == Spell.NpcRole.AREA || use.role() == Spell.NpcRole.RANGED)) {
                 score += spell.isUltimate() ? 42 : 26;

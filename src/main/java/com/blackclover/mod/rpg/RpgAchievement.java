@@ -16,7 +16,7 @@ public enum RpgAchievement {
     SENIOR_DEFEATED(p -> p.victoriesAtLeast(RpgRank.SENIOR), 1, 160, 1),
     CAPTAIN_DEFEATED(p -> p.victoriesAtLeast(RpgRank.CAPTAIN), 1, 250, 2),
     STRONGER_OPPONENT(RpgProfile::strongerVictories, 1, 115, 1),
-    PROMOTED(p -> p.rank().ordinal(), 1, 50, 0),
+    PROMOTED(p -> p.rank() == RpgRank.CIVIL ? 0 : 1, 1, 50, 0),
     EXPLORER(RpgProfile::explored, 12, 175, 2),
     TRUSTED(RpgProfile::highestReputation, 50, 150, 1);
 

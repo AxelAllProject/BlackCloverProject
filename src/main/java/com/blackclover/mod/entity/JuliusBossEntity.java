@@ -62,8 +62,8 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 300)
-                .add(Attributes.ARMOR, 10)
-                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.ARMOR, 12)
+                .add(Attributes.MOVEMENT_SPEED, 0.36)
                 .add(Attributes.ATTACK_DAMAGE, 9)
                 .add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8);

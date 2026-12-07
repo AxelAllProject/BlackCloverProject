@@ -28,8 +28,35 @@ public final class CombatTempo {
     /** Palier courant, decroissance comprise. Lecture pure : la remise a zero est faite par {@link #tick}. */
     public static int tier(LivingEntity entity) {
         Gauge gauge = GAUGES.get(entity);
-        if (gauge == null || gauge.tier <= 0) return 0;
+        if (gauge == null) return 0;
+        if (surging(entity, gauge)) return Math.max(gauge.tier, BCConfig.TEMPO_TIERS.get());
+        if (gauge.tier <= 0) return 0;
         return expired(entity, gauge) ? 0 : gauge.tier;
+    }
+
+    /**
+     * Elan : Tempo maximal pendant {@code ticks}, sans decroissance. Commun a tous les personnages ; l'Acceleration
+     * temporelle de Julius s'en sert. Les contacts pendant l'elan gardent la jauge pleine a sa fin.
+     */
+    public static void surge(LivingEntity entity, int ticks) {
+        int max = BCConfig.TEMPO_TIERS.get();
+        if (max <= 0 || ticks <= 0) return;
+        Gauge gauge = GAUGES.computeIfAbsent(entity, ignored -> new Gauge());
+        int before = tier(entity);
+        long now = entity.level().getGameTime();
+        gauge.surgeUntil = Math.max(gauge.surgeUntil, now + ticks);
+        gauge.last = now;
+        sync(entity, max, before);
+    }
+
+    /** Un elan est-il en cours ? */
+    public static boolean surging(LivingEntity entity) {
+        Gauge gauge = GAUGES.get(entity);
+        return gauge != null && surging(entity, gauge);
+    }
+
+    private static boolean surging(LivingEntity entity, Gauge gauge) {
+        return entity.level().getGameTime() < gauge.surgeUntil;
     }
 
     /** Un palier de plus. Appele a chaque contact confirme et a chaque parade parfaite. */
@@ -46,7 +73,14 @@ public final class CombatTempo {
     /** Applique la remise a zero et previent le client du changement de palier. */
     static void tick(LivingEntity entity) {
         Gauge gauge = GAUGES.get(entity);
-        if (gauge == null || gauge.tier <= 0 || !expired(entity, gauge)) return;
+        if (gauge == null) return;
+        if (gauge.surgeUntil != 0 && !surging(entity, gauge)) {
+            // Fin de l'elan : la jauge redescend a son palier gagne, et la decroissance repart de maintenant.
+            gauge.surgeUntil = 0;
+            gauge.last = entity.level().getGameTime();
+            sync(entity, gauge.tier, BCConfig.TEMPO_TIERS.get());
+        }
+        if (gauge.tier <= 0 || !expired(entity, gauge)) return;
         int before = gauge.tier;
         gauge.tier = 0;
         sync(entity, 0, before);
@@ -89,5 +123,6 @@ public final class CombatTempo {
     private static final class Gauge {
         private int tier;
         private long last;
+        private long surgeUntil;
     }
 }

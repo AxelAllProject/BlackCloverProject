@@ -240,8 +240,12 @@ public class TimeMagicTests {
         z.setNoAi(true);
         z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(160);
         z.setHealth(160);
+        // Comme en jeu (oeuf, /summon) : sans finalizeSpawn, Julius demarrerait a 300 PV sur 616 et se soignerait d'abord.
+        boss.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(boss.blockPosition()),
+                net.minecraft.world.entity.MobSpawnType.SPAWN_EGG, null, null);
         boss.setTarget(z);
-        h.assertTrue(boss.getHealth() == 300f, "Vie du boss inattendue : " + boss.getHealth());
+        h.assertTrue(boss.getHealth() == boss.getMaxHealth() && boss.getMaxHealth() >= 600,
+                "Vie du boss inattendue : " + boss.getHealth() + "/" + boss.getMaxHealth());
         var clip = h.getLevel().clip(new net.minecraft.world.level.ClipContext(boss.getEyePosition(), z.getEyePosition(),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, boss));
         BlackClover.LOGGER.info("[Diag] Test boss : yeux {} -> {}, clip {} a {} ({})", boss.getEyePosition(), z.getEyePosition(),
@@ -255,7 +259,8 @@ public class TimeMagicTests {
         BlackClover.LOGGER.info("[Diag] Test boss : colonne{} | pieds boss {} zombie {}", col, boss.getY(), z.getY());
         h.succeedWhen(() -> {
             boss.setTarget(z);
-            h.assertTrue(TimeStop.isFrozen(z), "Le boss n'a pas encore fige sa cible");
+            h.assertTrue(TimeStop.isFrozen(z), "Le boss n'a pas encore fige sa cible (zombie " + Math.round(z.getHealth())
+                    + " PV, vivant " + z.isAlive() + ")");
         });
     }
 

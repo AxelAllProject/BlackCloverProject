@@ -72,7 +72,7 @@ final class NpcDash {
         pursuit = target;
         aerial = air;
         hurtAtStart = npc.getLastHurtByMobTimestamp();
-        readyAt = now + npc.definition().dashCooldown();
+        readyAt = now + CombatTempo.dashCooldown(npc, npc.definition().dashCooldown());
         lastTick = now - 1;
         npc.getNavigation().stop();
         npc.onCombatDash(heading);

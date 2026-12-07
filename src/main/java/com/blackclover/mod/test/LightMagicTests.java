@@ -343,6 +343,8 @@ public final class LightMagicTests {
             h.setBlock(new BlockPos(6, 2, 4), Blocks.STONE);
         }
         equip(h, patry);
+        // Julius aussi : sinon il demarre a 300 PV sur 616 et se soigne avant le premier echange.
+        equip(h, julius);
         h.assertTrue(patry.getMainHandItem().is(ModItems.LIGHT_SWORD.get()), "Patry must spawn with a light sword");
         float patryHealth = patry.getHealth();
         float juliusHealth = julius.getHealth();

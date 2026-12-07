@@ -91,7 +91,7 @@ public final class TimeOffense {
 
     public static boolean castNpc(RpgNpcEntity caster, LivingEntity target, Attack attack) {
         if (!caster.mayFight(target)) return false;
-        Impact impact = profile(attack, baseDamage(attack) * 0.55f);
+        Impact impact = profile(attack, baseDamage(attack) * BCConfig.JULIUS_NPC_DAMAGE.get().floatValue());
         Vec3 aim = target.getBoundingBox().getCenter().subtract(handOrigin(caster, InteractionHand.MAIN_HAND)).normalize();
         return switch (attack) {
             case BLAST -> queue(caster, List.of(shot(caster, null, aim, InteractionHand.MAIN_HAND, 7, impact)));

@@ -81,6 +81,7 @@ public enum RpgNpcDefinition {
     private ForgeConfigSpec.EnumValue<CombatProfile> combatProfile;
     private ForgeConfigSpec.DoubleValue dashDistance;
     private ForgeConfigSpec.IntValue dashCooldown;
+    private ForgeConfigSpec.BooleanValue counterOnEvade;
     private final Map<RpgStat, ForgeConfigSpec.DoubleValue> stats = new EnumMap<>(RpgStat.class);
     private ForgeConfigSpec.ConfigValue<List<? extends String>> spells;
     private ForgeConfigSpec.ConfigValue<List<? extends String>> tacticalSpells;
@@ -116,13 +117,15 @@ public enum RpgNpcDefinition {
     public ResourceLocation swordItem() { return ResourceLocation.tryParse(swordItem.get()); }
     public RpgKingdom kingdom() { return kingdom.get(); }
     public RpgRank rank() { return rank.get(); }
-    public double combatMobility() { return 1 + rank().ordinal() * RpgConfig.NPC_COMBAT_SPEED_PER_RANK.get(); }
+    public double combatMobility() { return 1 + rank().power() * RpgConfig.NPC_COMBAT_SPEED_PER_RANK.get(); }
     public CombatStyle style() { return style.get(); }
     public RpgRace race() { return race.get(); }
     public Temperament behavior() { return behavior.get(); }
     public CombatProfile combatProfile() { return combatProfile.get(); }
     public double dashDistance() { return dashDistance.get(); }
     public int dashCooldown() { return dashCooldown.get(); }
+    /** Une esquive reussie ouvre une riposte sur l'attaquant, comme une parade parfaite. */
+    public boolean counterOnEvade() { return counterOnEvade.get(); }
     public int vanillaXp() { return vanillaXp.get(); }
     public ResourceLocation loot() { return ResourceLocation.tryParse(loot.get()); }
     public int lootCount() { return lootCount.get(); }
@@ -165,6 +168,8 @@ public enum RpgNpcDefinition {
                 default -> 0;
             };
             case SCOUT -> stat == RpgStat.AGILITY ? .04 : 0;
+            // Empereur-Mage : sa reserve tenait 90 s de duel, apres quoi il ne lancait plus un sort.
+            case JULIUS -> stat == RpgStat.MANA ? 150 : 0;
             case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
             default -> 0;
         };
@@ -215,9 +220,11 @@ public enum RpgNpcDefinition {
                 case LICHT, PATRY -> CombatProfile.MELEE;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
-                    def == PATRY ? 8.0 : def == JULIUS || def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
+                    def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
-                    def == PATRY ? 22 : def == JULIUS || def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
+                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
+            def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
+                    .define("counterOnEvade", def == JULIUS);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
             def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

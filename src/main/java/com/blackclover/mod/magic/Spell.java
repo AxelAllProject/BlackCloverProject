@@ -84,7 +84,8 @@ public abstract class Spell {
     /** Optional NPC entry point for spells whose targeting supports a mob. */
     public boolean castNpc(com.blackclover.mod.entity.RpgNpcEntity caster, LivingEntity target) { return false; }
 
-    public enum NpcRole { RANGED, AREA, CONTROL, HEAL, COUNTER, MOBILITY }
+    /** BUFF : renforcement de combat (Acceleration de Julius), lance au contact quand il n'est pas deja actif. */
+    public enum NpcRole { RANGED, AREA, CONTROL, HEAL, COUNTER, MOBILITY, BUFF }
 
     public record NpcUse(NpcRole role, double minRange, double maxRange) {}
 

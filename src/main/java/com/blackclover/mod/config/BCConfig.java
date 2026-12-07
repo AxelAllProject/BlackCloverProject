@@ -25,6 +25,8 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
     public static final ForgeConfigSpec.BooleanValue NPC_DESTRUCTION;
     public static final ForgeConfigSpec.DoubleValue JULIUS_DAMAGE_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue JULIUS_NPC_DAMAGE;
+    public static final ForgeConfigSpec.IntValue JULIUS_ACCELERATION_TICKS;
     public static final ForgeConfigSpec.BooleanValue NPC_ENDURANCE;
     public static final ForgeConfigSpec.DoubleValue NPC_TOUGHNESS_PER_RANK;
     public static final ForgeConfigSpec.DoubleValue NPC_HEALTH_PER_RANK;
@@ -205,6 +207,10 @@ public final class BCConfig {
         b.push("julius");
         JULIUS_DAMAGE_MULTIPLIER = b.comment("Multiplie les degats des attaques explosives de Julius")
                 .defineInRange("attackDamageMultiplier", 1.35, 0, 5);
+        JULIUS_NPC_DAMAGE = b.comment("Part des degats de base des attaques explosives quand le PNJ Julius les lance (0,55 avant le rework)")
+                .defineInRange("npcDamageFactor", 0.8, 0, 2);
+        JULIUS_ACCELERATION_TICKS = b.comment("Duree en ticks de l'Acceleration du PNJ apres Time Acceleration : Tempo maximal (coups plus rapides, dashs plus longs et plus frequents). 0 : desactive")
+                .defineInRange("npcAccelerationTicks", 90, 0, 400);
         impact(b, Attack.BLAST, "blast", 5.0, 19, 1.45, true, 9, 5, 3);
         impact(b, Attack.BARRAGE, "barrage", 4.0, 13, 1.0, true, 7, 4, 2);
         impact(b, Attack.BURST, "burst", 8.5, 24, 2.4, true, 6, 7, 3);
@@ -302,10 +308,10 @@ public final class BCConfig {
                 .defineInRange("parryWindowTicks", 4, 0, 8);
         PARRY_STUN = b.comment("Ticks d'étourdissement de l'attaquant après une parade parfaite ; il ne peut plus attaquer ni dasher, son déplacement reste libre")
                 .defineInRange("parryStunTicks", 10, 0, 40);
-        ASSAULT_RANGE_BY_RANK = b.comment("Portée d'approche de l'Assaut (X), en blocs, de Civil à Empereur-Mage (9 valeurs)")
-                .defineList("assaultRangeByRank", java.util.List.of(3.0, 3.0, 5.0, 6.5, 8.0, 12.0, 14.0, 17.0, 20.0),
+        ASSAULT_RANGE_BY_RANK = b.comment("Portée d'approche de l'Assaut (X), en blocs, par palier de puissance du grade (0 Civil ... 7 Capitaine, 8 Empereur-Mage, 9 Démon suprême) ; interpolée entre deux paliers")
+                .defineList("assaultRangeByRank", java.util.List.of(3.0, 3.0, 5.0, 6.5, 8.0, 12.0, 14.0, 17.0, 20.0, 24.0),
                         value -> value instanceof Double d && d >= 0 && d <= 48);
-        ASSAULT_TELEPORT_RANK = b.comment("Premier grade dont l'Assaut se téléporte sur la cible (0 Civil ... 5 Grand chevalier ... 8 Empereur-Mage) ; en dessous, bond ou dash")
+        ASSAULT_TELEPORT_RANK = b.comment("Puissance de grade à partir de laquelle l'Assaut se téléporte sur la cible (0 Civil ... 5 Grand chevalier ... 8 Empereur-Mage) ; en dessous, bond ou dash")
                 .defineInRange("assaultTeleportRank", 5, 0, 9);
         ASSAULT_FINAL_DAMAGE = b.comment("Multiplicateur de dégâts du coup final de l'Assaut")
                 .defineInRange("assaultFinalDamage", 2.2, 0, 10);
@@ -335,8 +341,8 @@ public final class BCConfig {
         b.push("posture");
         POSTURE_ENABLED = b.comment("Posture (equilibre) des joueurs et PNJ : pleine, elle provoque un brise-garde")
                 .define("enabled", true);
-        POSTURE_BY_RANK = b.comment("Posture maximale par grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
-                .defineList("maximumByRank", java.util.List.of(50.0, 65.0, 80.0, 95.0, 110.0, 130.0, 155.0, 210.0, 260.0),
+        POSTURE_BY_RANK = b.comment("Posture maximale par palier de puissance du grade (0 Civil ... 8 Empereur-Mage, 9 Demon supreme) ; interpolee entre deux paliers")
+                .defineList("maximumByRank", java.util.List.of(50.0, 65.0, 80.0, 95.0, 110.0, 130.0, 155.0, 210.0, 260.0, 320.0),
                         value -> value instanceof Double d && d > 0);
         POSTURE_DELAY = b.comment("Ticks sans rien encaisser avant que la posture ne redescende")
                 .defineInRange("recoveryDelayTicks", 40, 0, 400);
@@ -360,17 +366,17 @@ public final class BCConfig {
         b.push("evasion");
         EVASION_ENABLED = b.comment("Esquive par teleportation en garde d'esquive (C maintenu), joueurs et PNJ, coups et competences")
                 .define("enabled", true);
-        EVASION_CHANCE_BY_RANK = b.comment("Chance en % d'esquiver un coup de sort d'un adversaire de meme grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
-                .defineList("chanceByRank", java.util.List.of(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0),
+        EVASION_CHANCE_BY_RANK = b.comment("Chance en % d'esquiver un coup de sort d'un adversaire de meme grade, par palier de puissance (0 Civil ... 8 Empereur-Mage, 9 Demon supreme) ; interpolee entre deux paliers")
+                .defineList("chanceByRank", java.util.List.of(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 85.0),
                         value -> value instanceof Double d && d >= 0 && d <= 100);
-        EVASION_GAP_POINTS = b.comment("Points de chance par grade d'ecart avec l'attaquant")
+        EVASION_GAP_POINTS = b.comment("Points de chance par palier de puissance d'ecart avec l'attaquant")
                 .defineInRange("pointsPerRankGap", 5.0, 0, 30);
         EVASION_GAP_MAX = b.comment("Ecart de grade compte au plus")
                 .defineInRange("maximumRankGap", 3, 0, 8);
         EVASION_CHANCE_MAX = b.comment("Chance d'esquive maximale en %, tous bonus compris")
                 .defineInRange("maximumChance", 90.0, 0, 100);
-        EVASION_RESERVE_BY_RANK = b.comment("Degats esquivables avec une reserve pleine, par grade (9 valeurs) ; un coup plus cher que la reserve restante ne s'esquive pas")
-                .defineList("reserveByRank", java.util.List.of(0.0, 15.0, 25.0, 35.0, 50.0, 65.0, 85.0, 110.0, 140.0),
+        EVASION_RESERVE_BY_RANK = b.comment("Degats esquivables avec une reserve pleine, par palier de puissance du grade (0 Civil ... 8 Empereur-Mage, 9 Demon supreme) ; un coup plus cher que la reserve restante ne s'esquive pas")
+                .defineList("reserveByRank", java.util.List.of(0.0, 15.0, 25.0, 35.0, 50.0, 65.0, 85.0, 110.0, 140.0, 175.0),
                         value -> value instanceof Double d && d >= 0);
         EVASION_RECHARGE = b.comment("Ticks pour remplir une reserve vide (400 : 20 secondes)")
                 .defineInRange("rechargeTicks", 400, 20, 6000);

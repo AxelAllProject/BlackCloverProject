@@ -14,8 +14,8 @@ Trois constats, faits en regardant les captures en jeu :
 
 | Sujet | Décision |
 |---|---|
-| Base de tout le système | **Le grade** (de Civil à Niveau Empereur-Mage), pour le joueur comme pour les PNJ. L'**Agilité**, statistique existante, l'ajuste dans des bornes étroites (section 3.2 bis). |
-| Échelle | Chaque coup d'une compétence est esquivé séparément : un Empereur-Mage évite environ **85 % des flèches** d'une pluie de Licht. |
+| Base de tout le système | **Le grade**, lu par sa puissance (de 0 pour un Civil à 8 pour l'Empereur-Mage, 9 pour un Démon suprême), pour le joueur comme pour les PNJ. L'**Agilité**, statistique existante, l'ajuste dans des bornes étroites (section 3.2 bis). |
+| Échelle | Chaque coup d'une compétence est esquivé séparément : un Empereur-Mage évite environ **82,5 % des flèches** d'une pluie de Licht (85 % avant l'échelle de puissance du 7 décembre 2026). |
 | Écart de grade | On esquive mieux un adversaire moins gradé, moins bien un plus gradé. |
 | Anti-abus | Une **réserve d'esquive** qui se vide à chaque esquive et se remplit en **20 s**. |
 | Ce qui s'esquive | Les **compétences** : sorts et ultimes. Le corps à corps se pare ou s'évite au dash. |
@@ -29,33 +29,38 @@ Trois constats, faits en regardant les captures en jeu :
 
 La table donne la chance d'esquiver un coup lancé par un adversaire **du même grade**.
 
-| Grade | Chance de base |
-|---|---|
-| Civil | 0 % |
-| Apprenti mage | 10 % |
-| Chevalier-mage junior | 20 % |
-| Chevalier-mage intermédiaire | 30 % |
-| Chevalier-mage supérieur | 40 % |
-| Grand chevalier-mage | 50 % |
-| Niveau Capitaine | 60 % |
-| Mage légendaire | 70 % |
-| Niveau Empereur-Mage | 80 % |
+Depuis le 7 décembre 2026, la table se lit par **palier de puissance** du grade ([RPG.md, « Rangs et puissance »](../gameplay/RPG.md#rangs-et-puissance)). Une puissance fractionnaire est interpolée entre deux paliers.
 
-**Raisonnement.** Dix points par grade donnent une progression régulière et lisible, du civil qui encaisse tout jusqu'au mage de tout premier plan. La base de l'Empereur-Mage est à 80 % et non 85 % : la cible demandée, 85 % contre la pluie de Licht, s'obtient avec l'écart de grade (Licht est Mage légendaire, un grade en dessous). Un Empereur-Mage contre un autre Empereur-Mage reste à 80 % : entre égaux, rien n'est jamais acquis.
+| Puissance | Grades | Chance de base |
+|---:|---|---|
+| 0 | Civil | 0 % |
+| 1 | Apprenti mage | 10 % |
+| 2 | Chevalier-mage junior | 20 % |
+| 3 | Chevalier-mage intermédiaire, Démon inférieur | 30 % |
+| 4 | Chevalier-mage supérieur | 40 % |
+| 5 | Grand chevalier-mage, Démon de rang moyen | 50 % |
+| 6 | Vice-capitaine | 60 % |
+| 7 | Niveau Capitaine, Démon de haut rang | 70 % |
+| 7,5 | Mage légendaire | 75 % (interpolée) |
+| 8 | Niveau Empereur-Mage | 80 % |
+| 9 | Démon suprême | 85 % |
+
+**Raisonnement.** Dix points par grade donnent une progression régulière et lisible, du civil qui encaisse tout jusqu'au mage de tout premier plan. La base de l'Empereur-Mage est à 80 % : contre la pluie de Licht, l'écart de grade ajoute 2,5 points depuis que le Mage légendaire est à la puissance 7,5 (85 % avant le 7 décembre 2026, quand Licht était un grade entier en dessous). Un Empereur-Mage contre un autre Empereur-Mage reste à 80 % : entre égaux, rien n'est jamais acquis.
 
 ### 3.2 Écart de grade
 
-- **±5 points par grade d'écart** entre celui qui esquive et celui qui attaque, plafonnés à **3 grades** (±15 points).
+- **±5 points par palier de puissance d'écart** entre celui qui esquive et celui qui attaque, plafonnés à **3 paliers** (±15 points). Un demi-palier vaut 2,5 points.
 - Bornes : **0 % au minimum, 90 % au maximum**. Personne n'est jamais intouchable.
 
 | Qui esquive | Contre qui | Calcul | Chance |
 |---|---|---|---|
-| Empereur-Mage (Julius) | pluie de Licht (Mage légendaire) | 80 + 5 | **85 %** |
+| Empereur-Mage (Julius) | pluie de Licht (Mage légendaire) | 80 + 2,5 | **82,5 %** |
 | Empereur-Mage | sort d'un autre Empereur-Mage | 80 | **80 %** |
-| Mage légendaire (Licht) | sort de Julius (Empereur-Mage) | 70 − 5 | **65 %** |
-| Niveau Capitaine | sort d'un junior (3 grades de moins) | 60 + 15 | **75 %** |
-| Chevalier-mage junior | sort d'un capitaine (3 grades de plus) | 20 − 15 | **5 %** |
-| Apprenti mage | pluie de Licht (6 grades de plus, plafonné à 3) | 10 − 15 | **0 %** |
+| Mage légendaire (Licht) | sort de Julius (Empereur-Mage) | 75 − 2,5 | **72,5 %** |
+| Niveau Capitaine | sort d'un junior (5 paliers de moins, plafonné à 3) | 70 + 15 | **85 %** |
+| Chevalier-mage junior | sort d'un capitaine (plafonné à 3 paliers) | 20 − 15 | **5 %** |
+| Apprenti mage | pluie de Licht (6,5 paliers de plus, plafonné à 3) | 10 − 15 | **0 %** |
+| Empereur-Mage | sort d'un Démon suprême | 80 − 5 | **75 %** |
 
 **Raisonnement.** Le grade seul ne suffit pas : un capitaine qui esquive aussi bien un junior qu'un Empereur-Mage, ce serait faux. L'écart rend la hiérarchie de Black Clover sensible : un jeune chevalier ne peut rien contre la pluie de Licht, un capitaine joue avec les sorts d'un apprenti. Le plafond à 3 grades évite que l'écart écrase tout le reste.
 
@@ -73,19 +78,21 @@ Avec `[rpg] manualPoints = false` (défaut), un joueur ne gagne d'Agilité que p
 
 Sans limite, 85 % d'esquive deviendrait de l'invulnérabilité face à un tir soutenu. La réserve fixe la quantité de dégâts qu'on peut esquiver **par période de 20 s**.
 
-| Grade | Réserve (dégâts esquivables) |
-|---|---|
-| Civil | 0 |
-| Apprenti mage | 15 |
-| Chevalier-mage junior | 25 |
-| Chevalier-mage intermédiaire | 35 |
-| Chevalier-mage supérieur | 50 |
-| Grand chevalier-mage | 65 |
-| Niveau Capitaine | 85 |
-| Mage légendaire | 110 |
-| Niveau Empereur-Mage | 140 |
+| Puissance | Grades | Réserve (dégâts esquivables) |
+|---:|---|---|
+| 0 | Civil | 0 |
+| 1 | Apprenti mage | 15 |
+| 2 | Chevalier-mage junior | 25 |
+| 3 | Chevalier-mage intermédiaire, Démon inférieur | 35 |
+| 4 | Chevalier-mage supérieur | 50 |
+| 5 | Grand chevalier-mage, Démon de rang moyen | 65 |
+| 6 | Vice-capitaine | 85 |
+| 7 | Niveau Capitaine, Démon de haut rang | 110 |
+| 7,5 | Mage légendaire | 125 |
+| 8 | Niveau Empereur-Mage | 140 |
+| 9 | Démon suprême | 175 |
 
-- **Coût d'une esquive** : les dégâts du coup esquivé, multipliés par l'écart de grade. +15 % par grade si l'attaquant est plus gradé, −10 % par grade s'il l'est moins, avec un multiplicateur minimal de 0,7. Coût minimal : 1.
+- **Coût d'une esquive** : les dégâts du coup esquivé, multipliés par l'écart de grade. +15 % par palier de puissance si l'attaquant est plus gradé, −10 % par palier s'il l'est moins, avec un multiplicateur minimal de 0,7. Coût minimal : 1.
 - **Recharge** : en continu, la réserve pleine en 20 s.
 - **Réserve insuffisante** : un coup plus cher que la réserve restante ne s'esquive pas, quelle que soit la chance.
 - **Délai de grâce** : pendant 10 ticks, un coup du même attaquant, pas plus fort que le coup esquivé, est évité sans nouveau tirage ni coût, comme l'invulnérabilité d'un coup reçu. Sans cela, un rayon continu retirerait la chance à chaque tick. Les flèches d'un ultime restent tirées une à une.
@@ -119,7 +126,7 @@ Les **mêmes règles pour tous** : joueur contre PNJ, PNJ contre joueur, joueur 
 
 ### 3.7 Réglages prévus (`[evasion]`)
 
-Activation ; chance de base par grade (9 valeurs) ; points par grade d'écart ; écart maximal compté ; chance maximale ; réserve par grade (9 valeurs) ; durée de recharge (20 s) ; surcoût et remise par grade d'écart ; intervalle minimal entre deux sauts d'esquive (0,75 s).
+Activation ; chance de base par palier de puissance (10 valeurs, interpolées) ; points par grade d'écart ; écart maximal compté ; chance maximale ; réserve par palier de puissance (10 valeurs, interpolées) ; durée de recharge (20 s) ; surcoût et remise par grade d'écart ; intervalle minimal entre deux sauts d'esquive (0,75 s).
 
 ## 4. L'animation
 
@@ -214,7 +221,7 @@ Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaqua
 | `network/BCNetwork.java` | Protocole 14 (réserve d'esquive), puis 15 (paquet de téléportation sans magie). |
 
 **GameTests à écrire**
-- **Statistique** : sur 200 sorts légers, un Empereur-Mage esquive environ 85 % de ceux d'un Mage légendaire, à quelques points près.
+- **Statistique** : sur 200 sorts légers, un Empereur-Mage esquive environ 82,5 % de ceux d'un Mage légendaire (85 % avant l'échelle de puissance), à quelques points près.
 - **Bornes** : un Civil n'esquive jamais ; un Apprenti n'esquive pas un sort de Licht ; personne ne dépasse 90 %.
 - **Réserve** : elle se vide, l'esquive s'arrête, elle remonte en 20 s.
 - **Ordre et exclusions** : la parade passe avant l'esquive ; un ultime s'esquive mais ne se pare pas ; aucune esquive pendant un brise-garde.

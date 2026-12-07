@@ -55,11 +55,25 @@ public final class RpgStats {
                 .map(data -> data.rpg().personalBonus(stat)).orElse(0.0) / perPoint : 0;
     }
 
+    /**
+     * PNJ relu d'une sauvegarde ecrite sans le multiplicateur de PV (Julius avant le 7 decembre 2026) : applique les
+     * attributs en gardant sa proportion de PV, pour qu'un Julius plein a 300 PV ne se reveille pas a moitie de 616.
+     */
+    public static void applyAttributesOnLoad(LivingEntity entity) {
+        var maxHealth = entity.getAttribute(Attributes.MAX_HEALTH);
+        if (!(entity instanceof RpgNpcEntity) || maxHealth == null || maxHealth.getModifier(NPC_HEALTH_ID) != null) return;
+        float before = entity.getMaxHealth();
+        if (before <= 0 || entity.getHealth() <= 0) return;
+        float ratio = entity.getHealth() / before;
+        applyAttributes(entity);
+        entity.setHealth(Math.min(entity.getMaxHealth(), ratio * entity.getMaxHealth()));
+    }
+
     public static void applyAttributes(LivingEntity entity) {
         boolean healthChanged = update(entity.getAttribute(Attributes.MAX_HEALTH), HEALTH_ID,
                 bonus(entity, RpgStat.VITALITY), AttributeModifier.Operation.ADDITION);
-        // Julius garde ses 300 points de boss, deja regles a part.
-        if (entity instanceof RpgNpcEntity && !(entity instanceof com.blackclover.mod.entity.JuliusBossEntity)) {
+        // Tous les PNJ, Julius compris : il gardait ses 300 PV de boss et finissait avec la moitie des PV de Patry.
+        if (entity instanceof RpgNpcEntity) {
             healthChanged |= update(entity.getAttribute(Attributes.MAX_HEALTH), NPC_HEALTH_ID,
                     RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1, AttributeModifier.Operation.MULTIPLY_TOTAL);
         }
@@ -67,7 +81,7 @@ public final class RpgStats {
                 bonus(entity, RpgStat.AGILITY), AttributeModifier.Operation.MULTIPLY_BASE);
         // Les personnages de Black Clover sont rapides : la vitesse grandit avec le grade (GUIDE_04, section 6).
         update(entity.getAttribute(Attributes.MOVEMENT_SPEED), RANK_SPEED_ID,
-                rank(entity).ordinal() * com.blackclover.mod.config.BCConfig.RANK_MOVE_SPEED.get(),
+                rank(entity).power() * com.blackclover.mod.config.BCConfig.RANK_MOVE_SPEED.get(),
                 AttributeModifier.Operation.MULTIPLY_BASE);
         if (healthChanged && entity.getHealth() > entity.getMaxHealth()) entity.setHealth(entity.getMaxHealth());
     }

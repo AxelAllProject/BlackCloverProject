@@ -61,8 +61,7 @@ public final class CombatPosture {
             rank = ManaCapability.get(player).map(data -> data.rpg().rank()).orElse(RpgRank.CIVIL);
         }
         List<? extends Double> table = BCConfig.POSTURE_BY_RANK.get();
-        int index = Math.min(rank.ordinal(), table.size() - 1);
-        return Math.max(10, table.isEmpty() ? 100 : table.get(index));
+        return Math.max(10, RpgRank.byPower(table, rank.power(), 100));
     }
 
     public static double value(LivingEntity entity) {

@@ -17,9 +17,9 @@ Code : `entity/ai/NpcEndurance`, appelé chaque seconde par `RpgNpcEntity`. Conf
 
 | Règle | Défaut | Effet |
 | --- | --- | --- |
-| Résistance | `toughnessPerRank = 0.5` | Les dégâts sont divisés par 1 + 0,5 × grade. Le grade retenu est le plus faible des deux combattants, l'attaquant comptant un grade de plus. Entre deux Légendes, les dégâts sont divisés par 4,5. Un fort garde l'avantage sur un faible, et un joueur débutant ne se heurte pas à un mur. |
-| Plafond par coup | `maxHitFraction = 0.2` | Un coup retire au plus 20 % des PV quand l'attaquant ne dépasse pas sa cible. Le plafond est multiplié par 1 + écart² de grades : avec deux grades d'écart, il disparaît. |
-| PV minimum | `minimumHealthPerRank = 20` | 20 PV par grade (120 pour un capitaine, 140 pour une Légende). Les PV déjà plus élevés, comme les 300 du boss Julius, ne changent pas. |
+| Résistance | `toughnessPerRank = 0.5` | Les dégâts sont divisés par 1 + 0,5 × puissance du grade ([échelle](RPG.md#rangs-et-puissance)). La puissance retenue est la plus faible des deux combattants, l'attaquant comptant un palier de plus. Entre deux Mages légendaires (7,5), les dégâts sont divisés par 4,75. Un fort garde l'avantage sur un faible, et un joueur débutant ne se heurte pas à un mur. |
+| Plafond par coup | `maxHitFraction = 0.2` | Un coup retire au plus 20 % des PV quand l'attaquant ne dépasse pas sa cible. Le plafond est multiplié par 1 + écart² de puissance : avec deux paliers d'écart, il disparaît ; un demi-palier le multiplie par 1,25. |
+| PV minimum | `minimumHealthPerRank = 20` | 20 PV par palier de puissance (140 pour un capitaine, 150 pour un Mage légendaire). Le plancher tient compte du multiplicateur de PV des PNJ (avant le 7 décembre 2026, il était manqué quand ce multiplicateur s'appliquait). Les PV déjà plus élevés ne changent pas. |
 | Régénération de combat | `recoveryRegenPercent = 1`, `recoveryDelayTicks = 60` | 1 % des PV max par seconde, après 3 s sans dégât. Elle profite du repli des PNJ blessés. Sous pression continue, rien ne remonte, donc le combat finit toujours. |
 | Régénération au repos | `restRegenPercent = 4`, `restDelayTicks = 200` | 4 % par seconde, sans cible depuis 10 s. |
 
@@ -29,7 +29,7 @@ Les dégâts qui contournent l'invulnérabilité (`/kill`, vide) ne sont pas fil
 
 | Duel | Sans endurance | Avec endurance |
 | --- | --- | --- |
-| Julius contre Licht (Roi-Sorcier contre Légende) | 23 s et 30 s | 159 s et 110 s, avec des remontées de PV pendant le duel |
+| Julius contre Licht (Empereur-Mage contre Légende, mesuré avant l'échelle de puissance) | 23 s et 30 s | 159 s et 110 s, avec des remontées de PV pendant le duel |
 | Licht contre Capitaine de Pique (un grade d'écart) | — | 12 s et 14 s |
 | Chevalier du Trèfle contre éclaireur de Pique (Juniors) | — | 10 s |
 

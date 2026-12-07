@@ -35,10 +35,19 @@ public class TimeAccelerationSpell extends Spell {
     public TimeAccelerationSpell(Builder b) { super(b); }
 
     @Override
-    public NpcUse npcUse() { return new NpcUse(NpcRole.MOBILITY, 4, 24); }
+    public NpcUse npcUse() { return new NpcUse(NpcRole.BUFF, 0, 24); }
 
+    /** Une Acceleration au plus toutes les 8 s : elle dure 4,5 s par defaut ({@code julius.npcAccelerationTicks}). */
     @Override
-    public int npcCooldownTicks() { return 74; }
+    public int npcCooldownTicks() { return 160; }
+
+    /**
+     * Acceleration du PNJ : Tempo maximal commun (coups plus courts, dashs plus longs, pas eclair) pendant
+     * {@code julius.npcAccelerationTicks}. Aucun effet propre a la magie : le Tempo se voit deja en jeu.
+     */
+    static void accelerate(RpgNpcEntity caster) {
+        com.blackclover.mod.combat.CombatTempo.surge(caster, com.blackclover.mod.config.BCConfig.JULIUS_ACCELERATION_TICKS.get());
+    }
 
     @Override
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
@@ -57,7 +66,13 @@ public class TimeAccelerationSpell extends Spell {
         Vec3 first = npcStep(caster, flank.add(side));
         Vec3 second = npcStep(caster, flank.subtract(side));
         Vec3 path = first.lengthSqr() >= second.lengthSqr() - .01 ? first : second;
-        if (path.lengthSqr() < 2.25) return false;
+        if (path.lengthSqr() < 2.25) {
+            // Pas de place pour le pas de cote : l'Acceleration se declenche sur place.
+            accelerate(caster);
+            level.sendParticles(ModParticles.TIME_SPARK.get(), start.x, start.y + 1, start.z, 16, .25, .6, .25, .03);
+            SpellUtil.sound(level, start, SoundEvents.AMETHYST_BLOCK_CHIME, .8f, 1.6f);
+            return true;
+        }
         Vec3 end = start.add(path);
         caster.getNavigation().stop();
         caster.teleportTo(end.x, end.y, end.z);
@@ -71,6 +86,7 @@ public class TimeAccelerationSpell extends Spell {
         }
         SpellUtil.sound(level, start, SoundEvents.AMETHYST_BLOCK_CHIME, .8f, 1.6f);
         SpellUtil.sound(level, end, SoundEvents.BELL_BLOCK, .55f, 1.9f);
+        accelerate(caster);
         return true;
     }
 

@@ -184,6 +184,77 @@ public final class JuliusReworkTests {
         });
     }
 
+    /**
+     * Rework de Julius : en duel complet, endurance active, sur un sol destructible, l'Empereur-Mage bat Patry.
+     * Avant le rework, Patry finissait avec plus de la moitie de ses PV quand Julius tombait sous le tiers des siens.
+     * L'arene est placee au-dessus de la grille des tests (elle ne touche pas leurs structures) et ses chunks sont
+     * charges de force : sans cela, les combattants cessent de tick quand les tests voisins s'achevent.
+     */
+    @GameTest(template = "platform", batch = "julius_beats_patry_a", timeoutTicks = DUEL_TIMEOUT)
+    public static void juliusDefeatsPatryInADuel(GameTestHelper h) {
+        fullDuel(h, 421, 719, 40);
+    }
+
+    @GameTest(template = "platform", batch = "julius_beats_patry_b", timeoutTicks = DUEL_TIMEOUT)
+    public static void juliusDefeatsPatryInASecondDuel(GameTestHelper h) {
+        fullDuel(h, 1234, 5678, 90);
+    }
+
+    private static final int DUEL_TIMEOUT = 12000;
+    private static final int ARENA = 12;
+
+    private static void fullDuel(GameTestHelper h, long juliusSeed, long patrySeed, int up) {
+        var level = h.getLevel();
+        var low = h.absolutePos(new BlockPos(4 - ARENA, up, 4 - ARENA));
+        var high = h.absolutePos(new BlockPos(4 + ARENA, up, 4 + ARENA));
+        int minX = Math.min(low.getX(), high.getX()) >> 4, maxX = Math.max(low.getX(), high.getX()) >> 4;
+        int minZ = Math.min(low.getZ(), high.getZ()) >> 4, maxZ = Math.max(low.getZ(), high.getZ()) >> 4;
+        var forced = new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                if (level.setChunkForced(cx, cz, true)) forced.add(new net.minecraft.world.level.ChunkPos(cx, cz));
+            }
+        }
+        Runnable release = () -> forced.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, false));
+        h.runAfterDelay(DUEL_TIMEOUT - 2, release::run);
+        for (int x = 4 - ARENA; x <= 4 + ARENA; x++) {
+            for (int z = 4 - ARENA; z <= 4 + ARENA; z++) {
+                boolean wall = Math.abs(x - 4) == ARENA || Math.abs(z - 4) == ARENA;
+                for (int y = -4; y <= 24; y++) {
+                    var block = wall || y == 24 ? Blocks.BARRIER : y == -4 ? Blocks.BEDROCK : y <= -2 ? Blocks.STONE
+                            : y == -1 ? Blocks.DIRT : y == 0 ? Blocks.GRASS_BLOCK : Blocks.AIR;
+                    h.setBlock(new BlockPos(x, up + y, z), block);
+                }
+            }
+        }
+        var julius = h.spawn(ModEntities.JULIUS.get(), new BlockPos(-2, up + 1, 4));
+        var patry = h.spawn(ModEntities.PATRY.get(), new BlockPos(10, up + 1, 4));
+        for (var fighter : new RpgNpcEntity[] {julius, patry}) {
+            fighter.finalizeSpawn(level, level.getCurrentDifficultyAt(fighter.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
+            com.blackclover.mod.entity.ai.NpcEndurance.enableForTest(fighter);
+            fighter.setHealth(fighter.getMaxHealth());
+        }
+        julius.getRandom().setSeed(juliusSeed);
+        patry.getRandom().setSeed(patrySeed);
+        h.onEachTick(() -> {
+            long tick = h.getTick();
+            boolean over = !julius.isAlive() || !patry.isAlive();
+            if (tick % 400 == 0 || over) {
+                BlackClover.LOGGER.info("Julius beats Patry {}/{} t={}: Julius {}/{} Patry {}/{}", juliusSeed, patrySeed, tick,
+                        Math.round(julius.getHealth()), Math.round(julius.getMaxHealth()),
+                        Math.round(patry.getHealth()), Math.round(patry.getMaxHealth()));
+            }
+            if (!over) return;
+            boolean won = julius.isAlive() && !patry.isAlive();
+            String result = "Julius " + Math.round(julius.getHealth()) + ", Patry " + Math.round(patry.getHealth()) + " at tick " + tick;
+            julius.discard();
+            patry.discard();
+            release.run();
+            h.assertTrue(won, "Julius must defeat Patry in a full duel: " + result);
+            h.succeed();
+        });
+    }
+
     private static Spell spell(String id) {
         return MagicAttributes.TIME.spells().stream().filter(spell -> spell.id().equals(id)).findFirst().orElseThrow();
     }

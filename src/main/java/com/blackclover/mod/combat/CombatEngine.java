@@ -205,12 +205,12 @@ public final class CombatEngine {
     /** Portee d'approche de l'Assaut pour ce grade, en blocs. */
     public static double assaultRange(LivingEntity entity) {
         List<? extends Double> table = BCConfig.ASSAULT_RANGE_BY_RANK.get();
-        return table.isEmpty() ? 3 : table.get(Math.min(rank(entity), table.size() - 1));
+        return com.blackclover.mod.rpg.RpgRank.byPower(table, rank(entity), 3);
     }
 
-    /** Grade de 0 (Civil) a 8 (Empereur-Mage). */
-    private static int rank(LivingEntity entity) {
-        return com.blackclover.mod.rpg.RpgStats.rank(entity).ordinal();
+    /** Puissance du grade : 0 (Civil), 7 (Capitaine), 8 (Empereur-Mage), 9 (Demon supreme). */
+    private static double rank(LivingEntity entity) {
+        return com.blackclover.mod.rpg.RpgStats.rank(entity).power();
     }
 
     /** Part de la recharge gardee : -3 % par echelon de grade par defaut. */
@@ -421,7 +421,7 @@ public final class CombatEngine {
      * elle a partir du Grand chevalier. Sans cible, l'Assaut part droit devant sur la distance du bond.
      */
     private static void approach(LivingEntity entity, Combo combo, Technique strike) {
-        int rank = rank(entity);
+        double rank = rank(entity);
         List<? extends Double> table = BCConfig.ASSAULT_RANGE_BY_RANK.get();
         double range = assaultRange(entity);
         Vec3 heading = forward(entity);
@@ -713,7 +713,7 @@ public final class CombatEngine {
      */
     private static void crack(LivingEntity attacker, LivingEntity target) {
         if (!(attacker.level() instanceof ServerLevel level)) return;
-        double radius = Mth.lerp(rank(attacker) / 8.0, BCConfig.ASSAULT_CRATER_MIN.get(), BCConfig.ASSAULT_CRATER_MAX.get());
+        double radius = Mth.lerp(Math.min(1, rank(attacker) / 8.0), BCConfig.ASSAULT_CRATER_MIN.get(), BCConfig.ASSAULT_CRATER_MAX.get());
         if (radius < 1) return;
         BlockPos center = BlockPos.containing(target.getX(), target.getY() - .1, target.getZ());
         Destruction.crater(level, attacker, center, radius, Math.max(1, radius * .5), BCConfig.MELEE_RESISTANCE.get());
@@ -972,9 +972,16 @@ public final class CombatEngine {
      * pendant {@code counterWindowTicks} est une riposte.
      */
     private static void openCounter(LivingEntity defender, LivingEntity attacker) {
-        long now = defender.level().getGameTime();
-        int window = BCConfig.COUNTER_WINDOW.get();
-        if (window > 0) COUNTERS.put(defender, new Counter(attacker.getId(), now + window));
+        openCounter(defender, attacker, BCConfig.COUNTER_WINDOW.get());
+    }
+
+    /**
+     * Ouvre une riposte de {@code ticks} : le premier coup de {@code defender} sur {@code target} en profite (degats,
+     * posture, image d'impact). Commun : parade parfaite, esquive des PNJ {@code counterOnEvade}, cible figee.
+     */
+    public static void openCounter(LivingEntity defender, LivingEntity target, int ticks) {
+        if (ticks <= 0 || BCConfig.COUNTER_WINDOW.get() <= 0) return;
+        COUNTERS.put(defender, new Counter(target.getId(), defender.level().getGameTime() + ticks));
     }
 
     /** Une riposte est-elle ouverte contre cette cible ? Lu par l'IA pour punir l'ouverture. */

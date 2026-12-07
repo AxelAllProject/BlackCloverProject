@@ -50,16 +50,20 @@ La refonte donne **un choix clair à chaque attaque adverse** : se protéger (ga
 
 La cible est l'adversaire visé dans un cône de 30° devant soi, à portée d'approche. Sans cible, l'Assaut part droit devant sur la distance du bond.
 
-| Rang | Approche | Portée |
-|---|---|---|
-| Civil, apprenti | Bond court | 3 blocs |
-| Junior | Dash | 5 blocs |
-| Intermédiaire | Dash | 6,5 blocs |
-| Supérieur | Dash | 8 blocs |
-| Grand chevalier | **Téléportation sur la cible** | 12 blocs |
-| Capitaine | Téléportation | 14 blocs |
-| Mage légendaire | Téléportation | 17 blocs |
-| Empereur-Mage | Téléportation | 20 blocs |
+Par palier de puissance du rang ([RPG.md](../gameplay/RPG.md#rangs-et-puissance)), interpolé entre deux paliers :
+
+| Puissance | Rangs | Approche | Portée |
+|---:|---|---|---|
+| 0 à 1 | Civil, apprenti | Bond court | 3 blocs |
+| 2 | Junior | Dash | 5 blocs |
+| 3 | Intermédiaire, Démon inférieur | Dash | 6,5 blocs |
+| 4 | Supérieur | Dash | 8 blocs |
+| 5 | Grand chevalier, Démon de rang moyen | **Téléportation sur la cible** | 12 blocs |
+| 6 | Vice-capitaine | Téléportation | 14 blocs |
+| 7 | Capitaine, Démon de haut rang | Téléportation | 17 blocs |
+| 7,5 | Mage légendaire | Téléportation | 18,5 blocs |
+| 8 | Empereur-Mage | Téléportation | 20 blocs |
+| 9 | Démon suprême | Téléportation | 24 blocs |
 
 La téléportation pose le personnage **à portée de coup, face à la cible**, avec l'effet de vitesse commun (traits, image rémanente, poussière). La cible peut l'esquiver si elle est en garde à l'arrivée (règle 3.1).
 

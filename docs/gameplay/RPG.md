@@ -4,9 +4,36 @@ Le premier accès propose un personnage et sa magie, une race, un royaume et un 
 
 Patry peut être invoqué avec son œuf ou `/summon blackclover:patry`. Pour un mage de lumière, `H` déclenche aussi les dashs en l’air. Le clic droit accroupi avec le grimoire lié en main secondaire et la main principale vide matérialise une épée pour 18 points de mana. Le style Épée donne accès aux combos habituels. La pluie de lames utilise le rayon, le plafond de dégâts par cible et le budget de blocs de la section `[light]`. Le budget de destruction est nul par défaut.
 
-Avec les commandes activées, tiens ton grimoire dans la main principale et tape `/blackclover rebind @s blackclover:light`. Pour revenir à la magie du Temps, utilise `/blackclover rebind @s blackclover:time`. La commande modifie le même objet et conserve le profil RPG, le mana et les délais de recharge en cours. Pour les essais, `/blackclover rank @s wizard_king` fixe directement le rang (`civil`, `apprentice`, `junior`, `intermediate`, `senior`, `grand`, `captain`, `legend`, `wizard_king`) sans passer par le niveau ni les exploits.
+Avec les commandes activées, tiens ton grimoire dans la main principale et tape `/blackclover rebind @s blackclover:light`. Pour revenir à la magie du Temps, utilise `/blackclover rebind @s blackclover:time`. La commande modifie le même objet et conserve le profil RPG, le mana et les délais de recharge en cours. Pour les essais, `/blackclover rank @s wizard_king` fixe directement le rang sans passer par le niveau ni les exploits. Elle accepte tous les rangs du tableau [Rangs et puissance](#rangs-et-puissance), rangs de PNJ compris.
 
 Dans `J`, **Statistiques** affiche l’XP, les bonus et l’entraînement. Chaque **+** investit un point. **Exploits** affiche les conditions du prochain rang et les exploits, également visibles dans les progrès Minecraft. **Réputation** affiche la race, le royaume, le style et l’estime auprès des quatre royaumes.
+
+## Rangs et puissance
+
+Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes les échelles de combat la lisent : bonus de statistiques, vitesse de déplacement et de poursuite, cadence des coups et recharges, endurance des PNJ (résistance, plafond par coup, PV minimum), esquive (chance, réserve, coût, écart), posture et portée de l'Assaut. Les tables de config, données palier par palier (`chanceByRank`, `reserveByRank`, `maximumByRank`, `assaultRangeByRank`), sont interpolées entre deux paliers : un rang à 7,5 prend la moyenne des valeurs 7 et 8. Au-delà de la dernière valeur d'une table, la dernière vaut. Une ancienne config à 9 valeurs reste donc valide ; les nouvelles valeurs par défaut en ont 10, jusqu'au palier 9.
+
+| Rang | Identifiant | Puissance | Piste | Avant le 7 décembre 2026 |
+|---|---|---:|---|---|
+| Civil | `civil` | 0 | Chevaliers (joueurs) | 0 |
+| Apprenti mage | `apprentice` | 1 | Chevaliers | 1 |
+| Chevalier-mage junior | `junior` | 2 | Chevaliers | 2 |
+| Chevalier-mage intermédiaire | `intermediate` | 3 | Chevaliers | 3 |
+| Chevalier-mage supérieur | `senior` | 4 | Chevaliers | 4 |
+| Grand chevalier-mage | `grand` | 5 | Chevaliers | 5 |
+| Vice-capitaine | `vice_captain` | 6 | Chevaliers | nouveau |
+| Niveau Capitaine | `captain` | 7 | Chevaliers | 6 |
+| Mage légendaire (Licht, Patry) | `legend` | 7,5 | PNJ | 7 |
+| Niveau Empereur-Mage (Julius) | `wizard_king` | 8 | Chevaliers | 8 |
+| Démon inférieur | `lower_devil` | 3 | PNJ | nouveau |
+| Démon de rang moyen | `mid_devil` | 5 | PNJ | nouveau |
+| Démon de haut rang (Lilith, Nahamah, Zagred) | `high_devil` | 7 | PNJ | nouveau |
+| Démon suprême (Lucifero, Beelzebub, Astaroth) | `supreme_devil` | 9 | PNJ | nouveau |
+
+- **Promotion.** Les joueurs gravissent seulement la piste des chevaliers : Grand chevalier (niveau 25), Vice-capitaine (28), Capitaine (34), puis Empereur-Mage (50). Le Capitaine est donc juste sous l'Empereur-Mage. Les exploits du Mage légendaire (`hundred_victories`, `explorer`) sont passés à l'Empereur-Mage. Un joueur déjà Légendaire le reste ; sa promotion suivante est l'Empereur-Mage.
+- **Rangs de PNJ.** Le Mage légendaire et les démons ne s'obtiennent pas par promotion. Ils se donnent dans `[rpg.npcs.<id>] rank`, ou par la commande pour les essais.
+- **Changements d'équilibre.** Le capitaine de Spade passe de la puissance 6 à 7, Licht et Patry de 7 à 7,5. Ils sont un peu plus solides et plus rapides qu'avant.
+- **Exploits.** `senior_defeated` et `captain_defeated` comptent les victoires contre un rang de puissance au moins égale (4 et 7) : un démon de haut rang compte comme un capitaine.
+- **Sauvegardes.** Le rang est enregistré par identifiant : les anciens mondes se relisent sans conversion. Un monde ouvert avec ces rangs puis rouvert avec une version antérieure lit un rang inconnu comme Civil.
 
 ## Progression
 
@@ -40,9 +67,9 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 | `[rpg.reputation]` | Seuils d’hostilité et de confiance, gains envers les rivaux d’un PNJ vaincu, pénalité pour agression et victoire contre un PNJ. |
 | `[rpg.npcs.*]` | Royaume, identifiant de faction, tempérament, niveau, rang, race, magie, sorts, style, statistiques, butin et XP vanilla. Les apparitions utilisent une liste de biomes ou de tags `#namespace:tag`, une liste de dimensions, un niveau minimal à proximité, une probabilité par contrôle, un plafond d’entités chargées par dimension et un délai de réapparition. |
 
-`[rpg].npcCombatSpeedPerRank` fixe le bonus de vitesse par échelon pendant les poursuites, les replis et les dashs des PNJ. La valeur par défaut de 0,065 donne un multiplicateur de 1,13 à un Junior, de 1,455 à un Légendaire et de 1,52 à un Empereur-Mage. Les profils et les bonus d’agilité continuent d’influencer les déplacements.
+`[rpg].npcCombatSpeedPerRank` fixe le bonus de vitesse par échelon pendant les poursuites, les replis et les dashs des PNJ. Il se multiplie par la puissance du rang : la valeur par défaut de 0,065 donne un multiplicateur de 1,13 à un Junior, de 1,455 à un Capitaine, de 1,49 à un Mage légendaire et de 1,52 à un Empereur-Mage. Les profils et les bonus d’agilité continuent d’influencer les déplacements.
 
-`[rpg].npcHealthMultiplier` (2 par défaut) multiplie la vie maximale des PNJ, Vitalité comprise : un PNJ de base passe de 42 à 84 points avant ses bonus. Julius garde ses 300 points de boss. Les attaques des PNJ cassent le terrain avec les mêmes règles que celles du joueur (`[destruction].npcDestruction`, vrai par défaut, plus la règle de jeu et les réglages de cratère).
+`[rpg].npcHealthMultiplier` (2 par défaut) multiplie la vie maximale des PNJ, Vitalité comprise : un PNJ de base passe de 42 à 84 points avant ses bonus. Julius suit la même règle depuis son rework du 7 décembre 2026 : ses 300 points de base deviennent 616 PV, contre 557 pour Patry. Les attaques des PNJ cassent le terrain avec les mêmes règles que celles du joueur (`[destruction].npcDestruction`, vrai par défaut, plus la règle de jeu et les réglages de cratère).
 
 À l'écran, le buste d'un PNJ suit sa tête à 50° près : en pas chassé ou en recul, il ne part plus de côté pendant que la tête fixe l'adversaire. Tout PNJ qui tient une épée porte un fourreau à la hanche (GUIDE_04, « Katana »).
 

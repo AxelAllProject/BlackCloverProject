@@ -84,7 +84,7 @@ Effets visuels : particules custom (éclats dorés figés, traînées, poussièr
 
 - **Grimoire flottant** à côté de l'épaule droite. Il s'ouvre et passe devant pendant la charge et le lancement, puis se referme.
 - **Grimoire en main** : affiché avec le modèle 3D.
-- **Boss Julius Novachrono** : 300 PV, barre de boss, œuf d'apparition. Il lâche un grimoire de la Magie du Temps à sa mort. Son IA utilise :
+- **Boss Julius Novachrono** : 300 PV de base, 616 avec le multiplicateur des PNJ (niveau Empereur-Mage depuis le 7 décembre 2026, voir [JULIUS_OFFENSIF.md](../gameplay/JULIUS_OFFENSIF.md)), barre de boss, œuf d'apparition. Il lâche un grimoire de la Magie du Temps à sa mort. Son IA utilise :
   - Chrono Stasis ;
   - Grigora fusionné : il intercepte les projectiles puis les renvoie accélérés ;
   - Accélération (il réapparaît derrière sa cible) ;

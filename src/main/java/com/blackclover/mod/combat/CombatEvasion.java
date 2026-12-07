@@ -66,9 +66,9 @@ public final class CombatEvasion {
      * d'un monstre), pas d'ecart de grade.
      */
     public static double chance(LivingEntity defender, LivingEntity attacker) {
-        int rank = rank(defender).ordinal();
+        double rank = rank(defender).power();
         int cap = BCConfig.EVASION_GAP_MAX.get();
-        int gap = attacker == null ? 0 : Mth.clamp(rank - rank(attacker).ordinal(), -cap, cap);
+        double gap = attacker == null ? 0 : Mth.clamp(rank - rank(attacker).power(), -cap, cap);
         double agility = Math.min(BCConfig.EVASION_AGILITY_CHANCE_MAX.get(),
                 agility(defender) * BCConfig.EVASION_AGILITY_CHANCE.get());
         double percent = byRank(BCConfig.EVASION_CHANCE_BY_RANK.get(), rank)
@@ -80,7 +80,7 @@ public final class CombatEvasion {
     public static double maxReserve(LivingEntity entity) {
         double agility = Math.min(BCConfig.EVASION_AGILITY_RESERVE_MAX.get(),
                 agility(entity) * BCConfig.EVASION_AGILITY_RESERVE.get());
-        return byRank(BCConfig.EVASION_RESERVE_BY_RANK.get(), rank(entity).ordinal()) * (1 + agility / 100);
+        return byRank(BCConfig.EVASION_RESERVE_BY_RANK.get(), rank(entity).power()) * (1 + agility / 100);
     }
 
     public static double reserve(LivingEntity entity) {
@@ -102,7 +102,7 @@ public final class CombatEvasion {
     public static double cost(LivingEntity defender, LivingEntity attacker, double damage) {
         if (attacker == null) return Math.max(1, damage);
         int cap = BCConfig.EVASION_GAP_MAX.get();
-        int above = Mth.clamp(rank(attacker).ordinal() - rank(defender).ordinal(), -cap, cap);
+        double above = Mth.clamp(rank(attacker).power() - rank(defender).power(), -cap, cap);
         double factor = above > 0 ? 1 + above * BCConfig.EVASION_COST_ABOVE.get()
                 : Math.max(.7, 1 + above * BCConfig.EVASION_COST_BELOW.get());
         return Math.max(1, damage * factor);
@@ -199,9 +199,16 @@ public final class CombatEvasion {
         state.graceUntil = now + GRACE;
         state.graceDamage = event.getAmount();
         move(defender, attacker, state, now);
+        // Prescience (Julius) : l'esquive se lit comme une parade, le coup suivant sur l'attaquant est une riposte.
+        if (defender instanceof RpgNpcEntity npc && npc.definition().counterOnEvade()) {
+            CombatEngine.openCounter(defender, attacker, EVADE_COUNTER_TICKS);
+        }
         BCNetwork.sendNear(defender, new EvasionPacket(defender.getId(), (float) state.ratio,
                 BCConfig.EVASION_RECHARGE.get()));
     }
+
+    /** Fenetre de riposte apres une esquive : le temps de revenir au contact depuis le saut. */
+    private static final int EVADE_COUNTER_TICKS = 30;
 
     /** Saut d'esquive quand il est pret et qu'une place est libre, sinon simple vacillement. */
     private static void move(LivingEntity defender, LivingEntity attacker, State state, long now) {
@@ -244,8 +251,8 @@ public final class CombatEvasion {
         return Math.max(0, RpgStats.personalPoints(entity, RpgStat.AGILITY));
     }
 
-    private static double byRank(List<? extends Double> table, int rank) {
-        return table.isEmpty() ? 0 : table.get(Math.min(rank, table.size() - 1));
+    private static double byRank(List<? extends Double> table, double power) {
+        return RpgRank.byPower(table, power, 0);
     }
 
     public static void clear(LivingEntity entity) {

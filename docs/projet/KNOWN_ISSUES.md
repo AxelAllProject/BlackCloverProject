@@ -17,6 +17,7 @@ Les constats ci-dessous proviennent de l'inspection statique. Ils ne sont pas an
 | HUD et pause | Compteurs client avancés sans garde de pause dans `ClientEvents` | Reproduire sur serveur intégré |
 | Capability | `LazyOptional` du fournisseur sans invalidation dédiée | Compléter le cycle de vie Forge avec test approprié |
 | Diagnostic | Plusieurs logs de combat au niveau INFO | Réduire après stabilisation |
+| Config existante et nouveaux rangs | Forge ne réécrit pas les défauts des clés déjà présentes : une config d'avant le 7 décembre 2026 garde les tables à 9 paliers (le Démon suprême y vaut l'Empereur-Mage), le dash et le mana de Julius d'origine | Supprimer `[rpg.npcs.julius_novachrono]` et les listes `*ByRank` pour reprendre les défauts, ou prévoir une migration |
 
 ## Limites de couverture
 

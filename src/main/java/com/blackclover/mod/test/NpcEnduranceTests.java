@@ -8,6 +8,7 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.ai.NpcEndurance;
 import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.rpg.RpgRank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -34,10 +35,12 @@ public final class NpcEnduranceTests {
         RpgNpcEntity julius = npc(h, ModEntities.JULIUS.get(), new BlockPos(7, 2, 7));
         try {
             double perRank = BCConfig.NPC_TOUGHNESS_PER_RANK.get();
-            // Capitaine (grade 6) contre Licht (grade 7) : la resistance compte le grade de Licht.
+            double lichtPower = RpgRank.LEGEND.power();
+            // Capitaine (puissance 7) contre Licht (Legendaire, 7,5) : la resistance compte la puissance de Licht.
             float rival = NpcEndurance.endure(licht, magic(captain), 10);
-            h.assertTrue(Math.abs(rival - 10 / (1 + perRank * 7)) < 1e-3, "Rival hit must be divided by Licht's rank: " + rival);
-            // Un bandit (grade 1) ne profite pas de toute la resistance de Licht : seulement deux grades.
+            h.assertTrue(Math.abs(rival - 10 / (1 + perRank * Math.min(lichtPower, RpgRank.CAPTAIN.power() + 1))) < 1e-3,
+                    "Rival hit must be divided by Licht's rank: " + rival);
+            // Un bandit (puissance 1) ne profite pas de toute la resistance de Licht : seulement deux paliers.
             float weak = NpcEndurance.endure(licht, magic(bandit), 10);
             h.assertTrue(Math.abs(weak - 10 / (1 + perRank * 2)) < 1e-3, "A weak attacker must face little toughness: " + weak);
             // Un coup enorme d'un rival est plafonne a une part des PV.
@@ -48,9 +51,10 @@ public final class NpcEnduranceTests {
             float crush = NpcEndurance.endure(bandit, magic(julius), 10_000);
             h.assertTrue(crush >= bandit.getMaxHealth(), "A far stronger attacker must still finish a weak NPC: " + crush);
             // PV minimum du grade, sans toucher le boss deja plus solide.
-            h.assertTrue(captain.getMaxHealth() >= BCConfig.NPC_HEALTH_PER_RANK.get() * 6 - 1e-3,
+            h.assertTrue(captain.getMaxHealth() >= BCConfig.NPC_HEALTH_PER_RANK.get() * RpgRank.CAPTAIN.power() - 1e-3,
                     "A captain must get the minimum health of his rank: " + captain.getMaxHealth());
-            h.assertTrue(julius.getMaxHealth() >= 300, "The boss keeps his own health: " + julius.getMaxHealth());
+            // Julius suit la regle commune des PV des PNJ (multiplicateur compris) depuis son rework.
+            h.assertTrue(julius.getMaxHealth() >= 600, "Julius gets the shared NPC health rule: " + julius.getMaxHealth());
             // Le joueur ou /kill ne sont pas filtres pour les degats qui contournent l'invulnerabilite.
             float kill = NpcEndurance.endure(licht, licht.damageSources().fellOutOfWorld(), 50);
             h.assertTrue(kill == 50, "Damage bypassing invulnerability must not be reduced: " + kill);
