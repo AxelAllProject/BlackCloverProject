@@ -7,6 +7,7 @@ import com.blackclover.mod.config.BCConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.kosmx.playerAnim.impl.Helper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
@@ -31,9 +32,13 @@ public final class CombatAnimations {
     private static final ResourceLocation RETARGETED = new ResourceLocation(BlackClover.MODID, "animations/retargeted.animation.json");
     // Clips de la grammaire de combat : clash, parade, encaissement et branches de combo.
     private static final ResourceLocation GRAMMAR = new ResourceLocation(BlackClover.MODID, "animations/grammar_combat.animation.json");
+    // Clips du GUIDE_04 (coups de base, Assaut, Projection, garde d'esquive), exportes de combat_commandes.blend.
+    private static final ResourceLocation COMMANDS = new ResourceLocation(BlackClover.MODID, "animations/combat_commandes.animation.json");
     // Poses des sorts de tenebres (Player Animator), lues par nom : elles n'occupent aucun creneau de melee.
     private static final ResourceLocation DARK = new ResourceLocation(BlackClover.MODID, "animations/yami_player.animation.json");
     private static Map<String, Clip> clips = Map.of();
+    /** Pistes du membre plie par bendy-lib : haut du membre (rotation, position) et pliage de la moitie basse. */
+    private static final String BENT = "#bent", BEND = "#bend";
 
     private CombatAnimations() {}
 
@@ -56,6 +61,10 @@ public final class CombatAnimations {
             Map<String, Clip> grammar = read(manager, GRAMMAR, true);
             if (grammar != null) loaded.putAll(grammar);
         }
+        if (manager.getResource(COMMANDS).isPresent()) {
+            Map<String, Clip> commands = read(manager, COMMANDS, true);
+            if (commands != null) loaded.putAll(commands);
+        }
         if (manager.getResource(DARK).isPresent()) {
             Map<String, Clip> dark = read(manager, DARK, true);
             if (dark != null) loaded.putAll(dark);
@@ -77,7 +86,12 @@ public final class CombatAnimations {
                     JsonObject data = bone.getValue().getAsJsonObject();
                     if (name.equals("root")) readTrack(channels, name, data, "position");
                     else readTrack(channels, name, data, "rotation");
-                    if (baked && !name.equals("root")) readTrack(positions, name, data, "position");
+                    if (baked && !name.equals("root")) {
+                        readTrack(positions, name, data, "position");
+                        readTrack(channels, name + BENT, data, "rotation_bent");
+                        readTrack(positions, name + BENT, data, "position_bent");
+                        readTrack(channels, name + BEND, data, "bend");
+                    }
                 }
                 float length = animation.get("animation_length").getAsFloat();
                 float impact = baked ? animation.get("impact_progress").getAsFloat() : .5f;
@@ -112,7 +126,9 @@ public final class CombatAnimations {
         float x = values.get(0).getAsFloat();
         float y = values.get(1).getAsFloat();
         float z = values.get(2).getAsFloat();
-        if (channel.equals("position")) return new Vector3f(-x, -y, z);
+        if (channel.startsWith("position")) return new Vector3f(-x, -y, z);
+        // Pliage : vecteur axe * angle du repere local de la partie, tel que bendy-lib le lit.
+        if (channel.equals("bend")) return new Vector3f(x, y, z).mul(Mth.DEG_TO_RAD);
         return new Vector3f(x * Mth.DEG_TO_RAD, -y * Mth.DEG_TO_RAD, -z * Mth.DEG_TO_RAD);
     }
 
@@ -137,6 +153,9 @@ public final class CombatAnimations {
 
     static Clip dark(String name) { return clips.get("animation.combat.dark." + name); }
 
+    /** bendy-lib est charge : le modele vanilla peut plier coudes et genoux. */
+    static boolean bendable() { return Helper.isBendEnabled(); }
+
     record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,
                 Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact, float hold,
                 float snap) {
@@ -146,6 +165,25 @@ public final class CombatAnimations {
 
         Vector3f position(String bone, float progress) {
             return sampleTrack(positions.get(bone), progress, false);
+        }
+
+        /** Ce membre se joue plie sur le modele vanilla : haut du membre, puis pliage de la moitie basse. */
+        boolean bends(String bone) {
+            return channels.containsKey(bone + BEND) && bendable();
+        }
+
+        /** Rotation du membre pour le modele vanilla : haut du membre s'il se plie, sinon membre redresse. */
+        Vector3f limb(String bone, float progress) {
+            return sample(bends(bone) || bone.equals("weapon") && bends("arm_right") ? bone + BENT : bone, progress);
+        }
+
+        Vector3f limbPosition(String bone, float progress) {
+            return position(bends(bone) && positions.containsKey(bone + BENT) ? bone + BENT : bone, progress);
+        }
+
+        /** Pliage (axe * angle, repere local de la partie), nul si le membre ne se plie pas. */
+        Vector3f bend(String bone, float progress) {
+            return bends(bone) ? sampleTrack(channels.get(bone + BEND), progress, false) : new Vector3f();
         }
 
         private Vector3f sampleTrack(NavigableMap<Float, Vector3f> keys, float progress, boolean rotation) {

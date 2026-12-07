@@ -1,6 +1,7 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatPosture;
 import com.blackclover.mod.config.BCConfig;
@@ -18,7 +19,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-/** Esquive des competences par teleportation : chance, reserve, exclusions et deplacement. */
+/** Esquive par teleportation depuis la garde d'esquive : chance, reserve, exclusions et deplacement. */
 @GameTestHolder(BlackClover.MODID)
 @PrefixGameTestTemplate(false)
 public final class CombatEvasionTests {
@@ -27,8 +28,14 @@ public final class CombatEvasionTests {
     /** Sur 300 coups legers, la part esquivee suit la chance annoncee, proche de 85 % pour Julius contre Licht. */
     @GameTest(template = "platform", batch = "evasion_chance", timeoutTicks = 20)
     public static void dodgeRateFollowsRankAndGap(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
+        guard(h, julius, licht);
+        h.runAfterDelay(PARRY_CLOSED, () -> dodgeRate(h, julius, licht));
+    }
+
+    private static void dodgeRate(GameTestHelper h, RpgNpcEntity julius, RpgNpcEntity licht) {
         double up = CombatEvasion.chance(julius, licht);
         double down = CombatEvasion.chance(licht, julius);
         h.assertTrue(up >= .849 && up <= .9, "Julius contre Licht : " + up);
@@ -49,8 +56,14 @@ public final class CombatEvasionTests {
     /** La reserve se vide, un coup trop cher touche toujours, et elle remonte avec le temps. */
     @GameTest(template = "platform", batch = "evasion_reserve", timeoutTicks = 80)
     public static void reserveLimitsDodgesAndRefills(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
+        guard(h, julius, licht);
+        h.runAfterDelay(PARRY_CLOSED, () -> reserve(h, julius, licht));
+    }
+
+    private static void reserve(GameTestHelper h, RpgNpcEntity julius, RpgNpcEntity licht) {
         double max = CombatEvasion.maxReserve(julius);
         h.assertTrue(max >= 140 && max <= 175, "Reserve d'un Empereur-Mage : " + max);
         float heavy = (float) (max / .9 + 5);
@@ -76,39 +89,79 @@ public final class CombatEvasionTests {
         });
     }
 
-    /** Ni la melee, ni un mal contracte, ni un combattant brise ; un civil n'a pas de reserve. */
-    @GameTest(template = "platform", batch = "evasion_exclusions", timeoutTicks = 20)
-    public static void onlySpellsOnAnAbleFighterAreDodged(GameTestHelper h) {
+    /**
+     * Hors de la garde d'esquive, rien ne s'esquive. En garde, ni un mal contracte ni un combattant brise ;
+     * un civil n'a pas de reserve.
+     */
+    @GameTest(template = "platform", batch = "evasion_exclusions", timeoutTicks = 30)
+    public static void nothingIsDodgedOutsideTheGuard(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
         for (int i = 0; i < 25; i++) {
             julius.setHealth(julius.getMaxHealth());
             julius.invulnerableTime = 0;
-            h.assertTrue(julius.hurt(licht.damageSources().mobAttack(licht), 2), "La melee ne s'esquive pas");
+            h.assertTrue(julius.hurt(licht.damageSources().mobAttack(licht), 2), "Hors garde, un coup touche");
             julius.setHealth(julius.getMaxHealth());
             julius.invulnerableTime = 0;
-            boolean[] hit = {false};
-            CombatEvasion.unavoidable(() -> hit[0] = spell(julius, licht, 2));
-            h.assertTrue(hit[0], "Un mal deja contracte ne s'esquive pas");
+            h.assertTrue(spell(julius, licht, 2), "Hors garde, un sort touche");
             CombatPosture.clear(julius);
         }
-        h.assertTrue(CombatPosture.add(julius, CombatPosture.max(julius)), "La posture doit se briser");
-        for (int i = 0; i < 25; i++) {
-            julius.setHealth(julius.getMaxHealth());
-            julius.invulnerableTime = 0;
-            h.assertTrue(spell(julius, licht, 2), "Pas d'esquive pendant un brise-garde");
-        }
-        var civilian = FakePlayerFactory.getMinecraft(h.getLevel());
-        h.assertTrue(CombatEvasion.maxReserve(civilian) == 0 && CombatEvasion.chance(civilian, licht) == 0,
-                "Un civil ne peut pas esquiver Licht");
-        h.succeed();
+        guard(h, julius, licht);
+        h.runAfterDelay(PARRY_CLOSED, () -> {
+            for (int i = 0; i < 25; i++) {
+                julius.setHealth(julius.getMaxHealth());
+                julius.invulnerableTime = 0;
+                boolean[] hit = {false};
+                CombatEvasion.unavoidable(() -> hit[0] = spell(julius, licht, 2));
+                h.assertTrue(hit[0], "Un mal deja contracte ne s'esquive pas");
+                CombatPosture.clear(julius);
+            }
+            h.assertTrue(CombatPosture.add(julius, CombatPosture.max(julius)), "La posture doit se briser");
+            for (int i = 0; i < 25; i++) {
+                julius.setHealth(julius.getMaxHealth());
+                julius.invulnerableTime = 0;
+                h.assertTrue(spell(julius, licht, 2), "Pas d'esquive pendant un brise-garde");
+            }
+            var civilian = FakePlayerFactory.getMinecraft(h.getLevel());
+            h.assertTrue(CombatEvasion.maxReserve(civilian) == 0 && CombatEvasion.chance(civilian, licht) == 0,
+                    "Un civil ne peut pas esquiver Licht");
+            h.succeed();
+        });
+    }
+
+    /** En garde, un coup de melee s'esquive comme un sort. */
+    @GameTest(template = "platform", batch = "evasion_melee", timeoutTicks = 30)
+    public static void theGuardDodgesBlowsToo(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
+        var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
+        var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
+        guard(h, julius, licht);
+        h.runAfterDelay(PARRY_CLOSED, () -> {
+            int dodged = 0;
+            for (int i = 0; i < 40; i++) {
+                CombatEvasion.clear(julius);
+                julius.setHealth(julius.getMaxHealth());
+                julius.invulnerableTime = 0;
+                if (!julius.hurt(licht.damageSources().mobAttack(licht), 1)) dodged++;
+                CombatPosture.clear(julius);
+            }
+            h.assertTrue(dodged >= 20, "Julius en garde doit esquiver la plupart des coups : " + dodged + "/40");
+            h.succeed();
+        });
     }
 
     /** Le premier sort esquive fait sauter de cote, hors de la ligne, sans degats ; l'Agilite aide, plafonnee. */
     @GameTest(template = "platform", batch = "evasion_jump", timeoutTicks = 20)
     public static void dodgeJumpsAsideAndSparesTheGrace(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(4, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(4, 2, 6));
+        guard(h, julius, licht);
+        h.runAfterDelay(PARRY_CLOSED, () -> jump(h, julius, licht));
+    }
+
+    private static void jump(GameTestHelper h, RpgNpcEntity julius, RpgNpcEntity licht) {
         var start = julius.position();
         boolean dodged = false;
         for (int i = 0; i < 40 && !dodged; i++) {
@@ -133,6 +186,7 @@ public final class CombatEvasionTests {
     /** Un point d'Agilite ajoute 0,2 point et 1 % de reserve par point, sans jamais depasser les plafonds. */
     @GameTest(template = "platform", batch = "evasion_agility", timeoutTicks = 20)
     public static void agilityHelpsWithinItsCaps(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(4, 2, 4));
         var player = FakePlayerFactory.get(h.getLevel(), new com.mojang.authlib.GameProfile(
                 java.util.UUID.randomUUID(), "agility"));
@@ -150,6 +204,48 @@ public final class CombatEvasionTests {
         h.assertTrue(CombatEvasion.chance(licht, player) <= BCConfig.EVASION_CHANCE_MAX.get() / 100,
                 "Personne n'est intouchable");
         h.succeed();
+    }
+
+    /**
+     * La parade parfaite suit le grade comme l'esquive (GUIDE_04, section 3.2) : sa chance est celle de l'esquive
+     * plus le bonus de timing, sous le meme plafond, et un civil sans reserve ne pare jamais.
+     */
+    @GameTest(template = "platform", batch = "evasion_parry_rank", timeoutTicks = 20)
+    public static void parryChanceFollowsRank(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
+        var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
+        var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
+        var scout = fighter(h, ModEntities.SCOUT.get(), new BlockPos(2, 2, 5));
+        double bonus = BCConfig.PARRY_CHANCE_BONUS.get() / 100;
+        double max = BCConfig.EVASION_CHANCE_MAX.get() / 100;
+        double top = CombatEvasion.parryChance(julius, licht);
+        double low = CombatEvasion.parryChance(scout, licht);
+        h.assertTrue(Math.abs(top - Math.min(max, CombatEvasion.chance(julius, licht) + bonus)) < 1e-6,
+                "Julius contre Licht : " + top);
+        h.assertTrue(Math.abs(low - Math.min(max, CombatEvasion.chance(scout, licht) + bonus)) < 1e-6,
+                "Junior contre Licht : " + low);
+        h.assertTrue(low < .5 && top > low + .4, "Le grade doit separer les pareurs : " + low + " / " + top);
+        int parried = 0;
+        for (int i = 0; i < 300; i++) {
+            CombatEvasion.clear(scout);
+            if (CombatEvasion.tryParry(scout, licht, 1)) parried++;
+        }
+        h.assertTrue(Math.abs(parried / 300.0 - low) < .09, "Taux de parade du junior " + parried / 300.0 + " pour " + low);
+        var civil = FakePlayerFactory.get(h.getLevel(), new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "civil"));
+        CombatEvasion.forcedRoll = true;
+        h.assertTrue(!CombatEvasion.tryParry(civil, licht, 1), "Un civil, sans reserve, ne pare jamais");
+        CombatEvasion.forcedRoll = null;
+        h.succeed();
+    }
+
+    /** Au-dela de la fenetre de parade parfaite ouverte par la prise de garde. */
+    private static final int PARRY_CLOSED = 12;
+
+    /** {@code defender} tient la garde d'esquive face a {@code attacker} pour toute la duree du test. */
+    private static void guard(GameTestHelper h, RpgNpcEntity defender, RpgNpcEntity attacker) {
+        defender.setTarget(attacker);
+        h.assertTrue(CombatEngine.holdNpcGuard(defender, 400), "La garde d'esquive doit partir");
     }
 
     private static boolean spell(RpgNpcEntity target, RpgNpcEntity caster, float damage) {

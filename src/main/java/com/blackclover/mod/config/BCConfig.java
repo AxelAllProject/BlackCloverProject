@@ -20,7 +20,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.BooleanValue SCREEN_SHAKE;
     public static final ForgeConfigSpec.DoubleValue SHAKE_INTENSITY;
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
-    public static final ForgeConfigSpec.BooleanValue BOSS_DESTRUCTION;
+    public static final ForgeConfigSpec.BooleanValue NPC_DESTRUCTION;
     public static final ForgeConfigSpec.DoubleValue JULIUS_DAMAGE_MULTIPLIER;
     public static final ForgeConfigSpec.DoubleValue COMBAT_SPEED;
     public static final ForgeConfigSpec.DoubleValue COMBAT_IMPACT_TIMING;
@@ -40,6 +40,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
     public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
     public static final ForgeConfigSpec.BooleanValue PARRY_COUNTER;
+    public static final ForgeConfigSpec.DoubleValue PARRY_CHANCE_BONUS;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_MAX;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_WINDOW;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_DECAY;
@@ -87,10 +88,17 @@ public final class BCConfig {
     public static final ForgeConfigSpec.IntValue CLASH_HITSTOP;
     public static final ForgeConfigSpec.IntValue PARRY_WINDOW;
     public static final ForgeConfigSpec.IntValue PARRY_STUN;
-    public static final ForgeConfigSpec.DoubleValue PARRY_STEP;
-    public static final ForgeConfigSpec.BooleanValue COMBO_BRANCHES;
-    public static final ForgeConfigSpec.DoubleValue BRANCH_STEP;
-    public static final ForgeConfigSpec.DoubleValue BRANCH_AIR_LIFT;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> ASSAULT_RANGE_BY_RANK;
+    public static final ForgeConfigSpec.IntValue ASSAULT_TELEPORT_RANK;
+    public static final ForgeConfigSpec.DoubleValue ASSAULT_FINAL_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue ASSAULT_FINAL_LIFT;
+    public static final ForgeConfigSpec.DoubleValue ASSAULT_FINAL_KNOCKBACK;
+    public static final ForgeConfigSpec.DoubleValue ASSAULT_CRATER_MIN;
+    public static final ForgeConfigSpec.DoubleValue ASSAULT_CRATER_MAX;
+    public static final ForgeConfigSpec.DoubleValue RANK_STRIKE_SPEED;
+    public static final ForgeConfigSpec.DoubleValue RANK_COOLDOWN;
+    public static final ForgeConfigSpec.DoubleValue RANK_MOVE_SPEED;
+    public static final ForgeConfigSpec.DoubleValue GUARD_MOVE_SPEED;
     public static final ForgeConfigSpec.DoubleValue MELEE_MIN_WEIGHT;
     public static final ForgeConfigSpec.DoubleValue MELEE_RADIUS;
     public static final ForgeConfigSpec.DoubleValue MELEE_DEPTH;
@@ -178,8 +186,6 @@ public final class BCConfig {
                 .defineInRange("dashFxSpeed", 0.55, 0.2, 1.5);
         b.pop();
         b.push("julius");
-        BOSS_DESTRUCTION = b.comment("Autorise le boss a detruire le terrain si les autres reglages le permettent")
-                .define("bossDestruction", false);
         JULIUS_DAMAGE_MULTIPLIER = b.comment("Multiplie les degats des attaques explosives de Julius")
                 .defineInRange("attackDamageMultiplier", 1.35, 0, 5);
         impact(b, Attack.BLAST, "blast", 5.0, 19, 1.45, true, 9, 5, 3);
@@ -217,8 +223,10 @@ public final class BCConfig {
                 .defineInRange("animationSnap", 1.8, 1, 4);
         COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
                 .defineInRange("animationBlendTicks", 2, 0, 6);
-        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
-                .define("parryCounterTeleport", false);
+        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il saute sur le cote")
+                .define("parryCounterTeleport", true);
+        PARRY_CHANCE_BONUS = b.comment("Points de chance ajoutes a la chance d'esquive du grade pour une parade parfaite bien placee, sous le meme plafond (GUIDE_04, section 3.2)")
+                .defineInRange("parryChanceBonus", 15.0, 0, 100);
         PARRY_STREAK_MAX = b.comment("Parades parfaites enchainees au plus : chacune elargit la fenetre de la suivante et rend la garde aussitot")
                 .defineInRange("parryStreakMax", 4, 0, 10);
         PARRY_STREAK_WINDOW = b.comment("Ticks de fenetre de parade gagnes par parade parfaite de la serie")
@@ -259,14 +267,29 @@ public final class BCConfig {
                 .defineInRange("parryWindowTicks", 4, 0, 8);
         PARRY_STUN = b.comment("Ticks d'étourdissement de l'attaquant après une parade parfaite ; il ne peut plus attaquer ni dasher, son déplacement reste libre")
                 .defineInRange("parryStunTicks", 10, 0, 40);
-        PARRY_STEP = b.comment("Pas latéral du pareur après une parade parfaite, en blocs")
-                .defineInRange("parryStepBlocks", 0.85, 0, 3);
-        COMBO_BRANCHES = b.comment("Variantes de combo ouvertes par une direction maintenue au clic")
-                .define("comboBranches", true);
-        BRANCH_STEP = b.comment("Déplacement d'une branche arrière ou latérale, en blocs ; il remplace l'avancée habituelle du coup")
-                .defineInRange("branchStepBlocks", 0.8, 0, 3);
-        BRANCH_AIR_LIFT = b.comment("Élévation donnée au coup aérien enchaîné depuis une branche avant (0 : enchaînement au sol désactivé)")
-                .defineInRange("branchAirLift", 0.42, 0, 1);
+        ASSAULT_RANGE_BY_RANK = b.comment("Portée d'approche de l'Assaut (X), en blocs, de Civil à Empereur-Mage (9 valeurs)")
+                .defineList("assaultRangeByRank", java.util.List.of(3.0, 3.0, 5.0, 6.5, 8.0, 12.0, 14.0, 17.0, 20.0),
+                        value -> value instanceof Double d && d >= 0 && d <= 48);
+        ASSAULT_TELEPORT_RANK = b.comment("Premier grade dont l'Assaut se téléporte sur la cible (0 Civil ... 5 Grand chevalier ... 8 Empereur-Mage) ; en dessous, bond ou dash")
+                .defineInRange("assaultTeleportRank", 5, 0, 9);
+        ASSAULT_FINAL_DAMAGE = b.comment("Multiplicateur de dégâts du coup final de l'Assaut")
+                .defineInRange("assaultFinalDamage", 2.2, 0, 10);
+        ASSAULT_FINAL_LIFT = b.comment("Projection verticale du coup final de l'Assaut")
+                .defineInRange("assaultFinalLift", 0.62, 0, 2);
+        ASSAULT_FINAL_KNOCKBACK = b.comment("Recul du coup final de l'Assaut ; à partir de projectionMinKnockback, le corps casse le mur percuté")
+                .defineInRange("assaultFinalKnockback", 1.6, 0, 4);
+        ASSAULT_CRATER_MIN = b.comment("Rayon de la fissure du coup final de l'Assaut pour un Civil, en blocs (0 : aucune)")
+                .defineInRange("assaultCraterMin", 2.0, 0, 8);
+        ASSAULT_CRATER_MAX = b.comment("Rayon de la fissure du coup final de l'Assaut pour un Empereur-Mage, en blocs")
+                .defineInRange("assaultCraterMax", 4.0, 0, 8);
+        RANK_STRIKE_SPEED = b.comment("Durée des coups retirée par échelon de grade (0,03 : -24 % pour un Empereur-Mage)")
+                .defineInRange("rankStrikeSpeed", 0.03, 0, 0.08);
+        RANK_COOLDOWN = b.comment("Recharge de l'Assaut, de la Projection et du dash retirée par échelon de grade")
+                .defineInRange("rankCooldown", 0.03, 0, 0.08);
+        RANK_MOVE_SPEED = b.comment("Vitesse de déplacement ajoutée par échelon de grade, joueurs et PNJ (0,05 : +40 % pour un Empereur-Mage)")
+                .defineInRange("rankMoveSpeed", 0.05, 0, 0.1);
+        GUARD_MOVE_SPEED = b.comment("Vitesse de déplacement en garde d'esquive (C maintenu), en part de la vitesse normale")
+                .defineInRange("guardMoveSpeed", 0.5, 0.1, 1);
         JUGGLE_WINDOW = b.comment("Ticks pendant lesquels une cible projetée reste relançable en l'air (0 : pas de juggle)")
                 .defineInRange("juggleWindowTicks", 28, 0, 120);
         JUGGLE_ESCAPE = b.comment("Ticks après une projection pendant lesquels un dash l'annule et consomme sa recharge")
@@ -300,7 +323,7 @@ public final class BCConfig {
                 .defineInRange("brokenDamageMultiplier", 1.5, 1, 5);
         b.pop();
         b.push("evasion");
-        EVASION_ENABLED = b.comment("Esquive des competences par teleportation, joueurs et PNJ ; la melee ne s'esquive pas")
+        EVASION_ENABLED = b.comment("Esquive par teleportation en garde d'esquive (C maintenu), joueurs et PNJ, coups et competences")
                 .define("enabled", true);
         EVASION_CHANCE_BY_RANK = b.comment("Chance en % d'esquiver un coup de sort d'un adversaire de meme grade, de Civil a Niveau Empereur-Mage (9 valeurs)")
                 .defineList("chanceByRank", java.util.List.of(0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0),
@@ -332,6 +355,8 @@ public final class BCConfig {
                 .defineInRange("jumpIntervalTicks", 15, 2, 200);
         b.pop();
         b.push("destruction");
+        NPC_DESTRUCTION = b.comment("Les attaques des PNJ (Julius, Licht, Patry et les autres) cassent le terrain comme celles du joueur, si les autres reglages le permettent")
+                .define("npcDestruction", true);
         MELEE_MIN_WEIGHT = b.comment("Poids d'impact minimal pour qu'un coup creuse le sol ; 1 réserve la destruction au coup final et aux attaques lourdes")
                 .defineInRange("meleeMinWeight", 0.75, 0, 1);
         MELEE_RADIUS = b.comment("Rayon du cratère d'un coup de poids maximal, en blocs (0 : mêlée sans destruction)")

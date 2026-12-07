@@ -29,7 +29,7 @@ final class CombatEffects {
         ServerLevel level = (ServerLevel) entity.level();
         if (elapsed <= 0) {
             SpellUtil.sound(level, entity.position(), SoundEvents.PLAYER_ATTACK_SWEEP, .52f,
-                    action == CombatAction.DIVE ? .74f : .58f);
+                    action == CombatAction.ASSAULT ? .74f : .58f);
         }
         double density = BCConfig.COMBAT_EFFECTS.get();
         if (density <= 0) return;

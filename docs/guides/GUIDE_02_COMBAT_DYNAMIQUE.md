@@ -1,6 +1,6 @@
 # Guide 02 : combat dynamique (mêlée, épée, katana, vol, IA)
 
-Comment rendre le combat de corps à corps aussi impressionnant que les ultimes : des animations vives, de la vitesse, du vol, des duels de PNJ qui durent plusieurs minutes, et un combat joueur contre PNJ exigeant mais juste. Ce guide est une **proposition de conception**. Il complète [COMBAT_DYNAMICS.md](../gameplay/COMBAT_DYNAMICS.md) (lots A et B déjà faits), [ANIMATION_LIBRARIES.md](../technique/ANIMATION_LIBRARIES.md) et [GUIDE_01_ULTIMES_CINEMATIQUES.md](GUIDE_01_ULTIMES_CINEMATIQUES.md). Les arbitrages de gameplay se valident avant le code, comme le demande `AGENTS.md`.
+Comment rendre le combat de corps à corps aussi impressionnant que les ultimes : des animations vives, de la vitesse, du vol, des duels de PNJ qui durent plusieurs minutes, et un combat joueur contre PNJ exigeant mais juste. Ce guide est une **proposition de conception**. Il complète [COMBAT_DYNAMICS.md](../gameplay/COMBAT_DYNAMICS.md) (lots A et B déjà faits), [ANIMATION_LIBRARIES.md](../technique/ANIMATION_LIBRARIES.md) et [GUIDE_01_ULTIMES_CINEMATIQUES.md](GUIDE_01_ULTIMES_CINEMATIQUES.md). Les arbitrages de gameplay se valident avant le code, comme le demande `AGENTS.md`. Le [GUIDE_04](GUIDE_04_COMMANDES_DE_COMBAT.md) remplace depuis le 2 décembre 2026 le combo de cinq coups, les branches de combo et les variantes du coup puissant : trois coups de base, Assaut, Projection et garde d'esquive.
 
 ## 1. Pourquoi les animations actuelles manquent de dynamisme
 

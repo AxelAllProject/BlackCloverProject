@@ -76,6 +76,36 @@ public final class FlashStep {
     }
 
     /**
+     * Teleportation d'approche de l'Assaut : {@code attacker} reparait a {@code gap} de sa cible, sur la ligne
+     * qui les joint, tourne vers elle. Essaie aussi les deux flancs, au sol ou une marche plus haut ou plus bas.
+     * Faux si aucune place n'est libre : l'appelant passe alors au dash.
+     */
+    public static boolean blinkFacing(LivingEntity attacker, LivingEntity target, double gap) {
+        if (!(attacker.level() instanceof ServerLevel level) || attacker.isPassenger()) return false;
+        Vec3 toward = attacker.position().subtract(target.position()).multiply(1, 0, 1);
+        if (toward.lengthSqr() < 1.0e-4) return false;
+        toward = toward.normalize();
+        Vec3 side = new Vec3(toward.z, 0, -toward.x);
+        Vec3[] offsets = {toward.scale(gap), toward.add(side).normalize().scale(gap), toward.subtract(side).normalize().scale(gap)};
+        for (Vec3 offset : offsets) {
+            for (double lift : new double[]{0, 1, -1}) {
+                Vec3 spot = target.position().add(offset).add(0, lift, 0);
+                if (!free(level, attacker, spot)) continue;
+                Vec3 from = attacker.position();
+                hide(attacker, BLINK_HIDE);
+                Vec3 look = target.position().subtract(spot);
+                float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+                place(attacker, spot, yaw);
+                streak(attacker, from, spot);
+                SpellUtil.sound(level, spot, SoundEvents.ENDERMAN_TELEPORT, .55f, 1.7f);
+                SpellUtil.sound(level, from, SoundEvents.PLAYER_ATTACK_SWEEP, .7f, 1.6f);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Saut d'esquive : le defenseur disparait et reparait de 1,5 a 3 blocs hors de la ligne d'attaque. Face a un
      * lanceur eloigne il gagne aussi du terrain, pour que l'esquive ouvre une riposte. Faux si aucune place libre
      * et visible n'existe.

@@ -213,6 +213,31 @@ SHEATHE = dict(body=(4, 6, 0), head=(-2, -10, 0), arm=(.25, -.95, .15), off=(-.1
 KI = dict(body=(17, -14, -2), arm=(-.7, -.68, .34), off=(-.5, -.84, -.2),
           cut=((-.1, -.2, 1), (0, -1, -.2)), legs=((-20, 6), (18, 6)))
 
+# Katana hors combat (GUIDE_04, « Katana ») : degainage, repos sur l'epaule, retour en garde.
+# Degainage : main du sabre en travers sur la poignee, lame rangee le long de la hanche opposee,
+# pointe vers l'arriere, tranchant en haut ; l'autre main tient l'entree du fourreau.
+IAI = dict(body=(16, -18, 0), head=(4, 0, 0), arm=(-.45, -.8, .4), off=(.1, -.9, .4),
+           cut=((-.35, -.3, -.88), (0, 1, 0)), legs=((-24, 6), (26, 6)), crouch=.5)
+IAI_LOAD = {**IAI, "body": (20, -22, 0), "head": (6, 0, 0), "crouch": .8}
+IAI_PULL = {**IAI_LOAD, "body": (17, -12, 0), "arm": (-.3, -.6, .75), "off": (.05, -.85, .2),
+            "cut": ((-.3, -.22, -.93), (0, 1, 0))}
+# L'eclair balaie tout l'avant vers le cote du sabre ; le fourreau part en arriere avec l'autre main.
+IAI_CUT = dict(body=(10, 40, 0), head=(2, 0, 0), arm=(.85, -.05, .5), off=(-.3, -.8, -.5),
+               cut=((.9, 0, .4), (.4, 0, -.9)), legs=((-40, 5), (38, 5)), crouch=.5)
+ZANSHIN = {**IAI_CUT, "body": (9, 48, 0), "arm": (.9, .05, .3), "cut": ((.95, .05, -.25), (.25, 0, .95))}
+CHIBURI = {**IAI_CUT, "body": (14, 30, 0), "arm": (.7, -.6, .35), "cut": ((.6, -.7, .35), (0, -.45, -.9)),
+           "off": (-.2, -.9, -.1), "crouch": .3}
+# Repos : bras leve devant, lame couchee sur l'epaule du sabre, pointe vers l'arriere et un peu basse,
+# tranchant en haut ; l'autre main sur la hanche, le corps se laisse aller en arriere.
+RELAX = dict(body=(2, 10, 0), arm=(.1, -1, .1), cut=((.15, -.95, .25), (0, .26, .97)), legs=((-8, 4), (6, 4)))
+SWING = dict(body=(0, 20, -4), head=(-2, 0, 0), arm=(.7, .3, .5), cut=((.15, .98, .1), (0, -.1, .99)),
+             legs=((-8, 4), (6, 4)))
+SHOULDER = dict(body=(-4, 12, 2), head=(-4, 0, 0), arm=(.1, .45, .88), off=(-.55, -.8, -.1),
+                cut=((.06, -.12, -.99), (0, .99, -.12)), legs=((-6, 4), (4, 6)))
+SHOULDER_UP = {**SHOULDER, "arm": (.1, .5, .86), "cut": ((.06, -.18, -.98), (0, .98, -.18))}
+BREATHE = {**SHOULDER, "body": (-6, 12, 2), "head": (-6, 0, 0), "arm": (.1, .43, .89)}
+LIFT = dict(body=(4, 20, 0), arm=(.4, .8, .45), cut=((.3, .6, -.75), (0, .78, .62)), legs=((-14, 5), (12, 5)))
+
 
 def breathe(base, start, end, every):
     """Respiration lente du torse, sabre leve : il se gonfle et se tasse, l'aura monte ; aucun hasard."""
@@ -367,6 +392,35 @@ CLIPS = {
         (20, pose(body=(16, 8, 2), head=(4, 0, 0), arm=(.3, -.9, .3), off=(-.1, -.95, .25),
                   cut=((.2, -.5, .85), (0, -.85, -.5)), legs=((-26, 5), (26, 5))), "soft"),
         (26, NEUTRAL, "soft"),
+    ]),
+    # Tick de repere : l'eclair du degainage, la lame posee sur l'epaule, l'arrivee en garde.
+    "katana_draw": (14, 5, False, [
+        (0, pose(**IAI), "lin"),
+        (3, pose(**IAI_LOAD), "soft"),
+        (4, pose(**IAI_PULL), "in"),
+        (5, pose(**IAI_CUT), "in"),
+        (7, pose(**ZANSHIN), "out"),
+        (9, pose(**{**ZANSHIN, "body": (9, 46, 0)}), "lin"),
+        (10, pose(**CHIBURI), "in"),
+        (11, pose(**{**CHIBURI, "arm": (.7, -.62, .33)}), "lin"),
+        (14, NEUTRAL, "soft"),
+    ]),
+    "katana_shoulder": (12, 8, False, [
+        (0, NEUTRAL, "lin"),
+        (3, pose(**RELAX), "soft"),
+        (6, pose(**SWING), "out"),
+        (8, pose(**SHOULDER), "in"),
+        (9, pose(**SHOULDER_UP), "out"),
+        (12, pose(**SHOULDER), "soft"),
+    ]),
+    "katana_shoulder_idle": (24, 12, True, [
+        (0, pose(**SHOULDER), "lin"), (12, pose(**BREATHE), "soft"), (24, pose(**SHOULDER), "soft"),
+    ]),
+    "katana_ready": (8, 4, False, [
+        (0, pose(**SHOULDER), "lin"),
+        (2, pose(**LIFT), "out"),
+        (4, NEUTRAL, "in"),
+        (8, NEUTRAL, "lin"),
     ]),
 }
 

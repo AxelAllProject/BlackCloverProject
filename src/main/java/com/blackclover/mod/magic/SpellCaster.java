@@ -179,6 +179,8 @@ public final class SpellCaster {
     }
 
     private static void execute(ServerPlayer player, ManaData data, Spell spell, float charge) {
+        // En garde d'esquive, on ne lance rien : relacher C rend la main (GUIDE_04, section 3.1).
+        if (com.blackclover.mod.combat.CombatEngine.isGuardHeld(player)) return;
         SpellContext ctx = new SpellContext(data, charge, data.level());
         if (!spell.cast(player, ctx)) return;
         GrimoireFamiliars.open(player, spell.isUltimate() ? 120 : 40);
@@ -201,7 +203,8 @@ public final class SpellCaster {
         MagicAttribute magic = MagicAttributes.get(npc.definition().magic());
         if (magic == null) return false;
         Spell spell = magic.spells().stream().filter(candidate -> candidate.id().equals(spellId)).findFirst().orElse(null);
-        if (spell == null || !npc.canPay(spell) || !spell.castNpc(npc, target)) return false;
+        if (spell == null || !npc.canPay(spell) || com.blackclover.mod.combat.CombatEngine.isGuardHeld(npc)
+                || !spell.castNpc(npc, target)) return false;
         npc.finishSpell(spell);
         npc.onSpellCast(spell);
         return true;

@@ -209,8 +209,8 @@ public final class LightDestructionTests {
 
     @GameTest(template = "platform", batch = "light_destruction_npc", timeoutTicks = 140)
     public static void npcLightAndHealingLeaveTheGroundIntact(GameTestHelper h) {
-        boolean boss = BCConfig.BOSS_DESTRUCTION.get();
-        BCConfig.BOSS_DESTRUCTION.set(false);
+        boolean boss = BCConfig.NPC_DESTRUCTION.get();
+        BCConfig.NPC_DESTRUCTION.set(false);
         var original = snapshot(h);
         fill(h, 0);
         var slab = snapshot(h);
@@ -224,7 +224,7 @@ public final class LightDestructionTests {
         h.onEachTick(() -> CombatEvasion.exhaust(julius));
         patry.lookAt(EntityAnchorArgument.Anchor.EYES, julius.getBoundingBox().getCenter());
         Runnable cleanup = () -> {
-            BCConfig.BOSS_DESTRUCTION.set(boss);
+            BCConfig.NPC_DESTRUCTION.set(boss);
             patry.discard();
             healer.discard();
             julius.discard();
@@ -232,7 +232,7 @@ public final class LightDestructionTests {
         };
         h.assertTrue(SpellCaster.castNpc(patry, julius, "heaven_splitting_flash"), "Patry must cast the flash");
         h.runAfterDelay(40, () -> {
-            h.assertTrue(removed(h, slab).isEmpty(), "An NPC must not destroy blocks while bossDestruction is off");
+            h.assertTrue(removed(h, slab).isEmpty(), "An NPC must not destroy blocks while npcDestruction is off");
             healer.setHealth(healer.getMaxHealth() * .5f);
             h.assertTrue(SpellCaster.castNpc(healer, julius, "healing_ray_of_light"), "Patry must start healing");
         });

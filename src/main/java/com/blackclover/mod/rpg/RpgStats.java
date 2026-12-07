@@ -14,6 +14,8 @@ public final class RpgStats {
     private static final ThreadLocal<LivingEntity> SPELL_EXPLOSION = new ThreadLocal<>();
     private static final UUID HEALTH_ID = UUID.fromString("a76f6a2e-f698-451c-afe5-54ceeef3d256");
     private static final UUID SPEED_ID = UUID.fromString("7af3ce95-8bc9-4d63-b5d5-e2dfb02722ed");
+    private static final UUID RANK_SPEED_ID = UUID.fromString("c41e7b52-9a3d-4f60-8e27-5b1d0c6a9e84");
+    private static final UUID NPC_HEALTH_ID = UUID.fromString("3f0c2a7e-5d1b-4e8a-9c61-2b7d4e9a0f13");
 
     private RpgStats() {}
 
@@ -29,6 +31,13 @@ public final class RpgStats {
             if (previous == null) SPELL_EXPLOSION.remove();
             else SPELL_EXPLOSION.set(previous);
         }
+    }
+
+    /** Grade d'un joueur ou d'un PNJ ; Civil pour toute autre entite. */
+    public static RpgRank rank(LivingEntity entity) {
+        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank();
+        return entity instanceof Player player
+                ? ManaCapability.get(player).map(data -> data.rpg().rank()).orElse(RpgRank.CIVIL) : RpgRank.CIVIL;
     }
 
     public static double bonus(LivingEntity entity, RpgStat stat) {
@@ -49,8 +58,17 @@ public final class RpgStats {
     public static void applyAttributes(LivingEntity entity) {
         boolean healthChanged = update(entity.getAttribute(Attributes.MAX_HEALTH), HEALTH_ID,
                 bonus(entity, RpgStat.VITALITY), AttributeModifier.Operation.ADDITION);
+        // Julius garde ses 300 points de boss, deja regles a part.
+        if (entity instanceof RpgNpcEntity && !(entity instanceof com.blackclover.mod.entity.JuliusBossEntity)) {
+            healthChanged |= update(entity.getAttribute(Attributes.MAX_HEALTH), NPC_HEALTH_ID,
+                    RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1, AttributeModifier.Operation.MULTIPLY_TOTAL);
+        }
         update(entity.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_ID,
                 bonus(entity, RpgStat.AGILITY), AttributeModifier.Operation.MULTIPLY_BASE);
+        // Les personnages de Black Clover sont rapides : la vitesse grandit avec le grade (GUIDE_04, section 6).
+        update(entity.getAttribute(Attributes.MOVEMENT_SPEED), RANK_SPEED_ID,
+                rank(entity).ordinal() * com.blackclover.mod.config.BCConfig.RANK_MOVE_SPEED.get(),
+                AttributeModifier.Operation.MULTIPLY_BASE);
         if (healthChanged && entity.getHealth() > entity.getMaxHealth()) entity.setHealth(entity.getMaxHealth());
     }
 

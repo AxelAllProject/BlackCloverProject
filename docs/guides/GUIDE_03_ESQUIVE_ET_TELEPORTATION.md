@@ -97,8 +97,9 @@ Sans limite, 85 % d'esquive deviendrait de l'invulnérabilité face à un tir so
 
 ### 3.4 Ce qui s'esquive, et dans quel ordre
 
-- **S'esquive** : tout dégât magique d'un adversaire vivant (sorts, compétences, ultimes), coup par coup.
-- **Ne s'esquive pas** : le vieillissement déjà contracté, les potions, la mêlée du moteur (elle se pare, se garde ou s'évite au dash), les coups de monstres vanilla, les chutes et l'environnement.
+- **Uniquement en garde d'esquive** (`C` maintenu, [GUIDE_04](GUIDE_04_COMMANDES_DE_COMBAT.md)) : hors garde, rien ne s'esquive.
+- **S'esquive** : tout dégât magique d'un joueur ou d'un PNJ du RPG (sorts, compétences, ultimes) et, depuis le GUIDE_04, leur mêlée, coup par coup.
+- **Ne s'esquive pas** : le vieillissement déjà contracté, les potions, les coups de monstres vanilla, les chutes et l'environnement.
 - **Pas d'esquive** pendant un brise-garde, un étourdissement ou un gel temporel de Julius. Briser la posture ouvre aussi la défense magique.
 - **Ordre de résolution** d'un sort reçu :
   1. la parade parfaite, si la fenêtre est ouverte (sauf pour un ultime, qui ne se pare pas) ;
@@ -193,6 +194,8 @@ Le léger contraste de l'image prévu au départ n'a pas été fait : l'éclat s
 ## 6. La parade parfaite
 
 Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaquant au corps à corps, posture qui monte chez lui, riposte (dégâts ×1,6) et série de parades qui facilite la suivante. Elle ne téléporte plus : le pareur fait un pas de côté. Le réglage `parryCounterTeleport` passe à `false` par défaut ; le code reste disponible.
+
+**Révisé le 7 décembre 2026 (GUIDE_04, section 3.2)** : la parade redevient une téléportation, sans clip, et dépend du rang (chance d'esquive plus 15 points, coût en réserve). `parryCounterTeleport` repasse à `true` par défaut.
 
 ## 7. Mise en œuvre technique
 

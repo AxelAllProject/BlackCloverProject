@@ -1,6 +1,7 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
@@ -30,22 +31,31 @@ import java.util.UUID;
 public final class CombatTechniqueTests {
     private CombatTechniqueTests() {}
 
-    /** Les budgets du GUIDE_02 : leger 8 a 10 ticks, lourd jusqu'a 24 avec six ticks d'anticipation au moins. */
+    /**
+     * Les durees du GUIDE_04 : coups de base de 8 a 12 ticks, Assaut en quatre contacts dont le dernier projette,
+     * Projection qui s'annonce six ticks au moins avant son contact.
+     */
     @GameTest(template = "platform", batch = "technique_budgets", timeoutTicks = 20)
     public static void techniquesFollowTheGuideBudgets(GameTestHelper h) {
         for (CombatStyle style : CombatStyle.values()) {
+            // Combo au clic : quatre coups legers ou moyens (GUIDE_02, 8 a 14 ticks) qui ne projettent pas, puis le
+            // coup final, lourd (24 ticks au plus), qui projette.
             for (int step = 0; step < CombatStyle.COMBO_LENGTH; step++) {
                 Technique strike = style.strike(step);
-                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= 24,
-                        style.id() + "." + strike.animation() + " sort du budget : " + strike.duration());
+                boolean last = step == CombatStyle.COMBO_LENGTH - 1;
+                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= (last ? 24 : 14) && strike.lift() == 0
+                                && (last ? strike.knockback() >= 1 : strike.knockback() < 1),
+                        style.id() + "." + strike.animation() + " : coup du combo hors budget, ou projection mal placee");
                 h.assertTrue(strike.impactTick() >= 3 && strike.impactTick() < strike.ticks(),
                         style.id() + "." + strike.animation() + " : contact au tick " + strike.impactTick());
             }
-            Technique finisher = style.strike(CombatStyle.COMBO_LENGTH - 1);
-            h.assertTrue(finisher.impactTick() >= 6 && finisher.hold() >= 2,
-                    style.id() + " : le coup final doit s'annoncer et finir sur une pose tenue");
-            Technique heavy = CombatAction.HEAVY.technique(style);
-            h.assertTrue(heavy.impactTick() >= 6 && heavy.hold() >= 2, style.id() + " : HEAVY sans telegraphe");
+            Technique assault = CombatAction.ASSAULT.technique(style);
+            h.assertTrue(assault.contactCount() == 4 && assault.duration() <= 42,
+                    style.id() + " : l'Assaut fait trois coups et un coup final en un peu plus de 2 s");
+            Technique projection = CombatAction.PROJECTION.technique(style);
+            h.assertTrue(projection.impactTick() >= 6 && projection.lift() > 0
+                            && projection.knockback() >= BCConfig.PROJECTION_MIN_KNOCKBACK.get(),
+                    style.id() + " : la Projection s'annonce, projette et casse le mur percute");
         }
         h.succeed();
     }
@@ -124,7 +134,8 @@ public final class CombatTechniqueTests {
         h.assertTrue(CombatEngine.pressNpc(far) && CombatEngine.pressNpc(near), "Les deux coups doivent partir");
         double farStep = far.getDeltaMovement().horizontalDistance();
         double nearStep = near.getDeltaMovement().horizontalDistance();
-        h.assertTrue(farStep > .1 && far.getDeltaMovement().z > 0,
+        // L'avancee se repartit jusqu'au contact (tick 6) : le premier pas en porte une petite part.
+        h.assertTrue(farStep > .05 && far.getDeltaMovement().z > 0,
                 "Sans cible a portee, le coup avance vers l'avant : " + farStep);
         h.assertTrue(nearStep < .02, "Devant une cible au contact, le coup frappe sur place : " + nearStep);
         h.succeed();
@@ -136,6 +147,7 @@ public final class CombatTechniqueTests {
      */
     @GameTest(template = "platform", batch = "technique_counter", timeoutTicks = 60)
     public static void perfectParryBlinksBehindAndOpensARiposte(GameTestHelper h) {
+        CombatEvasion.forcedRoll = true;
         var npc = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 2));
         var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
         npc.setYRot(0);
@@ -155,7 +167,7 @@ public final class CombatTechniqueTests {
             enemyMark[0] = enemy.position();
             h.assertTrue(!npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "L'attaque doit etre paree");
             Vec3 facing = Vec3.directionFromRotation(0, enemy.getYRot());
-            // La parade seule ne teleporte plus par defaut (GUIDE_03) ; le pas de cote reste devant l'attaquant.
+            // La parade est une teleportation : dans le dos de l'attaquant si parryCounterTeleport, sinon de cote.
             boolean behind = npc.position().subtract(enemy.position()).dot(facing) < -.5;
             h.assertTrue(behind == BCConfig.PARRY_COUNTER.get(), "La parade suit parryCounterTeleport : " + behind);
             if (!behind) h.assertTrue(com.blackclover.mod.combat.FlashStep.blinkBehind(npc, enemy, .55),

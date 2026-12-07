@@ -58,7 +58,6 @@ import java.util.Map;
  * personne (melee, sorts, ruee d'Epic Fight), pour qu'un seul rendu dessine le joueur a la fois.
  */
 public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, YamiPlayerRenderer.YamiBody> {
-    private static final String[] COMBAT_BONES = {"body", "arm_left", "arm_right", "leg_left", "leg_right", "weapon"};
     private static final Map<Integer, Tip> TIPS = new HashMap<>();
     private static YamiPlayerRenderer instance;
 
@@ -230,6 +229,12 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
                         .then("animation.dimension_slash_charge", Animation.LoopType.PLAY_ONCE)
                         .thenLoop("animation.dimension_slash_hold"));
             }
+            // Meme principe pour le katana pose sur l'epaule, puis tenu en boucle.
+            if (clip.startsWith("katana_shoulder")) {
+                return SPELLS.computeIfAbsent("shoulder", unused -> RawAnimation.begin()
+                        .then("animation.katana_shoulder", Animation.LoopType.PLAY_ONCE)
+                        .thenLoop("animation.katana_shoulder_idle"));
+            }
             return SPELLS.computeIfAbsent(clip, name -> RawAnimation.begin().thenPlayAndHold("animation." + name));
         }
 
@@ -268,20 +273,16 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
             }
         }
 
-        /** Clips de melee partages. Le rig de Yami est le miroir de celui de Patry : Y et Z changent de signe. */
+        /**
+         * Clips de melee partages, joues par {@link GeoCombatPose} : changement de repere vers GeckoLib, bras et tete
+         * ramenes sous le buste, jambes du rig nommees a l'envers.
+         */
         private void melee(Player player, float partialTick) {
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
             if (katana(player, frame, partialTick)) return;
             CombatAnimations.Clip clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
             if (clip == null) return;
-            for (String name : COMBAT_BONES) {
-                CoreGeoBone bone = getAnimationProcessor().getBone(name);
-                if (bone == null) continue;
-                var rotation = clip.sample(name, frame.progress());
-                rotate(name, Mth.lerp(frame.blend(), bone.getRotX(), -rotation.x),
-                        Mth.lerp(frame.blend(), bone.getRotY(), rotation.y),
-                        Mth.lerp(frame.blend(), bone.getRotZ(), -rotation.z));
-            }
+            GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.YAMI);
         }
 
         /**
