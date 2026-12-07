@@ -117,7 +117,7 @@ Chaque clip de 0,60 seconde est échantillonné à 120 i/s. Le script écrit les
 
 `TimeMagic` assemble les dix sorts du kit resserré. `TimeState` conserve en mémoire historique de vie, zones et délais. `TimeStop` gère le gel, sa libération et sa synchronisation. `TimeEvents` traite défenses, impacts, résurrection et tâches différées. `BlockHistory` mémorise les blocs affectés par les explosions.
 
-`JuliusBossEntity` hérite de `RpgNpcEntity` et conserve son IA temporelle. Ses attaques explosives passent par `SpellCaster.castNpc` et `TimeOffense`. `magic/Destruction` creuse les cratères en vagues sous un budget par tick et enregistre les blocs retirés dans `BlockHistory`. Voir [l’arsenal de Julius](../gameplay/JULIUS_OFFENSIF.md).
+`JuliusBossEntity` hérite de `RpgNpcEntity` et conserve son IA temporelle. Ses attaques explosives passent par `SpellCaster.castNpc` et `TimeOffense`. `magic/Destruction` creuse les cratères en vagues sous un budget par tick et enregistre les blocs retirés dans `BlockHistory`. Voir [l’arsenal de Julius](../gameplay/JULIUS_OFFENSIF.md). Les cratères de combat sont moins profonds, rasent un dôme au-dessus de l’impact et ne s’empilent pas vers le bas ; `entity/ai/NpcEndurance` donne aux PNJ résistance selon le grade, plafond par coup, PV minimum et régénération. Voir [les combats longs](../gameplay/COMBATS_LONGS.md).
 
 ## Client et ressources
 

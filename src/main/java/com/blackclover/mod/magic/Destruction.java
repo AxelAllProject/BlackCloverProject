@@ -49,7 +49,22 @@ public final class Destruction {
     private static final int MAX_PITS_PER_LEVEL = 16_000;
     private static final Map<ServerLevel, java.util.ArrayDeque<Pit>> PITS = new HashMap<>();
 
-    private record Pit(UUID caster, BlockPos origin, double radius, double depth, double resistance) {}
+    private record Pit(UUID caster, BlockPos origin, double radius, double depth, double resistance, int floor) {}
+
+    /**
+     * Sol d'origine d'une zone deja marquee par des crateres de combat, par cellule de 4 x 4 colonnes :
+     * {@code ground} est la surface avant le premier impact, {@code bottom} le fond le plus bas qu'un seul
+     * cratere y a le droit d'atteindre. Les impacts repetes au meme endroit elargissent la zone au lieu de
+     * l'enfoncer : un combat ne s'enterre plus coup apres coup.
+     */
+    private record Scar(int ground, int bottom, long until) {}
+
+    private static final Map<ServerLevel, Map<Long, Scar>> SCARS = new HashMap<>();
+    /** Duree de vie d'une cicatrice sans nouvel impact : dix minutes. */
+    private static final long SCAR_TICKS = 12_000;
+    private static final int MAX_SCARS_PER_LEVEL = 20_000;
+    /** Aucun plancher : chantiers d'ultime, fleches de la pluie, coupes. */
+    private static final int NO_FLOOR = Integer.MIN_VALUE;
 
     /** Plans verticaux en file (coupe dimensionnelle) : une colonne de blocs par entree, sous le meme budget. */
     private static final int MAX_COLUMNS_PER_LEVEL = 60_000;
@@ -67,6 +82,7 @@ public final class Destruction {
     public static void clearJobs(ServerLevel level) {
         JOBS.remove(level);
         COLUMNS.remove(level);
+        SCARS.remove(level);
     }
 
     private static final class Job {
@@ -79,15 +95,24 @@ public final class Destruction {
         final double speed;
         /** Retrait sans mise a jour des voisins, et budget propre : l'ultime ne fait pas la queue. */
         final boolean burst;
+        /** Hauteur du dome rase au-dessus du point d'impact, au centre, en blocs (1 : la couche juste au-dessus). */
+        final double height;
+        /** Altitude absolue sous laquelle ce cratere ne creuse plus ({@link #NO_FLOOR} : aucune limite). */
+        final int floor;
         double carved;
         /** L'anneau courant a ete interrompu faute de temps : il sera repris au tick suivant. */
         boolean interrupted;
 
         Job(UUID caster, BlockPos origin, double radius, double depth, double resistance) {
-            this(caster, origin, radius, depth, resistance, RADIUS_PER_TICK, false);
+            this(caster, origin, radius, depth, resistance, RADIUS_PER_TICK, false, 1, NO_FLOOR);
         }
 
         Job(UUID caster, BlockPos origin, double radius, double depth, double resistance, double speed, boolean burst) {
+            this(caster, origin, radius, depth, resistance, speed, burst, 1, NO_FLOOR);
+        }
+
+        Job(UUID caster, BlockPos origin, double radius, double depth, double resistance, double speed, boolean burst,
+            double height, int floor) {
             this.caster = caster;
             this.origin = origin;
             this.radius = radius;
@@ -95,6 +120,13 @@ public final class Destruction {
             this.resistance = resistance;
             this.speed = speed;
             this.burst = burst;
+            this.height = height;
+            this.floor = floor;
+        }
+
+        /** Couches rasees au-dessus du centre pour une colonne a {@code edge} (0 au centre, 1 au bord). */
+        int above(double edge) {
+            return Math.max(1, (int) Math.round(height * Math.sqrt(Math.max(0, 1 - edge * edge))));
         }
     }
 
@@ -133,13 +165,81 @@ public final class Destruction {
                 config.craterDepth().get() * factor, config.blockResistance().get());
     }
 
-    /** Cratere en vagues : rayon et profondeur en blocs, resistance maximale des blocs au centre. */
+    /**
+     * Cratere en vagues : rayon et profondeur en blocs, resistance maximale des blocs au centre.
+     *
+     * <p>Le cratere de combat est plus horizontal que vertical : il ne garde qu'une part de sa profondeur
+     * ({@code craterDepthFactor}) et rase en echange un dome au-dessus de l'impact ({@code craterHeightFactor}),
+     * qui tranche collines, arbres et murs autour du combat. Les impacts repetes au meme endroit ne descendent
+     * pas plus bas qu'un seul cratere ({@code limitCraterStacking}).</p>
+     */
     public static void crater(ServerLevel level, LivingEntity caster, BlockPos center,
                               double radius, double depth, double resistance) {
         if (!allowed(level, caster) || radius < 1 || depth < 1 || caster == null) return;
         List<Job> jobs = JOBS.computeIfAbsent(level, ignored -> new ArrayList<>());
         if (jobs.size() >= MAX_JOBS_PER_LEVEL) return;
-        jobs.add(new Job(caster.getUUID(), center, radius, depth, resistance));
+        double shaped = Math.max(1, depth * BCConfig.CRATER_DEPTH_FACTOR.get());
+        double height = Math.max(1, radius * BCConfig.CRATER_HEIGHT_FACTOR.get());
+        jobs.add(new Job(caster.getUUID(), center, radius, shaped, resistance, RADIUS_PER_TICK, false,
+                height, floor(level, center, radius, shaped)));
+    }
+
+    /**
+     * Petit cratere de combat instantane (lames et coups de lumiere) : comme {@link #pitNow}, mais sans
+     * descendre sous le fond deja atteint par les impacts precedents au meme endroit.
+     */
+    public static void combatPit(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth,
+                                 double resistance) {
+        if (!allowed(level, caster) || radius < .5 || depth < .5 || caster == null) return;
+        pitNow(level, caster, center, radius, depth, resistance, floor(level, center, radius, depth));
+    }
+
+    /**
+     * Plancher d'un cratere de combat : la surface d'origine de la zone moins la profondeur du plus profond
+     * cratere deja ouvert ici. Le premier impact n'est pas limite ; les suivants elargissent la zone.
+     */
+    private static int floor(ServerLevel level, BlockPos center, double radius, double depth) {
+        if (!BCConfig.CRATER_STACKING_LIMIT.get()) return NO_FLOOR;
+        Map<Long, Scar> scars = SCARS.computeIfAbsent(level, ignored -> new HashMap<>());
+        long now = level.getGameTime();
+        if (scars.size() >= MAX_SCARS_PER_LEVEL) scars.values().removeIf(scar -> scar.until() < now);
+        int reach = (int) Math.ceil(depth);
+        int cells = (int) Math.ceil(radius) >> 2;
+        int cx = center.getX() >> 2;
+        int cz = center.getZ() >> 2;
+        int bottom = NO_FLOOR;
+        for (int dx = -cells; dx <= cells; dx++) {
+            for (int dz = -cells; dz <= cells; dz++) {
+                if (dx * dx + dz * dz > (cells + .5) * (cells + .5)) continue;
+                long key = BlockPos.asLong(cx + dx, 0, cz + dz);
+                Scar scar = scars.get(key);
+                boolean origin = dx == 0 && dz == 0;
+                if (scar == null || scar.until() < now) {
+                    int ground = surface(level, origin ? center
+                            : new BlockPos(((cx + dx) << 2) + 2, center.getY(), ((cz + dz) << 2) + 2), radius);
+                    scar = new Scar(ground, ground - reach, now + SCAR_TICKS);
+                } else {
+                    scar = new Scar(scar.ground(), Math.min(scar.bottom(), scar.ground() - reach), now + SCAR_TICKS);
+                }
+                if (scars.size() < MAX_SCARS_PER_LEVEL || scars.containsKey(key)) scars.put(key, scar);
+                if (origin) bottom = scar.bottom();
+            }
+        }
+        return bottom;
+    }
+
+    /**
+     * Surface d'une colonne au moment de l'impact. Sous un plafond (grotte, toit) ou au-dessus d'un vide,
+     * la surface vue du ciel ne veut rien dire : on garde alors l'altitude de l'impact.
+     */
+    private static int surface(ServerLevel level, BlockPos at, double radius) {
+        if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) return at.getY();
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                at.getX(), at.getZ()) - 1;
+        if (top <= level.getMinBuildHeight() || top > at.getY() + radius + 2 || top < at.getY() - radius - 8) {
+            return at.getY();
+        }
+        return top;
     }
 
     /**
@@ -159,14 +259,20 @@ public final class Destruction {
      */
     public static void pitNow(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth, double resistance) {
         if (!allowed(level, caster) || radius < .5 || depth < .5 || caster == null) return;
+        pitNow(level, caster, center, radius, depth, resistance, NO_FLOOR);
+    }
+
+    private static void pitNow(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth,
+                               double resistance, int floor) {
         // File d'attente non vide : on respecte l'ordre, le cratere attend son tour (quelques ticks au plus).
         var waiting = PITS.get(level);
         if ((waiting != null && !waiting.isEmpty()) || !timeLeft(level)) {
-            pit(level, caster, center, radius, depth, resistance);
+            var pits = PITS.computeIfAbsent(level, ignored -> new java.util.ArrayDeque<>());
+            if (pits.size() < MAX_PITS_PER_LEVEL) pits.addLast(new Pit(caster.getUUID(), center, radius, depth, resistance, floor));
             return;
         }
         long start = System.nanoTime();
-        carveQuiet(level, caster, new Job(caster.getUUID(), center, radius, depth, resistance));
+        carveQuiet(level, caster, new Job(caster.getUUID(), center, radius, depth, resistance, RADIUS_PER_TICK, false, 1, floor));
         long spent = System.nanoTime() - start;
         spend(level, spent);
         work(level, spent);
@@ -252,7 +358,7 @@ public final class Destruction {
     public static void pit(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth, double resistance) {
         if (!allowed(level, caster) || radius < .5 || depth < .5 || caster == null) return;
         var pits = PITS.computeIfAbsent(level, ignored -> new java.util.ArrayDeque<>());
-        if (pits.size() < MAX_PITS_PER_LEVEL) pits.addLast(new Pit(caster.getUUID(), center, radius, depth, resistance));
+        if (pits.size() < MAX_PITS_PER_LEVEL) pits.addLast(new Pit(caster.getUUID(), center, radius, depth, resistance, NO_FLOOR));
     }
 
     /**
@@ -325,7 +431,6 @@ public final class Destruction {
         }
         for (Iterator<Job> it = jobs.iterator(); it.hasNext();) {
             Job job = it.next();
-            if (job.radius >= 30 && level.getEntity(job.caster) == null) System.out.println("DESTDBG gone t=" + level.getGameTime() + " uuid=" + job.caster + " carved=" + job.carved);
             if (!(level.getEntity(job.caster) instanceof LivingEntity caster) || !caster.isAlive()) {
                 it.remove();
                 continue;
@@ -355,7 +460,8 @@ public final class Destruction {
             Pit pit = pits.removeFirst();
             if (!(level.getEntity(pit.caster) instanceof LivingEntity caster) || !caster.isAlive()) continue;
             long start = System.nanoTime();
-            carveQuiet(level, caster, new Job(pit.caster, pit.origin, pit.radius, pit.depth, pit.resistance));
+            carveQuiet(level, caster, new Job(pit.caster, pit.origin, pit.radius, pit.depth, pit.resistance,
+                    RADIUS_PER_TICK, false, 1, pit.floor));
             spend(level, System.nanoTime() - start);
         }
         if (pits.isEmpty()) PITS.remove(level);
@@ -406,7 +512,8 @@ public final class Destruction {
                 if (distance > job.radius) continue;
                 double edge = distance / job.radius;
                 int depth = (int) Math.round(job.depth * Math.sqrt(Math.max(0, 1 - edge * edge)));
-                for (int y = -1; y < depth; y++) {
+                for (int y = -job.above(edge); y < depth; y++) {
+                    if (y >= 0 && job.origin.getY() - y < job.floor) break;
                     cursor.set(job.origin.getX() + x, job.origin.getY() - y, job.origin.getZ() + z);
                     BlockState state = level.getBlockState(cursor);
                     if (!canRemove(level, caster, cursor, state, job.resistance)) continue;
@@ -432,6 +539,7 @@ public final class Destruction {
             COLUMNS.remove(level);
             CLOCK.remove(level);
             WORK.remove(level);
+            SCARS.remove(level);
         }
     }
 
@@ -454,8 +562,10 @@ public final class Destruction {
                 double edge = distance / job.radius;
                 int depth = (int) Math.round(job.depth * Math.sqrt(Math.max(0, 1 - edge * edge)));
                 double resistance = job.resistance * (1 - 0.70 * edge);
-                // y = -1 : la couche juste au-dessus du centre ; y > 0 : on descend dans le sol.
-                for (int y = -1; y <= depth; y++) {
+                // y < 0 : le dome rase au-dessus du centre (au moins la couche juste au-dessus) ; y > 0 : on
+                // descend dans le sol, jamais sous le plancher de la zone.
+                for (int y = -job.above(edge); y <= depth; y++) {
+                    if (y >= 0 && job.origin.getY() - y < job.floor) break;
                     cursor.set(job.origin.getX() + x, job.origin.getY() - y, job.origin.getZ() + z);
                     BlockState state = level.getBlockState(cursor);
                     if (!canRemove(level, caster, cursor, state, resistance)) continue;

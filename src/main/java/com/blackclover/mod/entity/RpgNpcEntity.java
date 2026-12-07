@@ -4,6 +4,7 @@ import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.ai.NpcCombatGoal;
+import com.blackclover.mod.entity.ai.NpcEndurance;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.rpg.RpgStat;
 import com.blackclover.mod.rpg.RpgDiplomacy;
@@ -105,6 +106,7 @@ public class RpgNpcEntity extends PathfinderMob {
             mana = Float.isFinite(mana) ? Math.min(maxMana(), mana + BCConfig.MANA_REGEN_PER_SECOND.get().floatValue()
                     + BCConfig.MANA_REGEN_PER_LEVEL.get().floatValue() * (definition.level() - 1)) : maxMana();
             RpgStats.applyAttributes(this);
+            NpcEndurance.tick(this);
             grudges.values().removeIf(until -> until <= level().getGameTime());
             cooldowns.values().removeIf(until -> until <= level().getGameTime());
         }
@@ -213,6 +215,7 @@ public class RpgNpcEntity extends PathfinderMob {
         }
         xpReward = definition.vanillaXp();
         RpgStats.applyAttributes(this);
+        NpcEndurance.applyHealth(this);
         setHealth(getMaxHealth());
         return result;
     }
