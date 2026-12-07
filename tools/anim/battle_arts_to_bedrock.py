@@ -1,9 +1,10 @@
-"""Clips d'epee tires de Battle Arts (style Ronin, uchigatana) vers les os du modele du jeu.
+"""Clips d'epee tires de Battle Arts (styles Ronin et Duelliste) vers les os du modele du jeu.
 
-    python3 tools/anim/battle_arts_to_bedrock.py [--source references/combat/battle_arts/ronin_uchigatana]
+    python3 tools/anim/battle_arts_to_bedrock.py [--source references/combat/battle_arts]
 
 Source : Forixaim, Epic Fight Battle Arts, https://github.com/Forixaim/Epic-Fight-Battle-Styles,
-dossier `src/main/resources/assets/battle_arts/animmodels/animations/battle_style/advanced/ronin/uchigatana`.
+dossiers `src/main/resources/assets/battle_arts/animmodels/animations/battle_style/advanced/<style>/<arme>`,
+copies dans `references/combat/battle_arts/<style>_<arme>/` (ronin_uchigatana, ronin_tachi, duelist_sword).
 Les animations de Forixaim sont sous licence CC-BY-SA : les clips produits ici en derivent et restent
 sous CC-BY-SA, avec ce credit (voir docs/technique/ANIMATION_LIBRARIES.md).
 
@@ -25,22 +26,26 @@ from math import acos, atan2, degrees, sqrt
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "references/combat/battle_arts/ronin_uchigatana"
+BATTLE_ARTS = ROOT / "references/combat/battle_arts"
+SOURCE = BATTLE_ARTS / "ronin_uchigatana"
 OUTPUT = ROOT / "src/main/resources/assets/blackclover/animations/sword_battle_arts.animation.json"
 PX = 16.0
 CREDITS = ("Derived from Forixaim's Battle Arts animations (https://github.com/Forixaim/Epic-Fight-Battle-Styles), "
-           "Ronin uchigatana style, licensed CC BY-SA (Forixaim's assets). Retargeted to the vanilla player model by "
+           "Ronin (uchigatana, tachi) and Duelist (sword) styles, licensed CC BY-SA (Forixaim's assets). Retargeted to the vanilla player model by "
            "tools/anim/battle_arts_to_bedrock.py; this file is shared under the same license.")
 
-# creneau du jeu -> (clip source, contact en secondes ou None pour le milieu de la trainee)
+# creneau du jeu -> (style/clip source, contact en secondes ou None pour le milieu de la trainee,
+#                    debut en secondes, courbe de temps du jeu). Le contact est le premier contact du serveur.
+# Melange de styles : coupes variees en hauteur et en rythme, Quadsting pour les quatre contacts de l'Assaut.
+# Ecarte : duelist_sword/shooting_star (la vrille, sans hauteur, se lit comme une chute au sol).
 CLIPS = {
-    "horizontal": ("auto1", None),
-    "reverse": ("auto2", None),
-    "diagonal": ("auto3", None),
-    "circular": ("flying_shockwave", None),
-    "cleave": ("flash_cleave", None),
-    "assault": ("dash_attack", None),
-    "projection": ("airslash", None),
+    "horizontal": ("ronin_uchigatana/auto1", None, 0, 1.4),       # degaine accroupi, coupe a plat
+    "reverse": ("duelist_sword/auto2", None, 0, 1.4),             # revers ample, bras tendu
+    "diagonal": ("ronin_tachi/auto1", None, 1 / 60, 1.4),         # armee haute, coupe en diagonale
+    "circular": ("ronin_tachi/innate", .40, 1 / 60, 1.2),         # rafale de coupes dans tous les sens
+    "cleave": ("ronin_uchigatana/flash_cleave", None, 0, 1.4),    # coupe eclair qui traverse
+    "assault": ("duelist_sword/quadsting", .62, 0, 1.0),          # quatre estocs en fente
+    "projection": ("duelist_sword/auto3", None, 0, 1.4),          # coupe montante qui souleve
 }
 
 # Espace du rig (X droite, Y devant, Z haut) -> espace « Blender » des exports existants (X gauche,
@@ -152,6 +157,15 @@ def matrix_local(m):
 
 
 # ------------------------------------------------------------------ lecture
+def biped_armature(folder):
+    """Armature d'un clip qui ne l'embarque pas : un autre clip du dossier, sinon celui du style Ronin."""
+    for candidate in sorted(folder.glob("*.json")) + sorted(SOURCE.glob("*.json")):
+        armature = json.loads(candidate.read_text(encoding="utf-8")).get("armature")
+        if armature:
+            return armature
+    raise ValueError("aucune armature Armatures.BIPED pres de " + str(folder))
+
+
 class Rig:
     def __init__(self, path):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -166,7 +180,7 @@ class Rig:
                 walk(child, node["name"])
 
         # Certains clips n'embarquent pas l'armature : c'est la meme pour tout le style (Armatures.BIPED).
-        armature = data.get("armature") or json.loads((Path(path).parent / "auto1.json").read_text(encoding="utf-8"))["armature"]
+        armature = data.get("armature") or biped_armature(Path(path).parent)
         for node in armature["hierarchy"]:
             walk(node, None)
         self.tracks = {joint["name"]: joint for joint in data["animation"]}
@@ -260,17 +274,18 @@ def tip(world, rest_world, limb):
     return add(world[lower][1], app(world[lower][0], app(tr(rest_world[lower][0]), (0.0, 0.0, -length))))
 
 
-def convert(path, contact=None, trail=None):
+def convert(path, contact=None, trail=None, start=0.0, snap=1.0):
     rig = Rig(path)
     rest = rig.world(0, posed=False)
     tracks = {b: {} for b in ("root", "body", "head", "arm_right", "arm_left", "leg_right", "leg_left", "weapon")}
     angles = {}
-    root0 = rig.world(0)["Root"][1]
+    root0 = rig.world(start)["Root"][1]
     step = 1 / 60
-    count = int(round(rig.length / step))
+    length = rig.length - start
+    count = int(round(length / step))
     for i in range(count + 1):
-        time = min(rig.length, i * step)
-        key = "%.4f" % time
+        key = "%.4f" % min(length, i * step)
+        time = min(rig.length, start + i * step)
         w = rig.world(time)
         drift = sub(w["Root"][1], root0)
         drift = (drift[0], drift[1], 0.0)
@@ -326,9 +341,9 @@ def convert(path, contact=None, trail=None):
     if contact is None:
         contact = (trail[0] + trail[1]) / 2 if trail else peak(rig)
     return {
-        "animation_length": round(rig.length, 4),
-        "impact_progress": round(contact / rig.length, 6),
-        "time_snap": 1,
+        "animation_length": round(length, 4),
+        "impact_progress": round((contact - start) / length, 6),
+        "time_snap": snap,
         "bones": tracks,
     }, contact
 
@@ -349,22 +364,23 @@ def peak(rig):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", default=str(SOURCE))
+    parser.add_argument("--source", default=str(BATTLE_ARTS), help="dossier des styles Battle Arts telecharges")
     parser.add_argument("--out", default=str(OUTPUT))
     args = parser.parse_args()
     source = Path(args.source)
     clips = {}
-    for slot, (name, contact) in CLIPS.items():
+    for slot, (clip_name, contact, start, snap) in CLIPS.items():
+        style, name = clip_name.split("/")
         trail = None
-        data = source / "data" / (name + ".json")
+        data = source / style / "data" / (name + ".json")
         if data.exists():
             effects = json.loads(data.read_text(encoding="utf-8")).get("trail_effects", [])
             if effects:
                 trail = (effects[0]["start_time"], effects[0]["end_time"])
-        clip, hit = convert(source / (name + ".json"), contact, trail)
+        clip, hit = convert(source / style / (name + ".json"), contact, trail, start, snap)
         clips["animation.combat.sword." + slot] = clip
-        print("%-11s <- %-17s %5.1f ticks, contact %.2f s (%.3f)"
-              % (slot, name, clip["animation_length"] * 20, hit, clip["impact_progress"]))
+        print("%-11s <- %-30s %5.1f ticks, contact %.2f s (%.3f)"
+              % (slot, clip_name, clip["animation_length"] * 20, hit, clip["impact_progress"]))
     rows = ["    %s: %s" % (json.dumps(n), json.dumps(c, separators=(",", ":"))) for n, c in clips.items()]
     Path(args.out).write_text('{\n  "format_version": "1.8.0",\n  "credits": ' + json.dumps(CREDITS) + ',\n  "animations": {\n'
                               + ",\n".join(rows) + "\n  }\n}\n", encoding="utf-8")
