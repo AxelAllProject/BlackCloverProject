@@ -167,6 +167,9 @@ public final class CombatRenderEvents {
             }
         }
 
+        /** Releve du bras d'epee en premiere personne, en radians (negatif : vers le haut). */
+        private static final float FIRST_PERSON_LIFT = -35 * Mth.DEG_TO_RAD;
+
         private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, PlayerRenderer renderer,
                                       HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame, ItemStack sword) {
             boolean left = handSide == HumanoidArm.LEFT;
@@ -183,8 +186,11 @@ public final class CombatRenderEvents {
             var rest = arm.getInitialPose();
             Vector3f shoulderOffset;
             if (clip.baked()) {
-                shoulderOffset = clip.position("arm_right", time).mul(weight);
+                // Epaule par rapport au cou : la camera suit la tete, pas l'accroupi du coup.
+                shoulderOffset = clip.position("arm_right", time).sub(clip.position("head", time)).mul(weight);
                 if (left) shoulderOffset.x = -shoulderOffset.x;
+                // Les clips portent la lame a hauteur de taille, sous le champ de la camera : le bras se releve.
+                new Quaternionf().rotationX(FIRST_PERSON_LIFT * weight).mul(shoulder, shoulder);
             } else {
                 shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
                         .sub(rest.x, rest.y, rest.z).add(root).mul(weight);

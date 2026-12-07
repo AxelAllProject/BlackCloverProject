@@ -109,9 +109,8 @@ final class GeoCombatPose {
 
     private static void blend(CoreGeoBone bone, Vector3f angles, float weight, Vector3f signs) {
         if (bone == null) return;
-        bone.setRotX(Mth.lerp(weight, bone.getRotX(), signs.x * angles.x));
-        bone.setRotY(Mth.lerp(weight, bone.getRotY(), signs.y * angles.y));
-        bone.setRotZ(Mth.lerp(weight, bone.getRotZ(), signs.z * angles.z));
+        Quaternionf target = new Quaternionf().rotationZYX(signs.z * angles.z, signs.y * angles.y, signs.x * angles.x);
+        set(bone, rotation(bone).slerp(target, weight));
     }
 
     /** GeckoLib tourne un os en Z, puis Y, puis X : la meme composition que {@code rotationZYX}. */
@@ -120,7 +119,7 @@ final class GeoCombatPose {
     }
 
     private static void set(CoreGeoBone bone, Quaternionf rotation) {
-        Vector3f angles = rotation.getEulerAnglesZYX(new Vector3f());
+        Vector3f angles = ZyxAngles.of(rotation);
         bone.setRotX(angles.x);
         bone.setRotY(angles.y);
         bone.setRotZ(angles.z);

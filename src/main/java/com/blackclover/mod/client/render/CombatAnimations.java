@@ -36,6 +36,9 @@ public final class CombatAnimations {
     private static final ResourceLocation COMMANDS = new ResourceLocation(BlackClover.MODID, "animations/combat_commandes.animation.json");
     // Poses des sorts de tenebres (Player Animator), lues par nom : elles n'occupent aucun creneau de melee.
     private static final ResourceLocation DARK = new ResourceLocation(BlackClover.MODID, "animations/yami_player.animation.json");
+    // Coups d'epee de tous les personnages : style Ronin de Battle Arts (Forixaim, CC-BY-SA), recibles par
+    // tools/anim/battle_arts_to_bedrock.py. Lu en dernier : il remplace les clips d'epee precedents.
+    private static final ResourceLocation SWORD = new ResourceLocation(BlackClover.MODID, "animations/sword_battle_arts.animation.json");
     private static Map<String, Clip> clips = Map.of();
     /** Pistes du membre plie par bendy-lib : haut du membre (rotation, position) et pliage de la moitie basse. */
     private static final String BENT = "#bent", BEND = "#bend";
@@ -68,6 +71,10 @@ public final class CombatAnimations {
         if (manager.getResource(DARK).isPresent()) {
             Map<String, Clip> dark = read(manager, DARK, true);
             if (dark != null) loaded.putAll(dark);
+        }
+        if (manager.getResource(SWORD).isPresent()) {
+            Map<String, Clip> sword = read(manager, SWORD, true);
+            if (sword != null) loaded.putAll(sword);
         }
         clips = Map.copyOf(loaded);
     }
@@ -205,7 +212,7 @@ public final class CombatAnimations {
                 // Les angles d'Euler peuvent changer de représentation entre deux poses équivalentes.
                 Quaternionf start = new Quaternionf().rotationZYX(a.z, a.y, a.x);
                 Quaternionf end = new Quaternionf().rotationZYX(b.z, b.y, b.x);
-                return start.slerp(end, t).getEulerAnglesZYX(new Vector3f());
+                return ZyxAngles.of(start.slerp(end, t));
             }
             Vector3f slope = new Vector3f(b).sub(a).div(duration);
             var before = keys.lowerEntry(from.getKey());

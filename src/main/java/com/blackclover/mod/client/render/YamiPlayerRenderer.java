@@ -30,7 +30,6 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3d;
@@ -279,7 +278,7 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
          */
         private void melee(Player player, float partialTick) {
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
-            if (katana(player, frame, partialTick)) return;
+            // Depuis le 7 decembre 2026, l'epee de Yami joue les memes clips Battle Arts que tous les personnages.
             CombatAnimations.Clip clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
             if (clip == null) return;
             GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.YAMI);
@@ -370,10 +369,7 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
             if (t >= 1) return new Vector3f(bx, by, bz);
             Quaternionf a = new Quaternionf().rotateZ(az).rotateY(ay).rotateX(ax);
             Quaternionf b = new Quaternionf().rotateZ(bz).rotateY(by).rotateX(bx);
-            // Angles relus sur la matrice (M = Rz Ry Rx) ; getEulerAnglesZYX de JOML ne suit pas cet ordre.
-            Matrix3f m = new Matrix3f().set(a.slerp(b, t));
-            return new Vector3f((float) Math.atan2(m.m12, m.m22), (float) Math.asin(Mth.clamp(-m.m02, -1, 1)),
-                    (float) Math.atan2(m.m01, m.m00));
+            return ZyxAngles.of(a.slerp(b, t));
         }
 
         /** Geste vanilla (minage, pose de bloc). */

@@ -189,9 +189,11 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         for (int i = 0; i < parts.length; i++) {
             ModelPart part = parts[i];
             int o = i * 6;
-            part.xRot += Mth.wrapDegrees((origin[o] - part.xRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
-            part.yRot += Mth.wrapDegrees((origin[o + 1] - part.yRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
-            part.zRot += Mth.wrapDegrees((origin[o + 2] - part.zRot) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD * weight;
+            // Au plus court entre les deux orientations : melanger les angles un a un retournerait la partie.
+            Quaternionf from = new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
+            Quaternionf to = new Quaternionf().rotationZYX(origin[o + 2], origin[o + 1], origin[o]);
+            Vector3f angles = ZyxAngles.of(from.slerp(to, weight));
+            part.setRotation(angles.x, angles.y, angles.z);
             part.x = Mth.lerp(weight, part.x, origin[o + 3]);
             part.y = Mth.lerp(weight, part.y, origin[o + 4]);
             part.z = Mth.lerp(weight, part.z, origin[o + 5]);
@@ -256,7 +258,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         Quaternionf vanilla = new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
         Quaternionf authored = rotation(mirror(clip.limb(bone, time), mirror));
         if (followsLook) vanilla.mul(authored, authored);
-        pose(part, vanilla.slerp(authored, weight).getEulerAnglesZYX(new Vector3f()), offset, 1);
+        pose(part, ZyxAngles.of(vanilla.slerp(authored, weight)), offset, 1);
     }
 
     private void arm(ModelPart arm, Vector3f rotation, Vector3f root, Vector3f torso, float weight, boolean mirror,
@@ -270,7 +272,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         }
         Quaternionf aim = swordTorso.mul(rotation(local), new Quaternionf());
         Quaternionf current = new Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot);
-        pose(arm, current.slerp(aim, weight).getEulerAnglesZYX(new Vector3f()), offset, 1);
+        pose(arm, ZyxAngles.of(current.slerp(aim, weight)), offset, 1);
     }
 
     private static void pose(ModelPart part, Vector3f rotation, Vector3f offset, float weight) {
