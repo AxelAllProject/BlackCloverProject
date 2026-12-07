@@ -18,6 +18,7 @@ public final class RpgCharacters {
     public static final Character JULIUS = register("julius_novachrono", MagicAttributes.TIME);
     public static final Character PATRY = register("patry", MagicAttributes.LIGHT);
     public static final Character YAMI = register("yami_sukehiro", MagicAttributes.DARK);
+    public static final Character LUCIFERO = register("lucifero", MagicAttributes.GRAVITY);
 
     private RpgCharacters() {}
 

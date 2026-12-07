@@ -49,6 +49,29 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> DIMENSION_CUT = dimension("cut");
     public static final RegistryObject<SoundEvent> DIMENSION_PILLARS = dimension("pillars");
 
+    // Lucifero (magie de gravite) et son ultime : tools/cinematic/build_devil_king_assets.py.
+    public static final RegistryObject<SoundEvent> GRAVITY_FINGER = sound("gravity.finger");
+    public static final RegistryObject<SoundEvent> GRAVITY_CRUSH = sound("gravity.crush");
+    public static final RegistryObject<SoundEvent> GRAVITY_SINGULARITY = sound("gravity.singularity");
+    public static final RegistryObject<SoundEvent> GRAVITY_IMPLODE = sound("gravity.implode");
+    public static final RegistryObject<SoundEvent> GRAVITY_REVERSAL_LIFT = sound("gravity.reversal_lift");
+    public static final RegistryObject<SoundEvent> GRAVITY_REVERSAL_SLAM = sound("gravity.reversal_slam");
+    public static final RegistryObject<SoundEvent> GRAVITY_RING = sound("gravity.ring");
+    public static final RegistryObject<SoundEvent> GRAVITY_FIST = sound("gravity.fist");
+    public static final RegistryObject<SoundEvent> GRAVITY_FIST_IMPACT = sound("gravity.fist_impact");
+    public static final RegistryObject<SoundEvent> GRAVITY_CHARGE = sound("gravity.charge");
+    public static final RegistryObject<SoundEvent> GRAVITY_AURA = sound("gravity.aura");
+    public static final RegistryObject<SoundEvent> GRAVITY_ENTRANCE = sound("gravity.entrance");
+    public static final RegistryObject<SoundEvent> GRAVITY_DESCEND = sound("gravity.descend");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_RISE = sound("devil_king.rise");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_FINGER = sound("devil_king.finger");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_SINGULARITY = sound("devil_king.singularity");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_TEAR = sound("devil_king.tear");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_SILENCE = sound("devil_king.silence");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_COLLAPSE = sound("devil_king.collapse");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_IMPACT = sound("devil_king.impact");
+    public static final RegistryObject<SoundEvent> DEVIL_KING_AFTERMATH = sound("devil_king.aftermath");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> judgment(String name) {

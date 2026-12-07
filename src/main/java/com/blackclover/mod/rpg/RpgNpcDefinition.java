@@ -31,7 +31,13 @@ public enum RpgNpcDefinition {
     LICHT("licht", RpgKingdom.CLOVER, "elf_apostles", 49, RpgRank.LEGEND, CombatStyle.SWORD,
             RpgRace.ELF, "blackclover:sword", 180, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest")),
     PATRY("patry", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 50, RpgRank.LEGEND, CombatStyle.SWORD,
-            RpgRace.ELF, "blackclover:light", 220, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest"));
+            RpgRace.ELF, "blackclover:light", 220, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest")),
+    /**
+     * Lucifero, Roi demon a 50 % (docs/gameplay/LUCIFERO.md). Jamais d'apparition naturelle. Rang le plus haut de
+     * l'echelle actuelle ; il prendra « Roi demon » quand l'echelle a douze rangs sera fusionnee.
+     */
+    LUCIFERO("lucifero", RpgKingdom.SPADE, "underworld_devils", 50, RpgRank.WIZARD_KING, CombatStyle.FISTS,
+            RpgRace.DEVIL, "blackclover:gravity", 500, 0, 0, 1, 50, 72000, true, List.of());
 
     public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
 
@@ -178,7 +184,9 @@ public enum RpgNpcDefinition {
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
             def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
-                    () -> def == LICHT || def == PATRY ? List.of(JULIUS.defaultFaction) : List.of(),
+                    () -> def == LICHT || def == PATRY ? List.of(JULIUS.defaultFaction)
+                            : def == LUCIFERO ? List.of("clover_magic_knights", "diamond_mages", "spade_patrol",
+                            "road_bandits", "elf_apostles", "eye_of_the_midnight_sun") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
             def.rank = builder.defineEnum("rank", def.defaultRank);
             def.race = builder.defineEnum("race", def.defaultRace);
@@ -197,6 +205,8 @@ public enum RpgNpcDefinition {
                         case LICHT -> List.of("dawn_crescent", "crown_of_blades");
                         case PATRY -> List.of("light_sword_of_judgment", "bright_judgment_whip", "heaven_splitting_flash",
                                 "light_shaft_of_divine_punishment", "healing_ray_of_light", "arrows_of_judgment");
+                        case LUCIFERO -> List.of("kings_finger", "gravity_crush", "singularity", "gravity_reversal",
+                                "gravity_ring", "kings_fist", "devil_king_gravity");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -204,7 +214,8 @@ public enum RpgNpcDefinition {
                     () -> def == JULIUS ? List.of("chrono_stasis", "chrono_stasis_grigora", "time_acceleration",
                             "accelerated_aging", "time_reversal", "chrono_anastasis") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
-            def.behavior = builder.defineEnum("behavior", def == BANDIT ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
+            def.behavior = builder.defineEnum("behavior",
+                    def == BANDIT || def == LUCIFERO ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
             def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
                 case JULIUS -> CombatProfile.RANGED;
                 case GUARD -> CombatProfile.DEFENSIVE;
@@ -213,11 +224,12 @@ public enum RpgNpcDefinition {
                 case CLOVER_KNIGHT -> CombatProfile.BALANCED;
                 case BANDIT -> CombatProfile.AGGRESSIVE;
                 case LICHT, PATRY -> CombatProfile.MELEE;
+                case LUCIFERO -> CombatProfile.BALANCED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
-                    def == PATRY ? 8.0 : def == JULIUS || def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
+                    def == PATRY || def == LUCIFERO ? 8.0 : def == JULIUS || def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
-                    def == PATRY ? 22 : def == JULIUS || def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
+                    def == PATRY ? 22 : def == LUCIFERO ? 30 : def == JULIUS || def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
             def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

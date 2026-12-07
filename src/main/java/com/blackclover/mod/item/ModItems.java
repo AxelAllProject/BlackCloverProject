@@ -35,6 +35,8 @@ public final class ModItems {
             () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
     public static final RegistryObject<Item> PATRY_EGG = ITEMS.register("patry_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.PATRY, 0xEEE9DF, 0xF8C945, new Item.Properties()));
+    public static final RegistryObject<Item> LUCIFERO_EGG = ITEMS.register("lucifero_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.LUCIFERO, 0xE4E1E6, 0x2A1238, new Item.Properties()));
     public static final RegistryObject<SwordItem> LIGHT_SWORD = ITEMS.register("light_sword",
             () -> new SwordItem(Tiers.DIAMOND, 3, -2.4f, new Item.Properties()));
 
@@ -56,6 +58,7 @@ public final class ModItems {
                 output.accept(SPADE_SCOUT_EGG.get());
                 output.accept(LICHT_EGG.get());
                 output.accept(PATRY_EGG.get());
+                output.accept(LUCIFERO_EGG.get());
                 output.accept(LIGHT_SWORD.get());
                 output.accept(YAMI_KATANA.get());
                 output.accept(YAMI_BULL_CAPE.get());

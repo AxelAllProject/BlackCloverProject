@@ -192,8 +192,11 @@ public class RpgNpcEntity extends PathfinderMob {
 
     public void finishSpell(Spell spell) {
         mana -= spell.manaCost();
-        cooldowns.put(spell.id(), level().getGameTime() + spell.npcCooldownTicks());
+        cooldowns.put(spell.id(), level().getGameTime() + Math.round(spell.npcCooldownTicks() * spellCooldownFactor()));
     }
+
+    /** Multiplicateur des recharges de sort de ce PNJ (Lucifero les raccourcit dans sa deuxieme phase). */
+    protected float spellCooldownFactor() { return 1; }
 
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }
     public void onSpellCast(Spell spell) { swing(InteractionHand.MAIN_HAND); }

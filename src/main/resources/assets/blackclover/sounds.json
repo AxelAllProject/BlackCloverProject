@@ -267,5 +267,194 @@
         "attenuation_distance": 96
       }
     ]
+  },
+  "gravity.finger": {
+    "subtitle": "subtitles.blackclover.gravity.finger",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/finger",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.crush": {
+    "subtitle": "subtitles.blackclover.gravity.crush",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/crush",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.singularity": {
+    "subtitle": "subtitles.blackclover.gravity.singularity",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/singularity",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.implode": {
+    "subtitle": "subtitles.blackclover.gravity.implode",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/implode",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.reversal_lift": {
+    "subtitle": "subtitles.blackclover.gravity.reversal_lift",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/reversal_lift",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.reversal_slam": {
+    "subtitle": "subtitles.blackclover.gravity.reversal_slam",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/reversal_slam",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.ring": {
+    "subtitle": "subtitles.blackclover.gravity.ring",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/ring",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.fist": {
+    "subtitle": "subtitles.blackclover.gravity.fist",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/fist",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.fist_impact": {
+    "subtitle": "subtitles.blackclover.gravity.fist_impact",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/fist_impact",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.charge": {
+    "subtitle": "subtitles.blackclover.gravity.charge",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/charge",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.aura": {
+    "subtitle": "subtitles.blackclover.gravity.aura",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/aura",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "gravity.entrance": {
+    "subtitle": "subtitles.blackclover.gravity.entrance",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/entrance",
+        "attenuation_distance": 128
+      }
+    ]
+  },
+  "gravity.descend": {
+    "subtitle": "subtitles.blackclover.gravity.descend",
+    "sounds": [
+      {
+        "name": "blackclover:gravity/descend",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "devil_king.rise": {
+    "subtitle": "subtitles.blackclover.devil_king.rise",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/rise",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.finger": {
+    "subtitle": "subtitles.blackclover.devil_king.finger",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/finger",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.singularity": {
+    "subtitle": "subtitles.blackclover.devil_king.singularity",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/singularity",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.tear": {
+    "subtitle": "subtitles.blackclover.devil_king.tear",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/tear",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.silence": {
+    "subtitle": "subtitles.blackclover.devil_king.silence",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/silence",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.collapse": {
+    "subtitle": "subtitles.blackclover.devil_king.collapse",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/collapse",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.impact": {
+    "subtitle": "subtitles.blackclover.devil_king.impact",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/impact",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "devil_king.aftermath": {
+    "subtitle": "subtitles.blackclover.devil_king.aftermath",
+    "sounds": [
+      {
+        "name": "blackclover:devil_king/aftermath",
+        "attenuation_distance": 160
+      }
+    ]
   }
 }

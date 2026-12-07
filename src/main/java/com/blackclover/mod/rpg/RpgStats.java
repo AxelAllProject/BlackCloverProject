@@ -58,8 +58,9 @@ public final class RpgStats {
     public static void applyAttributes(LivingEntity entity) {
         boolean healthChanged = update(entity.getAttribute(Attributes.MAX_HEALTH), HEALTH_ID,
                 bonus(entity, RpgStat.VITALITY), AttributeModifier.Operation.ADDITION);
-        // Julius garde ses 300 points de boss, deja regles a part.
-        if (entity instanceof RpgNpcEntity && !(entity instanceof com.blackclover.mod.entity.JuliusBossEntity)) {
+        // Julius et Lucifero gardent leurs points de boss, deja regles a part.
+        if (entity instanceof RpgNpcEntity && !(entity instanceof com.blackclover.mod.entity.JuliusBossEntity)
+                && !(entity instanceof com.blackclover.mod.entity.LuciferoEntity)) {
             healthChanged |= update(entity.getAttribute(Attributes.MAX_HEALTH), NPC_HEALTH_ID,
                     RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1, AttributeModifier.Operation.MULTIPLY_TOTAL);
         }

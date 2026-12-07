@@ -5,6 +5,7 @@ import com.blackclover.mod.entity.DarkEffectEntity;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
+import com.blackclover.mod.entity.LuciferoEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.PatryEntity;
@@ -61,6 +62,10 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<PatryEntity>> PATRY = ENTITIES.register("patry",
             () -> EntityType.Builder.of(PatryEntity::new, MobCategory.CREATURE)
                     .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":patry"));
+    /** Lucifero, Roi demon : rendu a 1,3 fois la taille humaine, hitbox de 2,6 blocs, suivi de loin. */
+    public static final RegistryObject<EntityType<LuciferoEntity>> LUCIFERO = ENTITIES.register("lucifero",
+            () -> EntityType.Builder.of(LuciferoEntity::new, MobCategory.MONSTER)
+                    .sized(.8f, 2.6f).clientTrackingRange(16).fireImmune().build(BlackClover.MODID + ":lucifero"));
 
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
@@ -91,5 +96,6 @@ public final class ModEntities {
                 .add(Attributes.MAX_HEALTH, 271).add(Attributes.ARMOR, 8).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .39).add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, .47).build());
+        event.put(LUCIFERO.get(), LuciferoEntity.createAttributes().build());
     }
 }

@@ -137,6 +137,13 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
     public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_SCALE;
     public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_DAMAGE_TAKEN;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_SCALE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_BLOCK_RESISTANCE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_AURA_RADIUS;
+    public static final ForgeConfigSpec.BooleanValue GRAVITY_AURA_PRESSURE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FLIGHT_MANA;
+    public static final ForgeConfigSpec.DoubleValue DEVIL_KING_SCALE;
+    public static final ForgeConfigSpec.DoubleValue DEVIL_KING_DAMAGE_TAKEN;
     public static final ForgeConfigSpec.BooleanValue CINEMATIC_CAMERA;
     public static final ForgeConfigSpec.BooleanValue WITNESS_CAMERA;
     public static final ForgeConfigSpec.DoubleValue WITNESS_CAMERA_TILT;
@@ -445,6 +452,22 @@ public final class BCConfig {
                 .defineInRange("dimensionZoneScale", 1.0, 0.1, 3);
         DARK_DIMENSION_DAMAGE_TAKEN = b.comment("Part des degats encaissee par Yami pendant la Taillade dimensionnelle, qui ne peut pas etre interrompue")
                 .defineInRange("dimensionDamageTaken", 0.4, 0, 1);
+        b.pop();
+        b.push("gravity");
+        GRAVITY_SCALE = b.comment("Echelle des zones des sorts de gravite de Lucifero (Ecrasement, Renversement, tunnels)")
+                .defineInRange("zoneScale", 1.0, 0.1, 3);
+        GRAVITY_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs arraches par la gravite (50 : jusqu'a l'obsidienne exclue)")
+                .defineInRange("blockResistance", 40.0, 0, 1200);
+        GRAVITY_AURA_RADIUS = b.comment("Rayon de la pression gravitationnelle permanente de Lucifero, en blocs")
+                .defineInRange("auraRadius", 10.0, 0, 32);
+        GRAVITY_AURA_PRESSURE = b.comment("La pression de l'aura ralentit les etres de grade inferieur et fait reculer les PNJ faibles")
+                .define("auraPressure", true);
+        GRAVITY_FLIGHT_MANA = b.comment("Mana depense par seconde de vol par le joueur qui incarne Lucifero")
+                .defineInRange("flightManaPerSecond", 2.0, 0, 50);
+        DEVIL_KING_SCALE = b.comment("Echelle de l'ultime Gravite du Roi demon : rayon du cratere, zone de pression, pans arraches")
+                .defineInRange("devilKingScale", 1.0, 0.1, 3);
+        DEVIL_KING_DAMAGE_TAKEN = b.comment("Part des degats encaissee par Lucifero pendant son ultime, qui ne peut pas etre interrompu")
+                .defineInRange("devilKingDamageTaken", 0.4, 0, 1);
         b.pop();
         com.blackclover.mod.rpg.RpgConfig.define(b);
         SPEC = b.build();
