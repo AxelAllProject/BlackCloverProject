@@ -28,7 +28,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -143,7 +142,9 @@ public final class DevilKingClient {
                 var level = Minecraft.getInstance().level;
                 if (level == null) return at;
                 int x = Mth.floor(at.x), z = Mth.floor(at.z);
-                return new Vec3(at.x, level.hasChunk(x >> 4, z >> 4) ? surface(level, x, z) + 1 : at.y, at.z);
+                int y = level.hasChunk(x >> 4, z >> 4) ? DevilKingTimeline.surface(level, x, z, Mth.floor(packet.target().y) - 1,
+                        DevilKingTimeline.reach(packet.scale())) : Integer.MIN_VALUE;
+                return new Vec3(at.x, y == Integer.MIN_VALUE ? at.y : y + 1, at.z);
             });
         }
 
@@ -265,15 +266,14 @@ public final class DevilKingClient {
 
     // ------------------------------------------------------------------ capture des pans
 
-    /** Surface au sens de MOTION_BLOCKING_NO_LEAVES, que le client ne recoit pas : on descend depuis MOTION_BLOCKING. */
+    /**
+     * Surface au sens de MOTION_BLOCKING_NO_LEAVES, que le client ne recoit pas : on descend depuis MOTION_BLOCKING
+     * (camera seulement ; les pans et crateres lisent {@link DevilKingTimeline#surface}, comme le serveur).
+     */
     static int surface(ClientLevel level, int x, int z) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, y, z);
-        while (y > level.getMinBuildHeight()) {
-            BlockState state = level.getBlockState(cursor.setY(y));
-            if ((state.blocksMotion() || !state.getFluidState().isEmpty()) && !(state.getBlock() instanceof LeavesBlock)) break;
-            y--;
-        }
+        while (y > level.getMinBuildHeight() && !DevilKingTimeline.ground(level.getBlockState(cursor.setY(y)))) y--;
         return y;
     }
 
@@ -281,14 +281,15 @@ public final class DevilKingClient {
     private static void capture(ClientLevel level, Active active) {
         double resistance = BCConfig.GRAVITY_BLOCK_RESISTANCE.get();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int line = Mth.floor(active.target().y) - 1, reach = DevilKingTimeline.reach(active.scale());
         for (Slab slab : active.slabs) {
             List<int[]> blocks = new ArrayList<>();
             List<BlockState> states = new ArrayList<>();
             BlockState face = null;
             for (Column column : DevilKingTimeline.columns(slab, active.target())) {
                 if (!level.hasChunk(column.x() >> 4, column.z() >> 4)) continue;
-                int top = surface(level, column.x(), column.z());
-                if (top <= level.getMinBuildHeight()) continue;
+                int top = DevilKingTimeline.surface(level, column.x(), column.z(), line, reach);
+                if (top == Integer.MIN_VALUE) continue;
                 for (int y = top + SLAB_ABOVE; y > top - column.depth(); y--) {
                     BlockState state = level.getBlockState(cursor.set(column.x(), y, column.z()));
                     if (state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()

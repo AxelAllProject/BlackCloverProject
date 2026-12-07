@@ -1,7 +1,11 @@
 package com.blackclover.mod.magic.gravity;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -101,6 +105,39 @@ public final class DevilKingTimeline {
     /** Echelle des tailles visibles (pans, camera) : ni minuscule dans un GameTest, ni demesuree. */
     public static double size(double scale) {
         return Mth.clamp(scale, .25, 2);
+    }
+
+    // ------------------------------------------------------------------ sol
+
+    /** Un bloc qui porte : comme la carte MOTION_BLOCKING_NO_LEAVES, feuillage exclu. */
+    public static boolean ground(BlockState state) {
+        return (state.blocksMotion() || !state.getFluidState().isEmpty()) && !(state.getBlock() instanceof LeavesBlock);
+    }
+
+    /**
+     * Sol d'une colonne, cherche depuis la hauteur {@code line} (le bloc sous la cible) : on monte tant que le bloc
+     * au-dessus porte, ou l'on descend jusqu'au premier qui porte, sur {@code reach} blocs au plus. La carte des
+     * hauteurs ne convient pas : sous un plafond (grotte, scene de GameTest sous l'ocean), elle donne la surface
+     * au-dessus de la scene. Meme lecture cote serveur et client. {@link Integer#MIN_VALUE} : aucun sol.
+     */
+    public static int surface(Level level, int x, int z, int line, int reach) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, line, z);
+        int top = Math.min(level.getMaxBuildHeight() - 1, line + reach), bottom = Math.max(level.getMinBuildHeight(), line - reach);
+        if (line > top || line < bottom) return Integer.MIN_VALUE;
+        if (ground(level.getBlockState(cursor))) {
+            int y = line;
+            while (y < top && ground(level.getBlockState(cursor.setY(y + 1)))) y++;
+            return y;
+        }
+        for (int y = line - 1; y >= bottom; y--) {
+            if (ground(level.getBlockState(cursor.setY(y)))) return y;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /** Hauteur de recherche du sol autour de la cible, a cette echelle. */
+    public static int reach(double scale) {
+        return (int) Math.ceil(12 + 36 * size(scale));
     }
 
     // ------------------------------------------------------------------ Lucifero
@@ -266,6 +303,8 @@ public final class DevilKingTimeline {
                 list.add(new Column(x, z, depth));
             }
         }
+        // A petite echelle, l'emprise peut tomber entre les centres des blocs : le pan garde au moins sa colonne centrale.
+        if (list.isEmpty()) list.add(new Column(cx, cz, (int) Math.max(1, Math.round(slab.depth))));
         return list;
     }
 

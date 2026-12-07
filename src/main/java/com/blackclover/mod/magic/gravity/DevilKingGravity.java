@@ -22,7 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -250,10 +249,11 @@ public final class DevilKingGravity {
      */
     private static void tear(ServerLevel level, LivingEntity caster, State state, Slab slab) {
         if (!Destruction.allowed(level, caster)) return;
+        int line = Mth.floor(state.target.y) - 1, reach = DevilKingTimeline.reach(state.scale);
         for (Column column : DevilKingTimeline.columns(slab, state.target)) {
             if (!level.hasChunk(column.x() >> 4, column.z() >> 4)) continue;
-            int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.x(), column.z()) - 1;
-            if (surface <= level.getMinBuildHeight()) continue;
+            int surface = DevilKingTimeline.surface(level, column.x(), column.z(), line, reach);
+            if (surface == Integer.MIN_VALUE) continue;
             for (int y = surface + SLAB_ABOVE; y > surface - column.depth(); y--) {
                 state.tearing.addLast(new BlockPos(column.x(), y, column.z()));
             }
@@ -318,7 +318,9 @@ public final class DevilKingGravity {
 
     /**
      * Cratere en terrasses concentriques (1:07 de la reference) : chaque colonne est videe jusqu'au plancher de sa
-     * terrasse, mesure depuis le sol de la cible, et rasee au-dessus (arbres, maisons). Les colonnes sont mises en
+     * terrasse, mesure depuis le sol de la cible, et rasee au-dessus (arbres, maisons). Le sol de chaque colonne est
+     * cherche depuis celui de la cible ({@link DevilKingTimeline#surface}) et sert de ligne de coupe a
+     * {@link Destruction#slice}, qui le garde quand la carte des hauteurs en sort (plafond). Les colonnes sont mises en
      * file par {@link Destruction#slice}, par segments de colonnes voisines au meme sol, de la terrasse du fond vers
      * le bord : le cratere s'ouvre du centre vers l'exterieur, dans le budget de temps de la destruction.
      */
@@ -329,6 +331,7 @@ public final class DevilKingGravity {
         int cx = Mth.floor(state.target.x), cz = Mth.floor(state.target.z);
         int line = Mth.floor(state.target.y) - 1;
         int above = (int) Math.max(6, Math.round(24 * state.scale));
+        int search = DevilKingTimeline.reach(state.scale);
         int size = bound * 2 + 1;
         int[] surface = new int[size * size];
         int[] floor = new int[size * size];
@@ -343,9 +346,9 @@ public final class DevilKingGravity {
                     band[k] = -1;
                     continue;
                 }
-                surface[k] = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                surface[k] = DevilKingTimeline.surface(level, x, z, line, search);
                 floor[k] = line - (int) DevilKingTimeline.craterDepth(state.seed, dx, dz, state.scale) + 1;
-                if (surface[k] < floor[k]) band[k] = -1;
+                if (surface[k] == Integer.MIN_VALUE || surface[k] < floor[k]) band[k] = -1;
             }
         }
         double resistance = GravityCombat.resistance();
