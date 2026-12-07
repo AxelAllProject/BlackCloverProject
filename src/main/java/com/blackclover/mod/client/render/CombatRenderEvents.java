@@ -40,6 +40,7 @@ public final class CombatRenderEvents {
         @SubscribeEvent
         public static void reload(RegisterClientReloadListenersEvent event) {
             event.registerReloadListener((ResourceManagerReloadListener) CombatAnimations::reload);
+            event.registerReloadListener((ResourceManagerReloadListener) YamiKatanaClips::reload);
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)

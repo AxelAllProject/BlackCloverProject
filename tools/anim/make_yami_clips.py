@@ -9,6 +9,9 @@
 
 Les clips deja presents dans les fichiers sont conserves. Les instants sont en ticks.
 
+Un clip dont les cles valent BLOCKBENCH est anime a la main dans le .bbmodel : son animation
+Blockbench fait foi et n'est jamais reecrite ; le script l'echantillonne pour les deux autres sorties.
+
 Reperes. Les directions d'une pose sont (s, u, f) : s vers le cote du sabre, u vers le haut,
 f vers l'avant, dans l'espace du personnage (torse non compris). Le rig de Yami porte le sabre
 a gauche, le joueur a droite : GeckoLib et Player Animator lisent les fichiers Bedrock en miroir
@@ -162,7 +165,13 @@ def aim_trunk(trunk, direction):
 
 
 def lerp_pose(a, b, t):
-    return {k: a[k] + (b[k] - a[k]) * t if k == "crouch" else slerp(a[k], b[k], t) for k in a}
+    def mix(k):
+        if k == "crouch":
+            return a[k] + (b[k] - a[k]) * t
+        if k == "weapon_scale":
+            return tuple(i + (j - i) * t for i, j in zip(a[k], b[k]))
+        return slerp(a[k], b[k], t)
+    return {k: mix(k) for k in a}
 
 
 EASE = {
@@ -193,7 +202,6 @@ CLEAVE = dict(body=(36, -8, 0), head=(12, 0, 0), arm=(-.35, -.72, .6), off=(.34,
               cut=((0, -.5, .87), (0, -.87, -.5)), legs=((-40, 5), (42, 5)))
 CLEAVE_END = dict(body=(39, -9, 0), head=(14, 0, 0), arm=(-.34, -.8, .5), off=(.34, -.82, .48),
                   cut=((0, -.62, .78), (0, -.78, -.62)), legs=((-42, 5), (43, 5)))
-THRUST_BACK = dict(arm=(.5, .3, -.8), cut=((-.06, -.02, 1), (.7, -.7, 0)))
 DODGE = pose(body=(-6, 72, 10), head=(0, 0, 4), arm=(.35, -.9, -.2), off=(-.25, -.95, .2),
              cut=((.1, -.3, 1), (0, -1, -.3)), legs=((-20, 8), (22, 8)), crouch=.4)
 # Ultime : main sur la poignee, sabre au fourreau du cote gauche, lame couchee vers l'arriere (iai).
@@ -234,6 +242,11 @@ def tremble(base, ticks, amplitude, start, every):
 D_RAISE, D_GATHER, D_SILENCE, D_SLASH, D_IMPACT, D_RELEASE = 34, 62, 100, 112, 148, 206
 
 # nom -> (duree en ticks, tick de repere, boucle, cles (tick, pose, courbe d'arrivee))
+# Cles d'un clip anime a la main dans le .bbmodel (voir from_blockbench).
+BLOCKBENCH = "blockbench"
+# Clips propres au rig de Yami : pas de version Player Animator (le joueur sans apparence garde les clips partages).
+GECKO_ONLY = {"katana_horizontal", "katana_reverse", "katana_diagonal", "katana_circular", "katana_cleave"}
+
 CLIPS = {
     "dark_cloaked_slash": (14, 5, False, [
         (0, NEUTRAL, "lin"),
@@ -249,22 +262,15 @@ CLIPS = {
                  cut=((-.92, -.1, -.35), (.35, 0, -.92)), legs=((-38, 4), (36, 3))), "out"),
         (14, NEUTRAL, "soft"),
     ]),
-    "death_thrust": (22, 9, False, [
-        (0, NEUTRAL, "lin"),
-        (2, pose(body=(6, 52, 4), head=(2, 0, 0), off=(-.1, .02, 1), legs=((-24, 5), (22, 5)), **THRUST_BACK), "out"),
-        (5, pose(body=(9, 60, 6), head=(3, 0, 0), off=(-.1, .05, 1), legs=((-30, 5), (28, 5)), **THRUST_BACK), "lin"),
-        (6, pose(body=(24, 56, 4), head=(3, 0, 0), off=(-.1, -.05, 1), legs=((-48, 4), (46, 3)), **THRUST_BACK), "in"),
-        (8, pose(body=(28, 52, 4), head=(4, 0, 0), off=(-.15, -.1, 1), legs=((-52, 4), (50, 3)), **THRUST_BACK), "lin"),
-        (9, pose(body=(27, -46, 0), head=(4, 0, 0), off=(-.6, -.4, -.7), arm=(-.12, -.02, 1),
-                 cut=((0, 0, 1), (.7, -.7, 0)), legs=((-50, 4), (48, 3))), "in"),
-        (11, pose(body=(29, -50, 0), head=(4, 0, 0), off=(-.62, -.42, -.66), arm=(-.15, -.04, 1),
-                  cut=((0, 0, 1), (.7, -.7, 0)), legs=((-50, 4), (48, 3))), "lin"),
-        (13, pose(body=(14, 26, 6), head=(3, 0, 0), off=(-.5, -.75, .3), arm=(.8, -.5, .1),
-                  cut=((.35, .15, .92), (.9, 0, -.35)), legs=((-38, 4), (36, 4))), "out"),
-        (16, pose(body=(12, 20, 6), head=(2, 0, 0), off=(-.35, -.9, .2), arm=(.62, -.78, .05),
-                  cut=((.5, -.55, .6), (.2, -.8, -.5)), legs=((-30, 4), (28, 4))), "soft"),
-        (22, NEUTRAL, "soft"),
-    ]),
+    # Death Thrust (ep. 166) : estoc du cote du sabre, anime a la main dans Blockbench (voir BLOCKBENCH).
+    "death_thrust": (22, 9, False, BLOCKBENCH),
+    # Enchainement au katana du rendu de Yami : un clip par etape du combo d'epee (CombatStyle.SWORD), meme duree
+    # et meme tick de contact que la technique. Animes dans Blockbench, lus par YamiKatanaClips.
+    "katana_horizontal": (10, 4, False, BLOCKBENCH),
+    "katana_reverse": (10, 4, False, BLOCKBENCH),
+    "katana_diagonal": (12, 5, False, BLOCKBENCH),
+    "katana_circular": (12, 6, False, BLOCKBENCH),
+    "katana_cleave": (16, 8, False, BLOCKBENCH),
     "ki_perception": (12, 4, False, [
         (0, NEUTRAL, "lin"),
         (4, pose(**KI), "out"),
@@ -365,6 +371,71 @@ CLIPS = {
 }
 
 
+# --- clips animes dans Blockbench ----------------------------------------------------------------
+
+def spline(points, t):
+    """THREE.SplineCurve.getPoint(t).y : Catmull-Rom uniforme, comme Blockbench."""
+    p = (len(points) - 1) * t
+    i = min(int(p), len(points) - 2)
+    w = p - i
+    p0, p1 = points[max(i - 1, 0)], points[i]
+    p2, p3 = points[min(i + 1, len(points) - 1)], points[min(i + 2, len(points) - 1)]
+    v0, v1 = (p2 - p0) * .5, (p3 - p1) * .5
+    return (2 * p1 - 2 * p2 + v0 + v1) * w ** 3 + (-3 * p1 + 3 * p2 - 2 * v0 - v1) * w ** 2 + v0 * w + p1
+
+
+def channel_at(frames, time):
+    """Valeur d'un canal Blockbench a un instant, selon les regles de BoneAnimator.interpolate."""
+    if not frames:
+        return [0.0, 0.0, 0.0]
+    frames = sorted(frames, key=lambda f: f["time"])
+    value = lambda f: [float(f["data_points"][0][a] or 0) for a in "xyz"]
+    before = [f for f in frames if f["time"] < time]
+    after = [f for f in frames if f["time"] >= time]
+    before, after = before[-1] if before else None, after[0] if after else None
+    if before and abs(before["time"] - time) < 1 / 1200:
+        return value(before)
+    if after and abs(after["time"] - time) < 1 / 1200 or not before:
+        return value(after)
+    if not after or before["interpolation"] == "step":
+        return value(before)
+    t = (time - before["time"]) / (after["time"] - before["time"])
+    kinds = before["interpolation"], after["interpolation"]
+    if kinds[0] == "linear" and kinds[1] in ("linear", "step"):
+        return [a + (b - a) * t for a, b in zip(value(before), value(after))]
+    if "catmullrom" not in kinds:
+        raise ValueError("interpolation Blockbench non geree : %s" % (kinds,))
+    i = frames.index(before)
+    chain = ([frames[i - 1]] if i > 0 else []) + [before, after] + ([frames[i + 2]] if i + 2 < len(frames) else [])
+    u = (t + (1 if i > 0 else 0)) / (len(chain) - 1)
+    return [spline([value(f)[a] for f in chain], u) for a in range(3)]
+
+
+def from_blockbench(name, ticks):
+    """Cles d'un clip anime dans le .bbmodel, un quart de tick a la fois. Les rotations Blockbench
+    inversent X et Y des angles Bedrock ; la hauteur de la racine devient l'accroupissement."""
+    source = json.loads(SOURCE.read_text(encoding="utf-8"))
+    clip = next(a for a in source["animations"] if a["name"] == "animation." + name)
+    tracks = {}
+    for animator in clip["animators"].values():
+        for f in animator.get("keyframes", []):
+            tracks.setdefault((animator["name"], f["channel"]), []).append(f)
+    keys = []
+    for n in range(int(round(ticks * TICK / STEP)) + 1):
+        tick = n * STEP / TICK
+        p = {}
+        for b in ROTATIONS + tuple(e for e in EXTRAS if (e, "rotation") in tracks):
+            x, y, z = channel_at(tracks.get((b, "rotation")), tick * TICK)
+            p[b] = euler(-x, -y, z)
+        p["crouch"] = 0
+        p["crouch"] = drop(p, YAMI) - channel_at(tracks.get(("root", "position")), tick * TICK)[1]
+        if ("weapon", "scale") in tracks:
+            # Lame etiree des coupes (image etiree des animes) : echelle de l'os weapon, rendu de Yami seulement.
+            p["weapon_scale"] = tuple(channel_at(tracks[("weapon", "scale")], tick * TICK))
+        keys.append((tick, p, "lin"))
+    return keys
+
+
 def sample(keys, tick):
     for (t0, a, _), (t1, b, curve) in zip(keys, keys[1:]):
         if tick <= t1 + 1e-9:
@@ -391,6 +462,40 @@ def joint(p, rig, name):
 
 
 ROTATIONS = ("body", "head", "arm_right", "arm_left", "leg_right", "leg_left", "weapon")
+# Coudes du modele de Yami (os forearm_*, pivot 5,5 pixels sous l'epaule) : seuls les clips animes dans Blockbench
+# les plient. Le joueur n'a pas de coude : straighten() tend son bras vers la main de Yami.
+ELBOWS = ("forearm_right", "forearm_left")
+# Os facultatifs des clips Blockbench : coudes et rotation de la racine (tour complet du katana_circular).
+EXTRAS = ELBOWS + ("root",)
+ARM_REST = {"arm_right": ((-2, -11.3, -.6), (-2, -5.5, 0), (0, -5.8, -.6)),
+            "arm_left": ((2, -11.3, 0), (2, -5.5, 0), (0, -5.8, 0))}  # epaule-main, epaule-coude, coude-main
+
+
+def between(a, b):
+    """Plus courte rotation de la direction a vers la direction b."""
+    a, b = unit(a), unit(b)
+    q = (1 + sum(i * j for i, j in zip(a, b)), *cross(a, b))
+    if q[0] < 1e-6:
+        return axis(0, pi)
+    n = sqrt(sum(i * i for i in q))
+    return tuple(i / n for i in q)
+
+
+def straighten(p):
+    """Bras rigide equivalent a un bras plie : il vise la main, l'arme garde son orientation absolue."""
+    p = dict(p)
+    for arm, fore in (("arm_right", "forearm_right"), ("arm_left", "forearm_left")):
+        if fore not in p:
+            continue
+        rest, elbow, hand = ARM_REST[arm]
+        forearm = p.pop(fore)
+        bent = qmul(p[arm], forearm)
+        target = turn(p[arm], tuple(e + h for e, h in zip(elbow, turn(forearm, hand))))
+        straight = qmul(between(turn(p[arm], rest), target), p[arm])
+        if arm == "arm_right":
+            p["weapon"] = qmul(conj(straight), qmul(bent, p["weapon"]))
+        p[arm] = straight
+    return p
 
 
 def simplify(track, tolerance, pinned):
@@ -413,19 +518,27 @@ def simplify(track, tolerance, pinned):
 
 def bake(keys, ticks, flat, mark):
     tracks = {"root": {"position": {}}}
-    for b in ROTATIONS:
-        tracks[b] = {"rotation": {}}
+    bones = ROTATIONS + (() if flat else tuple(e for e in EXTRAS if e in keys[0][1]))
+    for b in bones:
+        tracks.setdefault(b, {})["rotation"] = {}
         if flat and b != "weapon":
             tracks[b]["position"] = {}
-    previous = {b: [0, 0, 0] for b in ROTATIONS}
+    scaled = not flat and "weapon_scale" in keys[0][1]
+    if scaled:
+        tracks["weapon"]["scale"] = {}
+    previous = {b: [0, 0, 0] for b in bones}
     for n in range(int(round(ticks * TICK / STEP)) + 1):
         tick = n * STEP / TICK
         time = round(n * STEP, 4)
         p = sample(keys, tick)
+        if flat:
+            p = straighten(p)
         rig = STEVE if flat else YAMI
         down = drop(p, rig)
         tracks["root"]["position"][time] = [0, down, 0]
-        for b in ROTATIONS:
+        if scaled:
+            tracks["weapon"]["scale"][time] = list(p["weapon_scale"])
+        for b in bones:
             q = p[b]
             if flat and b in ("head", "arm_right", "arm_left"):
                 q = qmul(p["body"], q)
@@ -442,7 +555,7 @@ def bake(keys, ticks, flat, mark):
     for b, channels in tracks.items():
         bones[b] = {}
         for name, track in channels.items():
-            kept = simplify(track, .05 if name == "rotation" else .01, round(mark * TICK, 3))
+            kept = simplify(track, .05 if name == "rotation" else .002 if name == "scale" else .01, round(mark * TICK, 3))
             bones[b][name] = {"%.4f" % t: [round(x, 3) + 0.0 for x in v] for t, v in kept.items()}
     return bones
 
@@ -450,12 +563,16 @@ def bake(keys, ticks, flat, mark):
 def build(flat):
     clips = {}
     for name, (ticks, mark, loop, keys) in CLIPS.items():
+        if flat and name in GECKO_ONLY:
+            continue
         clip = {}
         if loop:
             clip["loop"] = loop
         clip["animation_length"] = round(ticks * TICK, 3)
         if flat:
             clip["impact_progress"] = round(mark / ticks, 6)
+        if keys == BLOCKBENCH:
+            keys = from_blockbench(name, ticks)
         clip["bones"] = bake(keys, ticks, flat, mark)
         clips[("animation.combat.dark." if flat else "animation.") + name] = clip
     return clips
@@ -470,8 +587,11 @@ def dump(data):
 def blockbench(clips, source):
     ids = {g["name"]: g["uuid"] for g in source["groups"]}
     stable = lambda *parts: str(uuid.uuid5(uuid.NAMESPACE_URL, "blackclover/yami/" + "/".join(map(str, parts))))
-    kept = [a for a in source["animations"] if a["name"] not in clips]
+    authored = {"animation." + n for n, c in CLIPS.items() if c[3] == BLOCKBENCH}
+    kept = [a for a in source["animations"] if a["name"] not in clips or a["name"] in authored]
     for name, clip in clips.items():
+        if name in authored:
+            continue
         loop = clip.get("loop")
         animators = {}
         for bone, channels in clip["bones"].items():
