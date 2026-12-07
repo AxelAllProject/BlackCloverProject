@@ -22,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -346,7 +347,13 @@ public final class DevilKingGravity {
                     band[k] = -1;
                     continue;
                 }
-                surface[k] = DevilKingTimeline.surface(level, x, z, line, search);
+                int ground = DevilKingTimeline.surface(level, x, z, line, search);
+                // Destruction#slice coupe depuis la carte des hauteurs quand elle reste a portee : une branche de
+                // bois au-dessus du feuillage la releve. On mesure alors la profondeur depuis elle, sinon la coupe
+                // s'arreterait au-dessus du plancher et laisserait un pilier.
+                int mapped = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                if (ground != Integer.MIN_VALUE && mapped > ground && mapped <= ground + above) ground = mapped;
+                surface[k] = ground;
                 floor[k] = line - (int) DevilKingTimeline.craterDepth(state.seed, dx, dz, state.scale) + 1;
                 if (surface[k] == Integer.MIN_VALUE || surface[k] < floor[k]) band[k] = -1;
             }
