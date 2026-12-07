@@ -299,6 +299,38 @@ STRIKES = {
 }
 
 
+def part(name, lo, hi, dt, spin=0, lift=1.0):
+    """Cles du coup name entre les instants lo et hi, decalees de dt ticks ; spin s'ajoute a la rotation de la
+    racine, lift multiplie la hauteur des sauts."""
+    out = []
+    for e in STRIKES[name][2]:
+        if lo - 1e-9 <= e[0] <= hi + 1e-9:
+            p = dict(e[1])
+            if spin:
+                p["spin"] = p.get("spin", 0) + spin
+            if "lift" in p:
+                p["lift"] = p["lift"] * lift
+            out.append((round(e[0] + dt, 3), p) + tuple(e[2:]))
+    return out
+
+
+# Techniques au clavier (GUIDE_04), memes durees et contacts que CombatAction. Elles enchainent les coups du combo,
+# d'apres la video de reference (combat Minecraft enregistre avec OBS) : arrivee en ruee, revers, toupie, bond et
+# fendant ecrase. (duree, contacts, cles)
+COMBOS = {
+    # Assaut (X) : l'approche (bond, dash ou teleportation) tient dans les cinq premiers ticks.
+    "katana_assault": (41, (5, 12, 19, 31),
+                       [(0, G)]
+                       + part("katana_horizontal", 2.2, 6.5, 1)       # coupe en ruee, contact 5
+                       + part("katana_reverse", 2.2, 4.8, 8)          # revers, contact 12
+                       + part("katana_circular", 2, 9, 13)            # toupie, contact 19
+                       + part("katana_cleave", 1.5, 16, 23, spin=-360, lift=1.6)    # bond et fendant, contact 31
+                       + [(41, dict(STRIKES["katana_cleave"][2][-1][1], spin=-360))]),
+    # Projection (W) : coupe montante appuyee, qui envoie la cible en l'air.
+    "katana_projection": (18, (7,), [(0, G)] + part("katana_diagonal", 1.3, 8, 2) + [(18, G)]),
+}
+
+
 def foot_y(pivot, rot):
     return pivot[1] + mv(mat(*rot), (0, -13, 0))[1]
 
@@ -376,14 +408,23 @@ def lead(out):
 
 
 def keys(name):
-    ticks, mark, spec = STRIKES[name]
+    if name in COMBOS:
+        ticks, marks, spec = COMBOS[name]
+    else:
+        ticks, mark, spec = STRIKES[name]
+        marks = (mark,)
+    mark = marks[0]
     spec = expand(spec)
     blades = [unit(p["blade"]) for _, p, _ in spec]
     out, near, edge, tips = [], {}, None, []
-    contact = next(i for i, (t, _, _) in enumerate(spec) if abs(t - mark) < 1e-6)
     world = lambda i: mv(mat(0, spec[i][1].get("spin", 0), 0), blades[i])
-    axis_cut = unit(cross(world(contact - 1), world(contact + 1)))
+    # Axe de chaque coupe, tire des cles qui encadrent son contact ; une cle suit l'axe du contact le plus proche.
+    axes = []
+    for m in marks:
+        c = next(i for i, (t, _, _) in enumerate(spec) if abs(t - m) < 1e-6)
+        axes.append((m, unit(cross(world(c - 1), world(c + 1)))))
     for i, (t, p, linear) in enumerate(spec):
+        axis_cut = min(axes, key=lambda a: abs(a[0] - t))[1]
         # Tranchant : il mene la coupe. Axe de la coupe tire des cles qui encadrent le contact, dans le repere du
         # monde (le tour complet compte) ; le tranchant est perpendiculaire a cet axe et a la lame. Lame presque
         # dans l'axe : il garde son orientation precedente plutot que de faire tourner le poignet sur lui-meme.
@@ -409,7 +450,8 @@ def keys(name):
         if tip < .5:
             print("  %s t%s : pointe a %.1f px du sol" % (name, t, tip), file=sys.stderr)
         body = p["body"]
-        head = (round(-body[0] * .6 + 4, 2), round(max(-70, min(70, -(body[1] + spin) * .85)), 2), 0)
+        facing = (body[1] + spin + 180) % 360 - 180          # un tour complet ramene le regard devant
+        head = (round(-body[0] * .6 + 4, 2), round(max(-70, min(70, -facing * .85)), 2), 0)
         pose = {
             "root": {"position": [0, root_y, 0], "rotation": [0, spin, 0]},
             "body": {"rotation": list(body)},
@@ -479,7 +521,7 @@ def main():
     if "--json" in args:
         out = Path(args[args.index("--json") + 1])
         args = [a for a in args if a != str(out)]
-    names = [a for a in args if not a.startswith("--")] or list(STRIKES)
+    names = [a for a in args if not a.startswith("--")] or list(STRIKES) + list(COMBOS)
     clips = [keys(n) for n in names]
     if out:
         for clip in clips:

@@ -269,8 +269,13 @@ D_RAISE, D_GATHER, D_SILENCE, D_SLASH, D_IMPACT, D_RELEASE = 34, 62, 100, 112, 1
 # nom -> (duree en ticks, tick de repere, boucle, cles (tick, pose, courbe d'arrivee))
 # Cles d'un clip anime a la main dans le .bbmodel (voir from_blockbench).
 BLOCKBENCH = "blockbench"
-# Clips propres au rig de Yami : pas de version Player Animator (le joueur sans apparence garde les clips partages).
-GECKO_ONLY = {"katana_horizontal", "katana_reverse", "katana_diagonal", "katana_circular", "katana_cleave"}
+# Clips propres au rig de Yami : pas de version Player Animator.
+GECKO_ONLY = set()
+# Combo au clic, Assaut et Projection au katana : animes dans Blockbench sur le rig de Yami, ils deviennent aussi les
+# clips d'epee de tous les personnages (animation.combat.sword.<coup>, GUIDE_04). Le fichier joueur est lu apres
+# combat_commandes, il le remplace donc. Leur rythme est deja dans les cles : courbe de temps lineaire.
+SHARED_SWORD = {"katana_horizontal", "katana_reverse", "katana_diagonal", "katana_circular", "katana_cleave",
+                "katana_assault", "katana_projection"}
 
 CLIPS = {
     "dark_cloaked_slash": (14, 5, False, [
@@ -296,6 +301,9 @@ CLIPS = {
     "katana_diagonal": (12, 5, False, BLOCKBENCH),
     "katana_circular": (12, 6, False, BLOCKBENCH),
     "katana_cleave": (16, 8, False, BLOCKBENCH),
+    # Assaut (X) et Projection (W) du GUIDE_04, memes durees et premiers contacts que CombatAction.
+    "katana_assault": (41, 5, False, BLOCKBENCH),
+    "katana_projection": (18, 7, False, BLOCKBENCH),
     "ki_perception": (12, 4, False, [
         (0, NEUTRAL, "lin"),
         (4, pose(**KI), "out"),
@@ -628,6 +636,10 @@ def build(flat):
         if keys == BLOCKBENCH:
             keys = from_blockbench(name, ticks)
         clip["bones"] = bake(keys, ticks, flat, mark)
+        if flat and name in SHARED_SWORD:
+            clip["time_snap"] = 1
+            clips["animation.combat.sword." + name.removeprefix("katana_")] = clip
+            continue
         clips[("animation.combat.dark." if flat else "animation.") + name] = clip
     return clips
 

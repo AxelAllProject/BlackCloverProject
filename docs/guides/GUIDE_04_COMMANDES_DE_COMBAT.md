@@ -245,6 +245,15 @@ Limites : le fourreau ne recule pas pendant le dégainage, contrairement à la p
 
 Non vérifié en jeu : rendu des clips redressés, lisibilité de la garde, hauteur des sauts, équilibrage. Les modèles GeckoLib (Yami, Patry) n'ont pas forcément les nouveaux clips.
 
+### 8 bis. Clips d'épée animés dans Blockbench (7 décembre 2026)
+
+Les clips d'épée exportés de Blender sortaient bras tendus et sans relief : ils sont remplacés par les clips au katana de Yami, animés dans Blockbench. La branche `combat-commandes` est fusionnée dans `yami-combos-blockbench` ; son moteur (Assaut sur `X`, Projection, garde tenue) est gardé tel quel.
+
+- **Source.** `tools/anim/yami_katana_poses.py` écrit dans `blockbench/yami_sukehiro.bbmodel` les cinq coups du combo au clic (`katana_horizontal`, `katana_reverse`, `katana_diagonal`, `katana_circular`, `katana_cleave`) et deux techniques : `katana_assault` (41 ticks, contacts 5, 12, 19 et 31, les quatre coups du combo enchaînés avec un tour complet avant le coup final) et `katana_projection` (18 ticks, contact 7). Les durées et contacts sont ceux de `CombatAction`. Le style anime du GUIDE_02 (§ 3.4 bis, point 4 bis) s'applique aussi aux deux techniques.
+- **Export.** `tools/anim/make_yami_clips.py --only <clips>` lit le `.bbmodel` (marqueur `BLOCKBENCH`) et écrit deux sorties : `animation.katana_<coup>` pour le rig GeckoLib de Yami, et `animation.combat.sword.<coup>` (`time_snap` 1, le rythme est dans les clés) dans `yami_player.animation.json` pour tous les autres personnages. Ce fichier est lu après `combat_commandes.animation.json` : il en remplace les clips d'épée. Les clips des poings ne changent pas.
+- **Lecture.** `YamiKatanaClips` lit maintenant aussi les créneaux d'action : l'Assaut et la Projection de Yami jouent `katana_assault` et `katana_projection`, calés sur leur premier contact.
+- **Vérifié en jeu** (captures dans `build/reports/katana/v5_assaut/`) : Assaut et Projection de Yami, Assaut et combo au clic d'un joueur sans apparence. Reste à faire : traînée sur le modèle classique pour tous les coups, téléportation de l'Assaut à un rang élevé, avis de l'utilisateur.
+
 ## 9. Ce qu'il reste à faire, dans l'ordre
 
 1. ~~Prévisualisation Blender~~ des clips, validée sur planches. *Fait.*

@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.combat.Technique;
 import com.google.gson.JsonObject;
@@ -17,7 +18,8 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 
 /**
- * Enchainement au katana du rendu de Yami : un clip {@code animation.katana_<coup>} par etape du combo d'epee,
+ * Enchainement au katana du rendu de Yami : un clip {@code animation.katana_<coup>} par etape du combo d'epee, plus
+ * l'Assaut ({@code katana_assault}) et la Projection ({@code katana_projection}),
  * anime dans {@code blockbench/yami_sukehiro.bbmodel} et exporte par {@code tools/anim/make_yami_clips.py}.
  *
  * <p>Le clip a la duree et le tick de contact de sa technique : il est lu sur le temps du moteur de combat
@@ -69,12 +71,25 @@ final class YamiKatanaClips {
         if (!keys.isEmpty()) tracks.put(bone, keys);
     }
 
-    /** Clip de l'etape du combo d'epee, ou null (autre style, action, reaction, ressource absente). */
+    /**
+     * Clip de l'etape du combo d'epee, ou de l'Assaut et de la Projection (GUIDE_04) ; null pour un autre style, la
+     * garde, une reaction ou une ressource absente. Le premier contact d'une technique a plusieurs coups cale le
+     * clip : la progression du moteur est lineaire de part et d'autre.
+     */
     static Clip clip(CombatClient.Frame frame) {
-        if (frame == null || frame.style() != CombatStyle.SWORD || frame.step() >= CombatStyle.COMBO_LENGTH) return null;
-        Technique strike = frame.style().strike(frame.step());
+        if (frame == null || frame.style() != CombatStyle.SWORD) return null;
+        Technique strike = technique(frame.style(), frame.step());
+        if (strike == null) return null;
         Clip clip = clips.get(PREFIX + strike.animation());
         return clip == null ? null : clip.at(strike.impactTick() / (float) strike.ticks());
+    }
+
+    private static Technique technique(CombatStyle style, int slot) {
+        if (slot < CombatStyle.COMBO_LENGTH) return style.strike(slot);
+        for (CombatAction action : CombatAction.values()) {
+            if (action.slot() == slot && action != CombatAction.GUARD) return action.technique(style);
+        }
+        return null;
     }
 
     /**
