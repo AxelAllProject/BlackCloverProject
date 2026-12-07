@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 public enum CombatAction {
     // animation, mouvement, pose tenue, recharge, arc de trainee, portee, angle, recul, degats, avancee,
     // posture par contact, contacts
-    ASSAULT("assault", 30, 0, 80, 4, 3.6, 50, .25, 3.6, 0, 9, 4, 8, 13, 20),
+    ASSAULT("assault", 41, 0, 80, 4, 3.6, 50, .25, 3.6, 0, 9, 5, 12, 19, 31),
     PROJECTION("projection", 18, 0, 50, 4, 3.7, 44, 1.6, 7.5, .6, 26, 7),
     /** Garde d'esquive. Sans contact : son tick 2 marque le debut de la protection. */
     GUARD("evade_stance", 20, 0, 6, 0, 0, 0, 0, 0, 0, 0);

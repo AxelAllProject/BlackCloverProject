@@ -28,6 +28,7 @@ public final class CombatEvasionTests {
     /** Sur 300 coups legers, la part esquivee suit la chance annoncee, proche de 85 % pour Julius contre Licht. */
     @GameTest(template = "platform", batch = "evasion_chance", timeoutTicks = 20)
     public static void dodgeRateFollowsRankAndGap(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
         guard(h, julius, licht);
@@ -55,6 +56,7 @@ public final class CombatEvasionTests {
     /** La reserve se vide, un coup trop cher touche toujours, et elle remonte avec le temps. */
     @GameTest(template = "platform", batch = "evasion_reserve", timeoutTicks = 80)
     public static void reserveLimitsDodgesAndRefills(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
         guard(h, julius, licht);
@@ -93,6 +95,7 @@ public final class CombatEvasionTests {
      */
     @GameTest(template = "platform", batch = "evasion_exclusions", timeoutTicks = 30)
     public static void nothingIsDodgedOutsideTheGuard(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
         for (int i = 0; i < 25; i++) {
@@ -130,6 +133,7 @@ public final class CombatEvasionTests {
     /** En garde, un coup de melee s'esquive comme un sort. */
     @GameTest(template = "platform", batch = "evasion_melee", timeoutTicks = 30)
     public static void theGuardDodgesBlowsToo(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
         guard(h, julius, licht);
@@ -150,6 +154,7 @@ public final class CombatEvasionTests {
     /** Le premier sort esquive fait sauter de cote, hors de la ligne, sans degats ; l'Agilite aide, plafonnee. */
     @GameTest(template = "platform", batch = "evasion_jump", timeoutTicks = 20)
     public static void dodgeJumpsAsideAndSparesTheGrace(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(4, 2, 2));
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(4, 2, 6));
         guard(h, julius, licht);
@@ -181,6 +186,7 @@ public final class CombatEvasionTests {
     /** Un point d'Agilite ajoute 0,2 point et 1 % de reserve par point, sans jamais depasser les plafonds. */
     @GameTest(template = "platform", batch = "evasion_agility", timeoutTicks = 20)
     public static void agilityHelpsWithinItsCaps(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(4, 2, 4));
         var player = FakePlayerFactory.get(h.getLevel(), new com.mojang.authlib.GameProfile(
                 java.util.UUID.randomUUID(), "agility"));
@@ -197,6 +203,39 @@ public final class CombatEvasionTests {
         h.assertTrue(CombatEvasion.maxReserve(player) == 0, "L'Agilite seule ne donne pas de reserve a un civil");
         h.assertTrue(CombatEvasion.chance(licht, player) <= BCConfig.EVASION_CHANCE_MAX.get() / 100,
                 "Personne n'est intouchable");
+        h.succeed();
+    }
+
+    /**
+     * La parade parfaite suit le grade comme l'esquive (GUIDE_04, section 3.2) : sa chance est celle de l'esquive
+     * plus le bonus de timing, sous le meme plafond, et un civil sans reserve ne pare jamais.
+     */
+    @GameTest(template = "platform", batch = "evasion_parry_rank", timeoutTicks = 20)
+    public static void parryChanceFollowsRank(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
+        var julius = fighter(h, ModEntities.JULIUS.get(), new BlockPos(2, 2, 2));
+        var licht = fighter(h, ModEntities.LICHT.get(), new BlockPos(5, 2, 5));
+        var scout = fighter(h, ModEntities.SCOUT.get(), new BlockPos(2, 2, 5));
+        double bonus = BCConfig.PARRY_CHANCE_BONUS.get() / 100;
+        double max = BCConfig.EVASION_CHANCE_MAX.get() / 100;
+        double top = CombatEvasion.parryChance(julius, licht);
+        double low = CombatEvasion.parryChance(scout, licht);
+        h.assertTrue(Math.abs(top - Math.min(max, CombatEvasion.chance(julius, licht) + bonus)) < 1e-6,
+                "Julius contre Licht : " + top);
+        h.assertTrue(Math.abs(low - Math.min(max, CombatEvasion.chance(scout, licht) + bonus)) < 1e-6,
+                "Junior contre Licht : " + low);
+        h.assertTrue(low < .5 && top > low + .4, "Le grade doit separer les pareurs : " + low + " / " + top);
+        int parried = 0;
+        for (int i = 0; i < 300; i++) {
+            CombatEvasion.clear(scout);
+            if (CombatEvasion.tryParry(scout, licht, 1)) parried++;
+        }
+        h.assertTrue(Math.abs(parried / 300.0 - low) < .09, "Taux de parade du junior " + parried / 300.0 + " pour " + low);
+        var civil = FakePlayerFactory.get(h.getLevel(), new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "civil"));
+        CombatEvasion.forcedRoll = true;
+        h.assertTrue(!CombatEvasion.tryParry(civil, licht, 1), "Un civil, sans reserve, ne pare jamais");
+        CombatEvasion.forcedRoll = null;
         h.succeed();
     }
 

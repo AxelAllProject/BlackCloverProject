@@ -1,6 +1,7 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.combat.CombatEngine;
@@ -153,6 +154,7 @@ public final class CombatGrammarTests {
 
     @GameTest(template = "platform", batch = "combat_parry", timeoutTicks = 40)
     public static void perfectParryCancelsTheHitAndOpensTheAttacker(GameTestHelper h) {
+        CombatEvasion.forcedRoll = true;
         var npc = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 4), 0);
         var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
         npc.setTarget(enemy);
@@ -172,6 +174,7 @@ public final class CombatGrammarTests {
     /** Garde d'esquive tenue : ni coup ni technique jusqu'a sa fin, puis la main revient. */
     @GameTest(template = "platform", batch = "combat_evade_guard", timeoutTicks = 40)
     public static void theHeldGuardForbidsAttacksUntilReleased(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var npc = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 4), 0);
         var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
         npc.setTarget(enemy);

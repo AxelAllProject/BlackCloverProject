@@ -195,6 +195,8 @@ Le léger contraste de l'image prévu au départ n'a pas été fait : l'éclat s
 
 Elle garde tout ce qui marche : annulation du coup, étourdissement de l'attaquant au corps à corps, posture qui monte chez lui, riposte (dégâts ×1,6) et série de parades qui facilite la suivante. Elle ne téléporte plus : le pareur fait un pas de côté. Le réglage `parryCounterTeleport` passe à `false` par défaut ; le code reste disponible.
 
+**Révisé le 7 décembre 2026 (GUIDE_04, section 3.2)** : la parade redevient une téléportation, sans clip, et dépend du rang (chance d'esquive plus 15 points, coût en réserve). `parryCounterTeleport` repasse à `true` par défaut.
+
 ## 7. Mise en œuvre technique
 
 | Fichier | Changement |

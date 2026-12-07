@@ -1,6 +1,7 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
@@ -31,7 +32,7 @@ public final class CombatTechniqueTests {
     private CombatTechniqueTests() {}
 
     /**
-     * Les durees du GUIDE_04 : coups de base de 8 a 10 ticks, Assaut en quatre contacts dont le dernier projette,
+     * Les durees du GUIDE_04 : coups de base de 8 a 12 ticks, Assaut en quatre contacts dont le dernier projette,
      * Projection qui s'annonce six ticks au moins avant son contact.
      */
     @GameTest(template = "platform", batch = "technique_budgets", timeoutTicks = 20)
@@ -39,14 +40,14 @@ public final class CombatTechniqueTests {
         for (CombatStyle style : CombatStyle.values()) {
             for (int step = 0; step < CombatStyle.COMBO_LENGTH; step++) {
                 Technique strike = style.strike(step);
-                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= 10 && strike.lift() == 0,
+                h.assertTrue(strike.ticks() >= 8 && strike.duration() <= 12 && strike.lift() == 0,
                         style.id() + "." + strike.animation() + " : coup de base hors budget ou projetant");
                 h.assertTrue(strike.impactTick() >= 3 && strike.impactTick() < strike.ticks(),
                         style.id() + "." + strike.animation() + " : contact au tick " + strike.impactTick());
             }
             Technique assault = CombatAction.ASSAULT.technique(style);
-            h.assertTrue(assault.contactCount() == 4 && assault.duration() <= 32,
-                    style.id() + " : l'Assaut fait trois coups et un coup final en 1,5 s");
+            h.assertTrue(assault.contactCount() == 4 && assault.duration() <= 42,
+                    style.id() + " : l'Assaut fait trois coups et un coup final en un peu plus de 2 s");
             Technique projection = CombatAction.PROJECTION.technique(style);
             h.assertTrue(projection.impactTick() >= 6 && projection.lift() > 0
                             && projection.knockback() >= BCConfig.PROJECTION_MIN_KNOCKBACK.get(),
@@ -129,7 +130,8 @@ public final class CombatTechniqueTests {
         h.assertTrue(CombatEngine.pressNpc(far) && CombatEngine.pressNpc(near), "Les deux coups doivent partir");
         double farStep = far.getDeltaMovement().horizontalDistance();
         double nearStep = near.getDeltaMovement().horizontalDistance();
-        h.assertTrue(farStep > .1 && far.getDeltaMovement().z > 0,
+        // L'avancee se repartit jusqu'au contact (tick 6) : le premier pas en porte une petite part.
+        h.assertTrue(farStep > .05 && far.getDeltaMovement().z > 0,
                 "Sans cible a portee, le coup avance vers l'avant : " + farStep);
         h.assertTrue(nearStep < .02, "Devant une cible au contact, le coup frappe sur place : " + nearStep);
         h.succeed();
@@ -141,6 +143,7 @@ public final class CombatTechniqueTests {
      */
     @GameTest(template = "platform", batch = "technique_counter", timeoutTicks = 60)
     public static void perfectParryBlinksBehindAndOpensARiposte(GameTestHelper h) {
+        CombatEvasion.forcedRoll = true;
         var npc = h.spawnWithNoFreeWill(ModEntities.SCOUT.get(), new BlockPos(4, 2, 2));
         var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
         npc.setYRot(0);
@@ -160,7 +163,7 @@ public final class CombatTechniqueTests {
             enemyMark[0] = enemy.position();
             h.assertTrue(!npc.hurt(enemy.damageSources().mobAttack(enemy), 5), "L'attaque doit etre paree");
             Vec3 facing = Vec3.directionFromRotation(0, enemy.getYRot());
-            // La parade seule ne teleporte plus par defaut (GUIDE_03) ; le pas de cote reste devant l'attaquant.
+            // La parade est une teleportation : dans le dos de l'attaquant si parryCounterTeleport, sinon de cote.
             boolean behind = npc.position().subtract(enemy.position()).dot(facing) < -.5;
             h.assertTrue(behind == BCConfig.PARRY_COUNTER.get(), "La parade suit parryCounterTeleport : " + behind);
             if (!behind) h.assertTrue(com.blackclover.mod.combat.FlashStep.blinkBehind(npc, enemy, .55),

@@ -46,6 +46,8 @@ public final class CombatEvasion {
     /** Ecart entre deux vacillements dessines : sous une pluie, le corps reparait entre deux. */
     private static final int FLICKER_INTERVAL = 4;
     private static int blocked;
+    /** Pour les GameTests : impose l'issue des tirages d'esquive et de parade ({@code null} : hasard). */
+    public static Boolean forcedRoll;
 
     private CombatEvasion() {}
 
@@ -53,11 +55,14 @@ public final class CombatEvasion {
         return BCConfig.EVASION_ENABLED.get() && (entity instanceof Player || entity instanceof RpgNpcEntity);
     }
 
-    /** Chance, de 0 a 1, que {@code defender} esquive un coup de sort de {@code attacker}. */
+    /**
+     * Chance, de 0 a 1, que {@code defender} esquive un coup de {@code attacker}. Sans attaquant connu (fleche
+     * d'un monstre), pas d'ecart de grade.
+     */
     public static double chance(LivingEntity defender, LivingEntity attacker) {
         int rank = rank(defender).ordinal();
         int cap = BCConfig.EVASION_GAP_MAX.get();
-        int gap = Mth.clamp(rank - rank(attacker).ordinal(), -cap, cap);
+        int gap = attacker == null ? 0 : Mth.clamp(rank - rank(attacker).ordinal(), -cap, cap);
         double agility = Math.min(BCConfig.EVASION_AGILITY_CHANCE_MAX.get(),
                 agility(defender) * BCConfig.EVASION_AGILITY_CHANCE.get());
         double percent = byRank(BCConfig.EVASION_CHANCE_BY_RANK.get(), rank)
@@ -89,6 +94,7 @@ public final class CombatEvasion {
 
     /** Cout d'une esquive : les degats evites, plus chers face a un adversaire plus grade. */
     public static double cost(LivingEntity defender, LivingEntity attacker, double damage) {
+        if (attacker == null) return Math.max(1, damage);
         int cap = BCConfig.EVASION_GAP_MAX.get();
         int above = Mth.clamp(rank(attacker).ordinal() - rank(defender).ordinal(), -cap, cap);
         double factor = above > 0 ? 1 + above * BCConfig.EVASION_COST_ABOVE.get()
@@ -114,6 +120,39 @@ public final class CombatEvasion {
         return true;
     }
 
+    /**
+     * Chance de parade parfaite : celle de l'esquive, plus {@code parryChanceBonus} points pour le bon timing,
+     * sous le meme plafond. Un civil, sans reserve, ne pare jamais ; un Empereur-Mage presque toujours.
+     */
+    public static double parryChance(LivingEntity defender, LivingEntity attacker) {
+        double percent = chance(defender, attacker) * 100 + BCConfig.PARRY_CHANCE_BONUS.get();
+        return Mth.clamp(percent, 0, BCConfig.EVASION_CHANCE_MAX.get()) / 100;
+    }
+
+    /**
+     * Tirage d'une parade parfaite dont le timing est bon. Reussie, elle coute la reserve comme une esquive.
+     * Ratee, le coup n'est pas retire a l'esquive dans le meme tick : la garde le bloque.
+     */
+    public static boolean tryParry(LivingEntity defender, LivingEntity attacker, float amount) {
+        if (!BCConfig.EVASION_ENABLED.get() || !applies(defender)) return true;
+        long now = defender.level().getGameTime();
+        State state = STATES.computeIfAbsent(defender, unused -> new State());
+        state.rolledAt = now;
+        state.rolledFrom = attacker == null ? -1 : attacker.getId();
+        double cost = cost(defender, attacker, amount);
+        double reserve = reserve(defender);
+        if (reserve < cost || !roll(defender, parryChance(defender, attacker))) return false;
+        state.ratio = (reserve - cost) / maxReserve(defender);
+        state.at = now;
+        BCNetwork.sendNear(defender, new EvasionPacket(defender.getId(), (float) state.ratio,
+                BCConfig.EVASION_RECHARGE.get()));
+        return true;
+    }
+
+    private static boolean roll(LivingEntity defender, double chance) {
+        return forcedRoll != null ? forcedRoll : defender.getRandom().nextDouble() < chance;
+    }
+
     /** Apres la parade (HIGHEST) et les annulations des magies : seul un coup qui toucherait est tire. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onAttack(LivingAttackEvent event) {
@@ -124,6 +163,8 @@ public final class CombatEvasion {
                 || !evadable(source, attacker) || !CombatEngine.isGuardHeld(defender) || !able(defender, source)) return;
         long now = defender.level().getGameTime();
         State state = STATES.get(defender);
+        // Une parade ratee a deja tire ce coup : la garde le bloque, sans second tirage.
+        if (state != null && state.rolledAt == now && state.rolledFrom == attacker.getId()) return;
         boolean ultimate = LightCombat.committed(attacker);
         // Un coup deja evite ne revient pas au tick suivant : un rayon continu ne retire pas la chance dix fois.
         if (!ultimate && state != null && state.graceFrom == attacker.getId() && now < state.graceUntil
@@ -133,7 +174,7 @@ public final class CombatEvasion {
         }
         double cost = cost(defender, attacker, event.getAmount());
         double reserve = reserve(defender);
-        if (reserve < cost || defender.getRandom().nextDouble() >= chance(defender, attacker)) return;
+        if (reserve < cost || !roll(defender, chance(defender, attacker))) return;
 
         event.setCanceled(true);
         if (state == null) STATES.put(defender, state = new State());
@@ -145,7 +186,6 @@ public final class CombatEvasion {
         state.graceUntil = now + GRACE;
         state.graceDamage = event.getAmount();
         move(defender, attacker, state, now);
-        CombatEngine.guardReaction(defender, CombatAction.Reaction.EVADE);
         BCNetwork.sendNear(defender, new EvasionPacket(defender.getId(), (float) state.ratio,
                 BCConfig.EVASION_RECHARGE.get()));
     }
@@ -210,5 +250,8 @@ public final class CombatEvasion {
         private float graceDamage;
         private long jumpReady;
         private long flickerReady;
+        /** Tick et auteur du dernier tirage de parade : un coup ne se tire qu'une fois. */
+        private long rolledAt = -1;
+        private int rolledFrom = -1;
     }
 }

@@ -6,17 +6,18 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraftforge.common.ToolActions;
 
 public enum CombatStyle {
-    // Coups de base du GUIDE_04 : trois frappes rapides qui s'alternent, sans projection. Durees et contacts des
-    // clips base_1 a base_3 (8,5 ticks, contact au tick 3, arret a l'impact compris). Les deux derniers arguments
-    // sont l'avancee et la posture infligee.
+    // Coups de base du GUIDE_04 : trois frappes qui s'alternent, sans projection. Durees et contacts des clips
+    // base_1 a base_3, arret a l'impact compris : 12 ticks et contact au tick 6, au rythme de la video de
+    // reference (preparation 4, frappe 2, pose tenue 4, retour 2). Les deux styles frappent au meme tick, ce que
+    // le clash suppose. Les deux derniers arguments sont l'avancee et la posture infligee.
     FISTS("fists",
-            Technique.strike("base_1", 9, 3, 0, 3.6, 2.9, 30, 0.14, 0.5, 9),
-            Technique.strike("base_2", 9, 3, 0, 3.9, 2.9, 36, 0.16, 0.5, 10),
-            Technique.strike("base_3", 9, 3, 0, 4.3, 3.1, 32, 0.22, 0.6, 11)),
+            Technique.strike("base_1", 12, 6, 0, 3.6, 2.9, 30, 0.14, 0.5, 9),
+            Technique.strike("base_2", 12, 6, 0, 3.9, 2.9, 36, 0.16, 0.5, 10),
+            Technique.strike("base_3", 12, 6, 0, 4.3, 3.1, 32, 0.22, 0.6, 11)),
     SWORD("sword",
-            Technique.strike("base_1", 9, 3, 0, 4.3, 3.4, 46, 0.14, 0.6, 10),
-            Technique.strike("base_2", 9, 3, 0, 4.6, 3.5, 48, 0.16, 0.6, 11),
-            Technique.strike("base_3", 9, 3, 0, 5.0, 3.6, 60, 0.2, 0.7, 12).sweeping(2));
+            Technique.strike("base_1", 12, 6, 0, 4.3, 3.4, 46, 0.14, 0.6, 10),
+            Technique.strike("base_2", 12, 6, 0, 4.6, 3.5, 48, 0.16, 0.6, 11),
+            Technique.strike("base_3", 12, 6, 0, 5.0, 3.6, 60, 0.2, 0.7, 12).sweeping(2));
 
     public static final int COMBO_LENGTH = 3;
     private final String id;

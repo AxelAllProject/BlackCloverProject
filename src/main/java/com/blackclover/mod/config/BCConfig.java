@@ -40,6 +40,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue COMBAT_SNAP;
     public static final ForgeConfigSpec.IntValue COMBAT_BLEND;
     public static final ForgeConfigSpec.BooleanValue PARRY_COUNTER;
+    public static final ForgeConfigSpec.DoubleValue PARRY_CHANCE_BONUS;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_MAX;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_WINDOW;
     public static final ForgeConfigSpec.IntValue PARRY_STREAK_DECAY;
@@ -87,7 +88,6 @@ public final class BCConfig {
     public static final ForgeConfigSpec.IntValue CLASH_HITSTOP;
     public static final ForgeConfigSpec.IntValue PARRY_WINDOW;
     public static final ForgeConfigSpec.IntValue PARRY_STUN;
-    public static final ForgeConfigSpec.DoubleValue PARRY_STEP;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends Double>> ASSAULT_RANGE_BY_RANK;
     public static final ForgeConfigSpec.IntValue ASSAULT_TELEPORT_RANK;
     public static final ForgeConfigSpec.DoubleValue ASSAULT_FINAL_DAMAGE;
@@ -221,8 +221,10 @@ public final class BCConfig {
                 .defineInRange("animationSnap", 1.8, 1, 4);
         COMBAT_BLEND = b.comment("Ticks de fondu quand un coup en coupe un autre (cote client ; 0 : coupe franche)")
                 .defineInRange("animationBlendTicks", 2, 0, 6);
-        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il se decale sur le flanc")
-                .define("parryCounterTeleport", false);
+        PARRY_COUNTER = b.comment("Une parade parfaite contre un coup au corps a corps teleporte le pareur dans le dos de l'attaquant, sinon il saute sur le cote")
+                .define("parryCounterTeleport", true);
+        PARRY_CHANCE_BONUS = b.comment("Points de chance ajoutes a la chance d'esquive du grade pour une parade parfaite bien placee, sous le meme plafond (GUIDE_04, section 3.2)")
+                .defineInRange("parryChanceBonus", 15.0, 0, 100);
         PARRY_STREAK_MAX = b.comment("Parades parfaites enchainees au plus : chacune elargit la fenetre de la suivante et rend la garde aussitot")
                 .defineInRange("parryStreakMax", 4, 0, 10);
         PARRY_STREAK_WINDOW = b.comment("Ticks de fenetre de parade gagnes par parade parfaite de la serie")
@@ -263,8 +265,6 @@ public final class BCConfig {
                 .defineInRange("parryWindowTicks", 4, 0, 8);
         PARRY_STUN = b.comment("Ticks d'étourdissement de l'attaquant après une parade parfaite ; il ne peut plus attaquer ni dasher, son déplacement reste libre")
                 .defineInRange("parryStunTicks", 10, 0, 40);
-        PARRY_STEP = b.comment("Pas latéral du pareur après une parade parfaite, en blocs")
-                .defineInRange("parryStepBlocks", 0.85, 0, 3);
         ASSAULT_RANGE_BY_RANK = b.comment("Portée d'approche de l'Assaut (X), en blocs, de Civil à Empereur-Mage (9 valeurs)")
                 .defineList("assaultRangeByRank", java.util.List.of(3.0, 3.0, 5.0, 6.5, 8.0, 12.0, 14.0, 17.0, 20.0),
                         value -> value instanceof Double d && d >= 0 && d <= 48);

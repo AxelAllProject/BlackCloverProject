@@ -33,7 +33,9 @@ FEET = {"right": "Pied droit • appui", "left": "Pied gauche • appui"}
 
 # --- poses de base -----------------------------------------------------------------------------
 # Mains (hr, hl) : centre du poing dans le repere du buste au repos (epaule droite (-5, 0, 22), bras de
-# 8 px : 4 jusqu'au coude, 4 jusqu'au poing). Plus pres que 8 px de l'epaule, le coude plie.
+# 8 px : 4 jusqu'au coude, 4 jusqu'au poing). Plus pres que 8 px de l'epaule, le coude plie : 7 px le plie
+# d'environ 60 degres, 6 px de 80, 5 px de 100. Au-dela, la portee est ramenee sous 7,85 px (voir REACH_MAX) :
+# aucune pose ne verrouille le bras, mais une garde ou une preparation doit placer la main a 7 px ou moins.
 # Coudes (pr, pl) : point vers lequel le coude part, meme repere. Lame : orientation dans ce repere.
 
 # Jambes (legR, legL) : orientation de la cuisse comme avant ; le pied tombe la ou irait une jambe tendue,
@@ -42,7 +44,7 @@ FEET = {"right": "Pied droit • appui", "left": "Pied gauche • appui"}
 LEGS = dict(fR=None, fL=None, kR=(-2.5, -14, 7), kL=(2.5, -14, 7))
 
 SWORD = dict(root=(0, 0, -3.5), pelvis=(4, 0, -10), body=(14, 0, -14), head=(-12, 0, 12),
-             legR=(-18, 24, 0), legL=(20, -24, 0), hr=(-8, -5, 16), hl=(9, -2, 16),
+             legR=(-18, 24, 0), legL=(20, -24, 0), hr=(-6.5, -5, 18), hl=(9, -2, 16.5),
              pr=(-12, 2, 14), pl=(12, 2, 12), blade=(35, 0, -50), scale=1, spin=0, flip=0, **LEGS)
 FISTS = dict(root=(0, 0, -3), pelvis=(2, 0, -16), body=(8, 0, -24), head=(-6, 0, 22),
              legR=(18, 20, 0), legL=(-16, -20, 0), hr=(-3, -6.5, 25.5), hl=(2.5, -8, 25),
@@ -84,23 +86,57 @@ def sword_clips():
                  hl=(10, 5, 19), blade=(2, 0, 35))
     sweep_end = dict(sweep, body=(10, 0, 60), pelvis=(3, 0, 28), head=(-8, 0, -42), hr=(1, -8.5, 20),
                      hl=(10, 6, 18), blade=(6, 0, 60))
+    b1_coil = dict(wind_r, root=(0, 0.4, -3.8), body=(8, 0, -56), pelvis=(3, 0, -28), head=(-6, 0, 40),
+                   hr=(-9.5, 3.5, 22.5), blade=(-4, 0, -160))
+    b1_follow = dict(sweep, root=(0, -3.4, -3.8), body=(14, 0, 62), pelvis=(4, 0, 28), head=(-10, 0, -44),
+                     hr=(-0.5, -5, 19), pr=(-8, -4, 14), hl=(10, 5, 18), blade=(10, 0, 85))
+    b1_hold = dict(b1_follow, root=(0, -3.5, -4), body=(14, 0, 58), pelvis=(4, 0, 26), head=(-10, 0, -40),
+                   hr=(-0.5, -5.2, 19.2), blade=(12, 0, 80))
+    b1_recoil = dict(root=(0, -1.5, -3.6), body=(14, 0, 10), pelvis=(4, 0, 2), head=(-12, 0, -6),
+                     legR=(-22, 22, 0), legL=(24, -22, 0), hr=(-4, -5.5, 18.5), pr=(-11, 0, 14),
+                     hl=(9, -1, 17), blade=(25, 0, 10))
+    # Coup de base 2 : la lame repart basse a gauche, devant le corps, main au milieu du buste (coude plie), puis
+    # remonte en diagonale vers le haut a droite ; le bras se replie au-dessus de l'epaule droite.
+    b2_wind = dict(root=(0, -1, -4.2), body=(18, 0, 48), pelvis=(4, 0, 24), head=(-14, 0, -34),
+                   hr=(-2, -4.5, 17.5), pr=(-10, -2, 14), hl=(9, 2, 17), pl=(12, 4, 12), blade=(10, 0, 88))
+    b2_coil = dict(b2_wind, root=(0, -0.6, -4.6), body=(20, 0, 54), pelvis=(5, 0, 27), head=(-16, 0, -38),
+                   hr=(-2.5, -3.5, 17.5), blade=(14, 0, 98))
+    # Coup de base 3 : la main recule a la hanche droite (coude replie), le bras libre vise la cible,
+    # estoc en fente, puis la main revient devant le ventre avant la garde.
+    b3_retract = dict(root=(0, -3, -4), body=(18, 0, -6), pelvis=(4, 0, -4), head=(-14, 0, 4),
+                      legR=(-30, 20, 0), legL=(30, -20, 0), hr=(-5.5, -5.5, 19.5), pr=(-11, 0, 14),
+                      hl=(9, 0, 17), blade=(5, 0, -15))
     wind_l = dict(root=(0, -1, -4), body=(18, 0, 45), pelvis=(4, 0, 22), head=(-14, 0, -32), hr=(1, -6, 13),
                   pr=(-9, -2, 20), hl=(10, 3, 16), blade=(40, 0, 55))
     rise = dict(root=(0, -2.5, -2.6), body=(-2, 0, -40), pelvis=(0, 0, -20), head=(2, 0, 30),
                 legR=(-30, 14, 0), legL=(26, -14, 0), hr=(-9, -5, 28), hl=(9, -3, 15), blade=(-60, 0, -15))
     rise_end = dict(rise, body=(-4, 0, -55), pelvis=(0, 0, -26), head=(4, 0, 40), hr=(-10, -2, 29),
                     blade=(-85, 0, -40))
-    pull = dict(root=(0, 1, -3), body=(4, 0, -30), pelvis=(1, 0, -15), head=(-2, 0, 24), hr=(-7, 4, 20),
-                pr=(-9, 9, 16), hl=(7, -8.5, 22), blade=(-5, 0, 45))
+    b2_follow = dict(rise_end, root=(0, -3, -2.8), body=(-4, 0, -62), pelvis=(0, 0, -30), head=(4, 0, 44),
+                     hr=(-8.5, -1, 27), pr=(-13, 2, 20), hl=(8, -3, 17), blade=(-105, 0, -70))
+    b2_hold = dict(b2_follow, root=(0, -3, -3), body=(-2, 0, -58), pelvis=(0, 0, -28), head=(2, 0, 42),
+                   hr=(-8.3, -1.2, 26.8), blade=(-100, 0, -66))
+    b2_recoil = dict(root=(0, -1.5, -3.6), body=(12, 0, -28), pelvis=(3, 0, -14), head=(-10, 0, 20),
+                     legR=(-22, 22, 0), legL=(24, -22, 0), hr=(-6, -4.5, 19), pr=(-12, 1, 14),
+                     hl=(9, -1.5, 17), blade=(0, 0, -40))
+    # Armee de l'estoc : main a la hanche droite, coude derriere, lame a plat sur le flanc droit (hors du
+    # buste, qui fait 8 px de large), pointe vers l'avant ; la main libre garde devant, coude plie.
+    pull = dict(root=(0, 1, -3.2), body=(6, 0, -24), pelvis=(2, 0, -12), head=(-4, 0, 20), hr=(-7, 2.5, 17),
+                pr=(-10, 8, 16), hl=(4, -6, 20), pl=(11, 0, 14), blade=(0, 0, 6))
+    b3_coil = dict(pull, root=(0, 1.6, -3.8), body=(8, 0, -30), pelvis=(3, 0, -15), head=(-6, 0, 24),
+                   hr=(-7, 3, 16.5), hl=(4, -6.5, 20.5), blade=(1, 0, 8))
     thrust = dict(root=(0, -4, -4.5), body=(30, 0, 5), pelvis=(6, 0, 2), head=(-24, 0, -4),
                   legR=(-45, 10, 0), legL=(40, -10, 0), hr=(-3, -8, 27), pr=(-9, -2, 14),
-                  hl=(10, 6, 20), blade=(-38, 0, -7))
+                  hl=(9, 4, 18), pl=(12, 3, 12), blade=(-38, 0, -7))
+    thrust_hold = dict(thrust, body=(28, 0, 5), hr=(-3, -7.5, 26.5), hl=(9, 4.5, 18.5), blade=(-36, 0, -7))
     landing = dict(root=(0, 0, -5), pelvis=(6, 0, -12), body=(30, 0, -20), head=(-24, 0, 16),
-                   legR=(-26, 24, 0), legL=(30, -24, 0), hr=(-9, -4, 14), hl=(9, -4, 14), blade=(30, 0, -90))
-    overhead = dict(hr=(-2.5, -1, 30), hl=(0.5, -1, 30), pr=(-12, 0, 24), pl=(12, 0, 24))
+                   legR=(-26, 24, 0), legL=(30, -24, 0), hr=(-8, -3, 16), hl=(8.5, -3.5, 15.5), blade=(30, 0, -90))
+    # Lame levee a deux mains, coudes ouverts et plies : les mains devant le front et la lame dressee a la
+    # verticale (couchee en arriere, elle traverserait la tete).
+    overhead = dict(hr=(-1.5, -5, 26.5), hl=(0.5, -5, 26.5), pr=(-11, -1, 20), pl=(11, -1, 20))
     tuck = dict(body=(22, 0, 0), pelvis=(8, 0, 0), head=(-18, 0, 0), legR=(-50, 6, 0), legL=(-42, -6, 0), fR=(-2.2, 1.5, 6), fL=(2.2, 1, 6.5),
                 kR=(-3, -14, 18), kL=(3, -14, 18),
-                blade=(-160, 0, 0), **overhead)
+                blade=(-95, 0, 0), **overhead)
     slam = dict(root=(0, -9, -6), body=(42, 0, 0), pelvis=(8, 0, 0), head=(-36, 0, 0), legR=(-30, 22, 0),
                 legL=(30, -22, 0), hr=(-1.5, -9, 24), hl=(1, -9, 24), pr=(-12, 0, 20), pl=(12, 0, 20),
                 blade=(-15, 0, 0))
@@ -151,17 +187,25 @@ def sword_clips():
             (9, P(s, **dict(zanshin, body=(10, 0, -54), blade=(-4, 0, -104)))), (10, P(s, **chiburi)),
             (11, P(s, **dict(chiburi, blade=(50, 0, -68)))), (14, g),
         ]),
-        ("base_1", 8, [3], [(0, g), (2, P(s, **wind_r)), (3, P(s, **sweep)), (5, P(s, **sweep_end)), (8, g)]),
-        ("base_2", 8, [3], [(0, g), (2, P(s, **wind_l)), (3, P(s, **rise)), (5, P(s, **rise_end)), (8, g)]),
-        ("base_3", 8, [3], [(0, g), (2, P(s, **pull)), (3, P(s, **thrust)),
-                            (5, P(s, **dict(thrust, body=(28, 0, 5), hr=(-3, -7.5, 26.5), blade=(-36, 0, -7)))), (8, g)]),
-        # Enchainement des trois coups de base : la fin d'un coup sert d'elan au suivant, sans garde.
-        ("base_enchaine", 16, [3, 6.5, 10], [
-            (0, g), (2, P(s, **wind_r)), (3, P(s, **sweep)), (4.5, P(s, **sweep_end)),
-            (5.5, ahead(P(s, **wind_l), -2)), (6.5, ahead(P(s, **rise), -2)), (8, ahead(P(s, **rise_end), -2)),
-            (9, ahead(P(s, **pull), -4)), (10, ahead(P(s, **thrust), -4)),
-            (12, ahead(P(s, **dict(thrust, body=(28, 0, 5), hr=(-3, -7.5, 26.5), blade=(-36, 0, -7))), -4)),
-            (16, ahead(g, -4)),
+        # Rythme cale sur la video de reference (references/combat/INDEX.md, extraits 14 et 15) : preparation
+        # 4 ticks, frappe 2 ticks, pose tenue 4 ticks (arret a l'impact compris), retour en garde 2 ticks.
+        # Coup de base 1 : armee longue (le coude se replie, la lame part loin derriere et s'enroule encore),
+        # balayage bras presque tendu au contact, lame tenue en fin d'arc, puis retour en garde coude plie.
+        ("base_1", 11.5, [6], [(0, g), (2.4, P(s, **wind_r)), (4, P(s, **b1_coil)), (6, P(s, **sweep)),
+                               (7.2, P(s, **b1_follow)), (9.5, P(s, **b1_hold)), (11.5, g)]),
+        ("base_2", 11.5, [6], [(0, g), (2.4, P(s, **b2_wind)), (4, P(s, **b2_coil)), (6, P(s, **rise)),
+                               (7.2, P(s, **b2_follow)), (9.5, P(s, **b2_hold)), (11.5, g)]),
+        # Estoc : tenu bras tendu comme dans la reference, puis la main revient devant le ventre.
+        ("base_3", 11.5, [6], [(0, g), (2.4, P(s, **pull)), (4, P(s, **b3_coil)), (6, P(s, **thrust)),
+                               (8.6, P(s, **thrust_hold)), (10.2, P(s, **b3_retract)), (11.5, g)]),
+        # Enchainement des trois coups de base (reference, pas joue en jeu) : 7 ticks par coup comme les coupes
+        # enchainees de la video ; la fin d'un coup sert d'elan au suivant, sans garde.
+        ("base_enchaine", 26, [6, 13, 20], [
+            (0, g), (2.4, P(s, **wind_r)), (4, P(s, **b1_coil)), (6, P(s, **sweep)), (7.2, P(s, **b1_follow)),
+            (9, ahead(P(s, **b1_hold), -1)), (11, ahead(P(s, **b2_coil), -2)), (13, ahead(P(s, **rise), -2)),
+            (14.2, ahead(P(s, **b2_follow), -2)), (16, ahead(P(s, **b2_hold), -3)), (18, ahead(P(s, **b3_coil), -4)),
+            (20, ahead(P(s, **thrust), -4)), (22, ahead(P(s, **thrust_hold), -4)), (24, ahead(P(s, **b3_retract), -4)),
+            (26, ahead(g, -4)),
         ]),
         ("assault_dash", 4, [1], [
             (0, g),
@@ -170,31 +214,43 @@ def sword_clips():
             (2, P(s, **dict(flight, root=(0, -8, 6)))),
             (4, P(s, **dict(flight, root=(0, -24, 6)))),
         ]),
-        ("assault", 27, [4, 8, 12, 19], [
+        # Rythme de la reference : environ 7 ticks entre deux coups (pose tenue, preparation, frappe de 2
+        # ticks), saut d'environ 8 ticks en l'air, pose finale tenue 4 ticks.
+        ("assault", 37.5, [5, 11.5, 18, 29.5], [
             (0, P(s, **landing)),
-            (2, P(s, **wind_r)),
-            (4, P(s, **sweep)),
-            (6, P(s, **wind_l)),
-            (8, P(s, **dict(rise, root=(0, -4, -2.6)))),
-            # Tour complet sur soi, bras ouverts : la lame balaie tout le cercle a hauteur de taille.
-            (10, P(s, root=(0, -4, -3.4), body=(8, 0, -40), pelvis=(2, 0, -20), head=(-6, 0, 30),
-                   blade=(0, 0, -90), **spread)),
-            (12, P(s, root=(0, -5, -3.2), spin=300, body=(10, 0, 10), pelvis=(2, 0, 5), head=(-8, 0, -8),
-                   legR=(-24, 20, 0), legL=(24, -20, 0), blade=(0, 0, -85), **spread)),
-            (13, P(s, root=(0, -5, -3.4), spin=360, body=(12, 0, 20), pelvis=(2, 0, 10), head=(-10, 0, -14),
+            # Les trois coups reprennent ceux du clic gauche (armee enroulee, contact, lame tenue, repli qui
+            # prepare le suivant).
+            (2.5, P(s, **wind_r)),
+            (3.8, P(s, **b1_coil)),
+            (5, P(s, **sweep)),
+            (6.4, P(s, **dict(b1_follow, root=(0, -3.4, -3.8)))),
+            (7.4, P(s, **dict(b1_hold, root=(0, -3.5, -4)))),
+            (9.5, P(s, **dict(b2_coil, root=(0, -3.4, -4.4)))),
+            (11.5, P(s, **dict(rise, root=(0, -4, -2.6)))),
+            (12.6, P(s, **dict(b2_follow, root=(0, -4, -2.8)))),
+            (13.8, P(s, **dict(b2_hold, root=(0, -4, -3)))),
+            # Tour complet sur soi : la main revient pres du corps, lame a droite, puis le bras s'ouvre pendant
+            # le tour et la lame balaie le cercle a hauteur de taille ; le bras libre reste plie contre le buste.
+            (15.8, P(s, root=(0, -4, -3.6), body=(8, 0, -44), pelvis=(2, 0, -22), head=(-6, 0, 32),
+                     hr=(-9, 1, 19), pr=(-12, 4, 14), hl=(5, -5, 19), pl=(11, 0, 14), blade=(0, 0, -100))),
+            (18, P(s, root=(0, -5, -3.2), spin=300, body=(10, 0, 10), pelvis=(2, 0, 5), head=(-8, 0, -8),
+                   legR=(-24, 20, 0), legL=(24, -20, 0), blade=(0, 0, -85),
+                   **dict(spread, hl=(4, -5, 20), pl=(11, 0, 14)))),
+            (19, P(s, root=(0, -5, -3.4), spin=360, body=(12, 0, 20), pelvis=(2, 0, 10), head=(-10, 0, -14),
                    legR=(-24, 20, 0), legL=(24, -20, 0), blade=(2, 0, -60),
-                   **dict(spread, hr=(-12, -6, 21)))),
+                   hr=(-10, -4, 20.5), pr=(-12, 2, 14), hl=(5, -5, 20), pl=(11, 0, 14))),
             # Saut, salto avant, frappe au sol a deux mains.
-            (14, P(s, root=(0, -5, -5), spin=360, body=(26, 0, 0), head=(-20, 0, 0), legR=(-26, 20, 0),
-                   legL=(28, -20, 0), blade=(-130, 0, 0), **overhead)),
-            (15, P(s, root=(0, -6, 10), spin=360, flip=40, **tuck)),
-            (16, P(s, root=(0, -7, 14), spin=360, flip=150, **tuck)),
-            (17, P(s, root=(0, -8, 12), spin=360, flip=270, **tuck)),
-            (18, P(s, root=(0, -9, 5), spin=360, flip=345, **dict(tuck, body=(0, 0, 0), legR=(-30, 10, 0), legL=(-10, -10, 0), fR=None, fL=None,
-                                                                  kR=LEGS["kR"], kL=LEGS["kL"], blade=(-120, 0, 0)))),
-            (19, P(s, spin=360, flip=360, **slam)),
-            (23, P(s, spin=360, flip=360, **dict(slam, root=(0, -9, -5.5), body=(38, 0, 0), blade=(-10, 0, 0)))),
-            (27, dict(g, spin=360, flip=360)),
+            (20.5, P(s, root=(0, -5, -5), spin=360, body=(26, 0, 0), head=(-20, 0, 0), legR=(-26, 20, 0),
+                     legL=(28, -20, 0), blade=(-100, 0, 0), **overhead)),
+            (21.5, P(s, root=(0, -6, 10), spin=360, flip=40, **tuck)),
+            (23.5, P(s, root=(0, -7, 14), spin=360, flip=150, **tuck)),
+            (25.5, P(s, root=(0, -8, 12), spin=360, flip=270, **tuck)),
+            (27.5, P(s, root=(0, -9, 5), spin=360, flip=345, **dict(tuck, body=(0, 0, 0), legR=(-30, 10, 0), legL=(-10, -10, 0), fR=None, fL=None,
+                                                                    kR=LEGS["kR"], kL=LEGS["kL"], blade=(-100, 0, 0)))),
+            (29.5, P(s, spin=360, flip=360, **slam)),
+            (33.5, P(s, spin=360, flip=360, **dict(slam, root=(0, -9, -5.5), body=(38, 0, 0), blade=(-10, 0, 0),
+                                                 hr=(-2.5, -6.5, 21), hl=(0.5, -6.5, 21)))),
+            (37.5, dict(g, spin=360, flip=360)),
         ]),
         ("projection", 16, [7], [
             (0, g),
@@ -246,6 +302,20 @@ def sword_clips():
     ]
 
 
+def retime(keys, marks):
+    """Recale les temps des cles par morceaux : marks = [(ancien, nouveau), ...], extremites comprises."""
+    out = []
+    for t, pose in keys:
+        for (a, na), (b, nb) in zip(marks, marks[1:]):
+            if a <= t <= b:
+                out.append((na if t == a else nb if t == b else na + (t - a) * (nb - na) / (b - a), pose))
+                break
+    return out
+
+
+BASE_MARKS = [(0, 0), (3, 6), (8, 11.5)]
+
+
 def fists_clips():
     # Memes principes que l'epee : postures basses et ecartees, bras opposes (le poing qui ne frappe
     # pas revient au menton ou a la hanche), tout le corps derriere le coup. Repere du buste : la
@@ -281,20 +351,22 @@ def fists_clips():
                  legR=(10, 8, 0), legL=(-36, -8, 0), fL=(1.9, -4, 6.5), kL=(2.5, -14, 16), hr=(-3.5, -6, 25.5), pr=(-6, -7, 13),
                  hl=(7, 2, 16), pl=(10, 6, 16))
     return [
-        ("base_1", 8, [3], [(0, g), (2, P(s, **jab_wind)), (3, P(s, **jab)),
-                            (5, P(s, **dict(jab, hl=(4.5, -8, 24)))), (8, g)]),
-        ("base_2", 8, [3], [(0, g), (2, P(s, **cross_wind)), (3, P(s, **cross)),
-                            (5, P(s, **dict(cross, hr=(-4.5, -8, 24)))), (8, g)]),
-        ("base_3", 8, [3], [(0, g), (2, P(s, **hook_wind)), (3, P(s, **hook)),
-                            (5, P(s, **dict(hook, body=(12, 0, 38), hl=(-0.5, -5.5, 23.5)))), (8, g)]),
-        ("base_enchaine", 16, [3, 6.5, 10], [
+        # Meme timing serveur que l'epee (12 ticks, contact au tick 6) : cles recalees en attendant que les
+        # poings soient reposes.
+        ("base_1", 11.5, [6], retime([(0, g), (2, P(s, **jab_wind)), (3, P(s, **jab)),
+                                      (5, P(s, **dict(jab, hl=(4.5, -8, 24)))), (8, g)], BASE_MARKS)),
+        ("base_2", 11.5, [6], retime([(0, g), (2, P(s, **cross_wind)), (3, P(s, **cross)),
+                                      (5, P(s, **dict(cross, hr=(-4.5, -8, 24)))), (8, g)], BASE_MARKS)),
+        ("base_3", 11.5, [6], retime([(0, g), (2, P(s, **hook_wind)), (3, P(s, **hook)),
+                                      (5, P(s, **dict(hook, body=(12, 0, 38), hl=(-0.5, -5.5, 23.5)))), (8, g)], BASE_MARKS)),
+        ("base_enchaine", 26, [6, 13, 20], retime([
             (0, g), (2, P(s, **jab_wind)), (3, P(s, **jab)), (4.5, P(s, **dict(jab, hl=(4.5, -8, 24)))),
             (5.5, ahead(P(s, **cross_wind), -1.5)), (6.5, ahead(P(s, **cross), -1.5)),
             (8, ahead(P(s, **dict(cross, hr=(-4.5, -8, 24))), -1.5)),
             (9, ahead(P(s, **hook_wind), -3)), (10, ahead(P(s, **hook), -3)),
             (12, ahead(P(s, **dict(hook, body=(12, 0, 38), hl=(-0.5, -5.5, 23.5))), -3)),
             (16, ahead(g, -3)),
-        ]),
+        ], [(0, 0), (3, 6), (6.5, 13), (10, 20), (16, 26)])),
         ("assault_dash", 4, [1], [
             (0, g),
             (1, P(s, root=(0, 0, -5), body=(30, 0, -10), head=(-26, 0, 8), legR=(34, 16, 0), legL=(-34, -16, 0),
@@ -302,7 +374,9 @@ def fists_clips():
             (2, P(s, **dict(flight, root=(0, -8, 6)))),
             (4, P(s, **dict(flight, root=(0, -24, 6)))),
         ]),
-        ("assault", 27, [4, 8, 12, 19], [
+        # Recale sur le timing de l'Assaut a l'epee (CombatAction.ASSAULT est commun aux deux styles), en
+        # attendant que les poings soient reposes.
+        ("assault", 37.5, [5, 11.5, 18, 29.5], retime([
             # Reception en trois appuis, une main au sol, puis direct, croise et revers tournant.
             (0, P(s, **landing)),
             (2, P(s, **jab_wind)),
@@ -326,7 +400,7 @@ def fists_clips():
             (19, P(s, spin=360, flip=360, **hammer)),
             (23, P(s, spin=360, flip=360, **dict(hammer, root=(0, -7, -6), body=(40, 0, 0)))),
             (27, dict(g, spin=360, flip=360)),
-        ]),
+        ], [(0, 0), (4, 5), (8, 11.5), (12, 18), (19, 29.5), (27, 37.5)])),
         ("projection", 16, [7], [
             # Uppercut : accroupi tres bas, le poing part de la hanche, l'autre revient a la hanche.
             (0, g),
@@ -643,6 +717,18 @@ WHIP = 1.7              # vitesse de depart apres l'arret : la suite repart en c
 # buste, le bras, et la lame arrive en dernier ; la tete et le bras libre suivent.
 LEAD = {"pelvis": -3, "body": -1.5, "blade": 1, "head": 3, "hl": 3}
 SHOULDER = {"hr": Vector((-5, 0, 22)), "hl": Vector((5, 0, 22))}
+# Portee de la main (bras de 8,03 px). Une cible plus loin que le bras le verrouille tendu, et l'IK claque
+# quand elle repasse sous la longueur du bras. Au-dela de REACH_SOFT, la distance est comprimee en douceur
+# vers REACH_MAX : un coup au contact garde 25 a 30 degres de coude, rien n'est raide.
+REACH_SOFT = 6.8
+REACH_MAX = 7.85
+
+
+def soft_reach(r):
+    if r <= REACH_SOFT:
+        return r
+    span = REACH_MAX - REACH_SOFT
+    return REACH_SOFT + span * math.tanh((r - REACH_SOFT) / span)
 
 
 def big_hit(name, contacts, c):
@@ -717,8 +803,9 @@ class Motion:
             if name in SHOULDER:
                 out, az = [], None
                 for v in vals:
-                    out.append(spherical(v, SHOULDER[name], az))
-                    az = out[-1][1]
+                    r, a, el = spherical(v, SHOULDER[name], az)
+                    out.append((soft_reach(r), a, el))
+                    az = a
                 vals = out
             if isinstance(vals[0], tuple):
                 self.chan[name] = [self.curve(list(c), roles) for c in zip(*vals)]

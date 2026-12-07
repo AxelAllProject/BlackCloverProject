@@ -1,6 +1,7 @@
 package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatPosture;
@@ -28,6 +29,7 @@ public final class CombatPostureTests {
     /** Un coup remplit la posture de sa technique ; la meme frappe sur une garde protege les PV mais l'ebranle davantage. */
     @GameTest(template = "platform", batch = "posture_fill", timeoutTicks = 40)
     public static void hitsFillPostureAndGuardTakesMore(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var open = duellist(h, ModEntities.CLOVER_KNIGHT.get(), new BlockPos(1, 2, 1), 0, true);
         var openTarget = duellist(h, ModEntities.SCOUT.get(), new BlockPos(1, 2, 3), 180, false);
         var guarded = duellist(h, ModEntities.CLOVER_KNIGHT.get(), new BlockPos(6, 2, 1), 0, true);
@@ -60,6 +62,7 @@ public final class CombatPostureTests {
     /** Posture pleine : brise-garde, plus d'action, degats amplifies, puis retour a zero. */
     @GameTest(template = "platform", batch = "posture_break", timeoutTicks = 80)
     public static void fullPostureBreaksTheGuard(GameTestHelper h) {
+        CombatEvasion.forcedRoll = null;
         var npc = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 4), 0, false);
         var enemy = h.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 6));
         npc.setTarget(enemy);
@@ -91,6 +94,7 @@ public final class CombatPostureTests {
      */
     @GameTest(template = "platform", batch = "posture_parry_streak", timeoutTicks = 40)
     public static void parriesChainAndShakeTheAttacker(GameTestHelper h) {
+        CombatEvasion.forcedRoll = true;
         var attacker = duellist(h, ModEntities.CLOVER_KNIGHT.get(), new BlockPos(4, 2, 2), 0, true);
         var defender = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 4), 180, false);
         attacker.setTarget(defender);
@@ -121,11 +125,12 @@ public final class CombatPostureTests {
     /** Les sorts se parent : la parade parfaite les annule, la garde ordinaire en reduit les degats. */
     @GameTest(template = "platform", batch = "posture_spell_parry", timeoutTicks = 40)
     public static void spellsAreParriedAndGuarded(GameTestHelper h) {
+        CombatEvasion.forcedRoll = true;
         var caster = duellist(h, ModEntities.CLOVER_KNIGHT.get(), new BlockPos(4, 2, 1), 0, false);
         var defender = duellist(h, ModEntities.SCOUT.get(), new BlockPos(4, 2, 5), 180, false);
         defender.setTarget(caster);
-        // Ce test porte sur la parade et la garde : sans reserve, aucune esquive ne s'en mele.
-        com.blackclover.mod.combat.CombatEvasion.exhaust(defender);
+        // La parade tire sa chance et puise dans la reserve : le tirage est impose reussi pour la parade, puis
+        // rate pour la garde ordinaire, afin qu'aucune esquive ne s'en mele.
         h.assertTrue(CombatEngine.startNpcAction(defender, CombatAction.GUARD), "La garde doit partir");
         h.runAfterDelay(1, () -> {
             float before = defender.getHealth();
@@ -139,6 +144,7 @@ public final class CombatPostureTests {
         // Garde ordinaire, apres la fenetre de parade (elargie par la serie) : le sort est attenue.
         int late = BCConfig.PARRY_WINDOW.get() + BCConfig.PARRY_STREAK_WINDOW.get() + 1;
         h.runAfterDelay(1 + late, () -> {
+            CombatEvasion.forcedRoll = false;
             defender.invulnerableTime = 0;
             float before = defender.getHealth();
             h.assertTrue(defender.hurt(caster.damageSources().indirectMagic(caster, caster), 6),

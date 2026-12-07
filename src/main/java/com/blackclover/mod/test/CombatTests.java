@@ -122,7 +122,7 @@ public final class CombatTests {
     }
 
     /** L'Assaut porte quatre contacts, use l'arme une fois et projette au coup final. */
-    @GameTest(template = "platform", batch = "physical_techniques", timeoutTicks = 45)
+    @GameTest(template = "platform", batch = "physical_techniques", timeoutTicks = 50)
     public static void assaultHasFourContactsAndLaunchesAtTheEnd(GameTestHelper h) {
         Cow target = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(4, 2, 4));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);

@@ -31,17 +31,17 @@ La refonte donne **un choix clair à chaque attaque adverse** : se protéger (ga
 
 ### 3.1 Règle
 
-- Tant que C est tenu, le personnage est en **posture d'esquive** : légère, prête à partir, un peu de côté. Il avance au pas (vitesse ×0,5). Il ne peut ni frapper ni lancer de sort ; relâcher C rend la main aussitôt.
+- Tant que C est tenu, le personnage est en garde d'esquive. **Aucun clip ne se joue** (décision du 7 décembre 2026) : le corps garde sa pose normale, seules les téléportations se voient. Il avance au pas (vitesse ×0,5). Il ne peut ni frapper ni lancer de sort ; relâcher C rend la main aussitôt.
 - Quand un coup le touche (corps à corps **ou** compétence), on tire la **chance d'esquive du rang**, celle du [GUIDE_03](GUIDE_03_ESQUIVE_ET_TELEPORTATION.md) : 0 % pour un civil, 80 % pour un Empereur-Mage, ±5 points par grade d'écart, 90 % au maximum, Agilité comprise.
-  - **Réussite** : esquive par téléportation (vacillement sur place ou saut de côté, choisis comme aujourd'hui), puis retour en posture d'esquive tant que C est tenu.
-  - **Échec** : **bloc bref** depuis la posture. Les dégâts de face sont réduits comme l'ancienne garde, la posture se remplit et peut se briser.
+  - **Réussite** : esquive par téléportation (vacillement sur place ou saut de côté, choisis comme aujourd'hui), avec l'effet de vitesse commun et sans clip du corps.
+  - **Échec** : le coup est **bloqué**, sans clip non plus. Les dégâts de face sont réduits comme l'ancienne garde, la posture se remplit et peut se briser.
 - À bas rang, c'est donc une garde ; plus on monte, plus elle devient une esquive automatique.
 
 ### 3.2 Garde-fous
 
 - **La réserve d'esquive (20 s) est gardée.** Sans elle, un Empereur-Mage serait presque intouchable en restant appuyé. Réserve vide : la garde ne fait plus que bloquer.
 - **Hors garde, on n'esquive plus.** C'est le prix du choix.
-- **Parade parfaite gardée** : appuyer sur C dans les quatre ticks avant l'impact donne la riposte (×1,6). C'est un bonus d'habileté, pas une obligation. Pour qu'on ne pare pas en tapotant C, une garde reprise moins de 42 ticks après une garde qui n'a rien paré n'a pas de fenêtre de parade ; une parade réussie la réarme aussitôt (série de parades).
+- **Parade parfaite gardée, en téléportation et selon le rang** : appuyer sur C dans les quatre ticks avant l'impact tente une parade. Le bon timing ne suffit pas : on tire la chance d'esquive du rang plus `parryChanceBonus` (15 points), sous le même plafond de 90 %, et la parade coûte la réserve d'esquive comme une esquive. Un civil, sans réserve, ne pare jamais ; un junior pare environ 20 % des coups d'un Mage légendaire, Julius 90 %. Réussie, la parade est une **téléportation sans clip** : dans le dos d'un attaquant au corps à corps (`parryCounterTeleport`, vrai par défaut), sinon un saut de côté ou un vacillement, puis la riposte (×1,6). Ratée, le coup est bloqué, sans second tirage d'esquive. C'est un bonus d'habileté, pas une obligation. Pour qu'on ne pare pas en tapotant C, une garde reprise moins de 42 ticks après une garde qui n'a rien paré n'a pas de fenêtre de parade ; une parade réussie la réarme aussitôt (série de parades).
 - Les ultimes ne se bloquent pas ; ils peuvent s'esquiver en garde, avec la chance et la réserve habituelles.
 
 ## 4. L'Assaut (X)
@@ -65,7 +65,7 @@ La téléportation pose le personnage **à portée de coup, face à la cible**, 
 
 ### 4.2 Enchaînement
 
-Trois coups rapides, puis un coup final qui projette. Le tout dure environ 1,5 s, approche comprise. Si la cible est esquivée ou projetée trop tôt, l'enchaînement s'arrête proprement.
+Trois coups enchaînés, puis un coup final qui projette. Le tout dure environ 2 s, approche comprise (rythme de la vidéo de référence, voir « Rythme »). Si la cible est esquivée ou projetée trop tôt, l'enchaînement s'arrête proprement.
 
 ### 4.3 Destruction
 
@@ -106,20 +106,20 @@ Source : `blockbench/blender/combat_commandes.blend`, générée par `tools/anim
 
 | Clip | Durée | Contacts | Rôle |
 |---|---|---|---|
-| `base_1`, `base_2`, `base_3` | 8,5 ticks | tick 3 | Coups de base qui s'alternent |
-| `base_enchaine` | 17,5 ticks | 3 ; 7 ; 11 | Les trois coups de base enchaînés sans retour en garde (référence pour le fondu en jeu) |
+| `base_1`, `base_2`, `base_3` | 12 ticks | tick 6 | Coups de base qui s'alternent |
+| `base_enchaine` | 27,5 ticks | 6 ; 13,5 ; 21 | Les trois coups de base enchaînés sans retour en garde (référence pour le fondu en jeu) |
 | `assault_dash` | 4,5 ticks | — | Bond ou dash d'approche (bas rangs), qui avance d'un bloc et demi |
-| `assault` | 30,5 ticks | 4 ; 8,5 ; 13 ; finale 20,5 | Arrivée, trois coups, coup final projetant |
+| `assault` | 41 ticks | 5 ; 12 ; 19 ; finale 31 | Arrivée, trois coups, coup final projetant |
 | `projection` | 18 ticks | 7 | Anticipation, coup, pose tenue |
-| `evade_stance` | 20 ticks, en boucle | — | Posture d'esquive tenue |
+| `evade_stance` | 20 ticks, en boucle | — | Posture d'esquive tenue (plus jouée depuis le 7 décembre : la garde n'a pas de clip) |
 | `evade` | 8 ticks | — | Départ (corps qui s'efface aux ticks 0–1), arrivée en réception (2–8) |
-| `block` | 7 ticks | — | Bloc bref depuis la posture d'esquive |
+| `block` | 7 ticks | — | Bloc bref depuis la posture d'esquive (plus joué depuis le 7 décembre) |
 | `degainage` (épée) | 14 ticks | éclair au tick 5, sans arrêt | Dégainage depuis le fourreau, coup de fouet, garde |
 | `repos_epaule` (épée) | 12 ticks | — | La lame remonte en arc et se pose sur l'épaule |
 | `epaule_attente` (épée) | 24 ticks, en boucle | — | Attente lame sur l'épaule, respiration |
 | `retour_garde` (épée) | 8 ticks | arrivée au tick 4 | La lame quitte l'épaule et retombe en garde |
 
-Les durées comprennent l'arrêt à l'impact (voir « Rythme » plus bas) : 0,5 tick par coup d'enchaînement, 2 pour le coup final de l'Assaut et pour la Projection, 1 pour le bloc. Sans lui, on retrouve 8, 16, 27, 16 et 6 ticks.
+Les durées comprennent l'arrêt à l'impact (voir « Rythme » plus bas) : 0,5 tick par coup d'enchaînement, 2 pour le coup final de l'Assaut et pour la Projection, 1 pour le bloc. Sans lui, on retrouve 11,5, 26, 37,5, 16 et 6 ticks.
 
 Un jeu pour les poings (`fists`) et un pour l'épée (`sword`), soit vingt clips de combat, plus quatre clips de katana propres à l'épée (voir « Katana » plus bas). La validation se fait sur planches contact (trois-quarts et profil), avant tout export vers le jeu.
 
@@ -157,6 +157,12 @@ Dans le jeu, il faudra la même découpe :
 - l'objet tenu, l'armure de bras et la vue à la première personne raccordés à l'avant-bras.
 
 Pas de nouvelle bibliothèque.
+
+**Durées calées sur une vidéo de pratiquant (3 décembre 2026).** Les coups de 8,5 ticks (contact au tick 3, sans pose tenue) étaient jugés trop rapides. Ils suivent maintenant `gestes/Katana combo training…mp4`, relevée au dixième de seconde dans `references/combat/INDEX.md` (extraits 14 et 15) : préparation 4 ticks, frappe 2, pose tenue 4, retour en garde 2, soit 12 ticks et le contact au tick 6. Les coups de poing gardent ce timing pour frapper au même tick que l'épée, ce que le clash suppose. Dans l'Assaut, deux coups sont séparés d'environ 7 ticks, comme les coupes enchaînées de la vidéo, et le saut reste 8 ticks en l'air. Côté serveur : `CombatStyle` (12 ticks, contact 6) et `CombatAction.ASSAULT` (41 ticks, contacts 5, 12, 19 et 31). L'avancée d'un coup se répartit jusqu'au contact : elle est donc plus douce.
+
+**Transitions en jeu (4 décembre 2026).** `CombatClient` fond l'entrée d'un clip sur 2,5 ticks (0,6 avant, réglé pour un contact au tick 3), le temps que la garde s'installe pendant la préparation. Un coup de base qui coupe la sortie du précédent démarre à sa préparation (progression 0,2) au lieu de repartir de la garde : le fondu va de la pose affichée droit vers l'armée du coup suivant, sans aller-retour de la lame. Le contact reste au tick 6.
+
+**Coudes et lame (3 décembre 2026).** Les cibles de main étaient placées au-delà de la portée du bras (8 px), ce qui le verrouillait tendu. Le script comprime maintenant toute distance main-épaule au-delà de 6,8 px vers 7,85 px au plus (`soft_reach`) : au contact, le coude garde 25 à 30°. Les gardes et les préparations placent la main à 7 px ou moins, pour un coude plié de 60 à 100°. Un contrôle image par image vérifie que la lame ne traverse ni le buste, ni la tête, ni les jambes. D'où trois choix : l'armé de la coupe montante passe devant le corps (vers la gauche, pas vers l'arrière), la préparation de l'estoc tient la lame à plat sur le flanc droit, et la lame levée de l'Assaut est dressée à la verticale, mains devant le front.
 
 **Rythme et fluidité.** Première version (2 décembre 2026) : chaque clé démarrait de zéro et finissait à zéro, avec un arrêt de 1,5 tick à chaque coup. Résultat jugé « exécuté un coup après l'autre », sans style. Le script calcule maintenant lui-même le mouvement, image par image, et écrit une clé par image :
 - **Courbes continues** : chaque canal passe par les poses avec une courbe d'Hermite monotone. Une pose de passage, par exemple la préparation du coup suivant, garde sa vitesse ; seuls les vrais extrêmes s'arrêtent, et rien ne dépasse.

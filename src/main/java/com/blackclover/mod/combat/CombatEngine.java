@@ -397,11 +397,13 @@ public final class CombatEngine {
         COMBOS.put(player, combo);
         boolean fromDash = player instanceof ServerPlayer serverPlayer && GroundDash.yieldToStrike(serverPlayer);
         if (action == CombatAction.ASSAULT) approach(player, combo, strike);
-        pose(player, combo, false);
         if (action == CombatAction.GUARD) {
+            // La garde d'esquive ne joue aucun clip : seule la teleportation se voit. Le coup en cours s'arrete.
+            broadcast(player, new CombatPosePacket(player.getId(), combo.style, -1, 0, 0, 0, false));
             SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.ARMOR_EQUIP_IRON, .55f, 1.35f);
             return;
         }
+        pose(player, combo, false);
         if (player instanceof RpgNpcEntity npc) npc.onCombatSwing();
         CombatEffects.swing(player, combo.style, action == null ? step : action.arc());
         if (action == CombatAction.ASSAULT) {
@@ -580,8 +582,8 @@ public final class CombatEngine {
     }
 
     /**
-     * Garde d'esquive tenue : la fenetre de protection est prolongee tick par tick et la posture en boucle
-     * relancee a chaque tour de son clip. Relachee, la garde finit a sa duree normale.
+     * Garde d'esquive tenue : la fenetre de protection est prolongee tick par tick, sans posture affichee.
+     * Relachee, la garde finit a sa duree normale.
      */
     private static void tickGuard(LivingEntity entity, CombatStyle style, Combo combo, long now) {
         if (!isGuardHeld(entity)) {
@@ -589,11 +591,6 @@ public final class CombatEngine {
             return;
         }
         combo.ends = Math.max(combo.ends, now + 4);
-        int loop = CombatAction.GUARD.technique(style).ticks();
-        if (now - combo.poseAt >= loop) {
-            combo.poseAt = now;
-            pose(entity, combo, false);
-        }
     }
 
     /**
@@ -867,14 +864,6 @@ public final class CombatEngine {
         SpellUtil.sound(level, entity.position(), SoundEvents.NETHERITE_BLOCK_BREAK, .9f, .7f);
     }
 
-    /** Bloc ou esquive depuis la garde tenue ; la posture d'esquive reprend a la fin de leur clip. */
-    static void guardReaction(LivingEntity entity, Reaction reaction) {
-        Combo guard = COMBOS.get(entity);
-        if (guard == null || guard.action != CombatAction.GUARD || !isGuardHeld(entity)) return;
-        reaction(entity, reaction);
-        guard.poseAt = entity.level().getGameTime() + reaction.ticks - CombatAction.GUARD.technique(guard.style).ticks();
-    }
-
     private static void reaction(LivingEntity entity, Reaction reaction) {
         CombatStyle style;
         if (entity instanceof ServerPlayer player) style = selectedStyle(player);
@@ -947,7 +936,8 @@ public final class CombatEngine {
     public static void onParry(LivingAttackEvent event) {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();
-        if (defender.level().isClientSide || !parryable(source) || !perfectParry(defender, source)) return;
+        if (defender.level().isClientSide || !parryable(source)
+                || !perfectParry(defender, source, event.getAmount())) return;
         event.setCanceled(true);
         CombatEffects.parry(defender, source.getSourcePosition());
         streak(defender);
@@ -962,12 +952,14 @@ public final class CombatEngine {
         }
         LivingEntity attacker = physical(source) && source.getEntity() instanceof LivingEntity living
                 && living != defender ? living : null;
-        // Contre-teleportation : le pareur disparait et reapparait dans le dos de son attaquant. Sans place
-        // libre, ou contre un projectile ou un sort, il garde le pas de cote.
-        boolean blinked = attacker != null && BCConfig.PARRY_COUNTER.get()
+        // La parade est une teleportation, sans clip : dans le dos d'un attaquant au corps a corps
+        // (parryCounterTeleport), sinon un saut de cote hors de la ligne du coup, ou un vacillement sur place.
+        boolean moved = attacker != null && BCConfig.PARRY_COUNTER.get()
                 && FlashStep.blinkBehind(defender, attacker, COUNTER_GAP);
-        if (!blinked) sidestep(defender, source.getSourcePosition());
-        reaction(defender, Reaction.PARRY);
+        if (!moved && source.getEntity() instanceof LivingEntity origin && origin != defender) {
+            moved = FlashStep.dodge(defender, origin);
+        }
+        if (!moved) FlashStep.flicker(defender);
         CombatTempo.gain(defender);
         if (attacker != null) {
             stun(attacker);
@@ -1063,7 +1055,11 @@ public final class CombatEngine {
                 || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO);
     }
 
-    private static boolean perfectParry(LivingEntity defender, DamageSource source) {
+    /**
+     * Fenetre de parade tenue, face au coup, puis tirage selon le grade (GUIDE_04, section 3.2) : la parade
+     * coute la reserve d'esquive comme une esquive. Un tirage rate laisse la garde bloquer le coup.
+     */
+    private static boolean perfectParry(LivingEntity defender, DamageSource source, float amount) {
         int window = BCConfig.PARRY_WINDOW.get();
         if (window <= 0) return false;
         window += parryStreak(defender) * BCConfig.PARRY_STREAK_WINDOW.get();
@@ -1073,23 +1069,11 @@ public final class CombatEngine {
         if (defender.level().getGameTime() - combo.start >= window) return false;
         Vec3 from = source.getSourcePosition();
         if (from == null || !facing(defender, from)) return false;
+        LivingEntity attacker = source.getEntity() instanceof LivingEntity living && living != defender ? living : null;
+        if (!CombatEvasion.tryParry(defender, attacker, amount)) return false;
         combo.parried = true;
         PARRY_ARMED_AT.remove(defender);
         return true;
-    }
-
-    /** Le pareur se decale sur le flanc : il garde sa portee de punition sans voler la visee du joueur. */
-    private static void sidestep(LivingEntity defender, Vec3 from) {
-        double distance = BCConfig.PARRY_STEP.get();
-        if (distance <= 0 || from == null) return;
-        Vec3 incoming = from.subtract(defender.position()).multiply(1, 0, 1);
-        if (incoming.lengthSqr() < 1.0e-4) return;
-        Vec3 side = new Vec3(incoming.z, 0, -incoming.x).normalize();
-        Vec3 allowed = GroundMotion.clipStep(defender, side.scale(distance), true);
-        if (allowed.horizontalDistance() <= .02) allowed = GroundMotion.clipStep(defender, side.scale(-distance), true);
-        if (allowed.horizontalDistance() <= .02) return;
-        defender.setDeltaMovement(allowed.x, defender.getDeltaMovement().y, allowed.z);
-        defender.hurtMarked = true;
     }
 
     private static void stun(LivingEntity attacker) {
@@ -1116,7 +1100,6 @@ public final class CombatEngine {
         if (defender.level().isClientSide || !(spell || blow) || !guardingAgainst(defender, source.getSourcePosition())) return;
         event.setAmount(event.getAmount() * .35f);
         SpellUtil.sound((ServerLevel) defender.level(), defender.position(), SoundEvents.SHIELD_BLOCK, .85f, 1.18f);
-        guardReaction(defender, Reaction.BLOCK);
     }
 
     public static boolean guardingAgainst(LivingEntity defender, Vec3 source) {
