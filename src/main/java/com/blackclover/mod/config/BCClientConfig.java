@@ -6,12 +6,15 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class BCClientConfig {
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.BooleanValue YAMI_APPEARANCE;
+    public static final ForgeConfigSpec.BooleanValue LUCIFERO_APPEARANCE;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.push("appearance");
         YAMI_APPEARANCE = b.comment("Affiche le modele de Yami a la place du skin des joueurs de la magie des tenebres")
                 .define("yamiModel", true);
+        LUCIFERO_APPEARANCE = b.comment("Affiche le modele de Lucifero a la place du skin des joueurs de la magie de gravite")
+                .define("luciferoModel", true);
         b.pop();
         SPEC = b.build();
     }

@@ -67,7 +67,9 @@ public final class GravityCombat {
     static final double CRUSH_RADIUS = 14;
     // Singularite : sphere lancee au tick 6, 2,4 blocs par tick ; elle fore un tunnel puis implose.
     static final int SINGULARITY_LAUNCH = 6;
-    static final double SINGULARITY_SPEED = 2.4, SINGULARITY_RANGE = 48, SINGULARITY_BORE = 1.5,
+    /** Vitesse de la sphere, lue aussi par le client qui la fait avancer seul. */
+    public static final double SINGULARITY_SPEED = 2.4;
+    static final double SINGULARITY_RANGE = 48, SINGULARITY_BORE = 1.5,
             SINGULARITY_HIT = 1.8, IMPLODE_PULL = 6, IMPLODE_RADIUS = 3;
     /** Rafale tenue : une sphere toutes les quatre ticks, cinq au plus, un palier de mana par seconde. */
     public static final int VOLLEY_UPKEEP = 20;
