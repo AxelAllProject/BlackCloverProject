@@ -777,7 +777,7 @@ public final class LightCombat {
     private static void pit(ServerLevel level, LivingEntity caster, BlockPos center, Vec3 point, double radius,
                             double depth, boolean announce) {
         double scale = BCConfig.DESTRUCTION_SCALE.get();
-        Destruction.pitNow(level, caster, center, radius * scale, depth * scale, BCConfig.LIGHT_BLOCK_RESISTANCE.get());
+        Destruction.combatPit(level, caster, center, radius * scale, depth * scale, BCConfig.LIGHT_BLOCK_RESISTANCE.get());
         if (announce) fx(caster, Shape.IMPACT, point, point, (float) (radius * .5));
     }
 

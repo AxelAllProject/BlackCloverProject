@@ -42,6 +42,10 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 
 `[rpg].npcCombatSpeedPerRank` fixe le bonus de vitesse par échelon pendant les poursuites, les replis et les dashs des PNJ. La valeur par défaut de 0,065 donne un multiplicateur de 1,13 à un Junior, de 1,455 à un Légendaire et de 1,52 à un Empereur-Mage. Les profils et les bonus d’agilité continuent d’influencer les déplacements.
 
+`[rpg].npcHealthMultiplier` (2 par défaut) multiplie la vie maximale des PNJ, Vitalité comprise : un PNJ de base passe de 42 à 84 points avant ses bonus. Julius garde ses 300 points de boss. Les attaques des PNJ cassent le terrain avec les mêmes règles que celles du joueur (`[destruction].npcDestruction`, vrai par défaut, plus la règle de jeu et les réglages de cratère).
+
+À l'écran, le buste d'un PNJ suit sa tête à 50° près : en pas chassé ou en recul, il ne part plus de côté pendant que la tête fixe l'adversaire. Tout PNJ qui tient une épée porte un fourreau à la hanche (GUIDE_04, « Katana »).
+
 Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Sa probabilité d’apparition naturelle est à zéro par défaut.
 
 L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius.

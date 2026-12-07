@@ -1,0 +1,138 @@
+package com.blackclover.mod.entity.ai;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+
+/**
+ * Endurance commune des PNJ : ce qui fait durer un combat entre deux personnages forts.
+ *
+ * <ul>
+ *   <li><b>Resistance</b> : les degats subis sont divises par {@code 1 + toughnessPerRank x grade}, ou le grade est
+ *   le plus faible des deux combattants (l'attaquant compte un grade de plus). Deux PNJ forts s'usent lentement ;
+ *   un fort contre un faible garde l'avantage ; un joueur debutant ne se heurte pas a un mur.</li>
+ *   <li><b>Plafond par coup</b> : un seul coup ne retire pas plus de {@code maxHitFraction} des PV d'un PNJ que
+ *   l'attaquant ne depasse pas. Un Cataclysme ou un ultime entame un rival sans le finir d'un coup.</li>
+ *   <li><b>Regeneration</b> : pendant une accalmie (aucun degat depuis quelques secondes, typiquement apres un
+ *   repli), puis plus vite hors combat. Sous pression continue, rien ne remonte : le combat finit toujours.</li>
+ *   <li><b>PV minimum par grade</b> : un capitaine ou une legende ne garde pas les 42 PV d'un soldat.</li>
+ * </ul>
+ *
+ * <p>Seuls les degats recus par les PNJ changent ; ceux qu'ils infligent aux joueurs restent les memes.</p>
+ */
+@Mod.EventBusSubscriber(modid = BlackClover.MODID)
+public final class NpcEndurance {
+    private static final UUID HEALTH_ID = UUID.fromString("3c1b1f2e-5f3e-4f39-9b5e-6d1f0b8e2a41");
+    /** Dernier degat recu, en temps de jeu, quelle qu'en soit la source (coup, chute, feu). */
+    private static final Map<RpgNpcEntity, Long> LAST_DAMAGE = new WeakHashMap<>();
+
+    /**
+     * Suspendue sur le serveur de GameTests : les tests des autres mecaniques lisent les PV des PNJ comme signal
+     * de touche, et la regeneration ou la resistance fausseraient leurs valeurs exactes. Les lots de GameTests
+     * tournent en parallele : les tests de l'endurance l'activent PNJ par PNJ ({@link #enableForTest}), jamais
+     * globalement.
+     */
+    private static volatile boolean suspended;
+    private static final Map<RpgNpcEntity, Boolean> TESTED = java.util.Collections.synchronizedMap(new WeakHashMap<>());
+
+    private NpcEndurance() {}
+
+    public static boolean enabled(RpgNpcEntity npc) {
+        return BCConfig.NPC_ENDURANCE.get() && (!suspended || TESTED.containsKey(npc));
+    }
+
+    /** Reserve aux GameTests : active l'endurance pour ce seul PNJ sur le serveur de tests. */
+    public static void enableForTest(RpgNpcEntity npc) {
+        TESTED.put(npc, Boolean.TRUE);
+        applyHealth(npc);
+    }
+
+    @SubscribeEvent
+    public static void onServerStarting(ServerStartingEvent event) {
+        suspended = event.getServer() instanceof GameTestServer;
+    }
+
+    /** Grade d'un combattant : celui de sa fiche pour un PNJ, sa progression RPG pour un joueur, 0 sinon. */
+    public static int rank(Entity entity) {
+        if (entity instanceof RpgNpcEntity npc) return npc.definition().rank().ordinal();
+        if (entity instanceof Player player) {
+            return ManaCapability.get(player).map(data -> data.rpg().rank().ordinal()).orElse(0);
+        }
+        return 0;
+    }
+
+    /** Diviseur des degats subis par {@code target} quand ils viennent d'un combattant de grade {@code attacker}. */
+    public static double toughness(int target, int attacker) {
+        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.min(target, attacker + 1);
+    }
+
+    /** Part maximale des PV qu'un coup retire ; elle remonte vite quand l'attaquant depasse sa cible. */
+    public static double maxHitFraction(int target, int attacker) {
+        int gap = Math.max(0, attacker - target);
+        return Math.min(1, BCConfig.NPC_MAX_HIT_FRACTION.get() * (1 + gap * gap));
+    }
+
+    /** Degats definitifs apres resistance et plafond, a partir des degats deja reduits par l'armure. */
+    public static float endure(RpgNpcEntity npc, DamageSource source, float amount) {
+        if (!enabled(npc) || amount <= 0 || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return amount;
+        int target = npc.definition().rank().ordinal();
+        int attacker = rank(source.getEntity());
+        double reduced = amount / toughness(target, attacker);
+        double cap = npc.getMaxHealth() * maxHitFraction(target, attacker);
+        return (float) Math.min(reduced, cap);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onDamage(LivingDamageEvent event) {
+        if (event.getEntity() instanceof RpgNpcEntity npc && !npc.level().isClientSide) {
+            event.setAmount(endure(npc, event.getSource(), event.getAmount()));
+            if (event.getAmount() > 0) LAST_DAMAGE.put(npc, npc.level().getGameTime());
+        }
+    }
+
+    /** Appele chaque seconde par le PNJ : PV minimum de son grade, puis regeneration selon son etat. */
+    public static void tick(RpgNpcEntity npc) {
+        applyHealth(npc);
+        if (!enabled(npc) || !npc.isAlive() || npc.getHealth() >= npc.getMaxHealth()) return;
+        Long last = LAST_DAMAGE.get(npc);
+        long quiet = last == null ? Long.MAX_VALUE : npc.level().getGameTime() - last;
+        double percent;
+        if (npc.getTarget() == null && quiet >= BCConfig.NPC_REST_DELAY.get()) percent = BCConfig.NPC_REST_REGEN.get();
+        else if (quiet >= BCConfig.NPC_RECOVERY_DELAY.get()) percent = BCConfig.NPC_RECOVERY_REGEN.get();
+        else return;
+        if (percent > 0) npc.heal((float) (npc.getMaxHealth() * percent / 100));
+    }
+
+    /** PV minimum du grade, ajoutes par un modificateur : les PV de base plus eleves (boss) ne bougent pas. */
+    public static void applyHealth(RpgNpcEntity npc) {
+        AttributeInstance health = npc.getAttribute(Attributes.MAX_HEALTH);
+        if (health == null) return;
+        AttributeModifier existing = health.getModifier(HEALTH_ID);
+        double without = health.getValue() - (existing == null ? 0 : existing.getAmount());
+        double floor = enabled(npc) ? BCConfig.NPC_HEALTH_PER_RANK.get() * npc.definition().rank().ordinal() : 0;
+        double bonus = Math.max(0, Math.floor(floor - without));
+        if (existing != null && existing.getAmount() == bonus) return;
+        if (existing != null) health.removeModifier(HEALTH_ID);
+        if (bonus > 0) health.addPermanentModifier(new AttributeModifier(HEALTH_ID, "Black Clover NPC endurance",
+                bonus, AttributeModifier.Operation.ADDITION));
+        if (npc.getHealth() > npc.getMaxHealth()) npc.setHealth(npc.getMaxHealth());
+    }
+}

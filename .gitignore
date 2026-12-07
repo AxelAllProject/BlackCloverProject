@@ -45,3 +45,12 @@ Thumbs.db
 # Maestro (orchestration d'agents) : artefacts locaux, pas la configuration
 .maestro/**/runs/
 .maestro/**/images/
+
+# Sauvegardes Blender et caches Python
+*.blend1
+__pycache__/
+
+# Sorties locales : previsualisations Blender regenerables, fichiers de travail de Maestro, sauvegardes Blender
+/output/previz/
+/.maestro/playbooks/Working/
+*.blend1

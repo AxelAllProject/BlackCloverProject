@@ -6,9 +6,10 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraftforge.common.ToolActions;
 
 public enum CombatStyle {
-    // Budgets du GUIDE_02 (section 3.3) : leger 8 a 10 ticks, moyen 12 a 14, lourd 16 a 24 avec six ticks
-    // d'anticipation. Le chiffre de pose tenue s'ajoute au budget ; les deux derniers arguments sont l'avancee
-    // et la posture infligee.
+    // Combo au clic : cinq coups, le dernier projette (decision du 7 decembre 2026, qui garde ce combo malgre le
+    // GUIDE_04). Budgets du GUIDE_02 (section 3.3) : leger 8 a 10 ticks, moyen 12 a 14, lourd 16 a 24. A l'epee,
+    // les clips katana_* de Yami (Blockbench) sont cales sur ces durees et ces contacts. Les deux derniers
+    // arguments sont l'avancee et la posture infligee.
     FISTS("fists",
             Technique.strike("jab", 8, 3, 0, 3.5, 2.8, 24, 0.12, 0.6, 8),          // Direct
             Technique.strike("hook", 10, 4, 1, 4.0, 2.9, 40, 0.16, 0.5, 11),       // Crochet
@@ -38,7 +39,8 @@ public enum CombatStyle {
             max = Math.max(max, strike.damage());
         }
         this.lightest = min;
-        this.heaviest = max;
+        // L'Assaut et la Projection occupent le haut de l'echelle, au-dessus du coup final du combo.
+        this.heaviest = max * 1.3;
     }
 
     public String id() { return id; }
@@ -49,13 +51,6 @@ public enum CombatStyle {
      * Poids d'un impact sur l'echelle du style : 0 pour son coup le plus leger, 1 pour le plus lourd.
      * Echelle commune a la pause visuelle et a l'intensite de la secousse.
      */
-    /** Poids moyen des etapes qui peuvent brancher, c'est-a-dire toutes sauf le coup final. */
-    public float branchWeight() {
-        double total = 0;
-        for (int step = 0; step < COMBO_LENGTH - 1; step++) total += strikes[step].damage();
-        return impactWeight(total / (COMBO_LENGTH - 1));
-    }
-
     public float impactWeight(double damage) {
         if (heaviest - lightest < 1.0e-4) return 1;
         return (float) Mth.clamp((damage - lightest) / (heaviest - lightest), 0, 1);

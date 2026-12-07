@@ -1,0 +1,46 @@
+# Combats longs : endurance des PNJ et destruction horizontale
+
+Objectif : deux PNJ forts de niveau proche se battent plusieurs minutes, en ravageant les alentours, sans que le combat s'enterre dans un puits. La référence de ressenti est Jujutsu Craft (Orca). Seuls les mécanismes sont repris, pas le code.
+
+## Ce que fait Jujutsu Craft
+
+Constats tirés de la décompilation de `JujutsuCraft-ver51-forge-1.20.1.jar` :
+
+- **Survie.** Les personnages forts ont 800 à 900 PV, 30 d'armure et l'effet Résistance IV permanent (−80 %). Il n'y a ni plafond par coup, ni changement des frames d'invulnérabilité.
+- **Régénération (technique inversée).** Elle se déclenche en plein combat quand le PNJ est à 8 blocs ou plus de sa cible, ou sous 50 % de ses PV. Son budget est limité par combat, et le PNJ s'immobilise pendant le soin.
+- **Garde.** Elle soustrait une valeur forfaitaire, et deux techniques simultanées s'annulent en partie.
+- **Destruction.** C'est une sphère, avec un filtre d'exposition : un bloc entouré sur ses quatre côtés horizontaux n'est jamais détruit. Le sol plat reste donc intact, alors que murs, arbres et pentes s'érodent.
+
+## Endurance des PNJ
+
+Code : `entity/ai/NpcEndurance`, appelé chaque seconde par `RpgNpcEntity`. Configuration : section `[npcEndurance]` de `blackclover-common.toml`. Seuls les dégâts **reçus** par les PNJ changent. Ceux qu'ils infligent aux joueurs restent les mêmes.
+
+| Règle | Défaut | Effet |
+| --- | --- | --- |
+| Résistance | `toughnessPerRank = 0.5` | Les dégâts sont divisés par 1 + 0,5 × grade. Le grade retenu est le plus faible des deux combattants, l'attaquant comptant un grade de plus. Entre deux Légendes, les dégâts sont divisés par 4,5. Un fort garde l'avantage sur un faible, et un joueur débutant ne se heurte pas à un mur. |
+| Plafond par coup | `maxHitFraction = 0.2` | Un coup retire au plus 20 % des PV quand l'attaquant ne dépasse pas sa cible. Le plafond est multiplié par 1 + écart² de grades : avec deux grades d'écart, il disparaît. |
+| PV minimum | `minimumHealthPerRank = 20` | 20 PV par grade (120 pour un capitaine, 140 pour une Légende). Les PV déjà plus élevés, comme les 300 du boss Julius, ne changent pas. |
+| Régénération de combat | `recoveryRegenPercent = 1`, `recoveryDelayTicks = 60` | 1 % des PV max par seconde, après 3 s sans dégât. Elle profite du repli des PNJ blessés. Sous pression continue, rien ne remonte, donc le combat finit toujours. |
+| Régénération au repos | `restRegenPercent = 4`, `restDelayTicks = 200` | 4 % par seconde, sans cible depuis 10 s. |
+
+Les dégâts qui contournent l'invulnérabilité (`/kill`, vide) ne sont pas filtrés. `enabled = false` rend le comportement d'avant.
+
+### Mesures (GameTests, arène de bedrock 31 × 31)
+
+| Duel | Sans endurance | Avec endurance |
+| --- | --- | --- |
+| Julius contre Licht (Roi-Sorcier contre Légende) | 23 s et 30 s | 159 s et 110 s, avec des remontées de PV pendant le duel |
+| Licht contre Capitaine de Pique (un grade d'écart) | — | 12 s et 14 s |
+| Chevalier du Trèfle contre éclaireur de Pique (Juniors) | — | 10 s |
+
+Chaque duel a été mesuré deux fois. Plus les combattants sont forts et proches, plus le combat dure. En terrain ouvert, sans murs pour forcer le contact, il devrait durer plus longtemps encore (non mesuré).
+
+## Destruction horizontale
+
+Avant, un cratère de combat creusait seulement vers le bas, du bloc au-dessus de l'impact jusqu'à sa profondeur. Chaque impact au fond du trou partait du nouveau fond, si bien qu'un combat s'enfonçait coup après coup. Code : `magic/Destruction`. Configuration : section `[effects]`.
+
+- **Moins profond** (`craterDepthFactor = 0.55`). Un cratère de combat garde 55 % de sa profondeur sous l'impact.
+- **Dôme horizontal** (`craterHeightFactor = 0.4`). En échange, le cratère rase au-dessus de l'impact un dôme haut de 40 % de son rayon. Collines, arbres et murs dans le rayon sont tranchés au niveau du combat, ce qui donne la même idée que l'érosion de Jujutsu Craft. Le volume détruit reste du même ordre, mais il est réparti à l'horizontale.
+- **Pas d'empilement** (`limitCraterStacking = true`). La surface d'origine est mémorisée par cellules de 4 × 4 colonnes pendant 10 minutes. Un impact ne descend pas plus bas que le plus profond cratère déjà ouvert à cet endroit : la zone s'élargit au lieu de s'enfoncer. Les petits cratères des lames de Lumière suivent la même règle.
+
+Ces règles touchent les cratères de sorts et de mêlée (`Destruction.crater`, `trench`, `combatPit`). Elles ne touchent ni les cratères d'ultime cinématique (`burst`), ni les flèches du Jugement, ni les coupes verticales de Yami (`slice`). Avec `1.0`, `0.0` et `false`, la forme d'avant revient.

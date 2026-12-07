@@ -28,10 +28,21 @@ import java.util.WeakHashMap;
 public final class CombatClient {
     private static CombatStyle style = CombatStyle.FISTS;
     private static final Map<Integer, Playing> PLAYING = new HashMap<>();
+    /** Fondu d'entree depuis la pose courante, en ticks : la garde s'installe pendant la preparation. */
+    private static final float ENTER_TICKS = 2.5f;
+    /**
+     * Coup enchaine en pleine sortie du precedent : le clip demarre a sa preparation (progression .2, soit
+     * 2,4 ticks sur 6 avant le contact) au lieu de repartir de la garde. Le fondu part de la pose affichee, la
+     * lame va donc droit vers l'armee du coup suivant, sans aller-retour par la garde. Le contact ne bouge pas.
+     */
+    private static final float CHAIN_SKIP = .2f;
     /** Derniere pose rendue de chaque modele de combat, origine du fondu quand un coup en coupe un autre. */
     private static final Map<Entity, float[]> LAST_POSE = new WeakHashMap<>();
     /** Tick de jeu de la derniere pose memorisee : une pose plus ancienne ne decrit plus l'entite. */
     private static final Map<Entity, Long> LAST_POSE_TICK = new WeakHashMap<>();
+
+    /** C enfonce au dernier tick, tel qu'envoye au serveur. */
+    private static boolean guarding;
 
     private CombatClient() {}
 
@@ -43,10 +54,7 @@ public final class CombatClient {
                 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
-        // La direction tenue au clic ouvre une variante : le serveur n'a pas les axes d'un joueur.
-        int forward = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
-        int left = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
-        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK, forward, left));
+        BCNetwork.sendToServer(new CombatInputPacket(Intent.ATTACK));
     }
 
     @SubscribeEvent
@@ -58,8 +66,15 @@ public final class CombatClient {
         while (BCKeys.TECHNIQUE.consumeClick()) {
             if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.TECHNIQUE));
         }
-        while (BCKeys.GUARD.consumeClick()) {
-            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.GUARD));
+        while (BCKeys.PROJECTION.consumeClick()) {
+            if (mc.screen == null) BCNetwork.sendToServer(new CombatInputPacket(Intent.PROJECTION));
+        }
+        // Garde d'esquive tenue : seuls l'appui et le relachement partent au serveur.
+        while (BCKeys.GUARD.consumeClick()) {}
+        boolean guard = BCKeys.GUARD.isDown() && mc.screen == null;
+        if (guard != guarding) {
+            guarding = guard;
+            BCNetwork.sendToServer(new CombatInputPacket(guard ? Intent.GUARD : Intent.GUARD_RELEASE));
         }
         long now = mc.level.getGameTime();
         PLAYING.values().removeIf(p -> mc.level.getEntity(p.entity.getId()) != p.entity || now > p.start + p.tail());
@@ -68,6 +83,7 @@ public final class CombatClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         PLAYING.clear();
+        guarding = false;
         LAST_POSE.clear();
         LAST_POSE_TICK.clear();
         style = CombatStyle.FISTS;
@@ -100,9 +116,12 @@ public final class CombatClient {
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
                     && now <= previous.start + previous.ticks + 1;
             float[] origin = live ? lastPose(entity) : null;
+            boolean chained = cut && origin != null && previous.style == packet.style()
+                    && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
+                    && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step();
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
                     packet.ticks(), packet.impactTick(), packet.hold(), linked,
-                    origin == null ? null : origin.clone()));
+                    origin == null ? null : origin.clone(), chained ? CHAIN_SKIP : 0));
         } else {
             Playing playing = PLAYING.get(packet.entityId());
             if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
@@ -132,7 +151,7 @@ public final class CombatClient {
         float tail = playing.tail();
         if (elapsed >= tail) return null;
         float progress = playing.progress(elapsed);
-        float enter = playing.linked || playing.origin != null ? 1 : Mth.clamp(elapsed * 1.65f, 0, 1);
+        float enter = playing.linked || playing.origin != null ? 1 : Mth.clamp(elapsed / ENTER_TICKS, 0, 1);
         float exit = Mth.clamp((tail - elapsed) * 0.5f, 0, 1);
         float blend = Math.min(enter, exit);
         blend = blend * blend * (3 - 2 * blend);
@@ -192,6 +211,8 @@ public final class CombatClient {
         final int hold;
         final boolean linked;
         final float[] origin;
+        /** Progression de depart avant le contact : 0 depuis la garde, plus pour un coup enchaine. */
+        final float skip;
         float hitstop;
         float hitAt = -1;
 
@@ -208,7 +229,9 @@ public final class CombatClient {
             if (hitAt >= 0 && elapsed > hitAt) elapsed = hitAt + Math.max(0, elapsed - hitAt - hitstop);
             CombatAnimations.Timing timing = CombatAnimations.timing(style, step);
             float snap = timing.snap();
-            if (elapsed <= impact) return .5f * (float) Math.pow(Mth.clamp(elapsed / impact, 0, 1), snap);
+            if (elapsed <= impact) {
+                return skip + (.5f - skip) * (float) Math.pow(Mth.clamp(elapsed / impact, 0, 1), snap);
+            }
             float after = elapsed - impact;
             float post = Math.max(.001f, ticks - hold - impact);
             if (hold <= 0) return .5f + .5f * easeOut(after / post, snap);
@@ -225,7 +248,7 @@ public final class CombatClient {
         }
 
         private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, int hold,
-                        boolean linked, float[] origin) {
+                        boolean linked, float[] origin, float skip) {
             this.entity = entity;
             this.style = style;
             this.step = step;
@@ -235,6 +258,7 @@ public final class CombatClient {
             this.hold = hold;
             this.linked = linked;
             this.origin = origin;
+            this.skip = skip;
         }
     }
 }

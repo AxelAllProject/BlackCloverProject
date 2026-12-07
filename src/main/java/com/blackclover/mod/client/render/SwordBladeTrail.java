@@ -2,15 +2,17 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
-import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.client.DarkPoses;
+import com.blackclover.mod.client.VolumeMesh;
 import com.blackclover.mod.combat.CombatAction;
+import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.item.ModItems;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,19 +20,39 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+/**
+ * Trainee de lame : un voile translucide et court qui suit la lame, plus un fin liseré a la pointe.
+ *
+ * Chaque image de rendu releve la base et la pointe de la lame tenue ; le voile relie les releves des
+ * {@link #LIFE} derniers ticks, de la pointe jusqu'a {@link #BAND} de la lame, et s'efface vers la queue.
+ * Il ne dessine plus tout le geste : il suit l'epee (GUIDE_04, « Effets de previsualisation »).
+ */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class SwordBladeTrail {
-    private static final DustParticleOptions EDGE = new DustParticleOptions(new Vector3f(.91f, .98f, 1), .62f);
-    private static final DustParticleOptions TRAIL = new DustParticleOptions(new Vector3f(.58f, .81f, .97f), .84f);
-    private static final Map<LivingEntity, TrailPoint> LAST = new WeakHashMap<>();
+    /** Duree de vie d'un releve, en ticks : la trainee couvre a peine le dernier mouvement. */
+    private static final float LIFE = 1.5f;
+    /** Part de la lame couverte par le voile, depuis la pointe. */
+    private static final double BAND = .38;
+    /** Largeur du liseré de pointe, en part de la lame. */
+    private static final double EDGE = .05;
+    private static final float VEIL_ALPHA = .26f, EDGE_ALPHA = .7f;
+    private static final int VEIL = 0xDBEBFF, EDGE_COLOR = 0xFFFFFF;
+    /** Distance minimale de la pointe entre deux releves, en blocs : en dessous, la lame est immobile. */
+    private static final double STILL = .02;
+    private static final Map<LivingEntity, Deque<Sample>> TRAILS = new WeakHashMap<>();
 
     private SwordBladeTrail() {}
 
@@ -41,11 +63,9 @@ public final class SwordBladeTrail {
         Minecraft mc = Minecraft.getInstance();
         if (entity == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) return;
         float delta = event.getPartialTick();
-        CombatClient.Frame frame = CombatClient.frame(entity, delta);
         ItemStack sword = entity.getMainHandItem();
-        if (frame == null || frame.style() != CombatStyle.SWORD || !frame.style().matches(sword)) return;
-        CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
-        if (clip == null || !clip.baked() || !active(frame)) return;
+        Phase phase = phase(entity, sword, delta);
+        if (phase == null) return;
 
         // Reproduce the humanoid and held-item transforms using the already posed arm.
         HumanoidArm hand = entity.getMainArm();
@@ -60,18 +80,37 @@ public final class SwordBladeTrail {
         pose.mulPose(Axis.XP.rotationDegrees(-90));
         pose.mulPose(Axis.YP.rotationDegrees(180));
         pose.translate((left ? -1 : 1) / 16f, .125, -.625);
-        TrailPoint blade = blade(mc, entity, sword, pose, left, frame);
+        Blade blade = blade(mc, entity, sword, pose, left);
         Vec3 origin = entity.getPosition(delta);
-        submit(entity, blade.offset(origin));
+        record(entity, phase, blade.base.add(origin), blade.tip.add(origin), delta);
     }
 
     static void firstPerson(Minecraft mc, LivingEntity entity, ItemStack sword, PoseStack pose,
                             boolean left, CombatClient.Frame frame) {
         if (!active(frame)) return;
         var camera = mc.gameRenderer.getMainCamera();
-        TrailPoint blade = blade(mc, entity, sword, pose, left, frame);
-        submit(entity, new TrailPoint(
-                fromView(blade.base(), camera), fromView(blade.tip(), camera), blade.step(), blade.progress()));
+        Blade blade = blade(mc, entity, sword, pose, left);
+        record(entity, new Phase(frame.step(), frame.progress()), fromView(blade.base, camera),
+                fromView(blade.tip, camera), mc.getFrameTime());
+    }
+
+    /** Coup de melee a l'epee, ou eclair du degainage et retour en garde du katana. */
+    private static Phase phase(LivingEntity entity, ItemStack sword, float delta) {
+        CombatClient.Frame frame = CombatClient.frame(entity, delta);
+        if (frame != null) {
+            if (frame.style() != CombatStyle.SWORD || !frame.style().matches(sword)) return null;
+            CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
+            return clip != null && clip.baked() && active(frame) ? new Phase(frame.step(), frame.progress()) : null;
+        }
+        if (!sword.is(ModItems.YAMI_KATANA.get())) return null;
+        DarkPoses.Frame pose = DarkPoses.frame(entity, delta);
+        if (pose == null || pose.blend() < .75f || !enabled()) return null;
+        // Repere au milieu du clip : l'eclair du degainage, l'arrivee du retour en garde.
+        return switch (pose.clip()) {
+            case "katana_draw" -> pose.progress() >= .3f && pose.progress() <= .62f ? new Phase(-1, pose.progress()) : null;
+            case "katana_ready" -> pose.progress() >= .2f && pose.progress() <= .6f ? new Phase(-2, pose.progress()) : null;
+            default -> null;
+        };
     }
 
     private static Vec3 fromView(Vec3 point, net.minecraft.client.Camera camera) {
@@ -79,14 +118,13 @@ public final class SwordBladeTrail {
         return camera.getPosition().add(world.x, world.y, world.z);
     }
 
-    private static TrailPoint blade(Minecraft mc, LivingEntity entity, ItemStack item, PoseStack pose,
-                                    boolean left, CombatClient.Frame frame) {
+    private static Blade blade(Minecraft mc, LivingEntity entity, ItemStack item, PoseStack pose, boolean left) {
         ItemDisplayContext context = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
         var model = mc.getItemRenderer().getModel(item, entity.level(), entity, entity.getId());
         pose.pushPose();
         try {
             model.applyTransform(context, pose, left);
-            return new TrailPoint(point(pose, -.17f), point(pose, .44f), frame.step(), frame.progress());
+            return new Blade(point(pose, -.17f), point(pose, .44f));
         } finally {
             pose.popPose();
         }
@@ -100,46 +138,90 @@ public final class SwordBladeTrail {
 
     private static boolean active(CombatClient.Frame frame) {
         if (frame.step() == CombatAction.GUARD.slot() || CombatAction.isReaction(frame.step())) return false;
-        boolean barrage = frame.step() == CombatAction.BARRAGE.slot();
-        float start = frame.step() == 2 || barrage ? .27f : .33f;
-        float end = barrage ? .94f : frame.step() >= 3 ? .78f : .71f;
-        return frame.progress() >= start && frame.progress() <= end && frame.blend() > .75f
-                && BCConfig.COMBAT_EFFECTS.get() > 0 && !Minecraft.getInstance().isPaused();
+        // L'Assaut enchaine quatre coups : la trainee couvre tout l'enchainement.
+        boolean assault = frame.step() == CombatAction.ASSAULT.slot();
+        float start = assault ? .27f : .33f;
+        float end = assault ? .94f : frame.step() == CombatAction.PROJECTION.slot() ? .78f : .71f;
+        return frame.progress() >= start && frame.progress() <= end && frame.blend() > .75f && enabled();
     }
 
-    private static void submit(LivingEntity entity, TrailPoint current) {
-        TrailPoint previous = LAST.get(entity);
-        if (previous != null && current.step() == previous.step()
-                && current.progress() >= previous.progress() && current.progress() - previous.progress() <= .40f) {
-            double distance = previous.tip().distanceTo(current.tip());
-            if (distance < .092) return;
-            if (distance < 3.0) {
-                double intensity = BCConfig.COMBAT_EFFECTS.get();
-                int samples = Mth.clamp((int) Math.ceil(distance * 6 * Math.sqrt(intensity)), 1, 6);
-                for (int i = 1; i <= samples; i++) {
-                    double t = (double) i / samples;
-                    Vec3 tip = previous.tip().lerp(current.tip(), t);
-                    Vec3 base = previous.base().lerp(current.base(), t);
-                    dust(EDGE, tip, current.step() == 4 ? 6 : 4);
-                    dust(TRAIL, tip.lerp(base, current.step() == 4 ? .42 : .25), current.step() == 4 ? 6 : 3);
-                    if (current.step() == 4 && (i & 1) == 0) dust(TRAIL, tip.lerp(base, .65), 4);
+    private static boolean enabled() {
+        return BCConfig.COMBAT_EFFECTS.get() > 0 && !Minecraft.getInstance().isPaused();
+    }
+
+    /** Ajoute un releve ; un nouveau coup repart d'une trainee vide. */
+    private static void record(LivingEntity entity, Phase phase, Vec3 base, Vec3 tip, float delta) {
+        Deque<Sample> trail = TRAILS.computeIfAbsent(entity, unused -> new ArrayDeque<>());
+        float time = entity.level().getGameTime() + delta;
+        Sample last = trail.peekLast();
+        if (last != null && (last.step != phase.step || phase.progress < last.progress || time - last.time > LIFE)) {
+            trail.clear();
+            last = null;
+        }
+        if (last != null && last.tip.distanceToSqr(tip) < STILL * STILL) return;
+        trail.addLast(new Sample(base, tip, time, phase.step, phase.progress));
+        if (trail.size() > 48) trail.removeFirst();
+    }
+
+    @SubscribeEvent
+    public static void onRender(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || TRAILS.isEmpty()) return;
+        float now = mc.level.getGameTime() + event.getPartialTick();
+        TRAILS.values().forEach(trail -> trail.removeIf(sample -> now - sample.time > LIFE));
+        TRAILS.values().removeIf(Deque::isEmpty);
+        if (TRAILS.isEmpty()) return;
+
+        Vec3 camera = event.getCamera().getPosition();
+        Matrix4f pose = event.getPoseStack().last().pose();
+        float alpha = (float) Mth.clamp(BCConfig.COMBAT_EFFECTS.get(), 0, 1);
+        BufferBuilder buffer = VolumeMesh.begin();
+        for (Deque<Sample> trail : TRAILS.values()) {
+            Sample previous = null;
+            for (Sample sample : trail) {
+                if (previous != null) {
+                    // 1 a la tete, 0 a la queue : le voile s'efface et s'amincit vers l'arriere.
+                    float head = 1 - (now - sample.time) / LIFE, tail = 1 - (now - previous.time) / LIFE;
+                    band(buffer, pose, camera, previous, sample, tail, head, BAND, VEIL, VEIL_ALPHA * alpha);
+                    band(buffer, pose, camera, previous, sample, tail, head, EDGE, EDGE_COLOR, EDGE_ALPHA * alpha);
                 }
+                previous = sample;
             }
         }
-        LAST.put(entity, current);
+        VolumeMesh.end(buffer);
     }
 
-    private static void dust(DustParticleOptions color, Vec3 position, int lifetime) {
-        Minecraft mc = Minecraft.getInstance();
-        ParticleStatus particles = mc.options.particles().get();
-        if (particles == ParticleStatus.MINIMAL || position.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > 1024) return;
-        var effect = mc.particleEngine.createParticle(color, position.x, position.y, position.z, 0, 0, 0);
-        if (effect != null) effect.setLifetime(particles == ParticleStatus.DECREASED ? Math.max(2, lifetime - 2) : lifetime);
+    /** Bande entre deux releves, de la pointe jusqu'a {@code width} de la lame, opaque a la pointe. */
+    private static void band(BufferBuilder buffer, Matrix4f pose, Vec3 camera, Sample a, Sample b, float wa, float wb,
+                             double width, int color, float alpha) {
+        wa = Math.max(wa, 0);
+        wb = Math.max(wb, 0);
+        if (wa <= 0 && wb <= 0) return;
+        Vec3 a1 = a.tip.lerp(a.base, width * wa), b1 = b.tip.lerp(b.base, width * wb);
+        float fa = alpha * wa, fb = alpha * wb;
+        vertex(buffer, pose, camera, a.tip, color, fa);
+        vertex(buffer, pose, camera, b.tip, color, fb);
+        vertex(buffer, pose, camera, b1, color, 0);
+        vertex(buffer, pose, camera, a.tip, color, fa);
+        vertex(buffer, pose, camera, b1, color, 0);
+        vertex(buffer, pose, camera, a1, color, 0);
     }
 
-    private record TrailPoint(Vec3 base, Vec3 tip, int step, float progress) {
-        TrailPoint offset(Vec3 origin) {
-            return new TrailPoint(base.add(origin), tip.add(origin), step, progress);
-        }
+    private static void vertex(BufferBuilder buffer, Matrix4f pose, Vec3 camera, Vec3 at, int color, float alpha) {
+        buffer.vertex(pose, (float) (at.x - camera.x), (float) (at.y - camera.y), (float) (at.z - camera.z))
+                .color((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, Mth.clamp(alpha, 0, 1))
+                .endVertex();
     }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        TRAILS.clear();
+    }
+
+    private record Phase(int step, float progress) {}
+
+    private record Blade(Vec3 base, Vec3 tip) {}
+
+    private record Sample(Vec3 base, Vec3 tip, float time, int step, float progress) {}
 }

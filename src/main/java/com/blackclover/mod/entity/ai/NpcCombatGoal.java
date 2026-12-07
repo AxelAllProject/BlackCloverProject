@@ -2,6 +2,7 @@ package com.blackclover.mod.entity.ai;
 
 import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatAction;
+import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
@@ -35,6 +36,10 @@ public final class NpcCombatGoal extends Goal {
     private long nextProjectileScan;
     private long castingUntil;
     private long counterUntil;
+    /** Prochaine garde permise : sans ce delai, un PNJ presse reprend la garde a chaque coup et n'attaque plus. */
+    private long nextGuard;
+    /** Ancienne recharge de la garde, avant le GUIDE_04 : une garde au plus toutes les deux secondes. */
+    private static final int GUARD_INTERVAL = 42;
     private long lastSeen;
     private boolean dodging;
     private boolean opened;
@@ -120,10 +125,6 @@ public final class NpcCombatGoal extends Goal {
                 && dash.intercept(npc, target, reach)) return;
         if (striking) {
             nextDecision = Math.min(nextDecision, now + 1);
-            if (sees && elite && horizontal < reach + 1 && CombatEngine.isWindingUp(npc)) {
-                face(target);
-                CombatEngine.trackNpcBarrage(npc, target);
-            }
             if (!retreat && close && sees && CombatEngine.canBufferNpcStrike(npc)) {
                 face(target);
                 CombatEngine.pressNpc(npc);
@@ -157,7 +158,15 @@ public final class NpcCombatGoal extends Goal {
                 }
             }
             if (now >= castingUntil) {
-                if (danger && !counter && wantsGuard(profile, rank) && use(CombatAction.GUARD, target)) return;
+                // Un coup qu'il ne peut pas devancer : il tient la garde d'esquive le temps qu'il passe. Un lanceur
+                // dont le sort est pret le devance plutot ; une garde deja tenue n'est pas prolongee.
+                boolean spellReady = caster && now >= nextSpell;
+                if (danger && !counter && !spellReady && now >= nextGuard && !CombatEngine.isGuardHeld(npc)
+                        && wantsGuard(profile, rank) && CombatEngine.holdNpcGuard(npc, 8 + npc.getRandom().nextInt(8))) {
+                    nextGuard = now + GUARD_INTERVAL;
+                    face(target);
+                    return;
+                }
                 if (now >= nextSpell && (counter || now >= nextSpellCheck)) {
                     nextSpellCheck = now + (elite ? 4 : 8);
                     if (trySpell(target, profile, rank, distance, sees, retreat, danger, inReach, counter)) {
@@ -167,14 +176,16 @@ public final class NpcCombatGoal extends Goal {
                         return;
                     }
                 }
-                boolean canAirStrike = sees && !npc.onGround() && horizontal < reach && height < 2.2;
-                if (canAirStrike && !retreat
-                        && use(npc.getDeltaMovement().y < -.18 && delta.y < -.5 ? CombatAction.DIVE : CombatAction.AIR, target)) return;
-                if (inReach && !retreat && (!ranged || distance < 2.2)
+                // Une garde d'esquive pleine absorberait l'attaque : il attend qu'elle tombe ou que la reserve se vide.
+                boolean waits = CombatEngine.isGuardHeld(target) && !counter
+                        && CombatEvasion.reserve(target) > CombatEvasion.maxReserve(target) * .25;
+                if (inReach && !retreat && !waits && (!ranged || distance < 2.2)
                         && attackClose(target, profile, rank, pressure, counter)) return;
-                if (sees && !retreat && !ranged && height < 1 && horizontal > reach && horizontal <= reach + 1.8
+                // Assaut a distance : l'approche du grade (bond, dash ou teleportation) le porte sur la cible.
+                if (sees && !retreat && !ranged && !waits && height < 1.5 && horizontal > reach
+                        && horizontal <= CombatEngine.assaultRange(npc)
                         && (elite || !opened && rank >= 2 || npc.getRandom().nextInt(12) < 4 + rank / 2)
-                        && use(CombatAction.RUSH, target)) {
+                        && use(CombatAction.ASSAULT, target)) {
                     opened = true;
                     return;
                 }
@@ -210,14 +221,15 @@ public final class NpcCombatGoal extends Goal {
         int variation = npc.getRandom().nextInt(20);
         if (!opened && rank >= 2 && profile != CombatProfile.RANGED && !pressure && npc.onGround()) {
             opened = true;
-            CombatAction opener = profile == CombatProfile.MELEE && variation >= 9 ? CombatAction.BARRAGE : CombatAction.HEAVY;
+            CombatAction opener = profile == CombatProfile.MELEE && variation >= 9 ? CombatAction.ASSAULT : CombatAction.PROJECTION;
             if (use(opener, target)) return true;
         }
-        if ((counter || variation < 4 + rank / 2) && use(CombatAction.HEAVY, target)) {
+        // Riposte ou ouverture : la Projection, un seul coup marque.
+        if ((counter || variation < 4 + rank / 2) && use(CombatAction.PROJECTION, target)) {
             counterUntil = 0;
             return true;
         }
-        if (variation >= 13 && rank >= 2 && !pressure && use(CombatAction.BARRAGE, target)) return true;
+        if (variation >= 13 && rank >= 2 && !pressure && use(CombatAction.ASSAULT, target)) return true;
         face(target);
         if (!CombatEngine.pressNpc(npc)) return false;
         npc.getNavigation().stop();

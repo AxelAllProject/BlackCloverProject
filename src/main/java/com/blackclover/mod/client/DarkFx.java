@@ -50,6 +50,9 @@ public final class DarkFx {
 
         /** Garde de la lame, la ou elle sort de la poignee ; null si ce rendu ne la connait pas. */
         default Vec3 base(LivingEntity caster, float partialTick) { return null; }
+
+        /** Epaule du bras qui tient le sabre ; null si ce rendu ne la connait pas. */
+        default Vec3 shoulder(LivingEntity caster, float partialTick) { return null; }
     }
 
     private static final int MAX_EFFECTS = 96;
@@ -81,7 +84,7 @@ public final class DarkFx {
         Vec3 heading = delta.lengthSqr() < 1e-6 ? Z : delta.normalize();
         switch (cue) {
             case SLASH_WINDUP -> {
-                add(new Gather(ownerId, Group.WINDUP, ticks, .55f, .10f, 0, false));
+                add(new Gather(ownerId, Group.WINDUP, ticks, .55f, .10f, 0, Focus.TIP));
                 sound(at(ownerId), SoundEvents.ARMOR_EQUIP_NETHERITE, .6f, .6f);
             }
             case SLASH_WAVE -> {
@@ -101,13 +104,18 @@ public final class DarkFx {
                 screen(start, 16, .7f * value, 6, 0, 0);
             }
             case THRUST_WINDUP -> {
-                add(new Gather(ownerId, Group.WINDUP, ticks, .75f, .12f, .13f, false));
+                add(new Gather(ownerId, Group.WINDUP, ticks, .5f, .16f, .13f, Focus.ARM));
                 sound(at(ownerId), SoundEvents.BEACON_DEACTIVATE, .7f, 1.7f);
             }
             case THRUST -> {
                 drop(ownerId, Group.WINDUP);
                 boolean landed = value > 0;
-                add(new Column(ownerId, start, end, landed ? 1.2f : .35f, landed ? 10 : 5));
+                // L'estoc tire la decharge de la pointe de la lame ; a la premiere personne, de l'oeil. La ruee peut
+                // avoir porte le lanceur plus loin a l'ecran que sur le serveur : la pointe reste valable tant
+                // qu'elle est proche et en deca de l'arrivee.
+                Vec3 muzzle = firstPerson(entity(ownerId)) ? start : tip(ownerId, 1);
+                if (muzzle.distanceToSqr(start) > 36 || end.subtract(muzzle).dot(heading) < 1) muzzle = start;
+                add(new Column(ownerId, muzzle, end, landed ? 1.2f : .35f, landed ? 10 : 5));
                 sound(start, SoundEvents.TRIDENT_THROW, 1f, .5f);
                 if (landed) {
                     burst(end, heading.scale(.3), count(10), .3);
@@ -150,7 +158,7 @@ public final class DarkFx {
                 screen(start, 30, 2.4f, 12, 0, 3);
             }
             case MOON_WINDUP -> {
-                add(new Gather(ownerId, Group.MOON, ticks, 2.4f, .5f, .9f, true));
+                add(new Gather(ownerId, Group.MOON, ticks, 2.4f, .5f, .9f, Focus.MOON));
                 sound(at(ownerId), SoundEvents.WARDEN_HEARTBEAT, 1.4f, .6f);
             }
             case MOON_RISE -> {
@@ -451,30 +459,67 @@ public final class DarkFx {
         float fade(float time) { return Mth.clamp(1 - time / life, 0, 1); }
     }
 
-    /** Anticipation : la lumiere est aspiree vers un point, l'anneau se resserre jusqu'au contact. */
+    /** Ou l'anticipation se concentre : la pointe de la lame, la lune au-dessus du lanceur, ou le bras arme. */
+    private enum Focus { TIP, MOON, ARM }
+
+    /**
+     * Anticipation : la lumiere est aspiree vers un point, l'anneau se resserre jusqu'au contact. En mode bras, les
+     * tenebres s'enroulent serrees autour de l'avant-bras, et la boule se condense juste devant la pointe de la lame.
+     */
     private static final class Gather extends Fx {
         private final float wide, tight, core;
         private final boolean moon;
+        private final Focus focus;
 
-        Gather(int owner, Group group, int life, float wide, float tight, float core, boolean moon) {
+        Gather(int owner, Group group, int life, float wide, float tight, float core, Focus focus) {
             // Un tick de marge : le contact, recu du serveur, remplace l'effet. Sans lui, il s'eteint.
             super(owner, group, life + 2);
             this.wide = wide;
             this.tight = tight;
             this.core = core;
-            this.moon = moon;
+            this.moon = focus == Focus.MOON;
+            this.focus = focus;
         }
+
+        /** Mode bras, sauf a la premiere personne : le bras n'y est pas dessine, la pointe estimee prend le relais. */
+        private boolean onArm() { return focus == Focus.ARM && !firstPerson(entity(owner)); }
 
         @Override
         Vec3 where(float partialTick) {
             Entity entity = entity(owner);
             if (moon && entity != null) return entity.getPosition(partialTick).add(0, DarkEffectRenderer.MOON_HEIGHT, 0);
-            return tip(owner, partialTick);
+            return onArm() ? bladeBase(owner, partialTick) : tip(owner, partialTick);
+        }
+
+        /**
+         * Coude : au tiers de l'epaule du modele vers la main, pour que les tenebres suivent le vrai bras. Sans
+         * epaule connue, des deux tiers de la main vers la poitrine.
+         */
+        private Vec3 elbow(Vec3 hand, float partialTick) {
+            Entity entity = entity(owner);
+            if (entity == null) return hand;
+            Vec3 shoulder = entity instanceof LivingEntity living ? blade.shoulder(living, partialTick) : null;
+            if (shoulder != null && shoulder.distanceToSqr(hand) < 4) return shoulder.lerp(hand, .3);
+            return hand.lerp(entity.getPosition(partialTick).add(0, entity.getBbHeight() * .72, 0), .62);
         }
 
         @Override
         boolean tick() {
             Vec3 center = where(1);
+            if (onArm()) {
+                Vec3 back = elbow(center, 1);
+                for (int i = count(2); i > 0; i--) {
+                    Vec3 on = back.lerp(center, level.random.nextDouble());
+                    Vec3 out = scatter(1).normalize().scale(wide * 1.6);
+                    emit(ModParticles.DARK_STREAK.get(), on.add(out), out.scale(-.2));
+                }
+                Vec3 ball = ahead(center, wide, 1);
+                for (int i = count(3); i > 0; i--) {
+                    Vec3 out = scatter(1).normalize().scale(wide * 1.5);
+                    emit(ModParticles.DARK_STREAK.get(), ball.add(out), out.scale(-.16));
+                }
+                return true;
+            }
             for (int i = count(moon ? 4 : 3); i > 0; i--) {
                 Vec3 out = scatter(1).normalize().scale(wide * 1.5);
                 emit(ModParticles.DARK_STREAK.get(), center.add(out), out.scale(-.16));
@@ -491,6 +536,28 @@ public final class DarkFx {
             float t = Mth.clamp(time / (life - 2), 0, 1);
             Vec3 center = where(partialTick);
             float radius = Mth.lerp(t * t, wide, tight);
+            if (onArm()) {
+                coil(s, center, elbow(center, partialTick), radius * .55f, t, time);
+                orb(s, ahead(center, radius, partialTick), radius, t, time);
+                return;
+            }
+            orb(s, center, radius, t, time);
+            if (moon) {
+                Vec3 hand = tip(owner, partialTick);
+                s.strip(Pass.VOID, new Vec3[]{hand, hand.lerp(center, .5), hand.lerp(center, t)}, .35f, DarkShapes.BLACK, .7f);
+                s.strip(Pass.GLOW, new Vec3[]{hand, hand.lerp(center, t)}, .12f, DarkShapes.VIOLET, .5f);
+            }
+        }
+
+        /** Juste devant la pointe, dans l'axe de la lame, sans toucher la pointe. */
+        private Vec3 ahead(Vec3 base, float radius, float partialTick) {
+            Vec3 point = tip(owner, partialTick);
+            Vec3 along = point.subtract(base);
+            return along.lengthSqr() < 1e-4 ? point : point.add(along.normalize().scale(radius + .08));
+        }
+
+        /** La boule : anneau sombre, halo violet et noyau, vers lesquels des traits sont aspires. */
+        private void orb(DarkShapes s, Vec3 center, float radius, float t, float time) {
             s.ring(Pass.VOID, center, s.right, s.up, radius, radius * .5f, DarkShapes.BLACK, .75f);
             s.ring(Pass.GLOW, center, s.right, s.up, radius * 1.15f, radius * .22f, DarkShapes.VIOLET, .3f + .6f * t);
             if (core > 0) {
@@ -504,10 +571,30 @@ public final class DarkFx {
                 s.strip(Pass.GLOW, new Vec3[]{center.add(ray.scale(wide * (2.1 - 1.7 * pull))), center.add(ray.scale(wide * (1.6 - 1.5 * pull)))},
                         wide * .14f, DarkShapes.VIOLET, .7f * pull);
             }
-            if (moon) {
-                Vec3 hand = tip(owner, partialTick);
-                s.strip(Pass.VOID, new Vec3[]{hand, hand.lerp(center, .5), hand.lerp(center, t)}, .35f, DarkShapes.BLACK, .7f);
-                s.strip(Pass.GLOW, new Vec3[]{hand, hand.lerp(center, t)}, .12f, DarkShapes.VIOLET, .5f);
+        }
+
+        /** Deux spirales serrees et un manchon sombre du coude a la main, qui se resserrent ; la boule est ailleurs. */
+        private void coil(DarkShapes s, Vec3 hand, Vec3 back, float radius, float t, float time) {
+            Vec3 axis = hand.subtract(back);
+            if (axis.lengthSqr() < 1e-4) axis = Y;
+            Vec3 forward = axis.normalize();
+            Vec3 u = forward.cross(Y);
+            u = u.lengthSqr() < 1e-4 ? X : u.normalize();
+            Vec3 v = u.cross(forward).normalize();
+            // La garde est un peu devant le poing : la spirale s'arrete avant elle.
+            Vec3 end = hand.subtract(forward.scale(.08));
+            s.strip(Pass.VOID, new Vec3[]{back, back.lerp(end, .5), end}, radius * 1.7f, DarkShapes.BLACK, .3f + .5f * t);
+            int points = 16;
+            for (int strand = 0; strand < 2; strand++) {
+                Vec3[] line = new Vec3[points];
+                for (int i = 0; i < points; i++) {
+                    float k = i / (points - 1f);
+                    float angle = Mth.TWO_PI * (2.5f * k + .5f * strand) + time * .55f;
+                    float r = radius * (.75f + .35f * Mth.sin(k * Mth.PI));
+                    line[i] = back.lerp(end, k).add(DarkShapes.direction(u, v, angle).scale(r));
+                }
+                s.strip(Pass.VOID, line, radius * .42f, DarkShapes.BLACK, .85f);
+                s.strip(Pass.GLOW, line, radius * .14f, DarkShapes.VIOLET, .3f + .6f * t);
             }
         }
     }

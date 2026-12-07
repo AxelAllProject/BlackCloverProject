@@ -7,6 +7,7 @@ import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.DarkFx;
 import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.config.BCClientConfig;
+import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.item.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -29,6 +30,9 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.joml.Vector3d;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -54,12 +58,14 @@ import java.util.Map;
  * personne (melee, sorts, ruee d'Epic Fight), pour qu'un seul rendu dessine le joueur a la fois.
  */
 public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, YamiPlayerRenderer.YamiBody> {
-    private static final String[] COMBAT_BONES = {"body", "arm_left", "arm_right", "leg_left", "leg_right", "weapon"};
     private static final Map<Integer, Tip> TIPS = new HashMap<>();
     private static YamiPlayerRenderer instance;
 
     /** Pointe et garde relevees au dernier rendu ; {@code tick} : instant du rendu, en nanosecondes. */
     private record Tip(Vec3 offset, Vec3 base, long tick) {}
+
+    /** Epaule du sabre dans le modele, en blocs : a gauche du torse (os arm_right, pivot x = -5) et a 23 pixels. */
+    private static final double SHOULDER_SIDE = 5 / 16d * .94, SHOULDER_HEIGHT = 1.42;
 
     private YamiPlayerRenderer(EntityRendererProvider.Context context) {
         super(context, new YamiModel(), new YamiBody());
@@ -81,6 +87,10 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
                 @Override public Vec3 tip(LivingEntity caster, float partialTick) { return YamiPlayerRenderer.tip(caster, partialTick, false); }
 
                 @Override public Vec3 base(LivingEntity caster, float partialTick) { return YamiPlayerRenderer.tip(caster, partialTick, true); }
+
+                @Override public Vec3 shoulder(LivingEntity caster, float partialTick) {
+                    return YamiPlayerRenderer.shoulder(caster, partialTick);
+                }
             });
         }
     }
@@ -100,12 +110,24 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
     }
 
     /** Pointe (ou garde) de la lame vue a la derniere image, ou null si ce rendu ne dessine pas le lanceur. */
-    private static Vec3 tip(LivingEntity caster, float partialTick, boolean base) {
+    static Vec3 tip(LivingEntity caster, float partialTick, boolean base) {
         Tip tip = TIPS.get(caster.getId());
         if (tip == null || !(caster instanceof Player player) || !replaces(player)
                 || System.nanoTime() - tip.tick() > 250_000_000L) return null;
         if (base && tip.base() == null) return null;
         return caster.getPosition(partialTick).add(base ? tip.base() : tip.offset());
+    }
+
+    /**
+     * Epaule qui tient le sabre, d'apres l'orientation du corps ; null si ce rendu ne dessine pas le lanceur. La
+     * position suivie de l'os arm_right sort du mauvais cote du torse : elle n'est pas utilisable ici.
+     */
+    private static Vec3 shoulder(LivingEntity caster, float partialTick) {
+        if (!(caster instanceof Player player) || !replaces(player)) return null;
+        float yaw = Mth.rotLerp(partialTick, caster.yBodyRotO, caster.yBodyRot) * Mth.DEG_TO_RAD;
+        // A gauche du corps : vers +X quand il regarde vers +Z.
+        Vec3 left = new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
+        return caster.getPosition(partialTick).add(left.scale(SHOULDER_SIDE)).add(0, SHOULDER_HEIGHT, 0);
     }
 
     private static boolean drawn(Player player) {
@@ -207,6 +229,12 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
                         .then("animation.dimension_slash_charge", Animation.LoopType.PLAY_ONCE)
                         .thenLoop("animation.dimension_slash_hold"));
             }
+            // Meme principe pour le katana pose sur l'epaule, puis tenu en boucle.
+            if (clip.startsWith("katana_shoulder")) {
+                return SPELLS.computeIfAbsent("shoulder", unused -> RawAnimation.begin()
+                        .then("animation.katana_shoulder", Animation.LoopType.PLAY_ONCE)
+                        .thenLoop("animation.katana_shoulder_idle"));
+            }
             return SPELLS.computeIfAbsent(clip, name -> RawAnimation.begin().thenPlayAndHold("animation." + name));
         }
 
@@ -215,6 +243,11 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
     }
 
     private static final class YamiModel extends BCGeoModel<YamiBody> {
+        private static final String[] KATANA_BONES = {"root", "body", "head", "arm_right", "forearm_right", "weapon",
+                "arm_left", "forearm_left", "leg_right", "leg_left"};
+        /** Derniere pose de katana affichee, par joueur : depart du fondu quand le coup suivant coupe celui-ci. */
+        private static final Map<Integer, KatanaPose> KATANA = new HashMap<>();
+
         YamiModel() { super("yami_sukehiro", "entity", true); }
 
         @Override
@@ -240,19 +273,107 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
             }
         }
 
-        /** Clips de melee partages. Le rig de Yami est le miroir de celui de Patry : Y et Z changent de signe. */
+        /**
+         * Clips de melee partages, joues par {@link GeoCombatPose} : changement de repere vers GeckoLib, bras et tete
+         * ramenes sous le buste, jambes du rig nommees a l'envers.
+         */
         private void melee(Player player, float partialTick) {
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
+            if (katana(player, frame, partialTick)) return;
             CombatAnimations.Clip clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
             if (clip == null) return;
-            for (String name : COMBAT_BONES) {
-                CoreGeoBone bone = getAnimationProcessor().getBone(name);
-                if (bone == null) continue;
-                var rotation = clip.sample(name, frame.progress());
-                rotate(name, Mth.lerp(frame.blend(), bone.getRotX(), -rotation.x),
-                        Mth.lerp(frame.blend(), bone.getRotY(), rotation.y),
-                        Mth.lerp(frame.blend(), bone.getRotZ(), -rotation.z));
+            GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.YAMI);
+        }
+
+        /**
+         * Combo d'epee : clips katana_* de Yami, sur tous ses os, coudes compris. Un coup qui en coupe un autre part
+         * de la pose deja affichee et la rejoint en quelques ticks : l'enchainement reste d'un seul trait.
+         */
+        private boolean katana(Player player, CombatClient.Frame frame, float partialTick) {
+            YamiKatanaClips.Clip clip = YamiKatanaClips.clip(frame);
+            if (clip == null) return false;
+            float time = clip.time(frame.progress());
+            float now = player.level().getGameTime() + partialTick;
+            KatanaPose last = KATANA.get(player.getId());
+            if (last == null || last.step != frame.step() || frame.progress() + .15f < last.progress) {
+                float[][] origin = last != null && now - last.time < 3 ? last.pose : null;
+                last = new KatanaPose(frame.step(), now, origin);
+                KATANA.put(player.getId(), last);
+                if (KATANA.size() > 64) KATANA.keySet().removeIf(id -> id != player.getId());
             }
+            int blendTicks = Math.max(1, BCConfig.COMBAT_BLEND.get() + 1);
+            float fade = last.origin == null ? 0 : 1 - Mth.clamp((now - last.start) / blendTicks, 0, 1);
+            fade = fade * fade * (3 - 2 * fade);
+            float[][] pose = new float[KATANA_BONES.length][];
+            for (int i = 0; i < KATANA_BONES.length; i++) {
+                float[] rotation = clip.rotation(KATANA_BONES[i], time);
+                float[] position = clip.position(KATANA_BONES[i], time);
+                float[] scale = clip.scale(KATANA_BONES[i], time);
+                float[] p = {0, 0, 0, 0, 0, 0, 1, 1, 1};
+                if (rotation != null) System.arraycopy(rotation, 0, p, 0, 3);
+                if (position != null) System.arraycopy(position, 0, p, 3, 3);
+                if (scale != null) System.arraycopy(scale, 0, p, 6, 3);
+                float[] from = last.origin == null ? null : last.origin[i];
+                if (from != null && fade > 0) {
+                    // Orientation melangee au plus court, pas angle par angle : deux jeux d'angles d'Euler peuvent
+                    // decrire la meme pose (fin du tour complet a 360 degres, autre solution du poignet).
+                    Vector3f r = slerp(p[0], p[1], p[2], from[0], from[1], from[2], fade);
+                    p[0] = r.x;
+                    p[1] = r.y;
+                    p[2] = r.z;
+                    for (int k = 3; k < 9; k++) p[k] += (from[k] - p[k]) * fade;
+                }
+                pose[i] = p;
+                apply(KATANA_BONES[i], p, rotation != null, position != null, scale != null || from != null && fade > 0,
+                        frame.blend());
+            }
+            last.pose = pose;
+            last.time = now;
+            last.progress = frame.progress();
+            return true;
+        }
+
+        private void apply(String name, float[] p, boolean rotates, boolean moves, boolean scales, float blend) {
+            CoreGeoBone bone = getAnimationProcessor().getBone(name);
+            if (bone == null) return;
+            if (name.equals("head")) {
+                // S'ajoute au regard deja pose par BCGeoModel.
+                bone.setRotX(bone.getRotX() + blend * p[0]);
+                bone.setRotY(bone.getRotY() + blend * p[1]);
+                bone.setRotZ(bone.getRotZ() + blend * p[2]);
+                return;
+            }
+            var rest = bone.getInitialSnapshot();
+            if (rotates) {
+                Vector3f r = slerp(bone.getRotX(), bone.getRotY(), bone.getRotZ(),
+                        rest.getRotX() + p[0], rest.getRotY() + p[1], rest.getRotZ() + p[2], blend);
+                bone.setRotX(r.x);
+                bone.setRotY(r.y);
+                bone.setRotZ(r.z);
+            }
+            if (moves) {
+                bone.setPosX(Mth.lerp(blend, bone.getPosX(), p[3]));
+                bone.setPosY(Mth.lerp(blend, bone.getPosY(), p[4]));
+                bone.setPosZ(Mth.lerp(blend, bone.getPosZ(), p[5]));
+            }
+            if (scales) {
+                // Lame etiree des coupes : l'os blade_tip suit, la traine s'allonge avec.
+                bone.setScaleX(Mth.lerp(blend, bone.getScaleX(), p[6]));
+                bone.setScaleY(Mth.lerp(blend, bone.getScaleY(), p[7]));
+                bone.setScaleZ(Mth.lerp(blend, bone.getScaleZ(), p[8]));
+            }
+        }
+
+        /** Melange de deux orientations d'os au plus court ; angles de GeckoLib, appliques en Z, puis Y, puis X. */
+        private static Vector3f slerp(float ax, float ay, float az, float bx, float by, float bz, float t) {
+            if (t <= 0) return new Vector3f(ax, ay, az);
+            if (t >= 1) return new Vector3f(bx, by, bz);
+            Quaternionf a = new Quaternionf().rotateZ(az).rotateY(ay).rotateX(ax);
+            Quaternionf b = new Quaternionf().rotateZ(bz).rotateY(by).rotateX(bx);
+            // Angles relus sur la matrice (M = Rz Ry Rx) ; getEulerAnglesZYX de JOML ne suit pas cet ordre.
+            Matrix3f m = new Matrix3f().set(a.slerp(b, t));
+            return new Vector3f((float) Math.atan2(m.m12, m.m22), (float) Math.asin(Mth.clamp(-m.m02, -1, 1)),
+                    (float) Math.atan2(m.m01, m.m00));
         }
 
         /** Geste vanilla (minage, pose de bloc). */
@@ -269,6 +390,22 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
             bone.setRotX(x);
             bone.setRotY(y);
             bone.setRotZ(z);
+        }
+    }
+
+    private static final class KatanaPose {
+        final int step;
+        final float start;
+        final float[][] origin;
+        float[][] pose;
+        float time;
+        float progress;
+
+        KatanaPose(int step, float start, float[][] origin) {
+            this.step = step;
+            this.start = start;
+            this.origin = origin;
+            this.time = start;
         }
     }
 

@@ -27,6 +27,7 @@ public final class RpgConfig {
     public static ForgeConfigSpec.IntValue ADVANCEMENT_XP;
     public static ForgeConfigSpec.IntValue SPAWN_INTERVAL;
     public static ForgeConfigSpec.DoubleValue NPC_COMBAT_SPEED_PER_RANK;
+    public static ForgeConfigSpec.DoubleValue NPC_HEALTH_MULTIPLIER;
     public static ForgeConfigSpec.IntValue REPUTATION_HOSTILE;
     public static ForgeConfigSpec.IntValue REPUTATION_FRIENDLY;
     public static ForgeConfigSpec.IntValue REPUTATION_VICTORY;
@@ -72,6 +73,8 @@ public final class RpgConfig {
         SPAWN_INTERVAL = builder.defineInRange("npcSpawnCheckTicks", 600, 100, 72_000);
         NPC_COMBAT_SPEED_PER_RANK = builder.comment("Movement and dash speed multiplier step per NPC rank during combat")
                 .defineInRange("npcCombatSpeedPerRank", .065, 0, .125);
+        NPC_HEALTH_MULTIPLIER = builder.comment("Multiplies every RPG NPC's maximum health, after its Vitality")
+                .defineInRange("npcHealthMultiplier", 2.0, .25, 10);
         RpgNpcDefinition.define(builder);
         builder.push("reputation");
         REPUTATION_HOSTILE = builder.defineInRange("hostileAt", -35, -100, -1);

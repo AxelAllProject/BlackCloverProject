@@ -4,6 +4,7 @@ import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.ai.NpcCombatGoal;
+import com.blackclover.mod.entity.ai.NpcEndurance;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.rpg.RpgStat;
 import com.blackclover.mod.rpg.RpgDiplomacy;
@@ -105,6 +106,7 @@ public class RpgNpcEntity extends PathfinderMob {
             mana = Float.isFinite(mana) ? Math.min(maxMana(), mana + BCConfig.MANA_REGEN_PER_SECOND.get().floatValue()
                     + BCConfig.MANA_REGEN_PER_LEVEL.get().floatValue() * (definition.level() - 1)) : maxMana();
             RpgStats.applyAttributes(this);
+            NpcEndurance.tick(this);
             grudges.values().removeIf(until -> until <= level().getGameTime());
             cooldowns.values().removeIf(until -> until <= level().getGameTime());
         }
@@ -116,6 +118,24 @@ public class RpgNpcEntity extends PathfinderMob {
             findCombatTarget();
         }
         CombatEngine.tickNpc(this);
+    }
+
+    /** Ecart maximal entre la tete et le buste, en degres, comme un joueur. */
+    private static final float HEAD_TWIST = 50;
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Le client deduit le buste du deplacement : en pas chasse ou en recul, il partait de cote pendant
+        // que la tete fixait l'adversaire (tete retournee, corps vu par la tranche). Il suit la tete.
+        if (level().isClientSide) {
+            float twist = net.minecraft.util.Mth.wrapDegrees(yHeadRot - yBodyRot);
+            if (Math.abs(twist) > HEAD_TWIST) {
+                float turn = twist - Math.copySign(HEAD_TWIST, twist);
+                yBodyRot += turn;
+                yBodyRotO += turn;
+            }
+        }
     }
 
     private void findCombatTarget() {
@@ -195,6 +215,7 @@ public class RpgNpcEntity extends PathfinderMob {
         }
         xpReward = definition.vanillaXp();
         RpgStats.applyAttributes(this);
+        NpcEndurance.applyHealth(this);
         setHealth(getMaxHealth());
         return result;
     }

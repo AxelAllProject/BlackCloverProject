@@ -94,11 +94,12 @@ public final class SwordPlayerAnimation implements IAnimation {
         float time = frame.progress();
         float weight = frame.blend();
         if (type == TransformType.POSITION) {
-            Vector3f offset = clip.position(bone, time).mul(weight);
+            Vector3f offset = clip.limbPosition(bone, time).mul(weight);
             return original.add(new Vec3f(left ? -offset.x : offset.x, offset.y, offset.z));
         }
         Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
-        Quaternionf to = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample(bone, time), left));
+        // Haut du membre quand le modele plie coudes et genoux : le pliage est pose par CombatPlayerModel.
+        Quaternionf to = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.limb(bone, time), left));
         if (part.equals("head")) from.mul(to, to);
         Vector3f result = from.slerp(to, weight).getEulerAnglesZYX(new Vector3f());
         return new Vec3f(result.x, result.y, result.z);

@@ -21,6 +21,7 @@ même mod : la colonne qui compte ici est celle des assets.
 | Epic Fight – Give Me More Animations | non déclaré ; dépend d'un pack tiers (*Animations by asanginxst*) dont la licence n'est pas publiée | idem | ❌ |
 | Better Combat | **GPL‑3.0** dans le dépôt `1.20.1` / « tous droits réservés » sur Modrinth | 25 clips Player Animator + **31 sources `.blend`** | ⚠️ contradiction à lever avec l'auteur. En lecture GPL, l'intégration imposerait le copyleft à un mod publié « All Rights Reserved ». Sa méthode de production (phases d'anticipation / contact / sortie, export Blender) est documentée publiquement et libre à imiter. |
 | playerAnimator (kosmx) | MIT | bibliothèque | ✅ déjà dépendance |
+| bendy-lib (kosmx) | MIT | bibliothèque | ✅ dépendance depuis le 2 décembre 2026 (coudes et genoux du modèle vanilla) |
 | bendy‑lib, GeckoLib, AzureLib | MIT | bibliothèques | ✅ |
 | Not Enough Animations | tr7zw Protective License | procédural, aucun clip | ❌ redistribution restreinte |
 | Emotecraft | GPL‑3.0 | packs d'émotes par auteur | ⚠️ hors combat |

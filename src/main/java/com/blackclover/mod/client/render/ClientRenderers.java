@@ -75,6 +75,10 @@ public final class ClientRenderers {
             private static final ResourceLocation BANDIT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png");
             private static final ResourceLocation LICHT = ResourceLocation.fromNamespaceAndPath("blackclover", "textures/entity/licht.png");
 
+            {
+                addLayer(new ScabbardLayer<>(this));
+            }
+
             @Override
             public ResourceLocation getTextureLocation(RpgNpcEntity entity) {
                 return switch (entity.definition()) {
@@ -141,14 +145,8 @@ public final class ClientRenderers {
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip == null) return;
-                for (String name : new String[]{"body", "arm_left", "arm_right", "leg_left", "leg_right", "weapon"}) {
-                    var bone = getAnimationProcessor().getBone(name.equals("weapon") ? "sword" : name);
-                    if (bone == null) continue;
-                    var rotation = clip.sample(name, frame.progress());
-                    bone.setRotX(Mth.lerp(frame.blend(), bone.getRotX(), -rotation.x));
-                    bone.setRotY(Mth.lerp(frame.blend(), bone.getRotY(), -rotation.y));
-                    bone.setRotZ(Mth.lerp(frame.blend(), bone.getRotZ(), rotation.z));
-                }
+                // Bras et tete enfants du buste, comme chez Yami : meme mise en repere.
+                GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.PATRY);
             }
         };
         var renderer = new GeoEntityRenderer<>(ctx, model);

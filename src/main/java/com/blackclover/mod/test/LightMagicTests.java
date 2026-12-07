@@ -94,21 +94,16 @@ public final class LightMagicTests {
 
     @GameTest(template = "platform", batch = "light_swords_evasion", timeoutTicks = 50)
     public static void lightSwordsEvasionIsPerBlade(GameTestHelper h) {
-        // Esquive certaine le temps du test : le premier coup est esquive a coup sur, sans tirage.
-        var chances = BCConfig.EVASION_CHANCE_BY_RANK.get();
-        double maximum = BCConfig.EVASION_CHANCE_MAX.get();
-        BCConfig.EVASION_CHANCE_BY_RANK.set(java.util.Collections.nCopies(9, 100.0));
-        BCConfig.EVASION_CHANCE_MAX.set(100.0);
-        Runnable restore = () -> {
-            BCConfig.EVASION_CHANCE_BY_RANK.set(chances);
-            BCConfig.EVASION_CHANCE_MAX.set(maximum);
-        };
         h.setBlock(new BlockPos(1, 1, 4), Blocks.STONE);
         h.setBlock(new BlockPos(7, 1, 4), Blocks.STONE);
         var patry = h.spawnWithNoFreeWill(ModEntities.PATRY.get(), new BlockPos(1, 2, 4));
         var julius = h.spawnWithNoFreeWill(ModEntities.JULIUS.get(), new BlockPos(7, 2, 4));
         equip(h, patry);
         patry.lookAt(EntityAnchorArgument.Anchor.EYES, julius.getBoundingBox().getCenter());
+        // Esquive certaine le temps du test : le premier coup est esquive a coup sur, sans tirage. Reglage propre a
+        // Julius : la config est partagee avec les tests qui tournent en meme temps.
+        CombatEvasion.ALWAYS_EVADES.add(julius);
+        Runnable restore = () -> CombatEvasion.ALWAYS_EVADES.remove(julius);
         Vec3 spot = julius.position();
         float before = julius.getHealth();
         boolean[] evaded = {false};
@@ -127,6 +122,9 @@ public final class LightMagicTests {
             }
         });
         try {
+            // Hors garde, on n'esquive plus (GUIDE_04, section 3) : Julius tient la garde d'esquive tout le test.
+            julius.setTarget(patry);
+            h.assertTrue(com.blackclover.mod.combat.CombatEngine.holdNpcGuard(julius, 400), "La garde d'esquive doit partir");
             cast(h, new Pair(patry, julius), "light_sword_of_judgment");
         } catch (RuntimeException e) {
             restore.run();
