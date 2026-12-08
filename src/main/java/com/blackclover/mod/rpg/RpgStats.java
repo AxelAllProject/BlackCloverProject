@@ -73,7 +73,8 @@ public final class RpgStats {
         boolean healthChanged = update(entity.getAttribute(Attributes.MAX_HEALTH), HEALTH_ID,
                 bonus(entity, RpgStat.VITALITY), AttributeModifier.Operation.ADDITION);
         // Tous les PNJ, Julius compris : il gardait ses 300 PV de boss et finissait avec la moitie des PV de Patry.
-        if (entity instanceof RpgNpcEntity) {
+        // Lucifero garde ses points de boss, regles a part.
+        if (entity instanceof RpgNpcEntity && !(entity instanceof com.blackclover.mod.entity.LuciferoEntity)) {
             healthChanged |= update(entity.getAttribute(Attributes.MAX_HEALTH), NPC_HEALTH_ID,
                     RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1, AttributeModifier.Operation.MULTIPLY_TOTAL);
         }

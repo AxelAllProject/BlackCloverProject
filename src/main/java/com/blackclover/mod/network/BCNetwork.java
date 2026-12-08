@@ -18,7 +18,7 @@ public final class BCNetwork {
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "17";
+    private static final String PROTOCOL = "18";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -86,9 +86,15 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(AppearancePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(AppearancePacket::encode).decoder(AppearancePacket::new)
                 .consumerMainThread(AppearancePacket::handle).add();
-        CHANNEL.messageBuilder(DimensionPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(DimensionPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(DimensionPacket::encode).decoder(DimensionPacket::new)
                 .consumerMainThread(DimensionPacket::handle).add();
+        CHANNEL.messageBuilder(GravityFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(GravityFxPacket::encode).decoder(GravityFxPacket::new)
+                .consumerMainThread(GravityFxPacket::handle).add();
+        CHANNEL.messageBuilder(DevilKingPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DevilKingPacket::encode).decoder(DevilKingPacket::new)
+                .consumerMainThread(DevilKingPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {

@@ -35,6 +35,8 @@ final class GeoCombatPose {
 
     static final Rig YAMI = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_left", "leg_right", 11);
     static final Rig PATRY = new Rig(new Vector3f(-1, -1, 1), "sword", "leg_right", "leg_left", 11);
+    /** Lucifero : rig de Yami, jambes nommees du bon cote, mains nues (pas d'os de lame). */
+    static final Rig LUCIFERO = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 11);
 
     private GeoCombatPose() {}
 

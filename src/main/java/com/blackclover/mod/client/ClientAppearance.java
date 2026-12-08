@@ -1,19 +1,26 @@
 package com.blackclover.mod.client;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import com.blackclover.mod.network.AppearancePacket.Look;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 
-/** Joueurs auxquels le serveur donne l'apparence de Yami. Sans dependance client. */
+/** Apparence de personnage que le serveur donne a chaque joueur (Yami, Lucifero). Sans dependance client. */
 public final class ClientAppearance {
-    private static final IntOpenHashSet YAMI = new IntOpenHashSet();
+    private static final Int2ObjectOpenHashMap<Look> LOOKS = new Int2ObjectOpenHashMap<>();
 
     private ClientAppearance() {}
 
-    public static void set(int entityId, boolean yami) {
-        if (yami) YAMI.add(entityId);
-        else YAMI.remove(entityId);
+    public static void set(int entityId, Look look) {
+        if (look == Look.NONE) LOOKS.remove(entityId);
+        else LOOKS.put(entityId, look);
     }
 
-    public static boolean isYami(int entityId) { return YAMI.contains(entityId); }
+    public static void set(int entityId, boolean yami) { set(entityId, yami ? Look.YAMI : Look.NONE); }
 
-    public static void clear() { YAMI.clear(); }
+    public static Look look(int entityId) { return LOOKS.getOrDefault(entityId, Look.NONE); }
+
+    public static boolean isYami(int entityId) { return look(entityId) == Look.YAMI; }
+
+    public static boolean isLucifero(int entityId) { return look(entityId) == Look.LUCIFERO; }
+
+    public static void clear() { LOOKS.clear(); }
 }

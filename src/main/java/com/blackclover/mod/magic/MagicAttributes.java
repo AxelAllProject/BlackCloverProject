@@ -4,6 +4,7 @@ import com.blackclover.mod.magic.time.TimeMagic;
 import com.blackclover.mod.magic.sword.SwordMagic;
 import com.blackclover.mod.magic.light.LightMagic;
 import com.blackclover.mod.magic.dark.YamiMagic;
+import com.blackclover.mod.magic.gravity.GravityMagic;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
@@ -19,6 +20,7 @@ public final class MagicAttributes {
     public static final MagicAttribute SWORD = register(new SwordMagic());
     public static final MagicAttribute LIGHT = register(new LightMagic());
     public static final MagicAttribute DARK = register(new YamiMagic());
+    public static final MagicAttribute GRAVITY = register(new GravityMagic());
 
     private MagicAttributes() {}
 

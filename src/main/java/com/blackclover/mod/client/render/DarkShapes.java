@@ -209,7 +209,9 @@ public final class DarkShapes {
 
         @SubscribeEvent
         public static void onRenderLevel(RenderLevelStageEvent event) {
-            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !DarkFx.visible()) return;
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+            boolean dark = DarkFx.visible(), gravity = com.blackclover.mod.client.gravity.GravityShapes.visible();
+            if (!dark && !gravity) return;
             MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
             for (Pass pass : Pass.values()) {
                 RenderType type = switch (pass) {
@@ -217,8 +219,11 @@ public final class DarkShapes {
                     case GLOW -> Types.GLOW;
                     case SENSE -> Types.SENSE;
                 };
-                DarkFx.draw(new DarkShapes(pass, buffers.getBuffer(type),
-                        event.getPoseStack().last().pose(), event.getCamera()), event.getPartialTick());
+                DarkShapes shapes = new DarkShapes(pass, buffers.getBuffer(type), event.getPoseStack().last().pose(),
+                        event.getCamera());
+                if (dark) DarkFx.draw(shapes, event.getPartialTick());
+                // La gravite de Lucifero reprend les memes passes : noir melange et liseres violets.
+                if (gravity) com.blackclover.mod.client.gravity.GravityShapes.draw(shapes, event.getPartialTick());
                 buffers.endBatch(type);
             }
         }
