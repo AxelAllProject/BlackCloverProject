@@ -110,7 +110,7 @@ public final class DimensionRenderer {
             float t = active.time(partial);
             float on = (float) (smooth(ramp(t, 0, 8)) * (1 - smooth(ramp(t, RELEASE - 4, RELEASE + 10)))) * active.presence(partial);
             if (active.mine() && BCConfig.CINEMATIC_CAMERA.get()) best = Math.max(best, .115f * on);
-            else best = Math.max(best, .06f * on * DimensionClient.witness(active));
+            else if (!active.byNpc) best = Math.max(best, .06f * on * DimensionClient.witness(active));
         }
         return best;
     }
@@ -123,20 +123,24 @@ public final class DimensionRenderer {
         Vec3 eye = event.getCamera().getPosition();
         DimensionClient.Active main = null;
         float strongest = 0;
+        boolean any = false;
         for (DimensionClient.Active active : DimensionClient.active()) {
             float w = DimensionClient.witness(active) * active.presence(partial);
+            any |= w > 0;
+            // Une Taillade de PNJ ne pilote pas l'etalonnage : seules ses formes sont dessinees.
+            if (active.byNpc) continue;
             if (w > strongest) {
                 strongest = w;
                 main = active;
             }
         }
-        if (main == null || strongest <= 0) return;
-        boolean post = BCConfig.CINEMATIC_POST.get() && grade != null;
+        if (!any) return;
+        boolean post = main != null && strongest > 0 && BCConfig.CINEMATIC_POST.get() && grade != null;
         if (post) {
             JudgmentPost.captureScene();
             uniforms(main, strongest, event, partial);
             JudgmentPost.drawPass(grade);
-        } else {
+        } else if (main != null && strongest > 0) {
             veil(main, strongest, partial);
         }
         mc.getMainRenderTarget().bindWrite(true);

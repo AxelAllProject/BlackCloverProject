@@ -150,7 +150,7 @@ public final class JudgmentRenderer {
             float t = active.time(partial);
             float on = (float) (smooth(ramp(t, 0, 10)) * (1 - smooth(ramp(t, RELEASE - 6, RELEASE + 10)))) * active.presence(partial);
             if (active.mine() && BCConfig.CINEMATIC_CAMERA.get()) best = Math.max(best, .115f * on);
-            else best = Math.max(best, .06f * on * witness(active, mc.player.position()));
+            else if (!active.byNpc) best = Math.max(best, .06f * on * witness(active, mc.player.position()));
         }
         return best;
     }
@@ -171,19 +171,20 @@ public final class JudgmentRenderer {
         JudgmentClient.Active main = null;
         float strongest = 0;
         for (JudgmentClient.Active active : JudgmentClient.active()) {
+            if (active.byNpc) continue;
             float w = (active.mine() ? 1 : witness(active, eye)) * active.presence(partial);
             if (w > strongest) {
                 strongest = w;
                 main = active;
             }
         }
-        if (main == null) return;
-        boolean post = BCConfig.CINEMATIC_POST.get() && JudgmentPost.available();
+        // Un Jugement de PNJ n'a pas d'etalonnage : seule la lumiere qui tombe est dessinee.
+        boolean post = main != null && BCConfig.CINEMATIC_POST.get() && JudgmentPost.available();
         if (post) {
             JudgmentPost.captureScene();
             uniforms(main, strongest, event, eye, partial);
             JudgmentPost.drawGrade();
-        } else {
+        } else if (main != null) {
             darken(main, strongest, partial);
         }
         mc.getMainRenderTarget().bindWrite(true);

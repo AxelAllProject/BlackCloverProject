@@ -75,6 +75,13 @@ Pour un deuxième ultime, le plus simple est de **généraliser** `client/judgme
   - **Le geste du personnage se montre de près, de dos.** Pour qu'on voie que c'est lui qui frappe, placer la caméra juste derrière lui, par-dessus l'épaule, à 4 ou 5 blocs, légèrement sous la hauteur de la tête, l'effet en fond. Préférer la vraie arme et sa traînée à une arme géante dessinée par-dessus : la lame géante de la Taillade a été retirée à la demande de l'utilisateur.
   - **Prendre le temps de la préparation.** La montée de l'aura mérite plusieurs secondes et plusieurs plans (pied, gros plan sur l'arme, plan large), rythmés par des pulsations de plus en plus rapprochées. Tenir l'arme là où la caméra la voit : une lame armée dans le dos est cachée par le corps de face.
 
+- **Ultime lancé par un PNJ : pas de mise en scène pour les autres.** Demande de l'utilisateur du 8 décembre 2026, que ce soit Patry, Yami ou Lucifero. Chaque `Active` côté client porte `byNpc`, vrai quand le lanceur connu de ce client n'est pas un joueur. Dans ce cas :
+  - pas de bandes noires ni d'étalonnage (ciel, voile) ;
+  - pas de nuages retirés ;
+  - pas d'aide de cadrage du témoin (`JudgmentClient.watched`).
+
+  L'attaque reste visible : formes, pans arrachés, sons, tremblements, dégâts. Tout nouvel ultime suit la même règle.
+
 ## 5. Image : lumière, ciel, post-traitement
 
 - **Effets additifs** à la fin du rendu (`RenderLevelStageEvent.Stage.AFTER_LEVEL`) :

@@ -116,7 +116,7 @@ public final class DevilKingRenderer {
             float t = active.time(partial);
             float on = (float) (smooth(ramp(t, 0, 8)) * (1 - smooth(ramp(t, RELEASE - 4, RELEASE + 10)))) * active.presence(partial);
             if (active.mine() && BCConfig.CINEMATIC_CAMERA.get()) best = Math.max(best, .115f * on);
-            else best = Math.max(best, .06f * on * DevilKingClient.witness(active));
+            else if (!active.byNpc) best = Math.max(best, .06f * on * DevilKingClient.witness(active));
         }
         return best;
     }
@@ -173,21 +173,25 @@ public final class DevilKingRenderer {
         Vec3 eye = event.getCamera().getPosition();
         DevilKingClient.Active main = null;
         float strongest = 0;
+        boolean any = false;
         for (DevilKingClient.Active active : DevilKingClient.active()) {
             float w = DevilKingClient.witness(active) * active.presence(partial);
+            any |= w > 0;
+            // Un ultime de PNJ ne pilote pas l'etalonnage (ciel du crepuscule) : seules ses formes sont dessinees.
+            if (active.byNpc) continue;
             if (w > strongest) {
                 strongest = w;
                 main = active;
             }
         }
-        if (main == null || strongest <= 0) return;
+        if (!any) return;
         Matrix4f view = view();
-        boolean post = BCConfig.CINEMATIC_POST.get() && grade != null;
+        boolean post = main != null && strongest > 0 && BCConfig.CINEMATIC_POST.get() && grade != null;
         if (post) {
             JudgmentPost.captureScene();
             uniforms(main, strongest, event, view, eye, partial);
             JudgmentPost.drawPass(grade);
-        } else {
+        } else if (main != null && strongest > 0) {
             veil(main, strongest, partial);
         }
         mc.getMainRenderTarget().bindWrite(true);

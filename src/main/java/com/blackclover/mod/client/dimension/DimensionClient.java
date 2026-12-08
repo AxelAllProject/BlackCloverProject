@@ -69,8 +69,16 @@ public final class DimensionClient {
         int age;
         int cancelledAt = -1;
 
+        /**
+         * Lance par un PNJ : le monde montre l'attaque (formes, pans, sons), mais pas sa mise en scene (bandes noires,
+         * etalonnage, ciel, aide de cadrage). Un lanceur inconnu de ce client est traite comme un joueur.
+         */
+        public final boolean byNpc;
+
         Active(DimensionPacket packet) {
             this.packet = packet;
+            Entity known = caster();
+            this.byNpc = known != null && !(known instanceof net.minecraft.world.entity.player.Player);
             this.heading = DimensionTimeline.heading(packet.origin(), packet.aim());
             this.distance = DimensionTimeline.distance(packet.origin(), packet.aim());
             this.length = DimensionTimeline.length(packet.origin(), packet.aim(), packet.scale());
@@ -217,7 +225,7 @@ public final class DimensionClient {
     private static void clouds(Minecraft mc) {
         boolean hide = false;
         for (Active active : ACTIVE) {
-            hide |= !active.cancelled() && active.age > 2 && active.age < RELEASE + 10 && near(mc, active);
+            hide |= !active.byNpc && !active.cancelled() && active.age > 2 && active.age < RELEASE + 10 && near(mc, active);
         }
         var option = mc.options.cloudStatus();
         if (hide && savedClouds == null) {

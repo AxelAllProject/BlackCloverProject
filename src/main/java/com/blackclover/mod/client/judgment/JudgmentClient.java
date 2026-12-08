@@ -62,8 +62,16 @@ public final class JudgmentClient {
         int age;
         int cancelledAt = -1;
 
+        /**
+         * Lance par un PNJ : le monde montre l'attaque (formes, pans, sons), mais pas sa mise en scene (bandes noires,
+         * etalonnage, ciel, aide de cadrage). Un lanceur inconnu de ce client est traite comme un joueur.
+         */
+        public final boolean byNpc;
+
         Active(JudgmentPacket packet) {
             this.packet = packet;
+            Entity known = caster();
+            this.byNpc = known != null && !(known instanceof net.minecraft.world.entity.player.Player);
             this.strikes = JudgmentTimeline.strikes(packet.seed(), packet.radius());
             this.random = RandomSource.create(packet.seed() ^ 0x5DEECE66DL);
         }
@@ -158,7 +166,7 @@ public final class JudgmentClient {
         Active watched = null;
         double nearest = Double.MAX_VALUE;
         for (Active active : ACTIVE) {
-            if (active.mine() || active.cancelled()) continue;
+            if (active.mine() || active.cancelled() || active.byNpc) continue;
             double distance = player.position().distanceTo(active.center());
             if (distance > active.radius() || distance >= nearest) continue;
             nearest = distance;

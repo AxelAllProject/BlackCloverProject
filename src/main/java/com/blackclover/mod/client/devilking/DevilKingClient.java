@@ -79,8 +79,16 @@ public final class DevilKingClient {
         int age;
         int cancelledAt = -1;
 
+        /**
+         * Lance par un PNJ : le monde montre l'attaque (formes, pans, sons), mais pas sa mise en scene (bandes noires,
+         * etalonnage, ciel, aide de cadrage). Un lanceur inconnu de ce client est traite comme un joueur.
+         */
+        public final boolean byNpc;
+
         Active(DevilKingPacket packet, ClientLevel level) {
             this.packet = packet;
+            Entity known = level.getEntity(packet.casterId());
+            this.byNpc = known != null && !(known instanceof net.minecraft.world.entity.player.Player);
             this.secondaries = DevilKingTimeline.secondaries(packet.seed(), packet.scale());
             this.slabs = DevilKingTimeline.slabs(packet.seed(), packet.scale());
             Vec3 flat = packet.target().subtract(packet.origin()).multiply(1, 0, 1);
@@ -241,7 +249,7 @@ public final class DevilKingClient {
     private static void clouds(Minecraft mc) {
         boolean hide = false;
         for (Active active : ACTIVE) {
-            hide |= !active.cancelled() && active.age > 2 && active.age < END && witness(active) > 0;
+            hide |= !active.byNpc && !active.cancelled() && active.age > 2 && active.age < END && witness(active) > 0;
         }
         var option = mc.options.cloudStatus();
         if (hide && savedClouds == null) {

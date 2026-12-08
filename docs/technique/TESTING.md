@@ -694,3 +694,9 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - En fin de combo, la garde d'Iron Lotus (avant-bras croisés) occupe la vue pendant environ 3 ticks en première personne.
   - Le déplacement horizontal des clips est retiré, comme à l'épée.
   - Pas de vérification multijoueur.
+
+### Ultimes de PNJ sans cinématique pour les autres joueurs du 8 décembre 2026
+
+- **Changement.** Quand un PNJ (Patry, Yami, Lucifero) lance son ultime, les clients ne jouent plus la mise en scène : pas de bandes noires, pas d'étalonnage (ciel rouge de la Taillade, crépuscule du Roi démon, assombrissement du Jugement), pas de nuages retirés, pas d'aide de cadrage du témoin. Les formes de l'attaque, les pans arrachés, les sons et les dégâts restent. Le joueur qui lance lui-même un ultime garde sa cinématique.
+- **Commande.** `./gradlew compileJava`, puis `./gradlew runGameTestServer` : voir le résultat ci-dessous. Le changement est uniquement côté client, et les GameTests ne couvrent pas le rendu.
+- **Limites.** Pas vérifié en client. Il faut regarder un PNJ lancer son ultime et vérifier qu'aucun cadre noir ni étalonnage n'apparaît, mais que l'attaque se voit.
