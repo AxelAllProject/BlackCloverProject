@@ -448,6 +448,57 @@ public final class RpgTests {
         h.succeed();
     }
 
+    /**
+     * Regle generale : la piste de chaque personnage finit a son grade canonique, gagne avec tous les exploits. Yami
+     * finit Capitaine et Patry Legendaire, jamais Empereur-Mage ; ils prennent alors les statistiques de leur PNJ.
+     */
+    @GameTest(template = "platform")
+    public static void everyCharacterEndsAtItsCanonicalRank(GameTestHelper h) {
+        Object[][] cases = {
+                {RpgCharacters.YAMI, RpgRank.VICE_CAPTAIN, RpgNpcDefinition.YAMI},
+                {RpgCharacters.PATRY, RpgRank.CAPTAIN, RpgNpcDefinition.PATRY},
+                {RpgCharacters.JULIUS, RpgRank.CAPTAIN, RpgNpcDefinition.JULIUS},
+                {RpgCharacters.LUCIFERO, RpgRank.WIZARD_KING, RpgNpcDefinition.LUCIFERO},
+        };
+        for (Object[] row : cases) {
+            var character = (RpgCharacters.Character) row[0];
+            var start = (RpgRank) row[1];
+            var canon = (RpgNpcDefinition) row[2];
+            ServerPlayer player = player(h);
+            ManaData data = ManaCapability.get(player).orElseThrow();
+            h.assertTrue(RpgIdentity.create(player, data, character.id(), RpgRace.HUMAN, RpgKingdom.CLOVER,
+                    CombatStyle.SWORD), "Player can pick " + character.id());
+            h.assertTrue(RpgCharacters.canon(character.id()) == canon, "Canonical NPC of " + character.id());
+            data.setLevel(50);
+            var some = new net.minecraft.nbt.ListTag();
+            for (RpgAchievement achievement : RpgAchievement.values()) {
+                if (achievement != RpgAchievement.TRUSTED) some.add(net.minecraft.nbt.StringTag.valueOf(achievement.id()));
+            }
+            CompoundTag tag = data.rpg().save();
+            tag.putString("Rank", start.id());
+            tag.put("Rewarded", some.copy());
+            data.rpg().load(tag, 50);
+            h.assertTrue(RpgProgression.nextRank(data.rpg()) == canon.rank(),
+                    character.id() + " heads for " + canon.rank() + ", not " + RpgProgression.nextRank(data.rpg()));
+            RpgProgression.refresh(player, data);
+            h.assertTrue(data.rpg().rank() == start, character.id() + " needs every achievement: " + data.rpg().rank());
+            some.add(net.minecraft.nbt.StringTag.valueOf(RpgAchievement.TRUSTED.id()));
+            tag.put("Rewarded", some);
+            data.rpg().load(tag, 50);
+            RpgProgression.refresh(player, data);
+            h.assertTrue(data.rpg().rank() == canon.rank() && RpgProgression.nextRank(data.rpg()) == null,
+                    character.id() + " ends at " + canon.rank() + ": " + data.rpg().rank());
+            h.assertTrue(data.rpg().canonReached() == canon, character.id() + " reaches the NPC's power");
+            for (RpgStat stat : RpgStat.values()) {
+                h.assertTrue(data.rpg().bonus(stat) >= canon.bonus(stat) - 1e-9,
+                        character.id() + " gets at least the NPC's " + stat.id() + ": " + data.rpg().bonus(stat));
+            }
+        }
+        // Une magie sans personnage canonique garde la piste des chevaliers.
+        h.assertTrue(RpgCharacters.canon(MagicAttributes.SWORD.id()) == null, "No canonical NPC for a bare magic");
+        h.succeed();
+    }
+
     private static ServerPlayer player(GameTestHelper h) {
         return FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "rpg_test"));
     }

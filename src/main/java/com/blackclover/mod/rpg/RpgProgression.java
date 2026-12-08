@@ -14,6 +14,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 
+import java.util.Arrays;
+import java.util.List;
+
 public final class RpgProgression {
     private RpgProgression() {}
 
@@ -85,28 +88,35 @@ public final class RpgProgression {
                 awardAdvancement(player, achievement);
                 changed = true;
             }
-            RpgRank next = profile.rank().next();
-            if (next == null) {
-                // Au sommet de la piste des chevaliers, tous les exploits obtenus : le personnage prend son grade
-                // canonique s'il est plus haut (Lucifero, Demon supreme).
-                RpgRank peak = canonicalPeak(profile, data.level());
-                if (peak == null) continue;
-                promote(player, profile, peak);
-                changed = true;
-                continue;
-            }
-            if (data.level() < next.level() || !next.requirements().stream().allMatch(profile::rewarded)) continue;
+            RpgRank next = nextRank(profile);
+            if (next == null || data.level() < next.level()
+                    || !requirements(profile, next).stream().allMatch(profile::rewarded)) continue;
             promote(player, profile, next);
             changed = true;
         } while (changed);
     }
 
-    /** Grade canonique du personnage, une fois la piste finie et tous les exploits obtenus ; null sinon. */
-    static RpgRank canonicalPeak(RpgProfile profile, int level) {
+    /**
+     * Prochain grade du joueur. Sans personnage canonique, la piste des chevaliers. Avec un personnage qui a sa fiche
+     * de PNJ (Julius, Patry, Yami, Lucifero), la piste est coupee a son grade canonique, qui la termine : Yami finit
+     * Capitaine, Patry Legendaire, Julius Empereur-Mage, Lucifero Demon supreme apres l'Empereur-Mage.
+     */
+    public static RpgRank nextRank(RpgProfile profile) {
+        RpgRank next = profile.rank().next();
         RpgNpcDefinition canon = RpgCharacters.canon(profile.character());
-        if (canon == null || profile.rank().next() != null || !profile.allAchievements()) return null;
+        if (canon == null) return next;
         RpgRank peak = canon.rank();
-        return peak.power() > profile.rank().power() && level >= peak.level() ? peak : null;
+        if (profile.rank().atLeast(peak)) return null;
+        return next == null || next.power() >= peak.power() ? peak : next;
+    }
+
+    /** Exploits demandes pour ce grade : tous pour le grade canonique du personnage, ceux de la fiche sinon. */
+    public static List<String> requirements(RpgProfile profile, RpgRank next) {
+        RpgNpcDefinition canon = RpgCharacters.canon(profile.character());
+        if (canon != null && next == canon.rank()) {
+            return Arrays.stream(RpgAchievement.values()).map(RpgAchievement::id).toList();
+        }
+        return List.copyOf(next.requirements());
     }
 
     private static void promote(ServerPlayer player, RpgProfile profile, RpgRank next) {

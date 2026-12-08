@@ -30,7 +30,13 @@ Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes 
 | Démon suprême (Lucifero, Beelzebub, Astaroth) | `supreme_devil` | 9 | PNJ | nouveau |
 
 - **Promotion.** Les joueurs gravissent seulement la piste des chevaliers : Grand chevalier (niveau 25), Vice-capitaine (28), Capitaine (34), puis Empereur-Mage (50). Le Capitaine est donc juste sous l'Empereur-Mage. Les exploits du Mage légendaire (`hundred_victories`, `explorer`) sont passés à l'Empereur-Mage. Un joueur déjà Légendaire le reste ; sa promotion suivante est l'Empereur-Mage.
-- **Puissance canonique du personnage** (2026-12-08). Arrivé en haut de la piste avec **tous les exploits**, le joueur prend le grade de son personnage s'il est plus haut : Lucifero devient **Démon suprême** (puissance 9), au niveau 50. Tous les exploits obtenus et ce grade atteint, chaque statistique vaut au moins celle du PNJ du même nom (`RpgNpcDefinition`, grade et race compris). Julius reste Empereur-Mage mais prend la réserve de mana du PNJ. Patry (Légendaire) et Yami (Capitaine) restent aussi Empereur-Mage, car leur grade de PNJ est plus bas ; ils prennent les statistiques du PNJ quand elles dépassent les leurs, par exemple la Force de Yami. Aucun point à répartir : `manualPoints` reste à `false` par défaut.
+- **Puissance canonique du personnage** (2026-12-08, règle générale). Un personnage qui a sa fiche de PNJ (Julius, Patry, Yami, Lucifero) monte la piste des chevaliers **jusqu'à son grade canonique**, qui la termine. Ce dernier grade demande **tous les exploits** et le niveau du grade :
+  - Yami finit Capitaine ;
+  - Patry finit Légendaire, sans passer Capitaine → Empereur-Mage ;
+  - Julius finit Empereur-Mage ;
+  - Lucifero passe Empereur-Mage, puis devient Démon suprême.
+
+  Ce grade atteint avec tous les exploits, chaque statistique vaut au moins celle du PNJ (`RpgNpcDefinition`, grade et race compris). Aucun point à répartir : `manualPoints` reste à `false` par défaut. Une magie sans personnage canonique garde la piste des chevaliers. Un joueur déjà au-dessus du grade de son personnage garde son grade. Code : `RpgProgression.nextRank` et `requirements`, `RpgCharacters.canon`.
 - **Rangs de PNJ.** Le Mage légendaire et les démons ne s'obtiennent pas par promotion. Ils se donnent dans `[rpg.npcs.<id>] rank`, ou par la commande pour les essais.
 - **Changements d'équilibre.** Le capitaine de Spade passe de la puissance 6 à 7, Licht et Patry de 7 à 7,5. Ils sont un peu plus solides et plus rapides qu'avant.
 - **Exploits.** `senior_defeated` et `captain_defeated` comptent les victoires contre un rang de puissance au moins égale (4 et 7) : un démon de haut rang compte comme un capitaine.

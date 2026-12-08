@@ -28,7 +28,7 @@ public record SyncRpgPacket(boolean created, String character, String magic, Str
     public static SyncRpgPacket of(ServerPlayer player, ManaData data) {
         var profile = data.rpg();
         var rank = profile.rank();
-        var next = rank.next();
+        var next = com.blackclover.mod.rpg.RpgProgression.nextRank(profile);
         var label = rank.label().copy();
         String sub = rank.subdivision(data.level());
         if (!sub.isEmpty()) label.append(" · " + sub);
@@ -36,7 +36,8 @@ public record SyncRpgPacket(boolean created, String character, String magic, Str
                 profile.race() == null ? "" : profile.race().id(), profile.kingdom() == null ? "" : profile.kingdom().id(),
                 CombatEngine.selectedStyle(player), data.level(), data.xp(), data.xpForNextLevel(), profile.points(),
                 label, next == null ? 0 : next.level(), next == null ? Component.empty() : next.label(),
-                next == null ? List.of() : next.requirements().stream().filter(req -> !profile.rewarded(req)).map(String::valueOf).toList(),
+                next == null ? List.of() : com.blackclover.mod.rpg.RpgProgression.requirements(profile, next).stream()
+                        .filter(req -> !profile.rewarded(req)).map(String::valueOf).toList(),
                 Arrays.stream(RpgStat.values()).map(stat -> new Stat(stat, profile.invested(stat), profile.trained(stat),
                         profile.marks(stat), profile.nextTraining(stat), profile.bonus(stat), profile.canInvest(stat))).toList(),
                 Arrays.stream(RpgAchievement.values()).map(achievement -> new Achievement(achievement, profile.rewarded(achievement.id()),

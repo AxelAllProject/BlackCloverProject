@@ -658,6 +658,17 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - 3e : `reversalliftsthenslams` et `perfectparryblinksbehindandopensariposte`.
 
   Aucun de ces tests ne passe par le code modifié : PNJ contre PNJ, ou joueur Civil contre un PNJ sans endurance (la règle est identique pour un Civil). Chaque échec disparaît à l'exécution suivante. Piste : les lots parallèles, avec le champ de 64 blocs de Lucifero, désormais aussi en apparition naturelle rare. Les deux nouveaux tests passent aux trois exécutions.
+
+### Puissance canonique pour tous les personnages du 8 décembre 2026
+
+- **Changement.** Règle générale : la piste de chaque personnage qui a sa fiche de PNJ finit à son grade canonique, gagné avec tous les exploits (Yami Capitaine, Patry Légendaire, Julius Empereur-Mage, Lucifero Démon suprême), puis prend les statistiques du PNJ. L'écran RPG affiche ce prochain grade et les exploits qui manquent.
+- **Correction annexe.** Le Poing du Roi ne compte qu'un choc par mur traversé : pas de nouveau choc dans les 4 ticks de vol qui suivent. Sous charge, le trou se finissait parfois au tick suivant, et `kingsfistpullsstrikesandlaunches` voyait deux chocs (`[36.8, 5.16, 5.16, 6.88]`, deux fois sur quatre exécutions après la fusion du PNJ Yami).
+- **Commande.** `./gradlew runGameTestServer` :
+  - avant la correction du mur : 3 échecs (`perfectparryblinksbehindandopensariposte`, `juliusbossfreezesitstarget`, `kingsfistpullsstrikesandlaunches`) ;
+  - après : `All 174 required tests passed :)` deux fois.
+
+  `everycharacterendsatitscanonicalrank` couvre les quatre personnages.
+- **Limite.** Pas de vérification en client : ni l'écran RPG, ni la promotion en jeu.
 - **Limites.**
   - Pas de vérification en client : un vrai combat contre Patry au grade Démon suprême reste à faire (`/blackclover rank @s supreme_devil` pour l'essai).
   - La garde de face des PNJ et leur régénération n'ont pas changé.

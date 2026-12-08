@@ -95,6 +95,8 @@ public final class GravityCombat {
      * {@code FIST_LAND_DAMAGE} quand il retombe au sol, dans un cratere de {@code FIST_LAND_CRATER} blocs.
      */
     static final double FIST_HOLE = 2.5, FIST_LAND_CRATER = 9;
+    /** Ticks de vol apres un mur pendant lesquels un nouveau contact compte comme le meme mur. */
+    static final int FIST_WALL_GAP = 4;
     public static final float FIST_WALL_DAMAGE = 6, FIST_SLAM_DAMAGE = 12, FIST_LAND_DAMAGE = 8;
     static final int FIST_WALLS_HURT = 5;
     /** Apres l'atterrissage, la cible ne prend pas de degats de chute pendant ce temps (ticks). */
@@ -133,7 +135,7 @@ public final class GravityCombat {
         int lastSphere = -100;
         LivingEntity grabbed;
         Vec3 launch;
-        int flight = -1, flightTicks, walls;
+        int flight = -1, flightTicks, walls, lastWall = -1000;
         final List<UUID> lifted = new ArrayList<>();
 
         Cast(Technique technique, Vec3 aim, float damage) {
@@ -584,6 +586,7 @@ public final class GravityCombat {
             cast.flight = 0;
             cast.flightTicks = flightTicks(caster);
             cast.walls = 0;
+            cast.lastWall = -1000;
             target.setNoGravity(true);
             FLYING.put(target, level.getGameTime() + cast.flightTicks + 2);
             fx(caster, Shape.IMPACT, target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 2.2f, 10);
@@ -616,7 +619,11 @@ public final class GravityCombat {
                 land(level, caster, cast, target, hit.getLocation());
                 return false;
             }
-            if (cast.walls++ < FIST_WALLS_HURT) collide(target, FIST_WALL_DAMAGE);
+            // Un mur, un choc : sous charge, le trou peut se finir au tick suivant et le corps retoucher le meme mur.
+            if (cast.flight - cast.lastWall > FIST_WALL_GAP && cast.walls++ < FIST_WALLS_HURT) {
+                collide(target, FIST_WALL_DAMAGE);
+            }
+            cast.lastWall = cast.flight;
         }
         target.setDeltaMovement(cast.launch);
         target.hurtMarked = true;
