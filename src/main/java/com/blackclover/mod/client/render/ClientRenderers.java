@@ -9,7 +9,6 @@ import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.LightTechniqueFx;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.item.ModItems;
-import com.blackclover.mod.magic.MagicAttributes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -25,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
+import java.util.HashMap;
 import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -36,15 +36,17 @@ public final class ClientRenderers {
 
     public static BlockEntityWithoutLevelRenderer grimoireItemRenderer() {
         var minecraft = Minecraft.getInstance();
-        var time = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("julius_grimoire", "item", false));
-        var light = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("light_grimoire", "item", false));
-        var dark = new GeoItemRenderer<GrimoireItem>(new BCGeoModel<>("yami_grimoire", "item", false));
+        // Un rendu par modele de grimoire (MagicAttribute.grimoireModel), cree a la premiere apparition ;
+        // le grimoire vierge garde celui de Julius.
+        var renderers = new HashMap<String, GeoItemRenderer<GrimoireItem>>();
         return new BlockEntityWithoutLevelRenderer(minecraft.getBlockEntityRenderDispatcher(), minecraft.getEntityModels()) {
             @Override
             public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose,
                                      MultiBufferSource buffers, int lightLevel, int overlay) {
                 var attribute = GrimoireItem.attributeOf(stack);
-                var renderer = attribute == MagicAttributes.LIGHT ? light : attribute == MagicAttributes.DARK ? dark : time;
+                var model = attribute == null ? "julius_grimoire" : attribute.grimoireModel();
+                var renderer = renderers.computeIfAbsent(model,
+                        name -> new GeoItemRenderer<>(new BCGeoModel<>(name, "item", false)));
                 renderer.renderByItem(stack, context, pose, buffers, lightLevel, overlay);
             }
         };

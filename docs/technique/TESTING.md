@@ -607,3 +607,10 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - La pose couchée des corps plaqués a été vue de loin, sous le flash rouge des dégâts : son orientation reste à vérifier en jeu.
   - La projection réelle du Poing dépend de la distance de simulation (82 à 110 blocs avec `simulationDistance` 12 ici), pas des 160 blocs configurés.
   - Pas de vérification multijoueur, ni d'un joueur plaqué (seulement des PNJ).
+
+### Grimoire de Lucifero du 8 décembre 2026
+
+- **Changement.** La magie de gravité a son propre grimoire, `gravity_grimoire` (`tools/create_lucifero_grimoire.py`), au lieu de celui de Yami. Le rendu en main choisit le modèle par magie, comme le grimoire flottant. Effet de bord : le grimoire d'épée tenu en main affiche désormais `sword_grimoire` au lieu de celui de Julius.
+- **Commande.** `./gradlew runGameTestServer`, deux exécutions : `All 161 required tests passed :)` les deux fois. `luciferoKitAndCharacter` vérifie le nom du modèle et la présence du modèle, des clips et de la texture.
+- **Vérification en client** (harnais temporaire, jamais commité ; monde `LuciferoTest`) : `/blackclover rebind @s blackclover:gravity` avec un grimoire en main. Le joueur prend l'apparence de Lucifero ; son grimoire flottant et celui du boss utilisent `gravity_grimoire`, fermés puis ouverts (clips `open` et `pages`). Le grimoire tenu en main s'affiche en troisième et en première personne.
+- **Limite.** Pas de comparaison côte à côte avec les autres grimoires, ni de vue de près du dos et des cornes.
