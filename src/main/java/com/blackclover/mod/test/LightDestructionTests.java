@@ -389,8 +389,10 @@ public final class LightDestructionTests {
             List<BlockPos> changed = near(changed(h, slab), impact);
             if (dropped || !left.isEmpty() || !changed.isEmpty()) {
                 cleanup.run();
+                String detail = changed.stream().limit(3).map(pos -> h.relativePos(pos) + " " + slab.get(pos)
+                        + " -> " + level.getBlockState(pos)).collect(java.util.stream.Collectors.joining("; "));
                 h.fail(spell + ": loot " + dropped + ", " + left.size() + " blocks not restored, "
-                        + changed.size() + " blocks differ after Anastasis");
+                        + changed.size() + " blocks differ after Anastasis" + (detail.isEmpty() ? "" : " (" + detail + ")"));
             }
             rule.set(false, level.getServer());
             if (!cast(player, spell)) {

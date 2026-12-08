@@ -551,3 +551,18 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Commande.** `./gradlew runGameTestServer`, deux exécutions : 1re, `juliusEngagesAnEnemyPatrol` et `cloverAndSpadeDuelWithoutPlayerTargeting` échouent (instables connus, voir plus haut) ; 2e, `All 134 required tests passed :)`. Les GameTests ne couvrent pas le rendu client.
 - **Limites.** En première personne, la lame est dessinée en main, bras relevé de 35° ; sur le coup final la pose d'origine porte la lame derrière le personnage, hors champ. Le déplacement horizontal des clips (Flash Cleave traverse 5 blocs) est retiré : le coup se joue sur place. Pas de vérification multijoueur.
 - **Mélange de styles (suite, même jour).** Le combo, l'Assaut et la Projection mêlent les styles Ronin (uchigatana, tachi) et Duelliste (épée) ; détail dans GUIDE_02, section 3.4 ter. Vérifié par capture en jeu : profil et trois quarts sur le modèle vanilla, profil sur Yami, F5. Écarté après capture : `shooting_star` (vrille au ras du sol). Le code Java n'a pas changé depuis les GameTests ci-dessus : seuls le fichier d'animation client et l'outil de conversion ont bougé, et les GameTests ne les chargent pas. Ils n'ont donc pas été relancés.
+
+### Intégration Lucifero, épée Battle Arts et rangs par puissance du 8 décembre 2026
+
+- **Changement.** `main` (8171fe1, rangs par puissance et Julius) réunit les clips d'épée Battle Arts, Lucifero (magie de gravité, boss, aura, modèle et clips) et son ultime « Gravité du Roi démon ». Lucifero passe au rang `SUPREME_DEVIL` (puissance 9). La pression de l'aura compare `power()`, plus les `ordinal()`. `auraPressureFollowsTheRankGap` attend maintenant une Lenteur I sur Julius, juste sous Lucifero.
+- **Commande.** `./gradlew runGameTestServer`, cinq exécutions sur la branche d'intégration :
+  - 1re : `aurapressurefollowstherankgap`, corrigé ensuite, et `lightwhipcutsandcollapsesarestorablegash` (1 bloc) ;
+  - 2e : le même test d'aura, plus `lightshafttrenchandcraterarerestorable` (1 bloc) et `cloverandspadeduelwithoutplayertargeting` (intermittent connu) ;
+  - 3e à 5e : seul `lightshafttrenchandcraterarerestorable` échoue, avec 1 bloc à chaque fois. Le diagnostic ajouté au message nomme une terre devenue air au bord de l'emprise mesurée (`x=-12, y=0, z=1` en relatif).
+- **Contre-épreuve.** Une copie de `main` avec l'épée seule, sans Lucifero (a5617ae), a donné 3 échecs :
+  - `lightshafttrenchandcraterarerestorable` (83 blocs) ;
+  - `strikeadvancestopsbeforethetarget` ;
+  - `patroldueltempo`.
+
+  L'instabilité du test de restauration de la Lumière n'est donc pas introduite par Lucifero. Elle vient des lots voisins qui tournent en parallèle et creusent dans son emprise. Ce test reste à isoler.
+- **Limites.** Aucune vérification en client après la fusion. La gravité de Lucifero (champ constant par rang, portée, cratères larges, carrés sombres devant la caméra) est reprise dans une session dédiée.
