@@ -607,3 +607,19 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - La pose couchée des corps plaqués a été vue de loin, sous le flash rouge des dégâts : son orientation reste à vérifier en jeu.
   - La projection réelle du Poing dépend de la distance de simulation (82 à 110 blocs avec `simulationDistance` 12 ici), pas des 160 blocs configurés.
   - Pas de vérification multijoueur, ni d'un joueur plaqué (seulement des PNJ).
+
+### PNJ Yami Sukehiro et apparition naturelle de Lucifero du 8 décembre 2026
+
+- **Changement.** Le détail est dans [YAMI_PNJ.md](../gameplay/YAMI_PNJ.md) :
+  - `DarkCombat` et `DimensionSlash` acceptent tout `LivingEntity` lanceur ; le joueur vise avec son regard, le PNJ vise sa cible ; charge de mana, contrôle d'attribut, perception du ki à l'écran et coupure du dash restent propres au joueur ;
+  - `DarkSpell` gagne `npcUse()` et `castNpc` (ultime sous 50 % de PV) ;
+  - `RpgNpcDefinition.YAMI` (capitaine, puissance 7), `YamiEntity` (GeckoLib, katana, grimoire flottant, butin), œuf, rendu, noms ;
+  - Lucifero apparaît naturellement, unique et très rarement (`chancePerCheck` 0,002, forêt sombre et `deep_dark`, joueur de niveau 50).
+- **Nouveaux tests** (`YamiNpcTests`, lots `yami_npc` et `yami_npc_ultimate`) : Taillade, Estoc, posture du ki (esquive puis riposte), Trou noir ouvert sur la cible, Lune noire, ultime refusé à pleine vie puis lancé sous 50 % ; recharge qui bloque la relance ; portées et vue ; grade et PV sous Julius et Lucifero, au-dessus d'un capitaine de Spade ; kit, katana et règles d'apparition. `GravityMagicTests.luciferoKitAndCharacter` vérifie maintenant une apparition rare et unique (valeurs par défaut de la config, la config de `run/` gardant ses anciennes valeurs).
+- **Bogue trouvé par les tests.** Le pas de côté de la posture du ki donnait une vitesse au PNJ, qui glissait de 6 blocs et sortait de portée de riposte. Un PNJ fait maintenant le pas tout de suite, puis s'arrête ; le joueur garde l'ancien comportement.
+- **Commande.** `./gradlew runGameTestServer`, état final (commits `0f953cb` et `13e9cb5`), deux exécutions :
+  - 1re : `1 required tests failed :(`, seul `juliusengagesanenemypatrol` échoue (instable connu) ;
+  - 2e : `All 171 required tests passed :)`.
+
+  Exécutions intermédiaires : une première passe avant correction avec 3 échecs (`lightshafttrenchandcraterarerestorable`, instable connu ; `yaminpckidodgesandripostes`, corrigé ; `kingsfistpullsstrikesandlaunches`, probablement percuté par une cible laissée par le test du ki en échec : les lots de Yami suppriment maintenant leurs PNJ restants), une passe de diagnostic (`yaminpckidodgesandripostes` et `patroldueltempo`, instable connu), puis `All 171 required tests passed :)`.
+- **Limites.** Aucune vérification en client : animations du PNJ, katana en main, effets et cinématique de l'ultime lancés par un PNJ. Pas de vérification de l'IA en combat libre (choix des sorts par `NpcCombatGoal`), seulement des lancers directs par `SpellCaster.castNpc`.
