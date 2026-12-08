@@ -131,7 +131,7 @@ La puissance doit se sentir avant même qu'il attaque.
 ### 6.1 Le rang « Roi démon »
 
 La session « Rework de Julius et rangs de puissance supplémentaires » (branche `claude/zen-haslett-e121ae`) prépare une échelle de 12 rangs, encore à valider. Cette fiche **ne modifie pas `RpgRank`**. En attendant :
-- le boss est déclaré au rang le plus haut existant, `WIZARD_KING`, avec des statistiques de boss propres (ci-dessous) ;
+- le boss est déclaré au rang `SUPREME_DEVIL` (souverain de l'Enfer, puissance 9, au-dessus de l'Empereur-Mage), avec des statistiques de boss propres (ci-dessous) ;
 - quand la nouvelle échelle sera fusionnée, Lucifero prendra **le rang le plus haut de l'échelle, au-dessus de l'Empereur-Mage**, sous le nom « Roi démon ». Il suffira de changer son rang par défaut dans `RpgNpcDefinition` ; tout ce qui dépend du rang (esquive, posture, vitesse, endurance, pression de l'aura) suivra.
 
 **Le joueur qui incarne Lucifero garde son propre rang RPG**, gagné par la progression : le kit ne donne pas de rang. Pour les essais, `/blackclover rank @s wizard_king` reste disponible.
@@ -189,7 +189,7 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 3. Les six sorts et leurs chiffres ; la Singularité tenue en rafale.
 4. L'ultime : cratère de 64 blocs de rayon, pression sur 96 blocs, 13 s.
 5. La pression de l'aura (lenteur selon l'écart de grade, PNJ faibles qui fuient).
-6. Le rang : `WIZARD_KING` en attendant l'échelle à 12 rangs, puis le rang le plus haut ; pas de rang donné au joueur.
+6. Le rang : `SUPREME_DEVIL`, rang le plus haut de l'échelle par puissance ; pas de rang donné au joueur.
 7. Boss sans apparition naturelle.
 
 ## 10. Écarts avec la proposition (état au 2026-12-07)
@@ -198,7 +198,7 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 - **Vol du joueur** : pas de saut maintenu. La magie de gravité donne le **vol du mode créatif** (double saut). Chaque tick en vol coûte `[gravity] flightManaPerSecond` / 20 (2 de mana par seconde). À sec, le vol est coupé, sans dégâts de chute ; il revient quand 10 % du mana est revenu. Changer de magie retire le vol, même après une reconnexion (marque persistante sur le joueur).
 - **Apparition** : pas d'assombrissement du ciel. La sphère, la descente, l'onde de pression sur 24 blocs et le cratère peu profond sont là.
 - **Sons** : les identifiants `gravity.*` sont enregistrés. Les fichiers `.ogg`, eux, sont sur la branche de l'ultime : avant sa fusion, les sorts sont muets. Le grondement d'aura en boucle n'est pas encore joué.
-- **Rang** : `WIZARD_KING` en attendant l'échelle de rangs avec les démons (sur `main` depuis 8171fe1). Lucifero prendra le rang le plus haut à la fusion de `main`.
+- **Rang** : `SUPREME_DEVIL` depuis la fusion avec l'échelle par puissance (8171fe1) ; la pression de l'aura compare les puissances, plus les numéros d'ordre.
 - **Fichiers réels** :
   - rendu : `client/render/LuciferoRenderers` (boss, échelle 1,3) et `LuciferoPlayerRenderer` (joueur, échelle 1,1, réglage client `luciferoModel`) ;
   - effets : `client/gravity/GravityFx`, `GravityShapes` (formes et aura, dessinées par les passes de `DarkShapes`) et `LuciferoPoses` (clips de sort du joueur, horloge client) ;
