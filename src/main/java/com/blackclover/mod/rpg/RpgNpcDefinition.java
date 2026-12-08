@@ -33,11 +33,20 @@ public enum RpgNpcDefinition {
     PATRY("patry", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 50, RpgRank.LEGEND, CombatStyle.SWORD,
             RpgRace.ELF, "blackclover:light", 220, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest")),
     /**
-     * Lucifero, Roi demon a 50 % (docs/gameplay/LUCIFERO.md). Jamais d'apparition naturelle. Souverain de l'Enfer
-     * ({@link RpgRank#SUPREME_DEVIL}), au-dessus de l'Empereur-Mage.
+     * Lucifero, Roi demon a 50 % (docs/gameplay/LUCIFERO.md). Souverain de l'Enfer ({@link RpgRank#SUPREME_DEVIL}),
+     * au-dessus de l'Empereur-Mage. Apparition naturelle tres rare, unique, dans les biomes sombres, pour un joueur
+     * de niveau 50.
      */
     LUCIFERO("lucifero", RpgKingdom.SPADE, "underworld_devils", 50, RpgRank.SUPREME_DEVIL, CombatStyle.FISTS,
-            RpgRace.DEVIL, "blackclover:gravity", 500, 0, 0, 1, 50, 72000, true, List.of());
+            RpgRace.DEVIL, "blackclover:gravity", 500, 0, .002, 1, 50, 72000, true,
+            List.of("minecraft:dark_forest", "minecraft:deep_dark")),
+    /**
+     * Yami Sukehiro, capitaine du Taureau noir (docs/gameplay/YAMI_PNJ.md). Magie des tenebres et katana ; redoutable
+     * parmi les capitaines ({@link RpgRank#CAPTAIN}), nettement sous Julius et Lucifero.
+     */
+    YAMI("yami_sukehiro", RpgKingdom.CLOVER, "clover_magic_knights", 44, RpgRank.CAPTAIN, CombatStyle.SWORD,
+            RpgRace.HUMAN, "blackclover:dark", 160, 0, .006, 1, 30, 72000, true,
+            List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:forest", "minecraft:birch_forest"));
 
     public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
 
@@ -177,6 +186,8 @@ public enum RpgNpcDefinition {
             // Empereur-Mage : sa reserve tenait 90 s de duel, apres quoi il ne lancait plus un sort.
             case JULIUS -> stat == RpgStat.MANA ? 150 : 0;
             case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
+            // Le capitaine du Taureau noir frappe plus fort qu'un capitaine ordinaire.
+            case YAMI -> stat == RpgStat.STRENGTH ? .1 : 0;
             default -> 0;
         };
     }
@@ -199,6 +210,7 @@ public enum RpgNpcDefinition {
             def.swordItem = builder.define("swordItem", switch (def) {
                         case LICHT -> "blackclover:licht_sword";
                         case PATRY -> "blackclover:light_sword";
+                        case YAMI -> "blackclover:yami_katana";
                         default -> "minecraft:iron_sword";
                     },
                     value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
@@ -212,6 +224,8 @@ public enum RpgNpcDefinition {
                                 "light_shaft_of_divine_punishment", "healing_ray_of_light", "arrows_of_judgment");
                         case LUCIFERO -> List.of("kings_finger", "gravity_crush", "singularity", "gravity_reversal",
                                 "gravity_ring", "kings_fist", "devil_king_gravity");
+                        case YAMI -> List.of("dark_cloaked_slash", "death_thrust", "ki_perception", "black_hole",
+                                "black_moon", "dimension_slash");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -230,11 +244,14 @@ public enum RpgNpcDefinition {
                 case BANDIT -> CombatProfile.AGGRESSIVE;
                 case LICHT, PATRY -> CombatProfile.MELEE;
                 case LUCIFERO -> CombatProfile.BALANCED;
+                case YAMI -> CombatProfile.MELEE;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
-                    def == PATRY || def == JULIUS || def == LUCIFERO ? 8.0 : def == LICHT ? 6.4 : def == BANDIT ? 1.9 : 3.2, 0, 10);
+                    def == PATRY || def == JULIUS || def == LUCIFERO ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
+                            : def == BANDIT ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
-                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 30 : def == LICHT ? 34 : def == BANDIT ? 96 : 60, 10, 400);
+                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 30 : def == LICHT ? 34 : def == YAMI ? 40
+                            : def == BANDIT ? 96 : 60, 10, 400);
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);

@@ -21,7 +21,7 @@ Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes 
 | Chevalier-mage supérieur | `senior` | 4 | Chevaliers | 4 |
 | Grand chevalier-mage | `grand` | 5 | Chevaliers | 5 |
 | Vice-capitaine | `vice_captain` | 6 | Chevaliers | nouveau |
-| Niveau Capitaine | `captain` | 7 | Chevaliers | 6 |
+| Niveau Capitaine (Yami, capitaine de Spade) | `captain` | 7 | Chevaliers | 6 |
 | Mage légendaire (Licht, Patry) | `legend` | 7,5 | PNJ | 7 |
 | Niveau Empereur-Mage (Julius) | `wizard_king` | 8 | Chevaliers | 8 |
 | Démon inférieur | `lower_devil` | 3 | PNJ | nouveau |
@@ -75,7 +75,7 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 
 Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Sa probabilité d’apparition naturelle est à zéro par défaut.
 
-L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius.
+L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius. Yami Sukehiro (unique, plaines et forêts, joueur de niveau 30) et Lucifero (unique, biomes sombres, joueur de niveau 50) apparaissent rarement, Lucifero beaucoup plus rarement ([YAMI_PNJ.md](YAMI_PNJ.md), [LUCIFERO.md](LUCIFERO.md)).
 
 ## Ajouter du contenu
 
