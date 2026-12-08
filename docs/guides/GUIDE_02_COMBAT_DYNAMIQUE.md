@@ -111,6 +111,17 @@ Depuis le 7 décembre 2026, tous les personnages (modèle vanilla et Yami) jouen
 4. **Blockbench (MCP)** : vérifier les clips GeckoLib sur le vrai modèle du PNJ, retoucher une pose à la main, modéliser les traînées et les ondes.
 5. **En jeu** : harnais de capture (`GUIDE_01`, section 8) sur un duel scripté. On juge sur la planche, pas sur la timeline.
 
+### 3.4 quater Coups de poing partagés : clips Battle Arts reciblés (Iron Lotus)
+
+Depuis le 8 décembre 2026, tous les personnages (modèle vanilla, Yami, Lucifero, PNJ) jouent aux poings des clips du style **Iron Lotus** de Battle Arts, reciblés comme l'épée. Pour l'instant, **poings seuls** : pas de coup de pied.
+
+1. **Source** : `references/combat/battle_arts/iron_lotus_fist/` (non versionné), copie du dossier `battle_style/unique/iron_lotus/fist` du même dépôt (branche 1.21.1). C'est le seul style à mains nues de Battle Arts. Clips de frappe : `auto1` (direct du droit), `auto2` (direct du gauche), et trois clips écartés parce qu'ils frappent du pied ou s'y terminent : `auto3` (coup de pied), `dash_attack` (bond qui finit jambes tendues, lu comme un coup de pied sauté), `axe_dive` (plongeon fini assis au sol).
+2. **Correspondance** (`CLIPS` et `MONTAGES` de `tools/anim/battle_arts_fists_to_bedrock.py`) : direct ← `auto2`, crochet ← `auto1`, 3ᵉ coup ← `auto2` en miroir, 4ᵉ coup ← `auto1` en miroir, coup final ← un-deux (`auto2` puis `auto1`, contact sur le second), Projection ← le même un-deux en miroir. Les noms de créneaux du serveur (`kick`, `uppercut`) ne changent pas. Le miroir échange gauche et droite (`Rig(path, mirror=True)`, symétrie par le plan X = 0 du rig).
+3. **Montages** (coup final, Projection, Assaut) : morceaux de directs mis bout à bout, chacun recalé dans le temps (linéaire par morceaux) pour que son contact tombe à l'instant voulu. L'Assaut enchaîne quatre directs (`auto2`, `auto1`, puis les deux en miroir), un par contact du serveur (ticks 5, 12, 19 et 31 sur 41). L'interpolation entre la dernière clé d'un morceau et la première du suivant fait le raccord.
+4. **Export** : `python3 tools/anim/battle_arts_fists_to_bedrock.py` écrit `animations/fists_battle_arts.animation.json`, lu en dernier par `CombatAnimations` (il remplace les clips de poings de Blender). Même conversion que l'épée (`convert`), sans piste d'arme. Le joueur passe par la couche Player Animator de l'épée (`SwordPlayerAnimation`), main vide ; les PNJ vanilla par `CombatPlayerModel`, Yami et Lucifero par `GeoCombatPose`.
+5. **Licence** : comme l'épée (section 3.4 ter) : CC BY-SA de Forixaim, crédit dans la clé `credits` du fichier produit, même licence pour le fichier.
+6. **Piège** : sur Lucifero joué, la pose d'arrivée de `LuciferoPoses` passe avant les clips de combat ; les premiers coups lancés pendant cette pose ne se voient pas.
+
 ### 3.4 bis Combo d'un personnage GeckoLib animé dans Blockbench (exemple : le katana de Yami)
 
 **Remplacé le 7 décembre 2026** pour le combo d'épée par les clips Battle Arts communs (section 3.4 ter) : la méthode reste valable pour un clip propre à un personnage, comme Death Thrust. Le rendu de Yami (`YamiPlayerRenderer`) jouait un clip par étape du combo d'épée, avec les coudes. Pour retoucher ou ajouter un combo sur ce modèle :

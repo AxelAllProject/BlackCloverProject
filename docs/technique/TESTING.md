@@ -673,3 +673,24 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - Pas de vérification en client : un vrai combat contre Patry au grade Démon suprême reste à faire (`/blackclover rank @s supreme_devil` pour l'essai).
   - La garde de face des PNJ et leur régénération n'ont pas changé.
   - Un joueur débutant garde les mêmes dégâts qu'avant.
+
+### Coups de poing Battle Arts (Iron Lotus) pour tous les personnages du 8 décembre 2026
+
+- **Changement.** Les sept clips de poings partagés (combo de cinq coups, Assaut, Projection) viennent du style Iron Lotus de Battle Arts (Forixaim, CC BY-SA). Ils sont reciblés par `tools/anim/battle_arts_fists_to_bedrock.py`, qui reprend la conversion de l'épée. Ils sont écrits dans `animations/fists_battle_arts.animation.json`, lu en dernier par `CombatAnimations`.
+  - Le joueur main vide passe désormais par la couche Player Animator de l'épée (`SwordPlayerAnimation`, `CombatPlayerModel`), ce qui donne aussi les coudes et genoux pliés par bendy-lib. Rien ne change côté serveur.
+  - À la demande de l'utilisateur, **poings seuls** pour l'instant. Les trois clips qui frappent du pied ou finissent jambes tendues sont écartés : `auto3`, `dash_attack` et `axe_dive`. Restent les deux directs (`auto1`, `auto2`) et leurs miroirs.
+  - Le coup final et la Projection sont des « un-deux » montés, et l'Assaut une rafale de quatre directs calée sur les contacts du serveur (GUIDE_02, section 3.4 quater).
+- **Vérification visuelle.** Harnais de capture temporaire, supprimé ensuite (monde recopié, plateforme, caméra fixe qui suit le sujet, une image par tick). Sujets : joueur vanilla (quatre angles), Yami et Lucifero joués, éclaireur PNJ et Lucifero PNJ avec une cible husk sans IA, première personne. Toutes les planches ont été regardées, plus deux images en pleine taille. Planches dans `build/reports/fists/`.
+  - Une première passe montrait un coup de pied, un plongeon fini assis au sol, et un bond final jambes tendues : ces clips ont été retirés.
+  - Dernière passe : combo, Assaut et Projection aux poings seuls, pieds au sol, sur tous les sujets.
+- **Commande.** `./gradlew runGameTestServer`, deux exécutions :
+  - 1re : `cloverandspadeduelwithoutplayertargeting` et `flashdamageignoresthedestructionrule` échouent (instables connus, voir plus haut) ;
+  - 2e : `All 174 required tests passed :)`.
+
+  Les GameTests ne chargent pas les clips client.
+- **Limites.**
+  - Sur Lucifero joué, la pose d'arrivée de `LuciferoPoses` passe avant les clips de combat : les coups lancés pendant cette pose ne se voient pas.
+  - Le modèle GeckoLib de Yami n'a pas de coude : de trois quarts face, le direct du droit passe devant son visage.
+  - En fin de combo, la garde d'Iron Lotus (avant-bras croisés) occupe la vue pendant environ 3 ticks en première personne.
+  - Le déplacement horizontal des clips est retiré, comme à l'épée.
+  - Pas de vérification multijoueur.

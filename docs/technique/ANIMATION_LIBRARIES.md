@@ -216,8 +216,10 @@ ce qui relève de `CombatStyle`.
 ## 7. Décisions à prendre
 
 1. **Battle Arts** : *tranché le 7 décembre 2026.* CC‑BY‑SA accepté sur les clips dérivés. Seuls
-   les clips de Forixaim (styles Ronin et Duelliste) sont repris. Le crédit est dans la clé
-   `credits` de `animations/sword_battle_arts.animation.json` et dans GUIDE_02, section 3.4 ter.
+   les clips de Forixaim (styles Ronin et Duelliste à l'épée, Iron Lotus aux poings depuis le
+   8 décembre 2026) sont repris. Le crédit est dans la clé `credits` de
+   `animations/sword_battle_arts.animation.json` et de `animations/fists_battle_arts.animation.json`,
+   et dans GUIDE_02, sections 3.4 ter et 3.4 quater.
 2. **Epic Fight** : demander ou non un accord écrit à l'équipe Epic Fight pour la lecture de
    leurs clips à l'exécution.
 3. **Mixamo** : vérifier les conditions Adobe en vigueur sur la diffusion d'animations

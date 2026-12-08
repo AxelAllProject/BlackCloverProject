@@ -39,6 +39,10 @@ public final class CombatAnimations {
     // Coups d'epee de tous les personnages : style Ronin de Battle Arts (Forixaim, CC-BY-SA), recibles par
     // tools/anim/battle_arts_to_bedrock.py. Lu en dernier : il remplace les clips d'epee precedents.
     private static final ResourceLocation SWORD = new ResourceLocation(BlackClover.MODID, "animations/sword_battle_arts.animation.json");
+    // Coups de poing de tous les personnages (combo, Assaut, Projection) : style Iron Lotus de Battle Arts
+    // (Forixaim, CC-BY-SA), recible par tools/anim/battle_arts_fists_to_bedrock.py. Lu en dernier : il remplace
+    // les clips de poings precedents (Blender, combat_commandes).
+    private static final ResourceLocation FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_battle_arts.animation.json");
     private static Map<String, Clip> clips = Map.of();
     /** Pistes du membre plie par bendy-lib : haut du membre (rotation, position) et pliage de la moitie basse. */
     private static final String BENT = "#bent", BEND = "#bend";
@@ -75,6 +79,10 @@ public final class CombatAnimations {
         if (manager.getResource(SWORD).isPresent()) {
             Map<String, Clip> sword = read(manager, SWORD, true);
             if (sword != null) loaded.putAll(sword);
+        }
+        if (manager.getResource(FISTS).isPresent()) {
+            Map<String, Clip> fists = read(manager, FISTS, true);
+            if (fists != null) loaded.putAll(fists);
         }
         clips = Map.copyOf(loaded);
     }
