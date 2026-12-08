@@ -1,6 +1,6 @@
 # Lucifero, Roi démon à 50 % d'incarnation : fiche de conception
 
-Statut : **proposition à valider avant de coder les compétences**. Les choix en gras sont ceux qui attendent un avis. Les chiffres sont des valeurs de départ, à régler en jeu.
+Statut : **validée le 2026-12-07, puis implémentée** sur la branche `claude/mystifying-haibt-5b9e27` ; l'ultime vit sur `claude/lucifero-ultimate-d41c4e` jusqu'à sa fusion. Les écarts entre cette fiche et le code sont listés en section 10. Les chiffres sont des valeurs de départ, à régler en jeu.
 
 Lucifero est le démon le plus haut placé de l'Underworld. Il manie la **magie de gravité**. À 50 % d'incarnation, son corps n'est qu'à moitié formé, et il domine pourtant un champ de bataille entier. Le but est qu'on sente cette puissance dans chaque geste : il ne court pas, il **flotte** ; il ne frappe pas fort, il **écrase**. Tout ce qui l'entoure pèse plus lourd.
 
@@ -191,3 +191,16 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 5. La pression de l'aura (lenteur selon l'écart de grade, PNJ faibles qui fuient).
 6. Le rang : `WIZARD_KING` en attendant l'échelle à 12 rangs, puis le rang le plus haut ; pas de rang donné au joueur.
 7. Boss sans apparition naturelle.
+
+## 10. Écarts avec la proposition (état au 2026-12-07)
+
+- **Ailes** : le modèle a **deux paires** d'ailes (quatre), pas trois. Chaque aile a bien ses deux os. Ajouter la troisième paire demande de reprendre le modèle et ses seize clips dans Blockbench.
+- **Vol du joueur** : pas de saut maintenu. La magie de gravité donne le **vol du mode créatif** (double saut). Chaque tick en vol coûte `[gravity] flightManaPerSecond` / 20 (2 de mana par seconde). À sec, le vol est coupé, sans dégâts de chute ; il revient quand 10 % du mana est revenu. Changer de magie retire le vol, même après une reconnexion (marque persistante sur le joueur).
+- **Apparition** : pas d'assombrissement du ciel. La sphère, la descente, l'onde de pression sur 24 blocs et le cratère peu profond sont là.
+- **Sons** : les identifiants `gravity.*` sont enregistrés. Les fichiers `.ogg`, eux, sont sur la branche de l'ultime : avant sa fusion, les sorts sont muets. Le grondement d'aura en boucle n'est pas encore joué.
+- **Rang** : `WIZARD_KING` en attendant l'échelle de rangs avec les démons (sur `main` depuis 8171fe1). Lucifero prendra le rang le plus haut à la fusion de `main`.
+- **Fichiers réels** :
+  - rendu : `client/render/LuciferoRenderers` (boss, échelle 1,3) et `LuciferoPlayerRenderer` (joueur, échelle 1,1, réglage client `luciferoModel`) ;
+  - effets : `client/gravity/GravityFx`, `GravityShapes` (formes et aura, dessinées par les passes de `DarkShapes`) et `LuciferoPoses` (clips de sort du joueur, horloge client) ;
+  - il n'y a pas de `DevilAuraFx` ;
+  - tests : `test/GravityMagicTests` (13 tests). `test/DevilKingTests` (7 tests) est sur la branche de l'ultime.

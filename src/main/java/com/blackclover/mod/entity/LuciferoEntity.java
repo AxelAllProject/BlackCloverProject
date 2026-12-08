@@ -49,6 +49,8 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     private static final double HOVER_IDLE = .3, HOVER_FIGHT = 3, HOVER_MELEE = .6;
     /** Seuils de phase (part de la vie). */
     private static final float PHASE_TWO = .6f, PHASE_THREE = .4f;
+    /** Hauteur d'ou il sort de la sphere, au debut de l'apparition. */
+    private static final double ENTRANCE_LIFT = 4.5;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent bossBar = new ServerBossEvent(Component.translatable("entity.blackclover.lucifero.boss"),
@@ -100,10 +102,17 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     protected void customServerAiStep() {
         int entrance = entranceLeft();
         if (entrance > 0) {
-            if (entrance == DevilPresence.ENTRANCE_TICKS) DevilPresence.entrance(this, true);
+            if (entrance == DevilPresence.ENTRANCE_TICKS) {
+                // La sphere s'ouvre 8 blocs au-dessus du point d'apparition : il en sort, puis descend jusqu'au sol.
+                DevilPresence.entrance(this, true);
+                double lift = ENTRANCE_LIFT;
+                while (lift > 0 && !level().noCollision(this, getBoundingBox().move(0, lift, 0))) lift -= .5;
+                if (lift > 0) setPos(getX(), getY() + lift, getZ());
+            }
             entityData.set(ENTRANCE, entrance - 1);
             getNavigation().stop();
-            setDeltaMovement(0, entrance > 20 ? -.05 : 0, 0);
+            faceNearestPlayer();
+            setDeltaMovement(0, entrance > 20 ? -ENTRANCE_LIFT / (DevilPresence.ENTRANCE_TICKS - 20) * 1.1 : 0, 0);
             if (entrance == 1) DevilPresence.landing(this);
             return;
         }
@@ -114,7 +123,18 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         bossBar.setProgress(getHealth() / getMaxHealth());
     }
 
-    private void updatePhase() {
+    /** Pendant l'apparition, il fait face au joueur le plus proche. */
+    private void faceNearestPlayer() {
+        var player = level().getNearestPlayer(this, 64);
+        if (player == null) return;
+        float yaw = (float) (Math.toDegrees(Math.atan2(player.getZ() - getZ(), player.getX() - getX())) - 90);
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+    }
+
+    /** Passe a la phase suivante quand la vie franchit un seuil ; jamais de retour en arriere. */
+    public void updatePhase() {
         float health = getHealth() / getMaxHealth();
         int phase = health < PHASE_THREE ? 3 : health < PHASE_TWO ? 2 : 1;
         if (phase > phase()) entityData.set(PHASE, phase);

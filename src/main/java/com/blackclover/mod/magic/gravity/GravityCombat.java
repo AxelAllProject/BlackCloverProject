@@ -322,12 +322,13 @@ public final class GravityCombat {
         float cap = CRUSH_HITS * cast.damage * power(caster);
         boolean strike = (tick - CRUSH_START) % CRUSH_PERIOD == 0;
         for (LivingEntity target : within(level, caster, center, radius)) {
+            // Le coup d'abord : son recul vanilla souleverait la cible, la pression l'annule aussitot.
+            if (strike) cappedHurt(caster, target, cast, cap, cast.damage);
             Vec3 motion = target.getDeltaMovement();
             target.setDeltaMovement(motion.x * .25, Math.min(motion.y, -.6), motion.z * .25);
             target.hurtMarked = true;
             target.fallDistance = 0;
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 4, false, false));
-            if (strike) cappedHurt(caster, target, cast, cap, cast.damage);
         }
         return tick < CRUSH_END;
     }

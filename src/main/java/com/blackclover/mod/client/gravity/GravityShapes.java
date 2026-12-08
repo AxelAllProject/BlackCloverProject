@@ -502,17 +502,23 @@ public final class GravityShapes {
         }
     }
 
+    /**
+     * Gerbe d'eclats et de poussiere au sol. Pas de grosse fumee vanilla : ses carres pixelises derivaient jusqu'a la
+     * camera et bouchaient l'image (captures du 2026-12-07, GUIDE_01 section 6). Rien ne nait pres de la camera.
+     */
     private static void debrisBurst(ClientLevel level, Vec3 at, float radius, int count) {
         RandomSource random = level.random;
         BlockState ground = level.getBlockState(BlockPos.containing(at).below());
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         for (int i = 0; i < count; i++) {
             double angle = random.nextDouble() * Math.PI * 2, distance = random.nextDouble() * radius;
             double x = at.x + Math.cos(angle) * distance, z = at.z + Math.sin(angle) * distance;
+            if (camera.distanceToSqr(x, at.y + 1, z) < 25) continue;
             if (!ground.isAir()) {
                 level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), x, at.y + .2, z,
                         Math.cos(angle) * .3, .4 + random.nextDouble() * .5, Math.sin(angle) * .3);
             }
-            level.addParticle(ParticleTypes.LARGE_SMOKE, x, at.y + .3, z, Math.cos(angle) * .15, .05, Math.sin(angle) * .15);
+            if (i % 3 == 0) level.addParticle(ParticleTypes.POOF, x, at.y + .3, z, Math.cos(angle) * .05, .04, Math.sin(angle) * .05);
         }
     }
 
