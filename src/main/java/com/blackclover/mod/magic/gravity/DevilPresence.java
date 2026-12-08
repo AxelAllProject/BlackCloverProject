@@ -85,7 +85,7 @@ public final class DevilPresence {
     /** Dernier retrait de PV du champ, par etre : une fois par seconde au plus. */
     private static final Map<LivingEntity, Long> LAST_SQUEEZE = new WeakHashMap<>();
     /** Rayon d'un cratere de champ : sous un etre plaque, et au hasard dans le champ. */
-    static final double PIN_CRATER = 6, FIELD_CRATER_MIN = 8, FIELD_CRATER_MAX = 14;
+    static final double PIN_CRATER = 7, FIELD_CRATER_MIN = 12, FIELD_CRATER_MAX = 22;
     /** Profondeur des crateres de champ : larges et peu profonds (rapport d'environ 1 pour 6). */
     static final double FIELD_CRATER_DEPTH = 2;
 

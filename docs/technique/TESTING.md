@@ -566,3 +566,44 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 
   L'instabilité du test de restauration de la Lumière n'est donc pas introduite par Lucifero. Elle vient des lots voisins qui tournent en parallèle et creusent dans son emprise. Ce test reste à isoler.
 - **Limites.** Aucune vérification en client après la fusion. La gravité de Lucifero (champ constant par rang, portée, cratères larges, carrés sombres devant la caméra) est reprise dans une session dédiée.
+
+### Gravité de Lucifero : champ par rang, Poing à l'échelle de l'anime, cratères larges, carrés sombres du 8 décembre 2026
+
+- **Changement.** Le détail est dans [LUCIFERO.md](../gameplay/LUCIFERO.md#5-aura-et-présence) :
+  - champ constant de 64 blocs, avec un seuil réglable par puissance (`fieldTankPower`, Capitaine par défaut) ;
+  - Écrasement sur 64 blocs ;
+  - Poing qui projette à 160 blocs, défonce les murs et blesse au mur et au sol ;
+  - cratères larges et plats par `Destruction.press` ;
+  - correction des carrés sombres : l'aura des ténèbres restait allumée par la boucle de repos du katana.
+- **Nouveaux tests** (`GravityMagicTests`) :
+  - `fieldThresholdSplitsCaptainFromViceCaptain` : garde Senior et mage vice-capitaine plaqués ; capitaine, mage capitaine et Julius tiennent ; seuil réglable ;
+  - `fieldPinsTheWeakAndOnlyBruisesTheStrong` : un corps plaqué ne bouge pas, ne meurt pas du champ seul et prend de lourds dégâts ; le capitaine perd au plus 1 PV par seconde ; rien hors du rayon ;
+  - `fieldRadiusIsHugeAndGrowsInPhaseTwo` : 64 blocs, ×1,5 en phase 2, l'Écrasement couvre tout le champ ;
+  - `fieldCratersAreWideAndShallow` : largeur au moins 3 fois la profondeur, profondeur 1 à 2 ;
+  - `kingsFistFlightStaysInsideSimulatedChunks` ;
+  - `kingsFistPullsStrikesAndLaunches`, refait : mur de pierre percé plus large que le corps, trois pertes de PV (poing, mur, sol), pas de dégâts de chute vanilla.
+- **Bogues trouvés par les tests.**
+  - Le champ de Lucifero plaquait la cible de son propre Poing, ce qui annulait l'attraction puis le vol. La cible y échappe désormais de la saisie à l'atterrissage.
+  - Un test de gravité qui échoue n'appelle pas `done()`. Son Lucifero restait en vie, avec un champ revenu à 64 blocs après le lot, et plaquait les PNJ des lots suivants : `theheavierstrikewinstheexchange`, `parrieschainandshaketheattacker`, `strikeadvancestopsbeforethetarget` et `flashdamageignoresthedestructionrule` échouaient pour cette raison. Chaque lot de gravité supprime maintenant les Lucifero restants. Cette fuite peut aussi expliquer une partie des échecs « lots voisins » de l'intégration précédente.
+  - Les dégâts du champ passent par un retrait direct de PV, une fois par seconde et par être, quel que soit le nombre d'impulsions. Avant, l'IA du boss et une seconde source doublaient les dégâts, et la posture les amplifiait.
+- **Commande.** `./gradlew runGameTestServer`, état final, trois exécutions :
+  - 1re : seul `cloverandspadeduelwithoutplayertargeting` échoue (instable connu) ;
+  - 2e : le même, plus `twoshaftsthesameticklosenocrater` ;
+  - 3e : seul `twoshaftsthesameticklosenocrater` échoue (« 22,1 ms timed »).
+
+  Ce test de Lumière chronomètre sa propre destruction. Il ne passe par aucun code de gravité : `Destruction` ne gagne que `press` et `pendingCraters`, sans changement de la boucle de travail, et son lot tourne avant tous les lots de gravité qui creusent. Il échouait déjà sur une copie propre de `main` (voir plus haut). Il a toutefois échoué 3 fois sur les 4 dernières exécutions de cette session : à surveiller, et à isoler de la charge de la machine. Exécutions intermédiaires :
+  - avant l'agrandissement de l'Écrasement : `All 161 required tests passed :)` deux fois ;
+  - après : une fois `All 161 required tests passed :)` ;
+  - une fois 2 échecs : le test du capitaine, corrigé depuis (le boss gardait son IA et pouvait lancer des sorts), et `twoshaftsthesameticklosenocrater`, instable connu ;
+  - les autres échecs vus en cours de route sont des instables connus (`cloverandspadeduelwithoutplayertargeting`, `patroldueltempo`, `juliusengagesanenemypatrol`, `perfectparryblinksbehindandopensariposte`).
+- **Vérification en client** (harnais temporaire, jamais commité ; monde `LuciferoTest`, scène calée sur les ticks serveur) :
+  - **champ** : 6 gardes sur 6 plaqués ; le capitaine tient, ralenti, et perd 1 PV par seconde ; les gardes perdent 4 PV par seconde ;
+  - **cratères du champ** : profil de 46 à 52 blocs creusés sur une ligne, profondeur 4 au plus ;
+  - **Écrasement** : 12 gardes sur 12, répartis jusqu'à 54 blocs, touchés et ralentis ; cuvette de 108 à 114 blocs de large, profondeur 3 à 6 ; plus aucun cratère en file après 55 ticks ;
+  - **Poing** : la cible est attirée, frappée, traverse un mur de pierre (percé) et vole 82 à 110 blocs. Elle s'arrête avant les chunks non simulés, retombe à la verticale et perd 8,6 PV à l'atterrissage, sans dégâts de chute ;
+  - **carrés sombres** : katana au repos sur l'épaule en première personne, puis Index du Roi lancé : aucune `DarkParticle` à moins de 5 blocs de la caméra, contre une trentaine avant ;
+  - **performance** : le client de développement fait déjà des ticks serveur de plus de 20 ms dans la scène sans sort (63 à 92 par prise). L'Écrasement en a produit moins (27) et la destruction en file finit à 0 ms. Aucun pic n'est attribuable aux cratères, mais la machine ne permet pas de mesurer finement.
+- **Limites.**
+  - La pose couchée des corps plaqués a été vue de loin, sous le flash rouge des dégâts : son orientation reste à vérifier en jeu.
+  - La projection réelle du Poing dépend de la distance de simulation (82 à 110 blocs avec `simulationDistance` 12 ici), pas des 160 blocs configurés.
+  - Pas de vérification multijoueur, ni d'un joueur plaqué (seulement des PNJ).

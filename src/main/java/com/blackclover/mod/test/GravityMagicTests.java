@@ -98,7 +98,7 @@ public final class GravityMagicTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "gravity_spells", timeoutTicks = 90)
+    @GameTest(template = "platform", batch = "gravity_crush", timeoutTicks = 90)
     public static void gravityCrushPinsAndStaysUnderItsCap(GameTestHelper h) {
         floor(h);
         var lucifero = lucifero(h, new BlockPos(1, 2, 4));
@@ -205,8 +205,18 @@ public final class GravityMagicTests {
         var lucifero = lucifero(h, new BlockPos(1, 2, 4));
         var target = target(h, ModEntities.GUARD.get(), new BlockPos(7, 2, 4));
         lucifero.lookAt(EntityAnchorArgument.Anchor.EYES, target.getBoundingBox().getCenter());
+        // Un mur de pierre derriere la cible : elle doit le defoncer en passant, et le payer en PV.
+        // A 12 blocs : percute au tick qui suit le coup, pour que les deux pertes de PV restent distinctes.
+        for (int y = 2; y <= 4; y++) for (int z = 2; z <= 6; z++) h.setBlock(new BlockPos(12, y, z), Blocks.STONE);
         float before = target.getHealth();
         float[] afterHit = {-1};
+        // Chaque perte de PV, dans l'ordre : le poing, puis le mur et le sol.
+        java.util.List<Float> drops = new java.util.ArrayList<>();
+        float[] last = {before};
+        h.onEachTick(() -> {
+            if (target.getHealth() < last[0] - .01f) drops.add(last[0] - target.getHealth());
+            last[0] = target.getHealth();
+        });
         // Sans joueur, seuls les chunks des scenes sont simules : le vol s'arreterait au bord de celle-ci.
         simulateAhead(h, 40);
         h.assertTrue(SpellCaster.castNpc(lucifero, target, "kings_fist"), "Lucifero must cast the fist");
@@ -222,10 +232,16 @@ public final class GravityMagicTests {
             h.assertTrue(distance > 12, "The target is launched far: " + distance);
             h.assertTrue(!target.isNoGravity(), "The target falls again after its flight");
             h.assertTrue(GravityCombat.fallSafe(target), "Its fall is covered after the landing");
+            h.assertTrue(h.getBlockState(new BlockPos(12, 3, 4)).isAir() && h.getBlockState(new BlockPos(12, 3, 2)).isAir(),
+                    "The body smashes a hole wider than itself through the wall");
         });
         h.runAfterDelay(70, () -> {
-            h.assertTrue(target.isAlive() && target.getHealth() >= afterHit[0],
-                    "No fall damage after the flight: " + afterHit[0] + " -> " + target.getHealth());
+            h.assertTrue(target.isAlive(), "The fist alone does not kill a full-health Senior");
+            float after = 0;
+            for (int i = 1; i < drops.size(); i++) after += drops.get(i);
+            h.assertTrue(drops.size() >= 3, "Three blows: the fist, the wall, the ground; got " + drops);
+            h.assertTrue(after <= GravityCombat.FIST_WALL_DAMAGE + GravityCombat.FIST_LAND_DAMAGE + .5f,
+                    "Only the wall and the landing after the fist, no vanilla fall damage: " + drops);
             done(h, lucifero, target);
         });
     }
@@ -279,6 +295,8 @@ public final class GravityMagicTests {
     public static void fieldPinsTheWeakAndOnlyBruisesTheStrong(GameTestHelper h) {
         floor(h);
         var lucifero = lucifero(h, new BlockPos(4, 2, 4));
+        // Le test donne lui-meme les impulsions : sans IA, le boss ne double pas le champ et ne lance aucun sort.
+        lucifero.setNoAi(true);
         var guard = target(h, ModEntities.GUARD.get(), new BlockPos(2, 2, 4));
         var captain = target(h, ModEntities.CAPTAIN.get(), new BlockPos(6, 2, 4));
         // Le champ est ramene a 4 blocs dans ce lot : ce garde-ci est hors de portee.
@@ -320,6 +338,7 @@ public final class GravityMagicTests {
         var lucifero = lucifero(h, new BlockPos(4, 2, 4));
         double radius = BCConfig.GRAVITY_FIELD_RADIUS.getDefault();
         h.assertTrue(radius >= 48, "The field covers a battlefield by default: " + radius);
+        h.assertTrue(GravityCombat.CRUSH_RADIUS >= radius, "The crush covers the whole field: " + GravityCombat.CRUSH_RADIUS);
         double configured = BCConfig.GRAVITY_FIELD_RADIUS.get();
         h.assertTrue(DevilPresence.radius(lucifero) == configured, "Phase one: the configured radius");
         lucifero.setHealth(lucifero.getMaxHealth() * .5f);
@@ -511,6 +530,13 @@ public final class GravityMagicTests {
 
     @AfterBatch(batch = "gravity_spells")
     public static void restoreSpells(ServerLevel level) { unconfine(level); }
+
+    // Ecrasement de 64 blocs en jeu : seul dans son lot, ramene a 7 blocs (cratere central de 4).
+    @BeforeBatch(batch = "gravity_crush")
+    public static void confineCrush(ServerLevel level) { confine(.11); }
+
+    @AfterBatch(batch = "gravity_crush")
+    public static void restoreCrush(ServerLevel level) { unconfine(level); }
 
     @BeforeBatch(batch = "gravity_tunnel")
     public static void confineTunnel(ServerLevel level) { confine(1); }

@@ -64,9 +64,10 @@ public final class GravityCombat {
     static final double FINGER_RANGE = 40, FINGER_PIT = 2.5;
     // Ecrasement : trois secondes de pression a partir du tick 8, un coup par seconde.
     static final int CRUSH_START = 8, CRUSH_END = 68, CRUSH_PERIOD = 20, CRUSH_HITS = 3;
-    static final double CRUSH_RADIUS = 24;
-    /** Crateres de l'Ecrasement : un central large et plat, puis une couronne de crateres secondaires. */
-    static final int CRUSH_CRATERS = 7;
+    /** Rayon de l'Ecrasement : tout le champ de bataille, comme 1:56-2:06 (meme echelle que le champ de 64 blocs). */
+    public static final double CRUSH_RADIUS = 64;
+    /** Crateres de l'Ecrasement : un central large et plat, puis une couronne de douze crateres secondaires. */
+    static final int CRUSH_CRATERS = 13;
     static final double CRUSH_CRATER_DEPTH = 2.5;
     // Singularite : sphere lancee au tick 6, 2,4 blocs par tick ; elle fore un tunnel puis implose.
     static final int SINGULARITY_LAUNCH = 6;
@@ -88,10 +89,20 @@ public final class GravityCombat {
     // fistDistance blocs (160 par defaut, a l'echelle de l'anime ou Asta part sur des kilometres).
     static final int FIST_PULL_END = 8, FIST_HIT = 14;
     static final double FIST_REACH = 4.5, FIST_SPEED = 6, FIST_RISE = .05;
+    /**
+     * Le corps projete detruit ce qu'il percute : trou de {@code FIST_HOLE} blocs de rayon par mur, avec
+     * {@code FIST_WALL_DAMAGE} degats par mur (cinq murs au plus), {@code FIST_SLAM_DAMAGE} contre un mur trop dur, et
+     * {@code FIST_LAND_DAMAGE} quand il retombe au sol, dans un cratere de {@code FIST_LAND_CRATER} blocs.
+     */
+    static final double FIST_HOLE = 2.5, FIST_LAND_CRATER = 9;
+    public static final float FIST_WALL_DAMAGE = 6, FIST_SLAM_DAMAGE = 12, FIST_LAND_DAMAGE = 8;
+    static final int FIST_WALLS_HURT = 5;
     /** Apres l'atterrissage, la cible ne prend pas de degats de chute pendant ce temps (ticks). */
     static final int FIST_SAFE_FALL = 100;
     /** Cibles du Poing en vol, jusqu'au tick indique (garde-fou si l'atterrissage est manque). */
     private static final Map<LivingEntity, Long> FLYING = new java.util.WeakHashMap<>();
+    /** Cibles du Poing qui n'ont pas encore touche le sol, avec leur lanceur (pour les regles de destruction). */
+    private static final Map<UUID, LivingEntity> SLAM = new HashMap<>();
     /** Cibles projetees par le Poing, protegees des degats de chute jusqu'au tick indique. */
     private static final Map<UUID, Long> SAFE_FALL = new HashMap<>();
 
@@ -122,7 +133,7 @@ public final class GravityCombat {
         int lastSphere = -100;
         LivingEntity grabbed;
         Vec3 launch;
-        int flight = -1, flightTicks;
+        int flight = -1, flightTicks, walls;
         final List<UUID> lifted = new ArrayList<>();
 
         Cast(Technique technique, Vec3 aim, float damage) {
@@ -356,9 +367,9 @@ public final class GravityCombat {
         Random random = new Random(caster.getId() * 17L + level.getGameTime());
         for (int i = 1; i < CRUSH_CRATERS; i++) {
             double angle = Mth.TWO_PI * i / (CRUSH_CRATERS - 1) + random.nextDouble() * .5;
-            double distance = radius * (.6 + .3 * random.nextDouble());
+            double distance = radius * (.55 + .35 * random.nextDouble());
             Vec3 at = center.add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
-            if (DevilPresence.crater(level, caster, at, radius * (.2 + .1 * random.nextDouble()))) opened++;
+            if (DevilPresence.crater(level, caster, at, radius * (.15 + .1 * random.nextDouble()))) opened++;
         }
         return opened;
     }
@@ -533,6 +544,8 @@ public final class GravityCombat {
         if (tick == 0) {
             cast.grabbed = nearest(level, caster, cast.aim, 3.5);
             if (cast.grabbed != null) {
+                // Saisie par le poing, la cible echappe au champ (qui annulerait l'attraction) jusqu'au coup.
+                FLYING.put(cast.grabbed, level.getGameTime() + FIST_HIT + 2);
                 fx(caster, Shape.PULL, hand(caster), cast.grabbed.getBoundingBox().getCenter(), .6f, FIST_HIT,
                         cast.grabbed.getId());
             }
@@ -570,6 +583,7 @@ public final class GravityCombat {
             cast.launch = heading.scale(FIST_SPEED);
             cast.flight = 0;
             cast.flightTicks = flightTicks(caster);
+            cast.walls = 0;
             target.setNoGravity(true);
             FLYING.put(target, level.getGameTime() + cast.flightTicks + 2);
             fx(caster, Shape.IMPACT, target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 2.2f, 10);
@@ -584,26 +598,25 @@ public final class GravityCombat {
         Vec3 ahead = center.add(cast.launch);
         // Jamais hors de la zone simulee : une cible qui entrerait dans un chunk sans tick resterait figee en l'air,
         // sans gravite. Le vol s'arrete donc juste avant, comme contre un mur trop dur.
-        if (!flyable(level, ahead.add(cast.launch.normalize().scale(target.getBbWidth() + 1)))) {
+        // Marge d'un demi-chunk : apres l'arret, le corps glisse encore un peu et ne doit pas franchir le bord.
+        if (!flyable(level, ahead.add(cast.launch.normalize().scale(target.getBbWidth() + 8)))) {
             land(level, caster, cast, target, target.position());
             return false;
         }
         BlockHitResult hit = clip(level, caster, center, ahead.add(cast.launch.normalize().scale(target.getBbWidth())));
         if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-            // Le corps perce le mur : un trou a sa taille, ou un cratere s'il ne peut pas passer.
-            boolean through = true;
-            BlockPos wall = hit.getBlockPos();
-            for (BlockPos pos : BlockPos.betweenClosed(wall.offset(-1, -1, -1), wall.offset(1, 1, 1))) {
-                BlockState state = level.getBlockState(pos);
-                if (!state.isAir() && !Destruction.removeBlock(level, caster, pos, resistance())
-                        && !state.getCollisionShape(level, pos).isEmpty() && pos.equals(wall)) through = false;
-            }
-            fx(caster, Shape.IMPACT, hit.getLocation(), hit.getLocation(), 1.6f, 8);
-            SpellUtil.sound(level, hit.getLocation(), ModSounds.GRAVITY_FIST_IMPACT.get(), 1.3f, .9f);
+            // Le corps defonce le mur : un trou rond bien plus large que lui, et le choc lui coute des PV. Contre un
+            // mur trop dur pour ceder, il s'y ecrase.
+            boolean through = smash(level, caster, hit.getBlockPos());
+            fx(caster, Shape.IMPACT, hit.getLocation(), hit.getLocation(), 2.6f, 10);
+            SpellUtil.sound(level, hit.getLocation(), ModSounds.GRAVITY_FIST_IMPACT.get(), 1.6f, .8f);
+            SpellUtil.screenFx(level, hit.getLocation(), 24, .7f, 8, 0, 2, GravityMagic.COLOR);
             if (!through) {
+                collide(target, FIST_SLAM_DAMAGE);
                 land(level, caster, cast, target, hit.getLocation());
                 return false;
             }
+            if (cast.walls++ < FIST_WALLS_HURT) collide(target, FIST_WALL_DAMAGE);
         }
         target.setDeltaMovement(cast.launch);
         target.hurtMarked = true;
@@ -618,16 +631,53 @@ public final class GravityCombat {
     private static void land(ServerLevel level, LivingEntity caster, Cast cast, LivingEntity target, Vec3 point) {
         FLYING.remove(target);
         target.setNoGravity(false);
-        target.setDeltaMovement(cast.launch.normalize().scale(.4));
+        // Elan restant, sauf au bord de la zone simulee : la le corps retombe a la verticale.
+        Vec3 heading = cast.launch.normalize();
+        target.setDeltaMovement(flyable(level, target.position().add(heading.scale(8))) ? heading.scale(.4) : Vec3.ZERO);
         target.hurtMarked = true;
         target.fallDistance = 0;
         if (SAFE_FALL.size() > 256) SAFE_FALL.values().removeIf(until -> until < level.getGameTime());
         SAFE_FALL.put(target.getUUID(), level.getGameTime() + FIST_SAFE_FALL);
         cast.grabbed = null;
-        Destruction.press(level, caster, BlockPos.containing(point), 6 * destruction(), 2 * destruction(), 2,
-                resistance());
         fx(caster, Shape.IMPACT, point, point, 3.5f, 14);
         SpellUtil.screenFx(level, point, 28, .9f, 12, 0, 3, GravityMagic.COLOR);
+        // Le corps retombe : au contact du sol, il s'y ecrase (cratere et degats), sans les degats de chute vanilla.
+        if (SLAM.size() > 256) SLAM.keySet().removeIf(id -> !SAFE_FALL.containsKey(id));
+        SLAM.put(target.getUUID(), caster);
+        if (target.onGround()) slam(level, target);
+    }
+
+    /** Trou rond de {@link #FIST_HOLE} blocs autour du point d'impact ; faux si le bloc touche resiste. */
+    private static boolean smash(ServerLevel level, LivingEntity caster, BlockPos wall) {
+        boolean through = true;
+        int r = Mth.ceil(FIST_HOLE);
+        double limit = FIST_HOLE * FIST_HOLE;
+        for (BlockPos pos : BlockPos.betweenClosed(wall.offset(-r, -r, -r), wall.offset(r, r, r))) {
+            if (pos.distSqr(wall) > limit) continue;
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && !Destruction.removeBlock(level, caster, pos, resistance())
+                    && !state.getCollisionShape(level, pos).isEmpty() && pos.equals(wall)) through = false;
+        }
+        return through;
+    }
+
+    /** Choc du corps projete contre le decor : degats a chaque contact, pas de fenetre d'invulnerabilite. */
+    private static void collide(LivingEntity target, float damage) {
+        target.invulnerableTime = 0;
+        target.hurt(target.damageSources().flyIntoWall(), damage);
+    }
+
+    /** Atterrissage du corps projete : cratere large, degats fixes. */
+    private static void slam(ServerLevel level, LivingEntity target) {
+        LivingEntity caster = SLAM.remove(target.getUUID());
+        if (caster == null) return;
+        Vec3 point = target.position();
+        Destruction.press(level, caster, BlockPos.containing(point.x, point.y - .5, point.z),
+                FIST_LAND_CRATER * destruction(), 2 * destruction(), 3, resistance());
+        collide(target, FIST_LAND_DAMAGE);
+        fx(caster, Shape.IMPACT, point, point, 4.5f, 16);
+        SpellUtil.sound(level, point, ModSounds.GRAVITY_FIST_IMPACT.get(), 2f, .7f);
+        SpellUtil.screenFx(level, point, 32, 1f, 14, 0, 3, GravityMagic.COLOR);
     }
 
     // ---------------------------------------------------------------------------------------------- outils
@@ -645,8 +695,8 @@ public final class GravityCombat {
     }
 
     /**
-     * Cible du Poing en plein vol. Le champ de Lucifero ne la plaque pas : sinon, sa propre aura (qui touche une
-     * cible de grade inferieur au Capitaine) annulerait la projection au premier tick.
+     * Cible du Poing, de sa saisie a la fin de son vol. Le champ de Lucifero ne la plaque pas : sinon, sa propre aura
+     * (qui touche une cible de grade inferieur au Capitaine) annulerait l'attraction puis la projection.
      */
     public static boolean flying(LivingEntity target) {
         Long until = FLYING.get(target);
@@ -663,9 +713,28 @@ public final class GravityCombat {
     @SubscribeEvent
     public static void safeFall(net.minecraftforge.event.entity.living.LivingFallEvent event) {
         LivingEntity target = event.getEntity();
-        if (target.level().isClientSide || SAFE_FALL.isEmpty()) return;
-        if (fallSafe(target)) event.setDamageMultiplier(0);
-        else SAFE_FALL.remove(target.getUUID());
+        if (target.level().isClientSide || SAFE_FALL.isEmpty() && SLAM.isEmpty()) return;
+        if (fallSafe(target)) {
+            event.setDamageMultiplier(0);
+            if (target.level() instanceof ServerLevel level) slam(level, target);
+        } else {
+            SAFE_FALL.remove(target.getUUID());
+            SLAM.remove(target.getUUID());
+        }
+    }
+
+    /**
+     * Contact avec le sol apres le vol, meme sans chute vanilla (un etre plaque par le champ n'accumule aucune
+     * hauteur de chute) : l'ecrasement part au premier tick au sol.
+     */
+    @SubscribeEvent
+    public static void landing(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
+        if (SLAM.isEmpty()) return;
+        LivingEntity target = event.getEntity();
+        if (target.onGround() && !flying(target) && target.level() instanceof ServerLevel level
+                && SLAM.containsKey(target.getUUID())) {
+            slam(level, target);
+        }
     }
 
     static boolean canHit(LivingEntity caster, LivingEntity target) {
