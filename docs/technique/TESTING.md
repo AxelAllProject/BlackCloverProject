@@ -623,3 +623,10 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 
   Exécutions intermédiaires : une première passe avant correction avec 3 échecs (`lightshafttrenchandcraterarerestorable`, instable connu ; `yaminpckidodgesandripostes`, corrigé ; `kingsfistpullsstrikesandlaunches`, probablement percuté par une cible laissée par le test du ki en échec : les lots de Yami suppriment maintenant leurs PNJ restants), une passe de diagnostic (`yaminpckidodgesandripostes` et `patroldueltempo`, instable connu), puis `All 171 required tests passed :)`.
 - **Limites.** Aucune vérification en client : animations du PNJ, katana en main, effets et cinématique de l'ultime lancés par un PNJ. Pas de vérification de l'IA en combat libre (choix des sorts par `NpcCombatGoal`), seulement des lancers directs par `SpellCaster.castNpc`.
+
+### Grimoire de Lucifero du 8 décembre 2026
+
+- **Changement.** La magie de gravité a son propre grimoire, `gravity_grimoire` (`tools/create_lucifero_grimoire.py`), au lieu de celui de Yami. Le rendu en main choisit le modèle par magie, comme le grimoire flottant. Effet de bord : le grimoire d'épée tenu en main affiche désormais `sword_grimoire` au lieu de celui de Julius.
+- **Commande.** `./gradlew runGameTestServer`, deux exécutions : `All 161 required tests passed :)` les deux fois. `luciferoKitAndCharacter` vérifie le nom du modèle et la présence du modèle, des clips et de la texture.
+- **Vérification en client** (harnais temporaire, jamais commité ; monde `LuciferoTest`) : `/blackclover rebind @s blackclover:gravity` avec un grimoire en main. Le joueur prend l'apparence de Lucifero ; son grimoire flottant et celui du boss utilisent `gravity_grimoire`, fermés puis ouverts (clips `open` et `pages`). Le grimoire tenu en main s'affiche en troisième et en première personne.
+- **Limite.** Pas de comparaison côte à côte avec les autres grimoires, ni de vue de près du dos et des cornes.

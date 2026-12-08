@@ -451,6 +451,11 @@ public final class GravityMagicTests {
         for (var attribute : MagicAttributes.all()) for (Spell spell : attribute.spells()) {
             h.assertTrue(seen.add(spell.id()), "Duplicate spell id " + spell.id());
         }
+        h.assertTrue(gravity.grimoireModel().equals("gravity_grimoire"), "Lucifero has his own grimoire, not Yami's");
+        for (String asset : new String[]{"geo/gravity_grimoire.geo.json", "animations/gravity_grimoire.animation.json",
+                "textures/item/gravity_grimoire.png"}) {
+            h.assertTrue(GravityMagicTests.class.getResource("/assets/blackclover/" + asset) != null, "Missing " + asset);
+        }
         h.assertTrue(RpgCharacters.get(RpgCharacters.LUCIFERO.id()).magic() == gravity, "Lucifero plays the gravity magic");
         var definition = RpgNpcDefinition.LUCIFERO;
         h.assertTrue(gravity.id().equals(definition.magic()), "The boss casts the gravity magic");

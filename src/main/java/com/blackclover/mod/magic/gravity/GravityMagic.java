@@ -27,10 +27,6 @@ public final class GravityMagic extends MagicAttribute {
         setSpells(Arrays.stream(Technique.values()).<Spell>map(GravitySpell::new).toList());
     }
 
-    /** Les demons n'ont pas de grimoire propre : celui des tenebres (couverture a cinq feuilles) en tient lieu. */
-    @Override
-    public String grimoireModel() { return "yami_grimoire"; }
-
     @Override
     public void onUnequipped(ServerPlayer player) {
         GravityCombat.cancel(player);

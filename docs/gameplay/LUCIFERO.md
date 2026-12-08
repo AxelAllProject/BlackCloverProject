@@ -65,6 +65,8 @@ Images toutes les 0,5 s de 1:00 à 4:00, puis rafales de 0,1 à 0,2 s sur le poi
 
 Texture de 128 × 128, avec une texture émissive séparée pour les yeux et les rayures du front (`lucifero_glowmask.png`). Source : `blockbench/lucifero.bbmodel`, exports `geo/lucifero.geo.json`, `animations/lucifero.animation.json`, `textures/entity/lucifero.png`.
 
+**Grimoire** (2026-12-08) : Lucifero a le sien, `gravity_grimoire`, à la place de celui de Yami. Couverture d'obsidienne veinée, filets violets, coins et vertèbres d'os, deux cornes d'os au sommet du dos. Sur le plat avant, un anneau de douze plaques violettes entoure un cœur noir à l'iris bleu glacé (ses yeux) ; au dos, l'anneau seul. Sangle rouge sombre et fermoir violet. Il reprend le rig et les quatre clips des autres grimoires (`idle`, `open`, `pages`, `close`). Source : `tools/create_lucifero_grimoire.py`, qui produit `blockbench/gravity_grimoire.bbmodel`, `geo/`, `animations/` et `textures/item/gravity_grimoire.*`. Le rendu du grimoire tenu en main choisit maintenant le modèle par magie (`MagicAttribute.grimoireModel`), comme le grimoire flottant.
+
 **Clips** posés à la main dans Blockbench, en regardant chaque capture (leçon des clips générés par script) : `idle` (flottement, ailes qui respirent, cheveux), `walk` (glissé en flottant), `air`, `dash`, `entrance` (sortie du vide), un clip par sort, `devil_king_gravity` (ultime), `death`. Les coups de mêlée partagés passent par `GeoCombatPose`, comme pour Yami.
 
 ## 3. Kit de compétences
