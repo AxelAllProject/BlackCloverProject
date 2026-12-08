@@ -215,8 +215,9 @@ ce qui relève de `CombatStyle`.
 
 ## 7. Décisions à prendre
 
-1. **Battle Arts** : accepter CC‑BY‑SA sur les clips dérivés, avec un fichier d'attribution et
-   un tri des apports communautaires, ou renoncer à la seule source tierce exploitable.
+1. **Battle Arts** : *tranché le 7 décembre 2026.* CC‑BY‑SA accepté sur les clips dérivés. Seuls
+   les clips de Forixaim (styles Ronin et Duelliste) sont repris. Le crédit est dans la clé
+   `credits` de `animations/sword_battle_arts.animation.json` et dans GUIDE_02, section 3.4 ter.
 2. **Epic Fight** : demander ou non un accord écrit à l'équipe Epic Fight pour la lecture de
    leurs clips à l'exécution.
 3. **Mixamo** : vérifier les conditions Adobe en vigueur sur la diffusion d'animations

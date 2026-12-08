@@ -43,6 +43,11 @@ public final class SwordPlayerAnimation implements IAnimation {
     @Override
     public void setupAnim(float tickDelta) {}
 
+    /**
+     * Premiere personne : le vrai modele anime, vu de la camera (bras et epee), comme Better Combat. La vue
+     * subjective montre donc exactement le clip de la troisieme personne. Le rendu GeckoLib de Yami n'a pas ce
+     * mode : il garde le trace de {@code CombatRenderEvents}.
+     */
     @Override
     public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f original) {
         CombatClient.Frame frame = frame(delta);
@@ -66,13 +71,13 @@ public final class SwordPlayerAnimation implements IAnimation {
             return original.add(new Vec3f(offset.x, offset.y, offset.z));
         }
         Vector3f rotation = CombatPlayerModel.mirror(clip.sample(bone, frame.progress()), left);
-        if (arm) rotation = trunk.mul(CombatPlayerModel.rotation(rotation), new Quaternionf()).getEulerAnglesZYX(new Vector3f());
+        if (arm) rotation = ZyxAngles.of(trunk.mul(CombatPlayerModel.rotation(rotation), new Quaternionf()));
         if (part.equals("head")) {
             rotation.add(torso).add(original.getX(), original.getY(), original.getZ());
         }
         float weight = frame.blend();
         Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
-        Vector3f blended = from.slerp(CombatPlayerModel.rotation(rotation), weight).getEulerAnglesZYX(new Vector3f());
+        Vector3f blended = ZyxAngles.of(from.slerp(CombatPlayerModel.rotation(rotation), weight));
         return new Vec3f(blended.x, blended.y, blended.z);
     }
 
@@ -101,7 +106,7 @@ public final class SwordPlayerAnimation implements IAnimation {
         // Haut du membre quand le modele plie coudes et genoux : le pliage est pose par CombatPlayerModel.
         Quaternionf to = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.limb(bone, time), left));
         if (part.equals("head")) from.mul(to, to);
-        Vector3f result = from.slerp(to, weight).getEulerAnglesZYX(new Vector3f());
+        Vector3f result = ZyxAngles.of(from.slerp(to, weight));
         return new Vec3f(result.x, result.y, result.z);
     }
 }

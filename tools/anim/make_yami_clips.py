@@ -271,11 +271,8 @@ D_RAISE, D_GATHER, D_SILENCE, D_SLASH, D_IMPACT, D_RELEASE = 34, 62, 100, 112, 1
 BLOCKBENCH = "blockbench"
 # Clips propres au rig de Yami : pas de version Player Animator.
 GECKO_ONLY = set()
-# Combo au clic, Assaut et Projection au katana : animes dans Blockbench sur le rig de Yami, ils deviennent aussi les
-# clips d'epee de tous les personnages (animation.combat.sword.<coup>, GUIDE_04). Le fichier joueur est lu apres
-# combat_commandes, il le remplace donc. Leur rythme est deja dans les cles : courbe de temps lineaire.
-SHARED_SWORD = {"katana_horizontal", "katana_reverse", "katana_diagonal", "katana_circular", "katana_cleave",
-                "katana_assault", "katana_projection"}
+# Les clips d'epee partages par tous les personnages viennent de Battle Arts (battle_arts_to_bedrock.py).
+SHARED_SWORD = set()
 
 CLIPS = {
     "dark_cloaked_slash": (14, 5, False, [

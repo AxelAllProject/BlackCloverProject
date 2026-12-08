@@ -1,5 +1,6 @@
 package com.blackclover.mod.client.judgment;
 
+import com.blackclover.mod.client.render.ZyxAngles;
 import com.blackclover.mod.BlackClover;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -114,7 +115,7 @@ public final class JudgmentPlayerAnimation implements IAnimation {
         float weight = (float) Math.min(Mth.clamp(s / .15f, 0, 1), Mth.clamp((length - s) / .3f, 0, 1));
         Quaternionf from = new Quaternionf().rotationZYX(original.getZ(), original.getY(), original.getX());
         Quaternionf to = new Quaternionf().rotationZYX(target.z, target.y, target.x);
-        Vector3f result = from.slerp(to, weight).getEulerAnglesZYX(new Vector3f());
+        Vector3f result = ZyxAngles.of(from.slerp(to, weight));
         return new Vec3f(result.x, result.y, result.z);
     }
 
