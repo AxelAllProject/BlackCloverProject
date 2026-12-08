@@ -2,7 +2,6 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
-import com.blackclover.mod.combat.CombatStyle;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.core.util.Vec3f;
@@ -18,7 +17,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Player Animator layer driven by the same confirmed timeline and clips as NPC combat. */
+/**
+ * Player Animator layer driven by the same confirmed timeline and clips as NPC combat: sword clips (Battle Arts)
+ * and, since 8 December 2026, the Battle Arts fist clips (Iron Lotus), whenever the main hand matches the style.
+ */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SwordPlayerAnimation implements IAnimation {
     private final AbstractClientPlayer player;
@@ -33,8 +35,7 @@ public final class SwordPlayerAnimation implements IAnimation {
 
     private CombatClient.Frame frame(float delta) {
         CombatClient.Frame frame = CombatClient.frame(player, delta);
-        return frame != null && frame.style() == CombatStyle.SWORD && frame.style().matches(player.getMainHandItem())
-                ? frame : null;
+        return frame != null && frame.style().matches(player.getMainHandItem()) ? frame : null;
     }
 
     @Override

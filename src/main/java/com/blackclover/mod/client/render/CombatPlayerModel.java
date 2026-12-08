@@ -74,8 +74,8 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
         if (clip == null) return;
 
-        // Player Animator has already applied the sword layer inside PlayerModel.setupAnim.
-        if (player instanceof AbstractClientPlayer && frame.style() == CombatStyle.SWORD) {
+        // Player Animator has already applied the combat layer (sword or fists) inside PlayerModel.setupAnim.
+        if (player instanceof AbstractClientPlayer && frame.style().matches(player.getMainHandItem())) {
             boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
             if (CombatStyle.SWORD.matches(player.getMainHandItem())) {
                 swordWrist = bentWrist(clip, frame, mirror);

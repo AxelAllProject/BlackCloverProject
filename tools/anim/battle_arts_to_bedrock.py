@@ -167,7 +167,9 @@ def biped_armature(folder):
 
 
 class Rig:
-    def __init__(self, path):
+    def __init__(self, path, mirror=False):
+        # mirror : clip vu dans un miroir (gauche et droite echanges), pour les coups de poing.
+        self.mirror = mirror
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.rest, self.parent = {}, {}
 
@@ -231,7 +233,14 @@ class Rig:
 
         for name in self.rest:
             get(name)
-        return out
+        if not self.mirror:
+            return out
+        # Symetrie par le plan X = 0 du rig : M r M et M t, avec M = diag(-1, 1, 1).
+        flip = {"_R": "_L", "_L": "_R"}
+        return {name[:-2] + flip[name[-2:]] if name[-2:] in flip else name:
+                (tuple(tuple(-v if (i == 0) != (j == 0) else v for j, v in enumerate(row)) for i, row in enumerate(r)),
+                 (-t[0], t[1], t[2]))
+                for name, (r, t) in out.items()}
 
 
 # ------------------------------------------------------------------ conversion
@@ -274,14 +283,16 @@ def tip(world, rest_world, limb):
     return add(world[lower][1], app(world[lower][0], app(tr(rest_world[lower][0]), (0.0, 0.0, -length))))
 
 
-def convert(path, contact=None, trail=None, start=0.0, snap=1.0):
-    rig = Rig(path)
+def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirror=False):
+    """Clip Epic Fight `path` lu de `start` a `stop` (sa fin si None), en secondes, au besoin en miroir.
+    battle_arts_fists_to_bedrock.py en tire ainsi les morceaux de l'Assaut aux poings."""
+    rig = Rig(path, mirror)
     rest = rig.world(0, posed=False)
     tracks = {b: {} for b in ("root", "body", "head", "arm_right", "arm_left", "leg_right", "leg_left", "weapon")}
     angles = {}
     root0 = rig.world(start)["Root"][1]
     step = 1 / 60
-    length = rig.length - start
+    length = (rig.length if stop is None else min(stop, rig.length)) - start
     count = int(round(length / step))
     for i in range(count + 1):
         key = "%.4f" % min(length, i * step)
