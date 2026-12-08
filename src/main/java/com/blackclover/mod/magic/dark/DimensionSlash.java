@@ -98,19 +98,29 @@ final class DimensionSlash {
         return best;
     }
 
-    private static boolean targetable(ServerPlayer caster, LivingEntity living) {
+    /**
+     * Cible d'un PNJ : la sienne, si elle est touchable, a {@link DimensionTimeline#REACH} blocs et en vue. Null :
+     * l'ultime est refuse.
+     */
+    static LivingEntity lock(ServerLevel level, LivingEntity caster, LivingEntity target) {
+        if (target == null || target.level() != level || !targetable(caster, target)
+                || caster.distanceTo(target) > REACH || !caster.hasLineOfSight(target)) return null;
+        return target;
+    }
+
+    private static boolean targetable(LivingEntity caster, LivingEntity living) {
         return living != caster && living.isAlive() && !living.isSpectator() && living.isAttackable()
                 && TimeOffense.canHit(caster, living);
     }
 
-    static DimensionSlash start(ServerLevel level, ServerPlayer caster, LivingEntity target, float damage) {
+    static DimensionSlash start(ServerLevel level, LivingEntity caster, LivingEntity target, float damage) {
         double scale = BCConfig.DARK_DIMENSION_SCALE.get();
         var slash = new DimensionSlash(level.random.nextLong(), caster.position(), target.position(), scale, damage, target);
         slash.broadcast(level, caster, false);
         return slash;
     }
 
-    private void broadcast(ServerLevel level, ServerPlayer caster, boolean cancel) {
+    private void broadcast(ServerLevel level, LivingEntity caster, boolean cancel) {
         var packet = new DimensionPacket(caster.getId(), targetId, origin, aim, (float) scale, seed, cancel);
         for (ServerPlayer player : level.players()) {
             if (player == caster || player.distanceToSqr(aim) < AUDIENCE * AUDIENCE
@@ -119,7 +129,7 @@ final class DimensionSlash {
     }
 
     /** Avance d'un tick. Renvoie false quand Yami est rendu a lui-meme. */
-    boolean tick(ServerLevel level, ServerPlayer caster, int tick, String spell) {
+    boolean tick(ServerLevel level, LivingEntity caster, int tick, String spell) {
         caster.fallDistance = 0;
         caster.setDeltaMovement(0, Math.min(0, caster.getDeltaMovement().y), 0);
         LivingEntity bound = target(level);
@@ -152,7 +162,7 @@ final class DimensionSlash {
     }
 
     /** Le front de la coupe avance : il tranche le terrain et blesse les etres qu'il traverse. */
-    private void advance(ServerLevel level, ServerPlayer caster, int tick, String spell) {
+    private void advance(ServerLevel level, LivingEntity caster, int tick, String spell) {
         double front = front(tick, origin, aim, scale);
         if (front <= cut) return;
         Vec3 from = origin.add(heading.scale(cut));
@@ -163,7 +173,7 @@ final class DimensionSlash {
         }
         for (LivingEntity living : along(level, caster, from, to, CUT_HALF + .9, CUT_ABOVE * scale)) {
             if (living.getUUID().equals(target) || !struck.add(living.getUUID())) continue;
-            SpellUtil.hurt(living, caster, damage * PATH_SHARE, spell);
+            DarkCombat.hurt(caster, living, damage * PATH_SHARE, spell);
         }
     }
 
@@ -171,12 +181,12 @@ final class DimensionSlash {
      * La coupe atteint la cible : le coup ne s'esquive pas (ni parade, ni esquive, ni pas de cote), et traverse
      * les murs comme la coupe elle-meme. Un puits s'ouvre sous elle.
      */
-    private void strike(ServerLevel level, ServerPlayer caster, LivingEntity bound, String spell) {
+    private void strike(ServerLevel level, LivingEntity caster, LivingEntity bound, String spell) {
         Vec3 at = bound != null ? bound.position() : aim;
         if (bound != null) {
             CombatEvasion.unavoidable(() -> {
                 bound.invulnerableTime = 0;
-                SpellUtil.hurt(bound, caster, damage, spell);
+                DarkCombat.hurt(caster, bound, damage, spell);
             });
             bound.setDeltaMovement(bound.getDeltaMovement().add(0, .35, 0));
             bound.hurtMarked = true;
@@ -190,19 +200,19 @@ final class DimensionSlash {
         }
     }
 
-    private void slice(ServerLevel level, ServerPlayer caster, Slice slice, String spell) {
+    private void slice(ServerLevel level, LivingEntity caster, Slice slice, String spell) {
         Vec3 from = slice.from(aim.y), to = slice.to(aim.y);
         if (Destruction.allowed(level, caster)) {
             Destruction.slice(level, caster, from, to, slice.half(), SLICE_BELOW * scale, SLICE_ABOVE * scale, RESISTANCE);
         }
         for (LivingEntity living : along(level, caster, from, to, slice.half() + .9, SLICE_ABOVE * scale)) {
             if (living.getUUID().equals(target) || !struck.add(living.getUUID())) continue;
-            SpellUtil.hurt(living, caster, damage * SLICE_SHARE, spell);
+            DarkCombat.hurt(caster, living, damage * SLICE_SHARE, spell);
         }
     }
 
     /** Etres touchables a moins de {@code half} blocs (a l'horizontale) du segment, dans la hauteur de la coupe. */
-    private List<LivingEntity> along(ServerLevel level, ServerPlayer caster, Vec3 from, Vec3 to, double half, double above) {
+    private List<LivingEntity> along(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to, double half, double above) {
         AABB box = new AABB(from.x, aim.y - 12, from.z, to.x, aim.y + above, to.z).inflate(half + 1, 0, half + 1);
         Vec3 axis = new Vec3(to.x - from.x, 0, to.z - from.z);
         double length = axis.length();
@@ -228,7 +238,7 @@ final class DimensionSlash {
     }
 
     /** Fin du sort avant son terme (mort, gel, changement de magie) : les clients coupent la cinematique. */
-    void cancel(ServerLevel level, ServerPlayer caster) {
+    void cancel(ServerLevel level, LivingEntity caster) {
         broadcast(level, caster, true);
     }
 

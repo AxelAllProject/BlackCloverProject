@@ -460,8 +460,9 @@ public final class GravityMagicTests {
         var definition = RpgNpcDefinition.LUCIFERO;
         h.assertTrue(gravity.id().equals(definition.magic()), "The boss casts the gravity magic");
         h.assertTrue(definition.behavior() == RpgNpcDefinition.Temperament.HOSTILE
-                && definition.hostileToFaction("clover_magic_knights") && definition.spawn().chance().get() == 0,
-                "Hostile to all, no natural spawn");
+                && definition.hostileToFaction("clover_magic_knights") && definition.spawn().chance().getDefault() > 0
+                && definition.spawn().chance().getDefault() <= .002 && definition.spawn().unique().getDefault(),
+                "Hostile to all, unique and very rare natural spawn");
         for (String id : order) h.assertTrue(definition.knowsSpell(id), "The boss knows " + id);
         h.succeed();
     }

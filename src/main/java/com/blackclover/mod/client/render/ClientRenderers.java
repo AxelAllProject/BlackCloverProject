@@ -5,6 +5,7 @@ import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.PatryEntity;
+import com.blackclover.mod.entity.YamiEntity;
 import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.LightTechniqueFx;
 import com.blackclover.mod.item.GrimoireItem;
@@ -154,5 +155,33 @@ public final class ClientRenderers {
         var renderer = new GeoEntityRenderer<>(ctx, model);
         renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
         return renderer;
+    }
+
+    /**
+     * Yami PNJ : le modele de l'apparence de joueur ({@code yami_sukehiro}). Le katana tenu est la lame du modele (os
+     * {@code weapon}) ; sans lui, il reste au fourreau. La cape du Taureau noir est portee. La melee commune passe par
+     * {@link GeoCombatPose}, comme pour le joueur Yami.
+     */
+    public static GeoEntityRenderer<YamiEntity> yami(EntityRendererProvider.Context ctx) {
+        var model = new BCGeoModel<YamiEntity>("yami_sukehiro", "entity", true) {
+            @Override
+            public void setCustomAnimations(YamiEntity yami, long instanceId, AnimationState<YamiEntity> state) {
+                super.setCustomAnimations(yami, instanceId, state);
+                // Os partages avec le rendu du joueur Yami : leur etat se repose a chaque image.
+                boolean drawn = yami.getMainHandItem().is(ModItems.YAMI_KATANA.get());
+                var processor = getAnimationProcessor();
+                var weapon = processor.getBone("weapon");
+                if (weapon != null) weapon.setHidden(!drawn);
+                var hilt = processor.getBone("katana_hilt");
+                if (hilt != null) hilt.setHidden(drawn);
+                var cape = processor.getBone("cape");
+                if (cape != null) cape.setHidden(false);
+                var frame = CombatClient.frame(yami, Minecraft.getInstance().getFrameTime());
+                if (frame == null) return;
+                var clip = CombatAnimations.clip(frame.style(), frame.step());
+                if (clip != null) GeoCombatPose.apply(processor, clip, frame, GeoCombatPose.YAMI);
+            }
+        };
+        return new GeoEntityRenderer<>(ctx, model);
     }
 }

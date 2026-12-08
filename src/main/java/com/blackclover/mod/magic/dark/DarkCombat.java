@@ -67,6 +67,11 @@ import java.util.function.Predicate;
 /**
  * Phases serveur des six sorts de tenebres. Un lancer = un {@link Cast} et un compteur de ticks ; un
  * contact « tick N » se resout pendant le tick N. Tout l'etat est transitoire : rien n'est sauvegarde.
+ *
+ * <p>Le lanceur est un joueur ou un PNJ (Yami, {@code YamiEntity}). Le joueur vise avec son regard ; le PNJ vise sa
+ * cible, suivie tant qu'elle vit. La charge de mana, le controle d'attribut et la perception envoyee a l'ecran restent
+ * propres au joueur ; les instants visuels ({@link DarkCue}) partent pour les deux, leurs effets clients ne dependant
+ * que de l'identifiant d'entite.</p>
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID)
 public final class DarkCombat {
@@ -119,12 +124,18 @@ public final class DarkCombat {
         long nextDodge;
         /** Monde du lancer, pour prevenir les clients quand son lanceur a disparu. */
         ServerLevel level;
+        /** Cible d'un PNJ ; null pour un joueur, qui vise avec son regard. */
+        final UUID target;
+        /** Dernier point connu de la cible d'un PNJ (centre de sa boite). */
+        Vec3 aim;
 
-        Cast(ServerPlayer owner, Technique technique, float damage) {
+        Cast(LivingEntity owner, Technique technique, float damage, LivingEntity target) {
             this.owner = owner.getUUID();
             this.technique = technique;
             this.damage = damage;
             this.engaged = technique.engaged;
+            this.target = target == null ? null : target.getUUID();
+            this.aim = target == null ? null : target.getBoundingBox().getCenter();
         }
 
         boolean stance() { return technique == Technique.KI && charges > 0 && age < KI_TICKS; }
@@ -134,9 +145,19 @@ public final class DarkCombat {
 
     // ---------------------------------------------------------------- entrees
 
-    /** Lance une technique. Faux : rien n'est depense. */
+    /** Lance une technique pour un joueur, qui vise avec son regard. Faux : rien n'est depense. */
     static boolean begin(ServerPlayer caster, Technique technique, float damage) {
-        ServerLevel level = caster.serverLevel();
+        return begin(caster, technique, damage, null);
+    }
+
+    /**
+     * Lance une technique. Un PNJ donne sa cible : il vise ses yeux vers elle, jamais son regard. Faux : rien n'est
+     * depense.
+     */
+    static boolean begin(LivingEntity caster, Technique technique, float damage, LivingEntity target) {
+        if (!(caster.level() instanceof ServerLevel level)) return false;
+        boolean player = caster instanceof ServerPlayer;
+        if (!player && (target == null || target.level() != level || !target.isAlive())) return false;
         if (!caster.isAlive() || caster.isSpectator() || TimeStop.isFrozen(caster) || CombatEngine.isStunned(caster)
                 || committed(caster)) return false;
         List<Cast> casts = ACTIVE.getOrDefault(level, List.of());
@@ -145,9 +166,9 @@ public final class DarkCombat {
         if (single && find(caster, cast -> cast.technique == technique && (technique != Technique.KI || cast.stance())) != null) {
             return false;
         }
-        Cast cast = new Cast(caster, technique, damage);
+        Cast cast = new Cast(caster, technique, damage, player ? null : target);
         Vec3 eyes = caster.getEyePosition();
-        Vec3 look = caster.getLookAngle();
+        Vec3 look = look(level, caster, cast);
         switch (technique) {
             case SLASH -> {
                 if (!loaded(level, eyes, eyes.add(look.scale(SLASH_RANGE)))) return false;
@@ -156,7 +177,8 @@ public final class DarkCombat {
                 if (!loaded(level, eyes, eyes.add(look.scale(THRUST_BLAST + 3 * RUSH_STEP)))) return false;
             }
             case HOLE -> {
-                Vec3 reach = eyes.add(look.scale(HOLE_RANGE));
+                // Le PNJ ouvre le trou sur sa cible quand elle est a portee ; le joueur, au bout de son regard.
+                Vec3 reach = !player && cast.aim.distanceTo(eyes) <= HOLE_RANGE ? cast.aim : eyes.add(look.scale(HOLE_RANGE));
                 if (!loaded(level, eyes, reach)) return false;
                 BlockHitResult wall = clip(level, caster, eyes, reach);
                 cast.origin = wall.getType() == HitResult.Type.MISS ? reach : wall.getLocation().subtract(look.scale(.6));
@@ -164,14 +186,15 @@ public final class DarkCombat {
             }
             case DIMENSION -> {
                 // L'ultime tranche une cible : sans etre vise, il est refuse et rien n'est depense.
-                LivingEntity target = DimensionSlash.lock(level, caster);
-                if (target == null || !loaded(level, caster.position(), target.position())) return false;
-                cast.slash = DimensionSlash.start(level, caster, target, damage);
+                LivingEntity locked = caster instanceof ServerPlayer aiming ? DimensionSlash.lock(level, aiming)
+                        : DimensionSlash.lock(level, caster, target);
+                if (locked == null || !loaded(level, caster.position(), locked.position())) return false;
+                cast.slash = DimensionSlash.start(level, caster, locked, damage);
             }
             default -> { }
         }
         // Un sort lance pendant un dash le coupe, meme s'il n'engage pas son lanceur.
-        GroundDash.yieldToStrike(caster);
+        if (caster instanceof ServerPlayer dashing) GroundDash.yieldToStrike(dashing);
         ACTIVE.computeIfAbsent(level, unused -> new ArrayList<>()).add(cast);
         // La posture protege des l'acceptation ; sa riposte reste differee.
         if (technique == Technique.KI) cue(caster, DarkCue.KI_STANCE, Vec3.ZERO, Vec3.ZERO, KI_TICKS, KI_CHARGES);
@@ -197,18 +220,18 @@ public final class DarkCombat {
 
     public static boolean moonRisen(LivingEntity caster) { return find(caster, Cast::moon) != null; }
 
-    /** Retire tout etat du joueur, sans degat, implosion ni fermeture. */
-    public static void clear(ServerPlayer player) {
-        boolean removed = cancelCharge(player);
+    /** Retire tout etat du lanceur (joueur ou PNJ), sans degat, implosion ni fermeture. */
+    public static void clear(LivingEntity caster) {
+        boolean removed = caster instanceof ServerPlayer player && cancelCharge(player);
         for (List<Cast> casts : ACTIVE.values()) {
             for (Cast cast : List.copyOf(casts)) {
-                if (!cast.owner.equals(player.getUUID())) continue;
+                if (!cast.owner.equals(caster.getUUID())) continue;
                 casts.remove(cast);
-                discard(player, cast);
+                discard(caster, cast);
                 removed = true;
             }
         }
-        if (removed) cue(player, DarkCue.CLEAR, Vec3.ZERO, Vec3.ZERO, 0, 0);
+        if (removed) cue(caster, DarkCue.CLEAR, Vec3.ZERO, Vec3.ZERO, 0, 0);
     }
 
     private static boolean cancelCharge(ServerPlayer player) {
@@ -218,12 +241,12 @@ public final class DarkCombat {
         return true;
     }
 
-    private static void discard(ServerPlayer player, Cast cast) {
+    private static void discard(LivingEntity caster, Cast cast) {
         for (DarkEffectEntity effect : cast.effects) effect.discard();
         swallow(cast);
         // Ultime interrompu avant son terme : les clients coupent la cinematique.
         if (cast.slash == null || cast.age >= DimensionTimeline.RELEASE) return;
-        if (player != null) cast.slash.cancel(player.serverLevel(), player);
+        if (caster != null && caster.level() instanceof ServerLevel level) cast.slash.cancel(level, caster);
         else if (cast.level != null) cast.slash.abandon(cast.level);
     }
 
@@ -247,7 +270,7 @@ public final class DarkCombat {
         // Un degat peut retirer un autre lancer pendant la resolution.
         for (Cast cast : List.copyOf(casts)) {
             if (!casts.contains(cast)) continue;
-            if (!(level.getEntity(cast.owner) instanceof ServerPlayer caster)) {
+            if (!(level.getEntity(cast.owner) instanceof LivingEntity caster)) {
                 casts.remove(cast);
                 cast.level = level;
                 discard(null, cast);
@@ -266,12 +289,12 @@ public final class DarkCombat {
     }
 
     /**
-     * Un lanceur mort, gele ou passe a une autre magie perd tous ses etats. L'ultime ne s'interrompt pas : le
-     * gel du temps ne le coupe pas, comme les Fleches du jugement.
+     * Un lanceur mort, gele ou (joueur) passe a une autre magie perd tous ses etats. L'ultime ne s'interrompt pas :
+     * le gel du temps ne le coupe pas, comme les Fleches du jugement.
      */
-    private static boolean sustained(ServerPlayer caster) {
+    private static boolean sustained(LivingEntity caster) {
         return caster.isAlive() && !caster.isSpectator() && (!TimeStop.isFrozen(caster) || slashing(caster))
-                && SpellUtil.attributeOf(caster) == MagicAttributes.DARK;
+                && (!(caster instanceof ServerPlayer player) || SpellUtil.attributeOf(player) == MagicAttributes.DARK);
     }
 
     /** Yami est dans la cinematique de son ultime, entre le relachement et sa liberation. */
@@ -282,12 +305,13 @@ public final class DarkCombat {
     /** Pendant l'ultime, qui ne peut pas etre interrompu, Yami encaisse une part reduite des degats. */
     @SubscribeEvent
     public static void steel(LivingHurtEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && slashing(player)) {
+        LivingEntity caster = event.getEntity();
+        if (!caster.level().isClientSide && slashing(caster)) {
             event.setAmount(event.getAmount() * BCConfig.DARK_DIMENSION_DAMAGE_TAKEN.get().floatValue());
         }
     }
 
-    private static boolean advance(ServerLevel level, ServerPlayer caster, Cast cast) {
+    private static boolean advance(ServerLevel level, LivingEntity caster, Cast cast) {
         int tick = cast.age++;
         return switch (cast.technique) {
             case SLASH -> slash(level, caster, cast, tick);
@@ -301,19 +325,20 @@ public final class DarkCombat {
 
     // ---------------------------------------------------------------- taillade
 
-    private static boolean slash(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
+    private static boolean slash(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) cue(caster, DarkCue.SLASH_WINDUP, Vec3.ZERO, Vec3.ZERO, 5, 0);
         if (tick < 5) return true;
         // Contre un mur proche, l'engagement dure plus longtemps que l'onde.
         if (cast.spent) return cast.age <= cast.engaged;
         if (tick == 5) {
             Vec3 eyes = caster.getEyePosition();
-            BlockHitResult blocked = clip(level, caster, eyes, hand(caster));
-            cast.origin = blocked.getType() == HitResult.Type.MISS ? hand(caster)
-                    : blocked.getLocation().subtract(caster.getLookAngle().scale(.1));
-            Vec3 aim = SpellUtil.aimPoint(caster, SLASH_RANGE).subtract(cast.origin);
-            cast.direction = aim.lengthSqr() < .01 || aim.dot(caster.getLookAngle()) <= 0
-                    ? caster.getLookAngle() : aim.normalize();
+            Vec3 look = look(level, caster, cast);
+            Vec3 hand = hand(caster, look);
+            BlockHitResult blocked = clip(level, caster, eyes, hand);
+            cast.origin = blocked.getType() == HitResult.Type.MISS ? hand : blocked.getLocation().subtract(look.scale(.1));
+            Vec3 aim = (caster instanceof ServerPlayer player ? SpellUtil.aimPoint(player, SLASH_RANGE) : aim(level, cast))
+                    .subtract(cast.origin);
+            cast.direction = aim.lengthSqr() < .01 || aim.dot(look) <= 0 ? look : aim.normalize();
             Vec3 far = cast.origin.add(cast.direction.scale(SLASH_RANGE));
             if (!loaded(level, cast.origin, far)) return false;
             BlockHitResult block = clip(level, caster, cast.origin, far);
@@ -353,12 +378,12 @@ public final class DarkCombat {
 
     // ---------------------------------------------------------------- estoc
 
-    private static boolean thrust(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
+    private static boolean thrust(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) cue(caster, DarkCue.THRUST_WINDUP, Vec3.ZERO, Vec3.ZERO, 9, 0);
         if (tick < 6) {
             stop(caster);
             if (tick == 5) {
-                cast.direction = caster.getLookAngle();
+                cast.direction = look(level, caster, cast);
                 cast.origin = caster.position();
                 cast.rushing = !caster.isPassenger() && !caster.isInWaterOrBubble() && !caster.isInLava();
             }
@@ -375,7 +400,7 @@ public final class DarkCombat {
         return cast.age <= cast.engaged;
     }
 
-    private static void rush(ServerLevel level, ServerPlayer caster, Cast cast) {
+    private static void rush(ServerLevel level, LivingEntity caster, Cast cast) {
         Vec3 heading = caster.onGround() ? cast.direction.multiply(1, 0, 1) : cast.direction;
         if (heading.lengthSqr() < 1e-4) return;
         heading = heading.normalize();
@@ -393,7 +418,7 @@ public final class DarkCombat {
         else move(caster, caster.onGround() ? allowed.add(0, caster.getDeltaMovement().y, 0) : allowed);
     }
 
-    private static boolean pierce(ServerLevel level, ServerPlayer caster, Cast cast) {
+    private static boolean pierce(ServerLevel level, LivingEntity caster, Cast cast) {
         Vec3 from = caster.getEyePosition();
         Vec3 dir = cast.direction;
         if (!loaded(level, from, from.add(dir.scale(THRUST_BLAST)))) return false;
@@ -438,17 +463,18 @@ public final class DarkCombat {
 
     // ---------------------------------------------------------------- perception du ki
 
-    private static boolean ki(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
+    private static boolean ki(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         for (Riposte riposte : List.copyOf(cast.ripostes)) {
             if (riposte.due() > tick) continue;
             cast.ripostes.remove(riposte);
             if (level.getEntity(riposte.target()) instanceof LivingEntity target) riposte(level, caster, cast, target);
         }
-        if (tick < KI_TICKS && cast.charges > 0 && tick % 10 == 0) sense(level, caster);
+        // La perception des etres alentour s'affiche a l'ecran du joueur : rien a envoyer pour un PNJ.
+        if (tick < KI_TICKS && cast.charges > 0 && tick % 10 == 0 && caster instanceof ServerPlayer player) sense(level, player);
         return cast.stance() || !cast.ripostes.isEmpty();
     }
 
-    private static void riposte(ServerLevel level, ServerPlayer caster, Cast cast, LivingEntity target) {
+    private static void riposte(ServerLevel level, LivingEntity caster, Cast cast, LivingEntity target) {
         if (busy(caster) || CombatEngine.isStunned(caster) || !canRiposte(level, caster, target)) return;
         Vec3 hand = hand(caster);
         Vec3 dir = target.getBoundingBox().getCenter().subtract(hand).normalize();
@@ -456,7 +482,7 @@ public final class DarkCombat {
         if (hurt(caster, target, cast, cast.damage)) push(target, dir, .9);
     }
 
-    private static boolean canRiposte(ServerLevel level, ServerPlayer caster, LivingEntity target) {
+    private static boolean canRiposte(ServerLevel level, LivingEntity caster, LivingEntity target) {
         return target.level() == level && TimeOffense.canHit(caster, target)
                 && caster.distanceToSqr(target) <= KI_RIPOSTE_RANGE * KI_RIPOSTE_RANGE
                 && visible(level, caster, caster.getEyePosition(), target);
@@ -471,14 +497,15 @@ public final class DarkCombat {
         BCNetwork.sendTo(caster, new KiSensePacket(ids));
     }
 
-    /** Esquive. Apres la parade parfaite (HIGHEST), qui ne consomme donc pas de charge. */
+    /** Esquive, joueur ou PNJ. Apres la parade parfaite (HIGHEST), qui ne consomme donc pas de charge. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onAttack(LivingAttackEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0
+        LivingEntity player = event.getEntity();
+        if (!(player.level() instanceof ServerLevel level) || event.getAmount() <= 0
                 || com.blackclover.mod.combat.CombatEvasion.isUnavoidable() || player.invulnerableTime > 10 || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                 || !(event.getSource().getEntity() instanceof LivingEntity attacker) || !attacker.isAlive()) return;
         Cast cast = find(player, Cast::stance);
-        long now = player.level().getGameTime();
+        long now = level.getGameTime();
         if (cast == null || now < cast.nextDodge || !sustained(player) || CombatEngine.isStunned(player)
                 || !TimeOffense.isHostileTo(player, attacker)) return;
         event.setCanceled(true);
@@ -487,7 +514,7 @@ public final class DarkCombat {
         Vec3 before = player.position();
         Vec3 after = before;
         boolean busy = busy(player);
-        boolean near = !busy && canRiposte(player.serverLevel(), player, attacker);
+        boolean near = !busy && canRiposte(level, player, attacker);
         if (!busy) {
             after = before.add(sidestep(player, attacker));
             cast.ripostes.add(new Riposte(attacker.getUUID(), cast.age + KI_RIPOSTE_DELAY));
@@ -495,7 +522,7 @@ public final class DarkCombat {
         cue(player, DarkCue.KI_DODGE, before, after, busy ? DarkCue.POSE_NONE : near ? DarkCue.POSE_RIPOSTE : DarkCue.POSE_DODGE, cast.charges);
     }
 
-    private static Vec3 sidestep(ServerPlayer player, LivingEntity attacker) {
+    private static Vec3 sidestep(LivingEntity player, LivingEntity attacker) {
         if (player.isPassenger()) return Vec3.ZERO;
         Vec3 incoming = attacker.position().subtract(player.position()).multiply(1, 0, 1);
         if (incoming.lengthSqr() < 1e-4) incoming = player.getLookAngle().multiply(1, 0, 1);
@@ -504,17 +531,24 @@ public final class DarkCombat {
         Vec3 allowed = GroundMotion.clipStep(player, side, true);
         if (allowed.horizontalDistance() <= .02) allowed = GroundMotion.clipStep(player, side.scale(-1), true);
         if (allowed.horizontalDistance() <= .02) return Vec3.ZERO;
-        move(player, allowed.add(0, player.getDeltaMovement().y, 0));
+        if (player instanceof ServerPlayer) move(player, allowed.add(0, player.getDeltaMovement().y, 0));
+        else {
+            // Une vitesse laissee a un PNJ glisserait sur plusieurs ticks (six blocs au lieu d'un pas) : il fait le pas
+            // tout de suite, puis s'arrete.
+            player.move(net.minecraft.world.entity.MoverType.SELF, allowed);
+            stop(player);
+        }
         return allowed;
     }
 
-    private static boolean busy(ServerPlayer player) {
-        return committed(player) || ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
+    private static boolean busy(LivingEntity caster) {
+        return committed(caster) || caster instanceof ServerPlayer player
+                && ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
     }
 
     // ---------------------------------------------------------------- trou noir
 
-    private static boolean hole(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
+    private static boolean hole(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         Vec3 center = cast.origin;
         if (!level.hasChunkAt(BlockPos.containing(center))) {
             discard(caster, cast);
@@ -546,7 +580,7 @@ public final class DarkCombat {
      * Vortex du trou noir : arrache des blocs pris au hasard dans la sphere, les fait leviter et les tire
      * chaque tick vers le centre en spirale. Un bloc qui atteint le centre est avale.
      */
-    private static void suck(ServerLevel level, ServerPlayer caster, Cast cast, Vec3 center) {
+    private static void suck(ServerLevel level, LivingEntity caster, Cast cast, Vec3 center) {
         // 1. Arrachage : quelques tirages aleatoires par tick dans toute la sphere.
         for (int i = 0; i < HOLE_SAMPLES_PER_TICK && cast.debris.size() < HOLE_MAX_DEBRIS; i++) {
             double r = 2 + level.random.nextDouble() * (HOLE_PULL - 2);
@@ -596,7 +630,7 @@ public final class DarkCombat {
         cast.debris.clear();
     }
 
-    private static void pull(ServerLevel level, ServerPlayer caster, Vec3 center) {
+    private static void pull(ServerLevel level, LivingEntity caster, Vec3 center) {
         for (LivingEntity target : around(level, caster, center, HOLE_PULL)) {
             Vec3 inward = center.subtract(target.getBoundingBox().getCenter());
             if (inward.length() < .6 || TimeStop.isFrozen(target)) continue;
@@ -614,7 +648,7 @@ public final class DarkCombat {
 
     // ---------------------------------------------------------------- lune noire
 
-    private static boolean moon(ServerLevel level, ServerPlayer caster, Cast cast, int tick) {
+    private static boolean moon(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) cue(caster, DarkCue.MOON_WINDUP, Vec3.ZERO, Vec3.ZERO, MOON_RISE, 0);
         if (tick < MOON_RISE) return true;
         if (tick >= MOON_RISE + MOON_TICKS) return false;
@@ -626,7 +660,7 @@ public final class DarkCombat {
         return true;
     }
 
-    private static void absorb(ServerLevel level, ServerPlayer caster) {
+    private static void absorb(ServerLevel level, LivingEntity caster) {
         int left = 8;
         Vec3 center = caster.getBoundingBox().getCenter();
         for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, caster.getBoundingBox().inflate(MOON_RADIUS), Projectile::isAlive)) {
@@ -654,7 +688,8 @@ public final class DarkCombat {
 
     @SubscribeEvent
     public static void dampen(LivingHurtEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
+        LivingEntity player = event.getEntity();
+        if (!(player.level() instanceof ServerLevel)
                 || !event.getSource().is(DamageTypes.MAGIC) && !event.getSource().is(DamageTypes.INDIRECT_MAGIC)
                 || !(event.getSource().getEntity() instanceof LivingEntity attacker) || !moonRisen(player)
                 || attacker.level() != player.level() || attacker.distanceToSqr(player) > MOON_RADIUS * MOON_RADIUS
@@ -666,7 +701,7 @@ public final class DarkCombat {
     public static void smother(LightBeamEvent event) {
         if (!(event.caster().level() instanceof ServerLevel level)) return;
         for (Cast cast : ACTIVE.getOrDefault(level, List.of())) {
-            if (cast.moon() && level.getEntity(cast.owner) instanceof ServerPlayer player
+            if (cast.moon() && level.getEntity(cast.owner) instanceof LivingEntity player
                     && TimeOffense.isHostileTo(player, event.caster())
                     && player.position().distanceToSqr(event.origin()) <= MOON_RADIUS * MOON_RADIUS) {
                 event.setCanceled(true);
@@ -678,10 +713,11 @@ public final class DarkCombat {
     /** Un degat reel interrompt la preparation de la Lune. La charge de l'ultime suit la regle commune. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void interrupt(LivingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || event.getAmount() <= 0) return;
+        LivingEntity player = event.getEntity();
+        if (!(player.level() instanceof ServerLevel level) || event.getAmount() <= 0) return;
         Cast cast = find(player, moon -> moon.technique == Technique.MOON && moon.age <= MOON_RISE);
         if (cast == null) return;
-        ACTIVE.get(player.serverLevel()).remove(cast);
+        ACTIVE.get(level).remove(cast);
         cue(player, DarkCue.MOON_FAIL, Vec3.ZERO, Vec3.ZERO, 0, 0);
     }
 
@@ -689,8 +725,12 @@ public final class DarkCombat {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) clear(player);
+        LivingEntity dead = event.getEntity();
+        if (dead.level() instanceof ServerLevel && (dead instanceof ServerPlayer || owns(dead))) clear(dead);
     }
+
+    /** Ce lanceur a-t-il un lancer en cours ? */
+    private static boolean owns(LivingEntity caster) { return find(caster, cast -> true) != null; }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -727,7 +767,7 @@ public final class DarkCombat {
     }
 
     /** Etres touchables dans une tranche [from, to] du repere, du plus proche au plus loin. */
-    private static List<LivingEntity> slab(ServerLevel level, ServerPlayer caster, Vec3 origin, Frame frame,
+    private static List<LivingEntity> slab(ServerLevel level, LivingEntity caster, Vec3 origin, Frame frame,
                                            double from, double to, double halfSide, double halfRise) {
         double reach = halfSide + halfRise;
         AABB area = new AABB(origin.add(frame.forward.scale(from)), origin.add(frame.forward.scale(to))).inflate(reach);
@@ -745,7 +785,7 @@ public final class DarkCombat {
         return found;
     }
 
-    private static List<LivingEntity> capsule(ServerLevel level, ServerPlayer caster, Vec3 from, Vec3 to, double radius) {
+    private static List<LivingEntity> capsule(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to, double radius) {
         List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(radius), target -> {
             AABB box = target.getBoundingBox().inflate(radius);
             return touchable(caster, target) && (box.contains(from) || box.clip(from, to).isPresent());
@@ -755,7 +795,7 @@ public final class DarkCombat {
     }
 
     /** Etres touchables dans une sphere et en vue de son centre, du plus proche au plus loin. */
-    private static List<LivingEntity> around(ServerLevel level, ServerPlayer caster, Vec3 center, double radius) {
+    private static List<LivingEntity> around(ServerLevel level, LivingEntity caster, Vec3 center, double radius) {
         List<LivingEntity> found = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
                 target -> touchable(caster, target) && target.getBoundingBox().distanceToSqr(center) <= radius * radius
                         && visible(level, caster, center, target));
@@ -763,12 +803,22 @@ public final class DarkCombat {
         return found;
     }
 
-    private static boolean touchable(ServerPlayer caster, LivingEntity target) {
+    private static boolean touchable(LivingEntity caster, LivingEntity target) {
         return target.isAttackable() && TimeOffense.canHit(caster, target);
     }
 
-    private static boolean hurt(ServerPlayer caster, LivingEntity target, Cast cast, float damage) {
-        return SpellUtil.hurt(target, caster, damage, cast.technique.id);
+    private static boolean hurt(LivingEntity caster, LivingEntity target, Cast cast, float damage) {
+        return hurt(caster, target, damage, cast.technique.id);
+    }
+
+    /**
+     * Degat magique d'un sort de tenebres. Le joueur passe par {@link SpellUtil#hurt} (facteur d'attribut et
+     * journal) ; le PNJ frappe en magie indirecte, renforce sous sa Lune comme le joueur.
+     */
+    static boolean hurt(LivingEntity caster, LivingEntity target, float damage, String spell) {
+        if (caster instanceof ServerPlayer player) return SpellUtil.hurt(target, player, damage, spell);
+        float power = moonRisen(caster) ? MOON_POWER : 1f;
+        return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage * power);
     }
 
     private static void push(LivingEntity target, Vec3 direction, double strength) {
@@ -776,15 +826,35 @@ public final class DarkCombat {
         target.hurtMarked = true;
     }
 
-    private static void stop(ServerPlayer caster) { move(caster, new Vec3(0, caster.getDeltaMovement().y, 0)); }
+    private static void stop(LivingEntity caster) { move(caster, new Vec3(0, caster.getDeltaMovement().y, 0)); }
 
-    private static void move(ServerPlayer caster, Vec3 motion) {
+    private static void move(LivingEntity caster, Vec3 motion) {
         caster.setDeltaMovement(motion);
         caster.hurtMarked = true;
     }
 
-    private static Vec3 hand(LivingEntity caster) {
-        return caster.getEyePosition().add(0, -.36, 0).add(caster.getLookAngle().scale(.44));
+    private static Vec3 hand(LivingEntity caster) { return hand(caster, caster.getLookAngle()); }
+
+    private static Vec3 hand(LivingEntity caster, Vec3 look) {
+        return caster.getEyePosition().add(0, -.36, 0).add(look.scale(.44));
+    }
+
+    /**
+     * Direction de visee : le regard du joueur ; pour un PNJ, de ses yeux vers sa cible (son dernier point connu si
+     * elle a disparu). Le regard d'un PNJ suit sa tete, en retard d'un tick et sans tangage fiable.
+     */
+    private static Vec3 look(ServerLevel level, LivingEntity caster, Cast cast) {
+        if (caster instanceof ServerPlayer || cast.aim == null) return caster.getLookAngle();
+        Vec3 to = aim(level, cast).subtract(caster.getEyePosition());
+        return to.lengthSqr() < 1e-4 ? caster.getLookAngle() : to.normalize();
+    }
+
+    /** Point vise par un PNJ : le centre de sa cible tant qu'elle vit dans ce monde, sinon le dernier connu. */
+    private static Vec3 aim(ServerLevel level, Cast cast) {
+        if (cast.target != null && level.getEntity(cast.target) instanceof LivingEntity target && target.isAlive()) {
+            cast.aim = target.getBoundingBox().getCenter();
+        }
+        return cast.aim;
     }
 
     private static boolean loaded(ServerLevel level, Vec3 from, Vec3 to) {
@@ -802,13 +872,13 @@ public final class DarkCombat {
         return loaded(level, from, to) && clip(level, caster, from, to).getType() == HitResult.Type.MISS;
     }
 
-    private static void crater(ServerLevel level, ServerPlayer caster, Vec3 at, double radius, double depth, double resistance) {
+    private static void crater(ServerLevel level, LivingEntity caster, Vec3 at, double radius, double depth, double resistance) {
         double scale = BCConfig.DESTRUCTION_SCALE.get();
         Destruction.crater(level, caster, BlockPos.containing(at), radius * scale, depth * scale, resistance);
     }
 
     /** Coupe horizontale : trois sillons paralleles au ras du sol, espaces sur la largeur de la lame. */
-    private static void horizontalGash(ServerLevel level, ServerPlayer caster, Vec3 from, Vec3 to, Vec3 dir) {
+    private static void horizontalGash(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to, Vec3 dir) {
         Vec3 side = lateral(dir);
         for (double offset = -4; offset <= 4; offset += 4) {
             Vec3 shift = side.scale(offset).add(0, -1.1, 0);
@@ -823,7 +893,7 @@ public final class DarkCombat {
         return length < 1e-4 ? new Vec3(1, 0, 0) : side.scale(1 / length);
     }
 
-    private static void trench(ServerLevel level, ServerPlayer caster, Vec3 from, Vec3 to, double radius, double depth, double resistance) {
+    private static void trench(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 to, double radius, double depth, double resistance) {
         double scale = BCConfig.DESTRUCTION_SCALE.get();
         Destruction.trench(level, caster, from, to, radius * scale, depth * scale, resistance);
     }
@@ -834,12 +904,12 @@ public final class DarkCombat {
         return effect;
     }
 
-    private static void impact(ServerPlayer caster, LivingEntity target, Vec3 direction, float size) {
+    private static void impact(LivingEntity caster, LivingEntity target, Vec3 direction, float size) {
         Vec3 at = target.getBoundingBox().getCenter();
         cue(caster, DarkCue.HIT, at, at.add(direction), 0, size);
     }
 
-    private static void cue(ServerPlayer caster, DarkCue cue, Vec3 start, Vec3 end, int ticks, float value) {
+    private static void cue(LivingEntity caster, DarkCue cue, Vec3 start, Vec3 end, int ticks, float value) {
         BCNetwork.sendNear(caster, new DarkFxPacket(cue, caster.getId(), start, end, ticks, value));
     }
 }

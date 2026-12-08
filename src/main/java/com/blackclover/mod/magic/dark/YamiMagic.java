@@ -1,11 +1,13 @@
 package com.blackclover.mod.magic.dark;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellContext;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Arrays;
 
@@ -30,15 +32,22 @@ public final class YamiMagic extends MagicAttribute {
     @Override
     public void onUnequipped(ServerPlayer player) { DarkCombat.clear(player); }
 
-    /** L'ordre est celui du kit : Selected est un index sauvegarde, ajouter en fin de liste. */
+    /** Part de vie sous laquelle le PNJ Yami peut relacher son ultime. */
+    static final float NPC_ULTIMATE_HEALTH = .5f;
+
+    /**
+     * L'ordre est celui du kit : Selected est un index sauvegarde, ajouter en fin de liste. Le role et les portees
+     * sont ceux du PNJ (docs/gameplay/YAMI_PNJ.md) : onde a distance, estoc au contact apres la ruee, posture du ki
+     * quand l'adversaire est sur lui, trou noir ouvert sur la cible, Lune comme renforcement, ultime a distance.
+     */
     enum Technique {
-        SLASH("dark_cloaked_slash", 20, 30, 18, 6),
-        THRUST("death_thrust", 32, 80, 34, 17),
-        KI("ki_perception", 30, 260, 10, -1),
-        HOLE("black_hole", 45, 240, 22, 10),
-        MOON("black_moon", 60, 640, 0, 17),
+        SLASH("dark_cloaked_slash", 20, 30, 18, 6, Spell.NpcRole.RANGED, 2.5, 32),
+        THRUST("death_thrust", 32, 80, 34, 17, Spell.NpcRole.CONTROL, 0, 7),
+        KI("ki_perception", 30, 260, 10, -1, Spell.NpcRole.COUNTER, 0, 6),
+        HOLE("black_hole", 45, 240, 22, 10, Spell.NpcRole.AREA, 6, 28),
+        MOON("black_moon", 60, 640, 0, 17, Spell.NpcRole.BUFF, 0, 10),
         /** Ultime cinematique : Yami reste engage jusqu'a sa liberation (voir DimensionTimeline). */
-        DIMENSION("dimension_slash", 200, 1200, 52, DimensionTimeline.RELEASE);
+        DIMENSION("dimension_slash", 200, 1200, 52, DimensionTimeline.RELEASE, Spell.NpcRole.AREA, 4, 48);
 
         final String id;
         final int mana;
@@ -46,13 +55,15 @@ public final class YamiMagic extends MagicAttribute {
         final float damage;
         /** Dernier tick d'engagement ; -1 : le sort n'engage pas le lanceur. */
         final int engaged;
+        final Spell.NpcUse use;
 
-        Technique(String id, int mana, int cooldown, float damage, int engaged) {
+        Technique(String id, int mana, int cooldown, float damage, int engaged, Spell.NpcRole role, double min, double max) {
             this.id = id;
             this.mana = mana;
             this.cooldown = cooldown;
             this.damage = damage;
             this.engaged = engaged;
+            this.use = new Spell.NpcUse(role, min, max);
         }
     }
 
@@ -70,6 +81,7 @@ public final class YamiMagic extends MagicAttribute {
         }
 
         @Override public float baseDamage() { return technique.damage; }
+        @Override public NpcUse npcUse() { return technique.use; }
         @Override public int holdRepeatTicks() { return technique == Technique.SLASH ? SLASH_HOLD_TICKS : 0; }
         @Override public boolean interruptibleCharge() { return chargeable(); }
 
@@ -81,5 +93,20 @@ public final class YamiMagic extends MagicAttribute {
 
         @Override
         public void startCharge(ServerPlayer caster) { DarkCombat.startCharge(caster); }
+
+        /**
+         * Le PNJ vise sa cible, a portee et en vue, sans charge. L'ultime se garde pour un combat engage : sous la
+         * moitie de sa vie, comme la troisieme phase de Lucifero.
+         */
+        @Override
+        public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
+            double distance = caster.distanceTo(target);
+            if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
+            if (!caster.hasLineOfSight(target)) return false;
+            if (technique == Technique.DIMENSION && caster.getHealth() > caster.getMaxHealth() * NPC_ULTIMATE_HEALTH) {
+                return false;
+            }
+            return DarkCombat.begin(caster, technique, technique.damage, target);
+        }
     }
 }

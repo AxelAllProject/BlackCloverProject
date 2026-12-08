@@ -21,7 +21,7 @@ Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes 
 | Chevalier-mage supérieur | `senior` | 4 | Chevaliers | 4 |
 | Grand chevalier-mage | `grand` | 5 | Chevaliers | 5 |
 | Vice-capitaine | `vice_captain` | 6 | Chevaliers | nouveau |
-| Niveau Capitaine | `captain` | 7 | Chevaliers | 6 |
+| Niveau Capitaine (Yami, capitaine de Spade) | `captain` | 7 | Chevaliers | 6 |
 | Mage légendaire (Licht, Patry) | `legend` | 7,5 | PNJ | 7 |
 | Niveau Empereur-Mage (Julius) | `wizard_king` | 8 | Chevaliers | 8 |
 | Démon inférieur | `lower_devil` | 3 | PNJ | nouveau |
@@ -30,7 +30,7 @@ Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes 
 | Démon suprême (Lucifero, Beelzebub, Astaroth) | `supreme_devil` | 9 | PNJ | nouveau |
 
 - **Promotion.** Les joueurs gravissent seulement la piste des chevaliers : Grand chevalier (niveau 25), Vice-capitaine (28), Capitaine (34), puis Empereur-Mage (50). Le Capitaine est donc juste sous l'Empereur-Mage. Les exploits du Mage légendaire (`hundred_victories`, `explorer`) sont passés à l'Empereur-Mage. Un joueur déjà Légendaire le reste ; sa promotion suivante est l'Empereur-Mage.
-- **Puissance canonique du personnage** (2026-12-08). Arrivé en haut de la piste avec **tous les exploits**, le joueur prend le grade de son personnage s'il est plus haut : Lucifero devient **Démon suprême** (puissance 9), au niveau 50. Tous les exploits obtenus et ce grade atteint, chaque statistique vaut au moins celle du PNJ du même nom (`RpgNpcDefinition`, grade et race compris). Julius reste Empereur-Mage mais prend la réserve de mana du PNJ. Patry aussi : son grade de PNJ (Légendaire) est sous l'Empereur-Mage. Yami n'a pas de fiche de PNJ : rien ne change pour lui. Aucun point à répartir : `manualPoints` reste à `false` par défaut.
+- **Puissance canonique du personnage** (2026-12-08). Arrivé en haut de la piste avec **tous les exploits**, le joueur prend le grade de son personnage s'il est plus haut : Lucifero devient **Démon suprême** (puissance 9), au niveau 50. Tous les exploits obtenus et ce grade atteint, chaque statistique vaut au moins celle du PNJ du même nom (`RpgNpcDefinition`, grade et race compris). Julius reste Empereur-Mage mais prend la réserve de mana du PNJ. Patry (Légendaire) et Yami (Capitaine) restent aussi Empereur-Mage, car leur grade de PNJ est plus bas ; ils prennent les statistiques du PNJ quand elles dépassent les leurs, par exemple la Force de Yami. Aucun point à répartir : `manualPoints` reste à `false` par défaut.
 - **Rangs de PNJ.** Le Mage légendaire et les démons ne s'obtiennent pas par promotion. Ils se donnent dans `[rpg.npcs.<id>] rank`, ou par la commande pour les essais.
 - **Changements d'équilibre.** Le capitaine de Spade passe de la puissance 6 à 7, Licht et Patry de 7 à 7,5. Ils sont un peu plus solides et plus rapides qu'avant.
 - **Exploits.** `senior_defeated` et `captain_defeated` comptent les victoires contre un rang de puissance au moins égale (4 et 7) : un démon de haut rang compte comme un capitaine.
@@ -76,7 +76,7 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 
 Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Sa probabilité d’apparition naturelle est à zéro par défaut.
 
-L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius.
+L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius. Yami Sukehiro (unique, plaines et forêts, joueur de niveau 30) et Lucifero (unique, biomes sombres, joueur de niveau 50) apparaissent rarement, Lucifero beaucoup plus rarement ([YAMI_PNJ.md](YAMI_PNJ.md), [LUCIFERO.md](LUCIFERO.md)).
 
 ## Ajouter du contenu
 

@@ -172,7 +172,7 @@ La session « Rework de Julius et rangs de puissance supplémentaires » (branch
 | Niveau | 50 | — |
 | Profil d'IA | BALANCED, mêlée et sorts à parts égales | — |
 | Faction | `underworld_devils`, hostile à tous les royaumes | — |
-| Apparition naturelle | Aucune (œuf, commande ou script) | — |
+| Apparition naturelle | Très rare et unique : `minecraft:dark_forest` et `minecraft:deep_dark`, joueur de niveau 50, `chancePerCheck` 0,002 (depuis le 8 décembre 2026) | Yami 0,006, Julius 0,012 |
 
 ### 6.3 IA du boss
 
@@ -213,7 +213,7 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 4. L'ultime : cratère de 64 blocs de rayon, pression sur 96 blocs, 13 s.
 5. La pression de l'aura (lenteur selon l'écart de grade, PNJ faibles qui fuient).
 6. Le rang : `SUPREME_DEVIL`, rang le plus haut de l'échelle par puissance ; pas de rang donné au joueur.
-7. Boss sans apparition naturelle.
+7. Boss sans apparition naturelle. Remplacé le 8 décembre 2026 par une apparition naturelle très rare (section 6.2).
 
 ## 10. Écarts avec la proposition (état au 2026-12-07)
 
@@ -223,6 +223,7 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 - **Sons** : les identifiants `gravity.*` sont enregistrés. Les fichiers `.ogg`, eux, sont sur la branche de l'ultime : avant sa fusion, les sorts sont muets. Le grondement d'aura en boucle n'est pas encore joué.
 - **Rang** : `SUPREME_DEVIL` depuis la fusion avec l'échelle par puissance (8171fe1) ; le champ compare les puissances, plus les numéros d'ordre.
 - **Champ de gravité** (2026-12-08) : l'ancienne aura de 10 blocs (lenteur selon l'écart, recul des Juniors) est remplacée par le champ de 64 blocs de la section 5. Le réglage `auraRadius` disparaît au profit de `fieldRadius` ; une config existante garde l'ancienne clé sans effet.
+- **Apparition naturelle** (2026-12-08) : comme les autres PNJ uniques, mais très rarement (voir section 6.2). Le point d'apparition est cherché en surface (`RpgNpcSpawns`) : en pratique seule la forêt sombre compte, la `deep_dark` souterraine n'est atteinte que si la colonne visée y débouche. Une configuration déjà écrite garde ses anciennes valeurs (`chancePerCheck = 0.0`, `biomes = []`) : il faut les modifier ou supprimer la section `[rpg.npcs.lucifero]` pour obtenir les nouveaux défauts.
 - **Fichiers réels** :
   - rendu : `client/render/LuciferoRenderers` (boss, échelle 1,3) et `LuciferoPlayerRenderer` (joueur, échelle 1,1, réglage client `luciferoModel`) ;
   - effets : `client/gravity/GravityFx`, `GravityShapes` (formes et aura, dessinées par les passes de `DarkShapes`) et `LuciferoPoses` (clips de sort du joueur, horloge client) ;

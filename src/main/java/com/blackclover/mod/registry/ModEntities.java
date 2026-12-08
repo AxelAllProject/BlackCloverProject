@@ -9,6 +9,7 @@ import com.blackclover.mod.entity.LuciferoEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.PatryEntity;
+import com.blackclover.mod.entity.YamiEntity;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -67,6 +68,11 @@ public final class ModEntities {
             () -> EntityType.Builder.of(LuciferoEntity::new, MobCategory.MONSTER)
                     .sized(.8f, 2.6f).clientTrackingRange(16).fireImmune().build(BlackClover.MODID + ":lucifero"));
 
+    /** Yami Sukehiro, capitaine du Taureau noir : modele GeckoLib de l'apparence de joueur. */
+    public static final RegistryObject<EntityType<YamiEntity>> YAMI = ENTITIES.register("yami_sukehiro",
+            () -> EntityType.Builder.of(YamiEntity::new, MobCategory.CREATURE)
+                    .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":yami_sukehiro"));
+
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
                 (type, level) -> new RpgNpcEntity(type, level, definition), MobCategory.CREATURE)
@@ -97,5 +103,6 @@ public final class ModEntities {
                 .add(Attributes.MOVEMENT_SPEED, .39).add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, .47).build());
         event.put(LUCIFERO.get(), LuciferoEntity.createAttributes().build());
+        event.put(YAMI.get(), YamiEntity.createAttributes().build());
     }
 }
