@@ -231,7 +231,9 @@ public final class GravityMagicTests {
         DevilPresence.press(h.getLevel(), lucifero);
         var slow = scout.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
         h.assertTrue(slow != null && slow.getAmplifier() == 2, "A Junior far below feels Slowness III");
-        h.assertTrue(!julius.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "The same rank feels nothing");
+        var kingSlow = julius.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        h.assertTrue(kingSlow != null && kingSlow.getAmplifier() == 0,
+                "The Wizard King, one power step below the Supreme Devil, feels only Slowness I");
         h.assertTrue(scout.getTarget() == null, "A Junior NPC gives up attacking Lucifero");
         done(h, lucifero, scout, julius);
     }
