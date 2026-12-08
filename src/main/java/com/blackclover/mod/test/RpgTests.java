@@ -245,7 +245,8 @@ public final class RpgTests {
                 CombatEngine.tickNpc(guard);
                 if (elapsed == 50) {
                     h.assertTrue(impacts[0] >= 4, "Le PNJ doit enchainer ses coups de base : " + impacts[0] + " contacts");
-                    h.assertTrue(peakRecoil[0] < .6, "Les coups avant le final ne projettent pas : " + peakRecoil[0]);
+                    // Les coups de base reculent nettement (combats moins statiques), sans atteindre le coup final.
+                    h.assertTrue(peakRecoil[0] < 1, "Les coups avant le final ne projettent pas : " + peakRecoil[0]);
                     h.succeed();
                 }
             });

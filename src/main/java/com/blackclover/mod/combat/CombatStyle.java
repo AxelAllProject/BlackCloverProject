@@ -11,17 +11,17 @@ public enum CombatStyle {
     // les clips katana_* de Yami (Blockbench) sont cales sur ces durees et ces contacts. Les deux derniers
     // arguments sont l'avancee et la posture infligee.
     FISTS("fists",
-            Technique.strike("jab", 8, 3, 0, 3.5, 2.8, 24, 0.40, 0.6, 8),          // Direct
-            Technique.strike("hook", 10, 4, 1, 4.0, 2.9, 40, 0.45, 0.5, 11),       // Crochet
-            Technique.strike("kick", 10, 4, 1, 4.5, 3.2, 28, 0.55, 0.7, 12),       // Coup de pied
-            Technique.strike("uppercut", 11, 5, 2, 5.0, 2.8, 32, 0.50, 0.6, 14),   // Uppercut
-            Technique.strike("finisher", 14, 7, 4, 8.0, 3.3, 43, 1.45, 1.4, 26)),
+            Technique.strike("jab", 8, 3, 0, 3.5, 2.8, 24, 0.65, 0.6, 8),          // Direct
+            Technique.strike("hook", 10, 4, 1, 4.0, 2.9, 40, 0.70, 0.5, 11),       // Crochet
+            Technique.strike("kick", 10, 4, 1, 4.5, 3.2, 28, 0.80, 0.7, 12),       // Coup de pied
+            Technique.strike("uppercut", 11, 5, 2, 5.0, 2.8, 32, 0.75, 0.6, 14),   // Uppercut
+            Technique.strike("finisher", 14, 7, 4, 8.0, 3.3, 43, 2.60, 1.4, 26)),   // Coup final : projette loin
     SWORD("sword",
-            Technique.strike("horizontal", 10, 4, 1, 4.3, 3.4, 46, 0.40, 0.7, 10),
-            Technique.strike("reverse", 10, 4, 1, 4.6, 3.5, 48, 0.45, 0.6, 11),
-            Technique.strike("diagonal", 12, 5, 2, 5.2, 3.6, 27, 0.55, 0.9, 14),
-            Technique.strike("circular", 12, 6, 2, 5.6, 3.7, 76, 0.60, 0.5, 15).sweeping(3),
-            Technique.strike("cleave", 16, 8, 4, 9.0, 3.85, 38, 1.65, 1.6, 30));   // Coup final
+            Technique.strike("horizontal", 10, 4, 1, 4.3, 3.4, 46, 0.65, 0.7, 10),
+            Technique.strike("reverse", 10, 4, 1, 4.6, 3.5, 48, 0.70, 0.6, 11),
+            Technique.strike("diagonal", 12, 5, 2, 5.2, 3.6, 27, 0.80, 0.9, 14),
+            Technique.strike("circular", 12, 6, 2, 5.6, 3.7, 76, 0.85, 0.5, 15).sweeping(3),
+            Technique.strike("cleave", 16, 8, 4, 9.0, 3.85, 38, 2.40, 1.6, 30));   // Coup final
 
     public static final int COMBO_LENGTH = 5;
     private final String id;

@@ -150,6 +150,12 @@ Une pluie, c'est des dizaines de coups. Téléporter le corps à chaque flèche 
 
 Le vacillement est la version courte : dissolution aux ticks 0 et 1, reformation au tick 2 au même endroit, image rémanente qui s'éteint en 4 ticks.
 
+**Renforcement du 8 décembre 2026** (retour de l'utilisateur : entre deux PNJ, on ne voyait pas assez les téléportations). L'effet reste commun à tous, mais plus lisible de loin (`FlashStepFx`) :
+- traits de vitesse 2,6 fois plus larges, visibles 14 ticks ;
+- traîne lumineuse (particules `END_ROD`) sur tout le trajet, qui reste environ une seconde ;
+- éclair blanc et gerbe d'étincelles au départ, éclair et onde de poussière à l'arrivée ;
+- image rémanente de 12 ticks à 80 % d'opacité, poussière doublée.
+
 ### 4.3 Un effet commun à tous
 
 **Décision du 2 décembre 2026 : une seule téléportation pour tout le monde.** Il y aura beaucoup de personnages ; modéliser une matière par magie (plumes, fumée, cadran…) coûterait cher pour peu de gain tant que le jeu n'est pas plus avancé. Toutes les téléportations (saut d'esquive, vacillement, contre-téléportation, dash instantané) partagent donc le même petit effet de vitesse :

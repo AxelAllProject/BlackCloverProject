@@ -739,4 +739,10 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - Les autres PNJ jouaient déjà les clips communs.
   - L'eau proche de l'arène de capture vient du terrain d'origine, que l'ultime a ouvert.
   - Pas de vérification multijoueur.
+- **Quatrième retour (même jour).**
+  - Recul relevé deux fois à la demande. Coups de base : 0,65 à 0,80 aux poings et 0,65 à 0,85 à l'épée et au katana (au lieu de 0,40 à 0,60). Coups finaux : 2,60 aux poings et 2,40 à l'épée (au lieu de 1,45 et 1,65).
+  - Les joueurs et les PNJ partagent ces valeurs ; seule la résistance au recul de la cible change.
+  - Le test `npcswordusessharedbasestrikes` borne maintenant le recul des coups de base sous 1, comme le test joueur.
+  - Téléportations : faisceau 2,6 fois plus large et visible 14 ticks, traîne lumineuse sur le trajet, éclair et gerbe d'étincelles au départ, éclair à l'arrivée, image rémanente de 12 ticks (GUIDE_03).  - Commande : `./gradlew runGameTestServer`. Avec le coup final à 2,20, deux exécutions : `All 178 required tests passed :)`. Avec le recul relevé partout : `npcswordusessharedbasestrikes` échoue deux fois (borne de 0,6, recul mesuré 0,77), plus une fois `cloverandspadeduelwithoutplayertargeting`, instable connu. Après la correction de la borne, deux exécutions : `All 178 required tests passed :)`.
+  - Capture Lucifero contre Yami : les traits larges et les nuages de téléportation se voient, mais l'écran devient chargé quand les sorts tombent en même temps. Une première capture Yami contre Julius n'a rien montré : ils sont du même royaume et ne se battent pas.
 
