@@ -25,7 +25,7 @@ import static com.blackclover.mod.magic.gravity.DevilKingTimeline.*;
  * franches du relachement jusqu'a {@code RELEASE}, puis retour en fondu a sa vue (docs/gameplay/LUCIFERO.md,
  * section 4) :
  * <ol>
- *     <li>montee : plan bas, de face, en contre-plongee, la lune de sang se leve derriere lui (2:07) ;</li>
+ *     <li>montee : plan bas, de face, en contre-plongee, ailes ouvertes sur le ciel du crepuscule ;</li>
  *     <li>index leve : plan serre sur la main levee, de trois quarts bas (1:05) ;</li>
  *     <li>singularite : plan large presque horizontal, la sphere nait tres haut au-dessus de la zone ;</li>
  *     <li>arrachement : plan lateral qui tourne lentement, les pans montent en spirale ;</li>
@@ -149,10 +149,12 @@ public final class DevilKingCamera {
         Shot shot;
         boolean close = false;
         if (t < FINGER) {
-            // Montee : de face, au ras du sol, en contre-plongee ; il s'eleve devant la lune qui se leve.
+            // Montee : de face, en legere contre-plongee, plan rapproche qui le suit (1:21 et 2:07 de la reference) ;
+            // l'horizon reste dans le bas du cadre, les ailes s'ouvrent sur les nuages du crepuscule.
             float k = (float) smooth(ramp(t, RISE, FINGER));
-            Vec3 at = ground.add(d.scale(Mth.lerp(k, 9, 13))).add(right.scale(Mth.lerp(k, -2.5, -1.5))).add(0, .6, 0);
-            shot = new Shot(at, p.add(0, Mth.lerp(k, 1.6, 1.4), 0), Mth.lerp(k, 74, 66), Mth.lerp(k, 2, 0));
+            Vec3 at = p.add(d.scale(Mth.lerp(k, 6.5, 7.5))).add(right.scale(Mth.lerp(k, -1.8, -1.2)));
+            at = new Vec3(at.x, Math.max(ground.y + .8, p.y - Mth.lerp(k, 1.2, 2.2)), at.z);
+            shot = new Shot(at, p.add(0, Mth.lerp(k, 1.5, 1.7), 0), Mth.lerp(k, 62, 54), Mth.lerp(k, 2, 0));
             close = true;
         } else if (t < SINGULARITY) {
             // Index leve : plan serre sur la main droite, de trois quarts bas ; le visage reste a distance.

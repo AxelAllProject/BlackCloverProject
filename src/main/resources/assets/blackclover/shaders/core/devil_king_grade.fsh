@@ -1,9 +1,11 @@
 #version 150
 
-// Etalonnage de la Gravite du Roi demon (docs/gameplay/LUCIFERO.md, section 4).
-// - Le monde vire au sang : ombres pourpres presque noires, tons moyens cramoisis, brume rouge avec la distance.
-// - Ciel de nuit rouge, voiles de nuages sombres, lune de sang geante derriere Lucifero (Night) ; apres l'impact,
-//   jour rouge orange comme le plan aerien du cratere (1:07).
+// Etalonnage de la Gravite du Roi demon (docs/gameplay/LUCIFERO.md, section 4), d'apres l'episode 10 de la
+// saison 2 de l'anime et les chapitres 318-319 du manga :
+// - Ciel de crepuscule : nuages lourds bordeaux presque noirs en haut, bande magenta brulante a l'horizon, brume
+//   violet bleu sous l'horizon. Ni lune ni disque derriere Lucifero, ni ecran teinte d'une seule couleur.
+// - Le relief garde ses couleurs, tirees vers le violet dans les ombres et le rose dans les lumieres.
+// - Traits de pression sombres qui tombent pendant l'ecrasement (Streaks), comme les lignes noires de l'anime.
 // - La singularite eclaire le relief d'une lueur violette et courbe la lumiere autour d'elle (Lens).
 // - Ondes annulaires projetees sur le sol (WaveA : pression puis tension, WaveB : onde de choc de l'impact).
 // - Les marches du cratere en terrasses rougeoient apres l'impact (Crater, CraterGlow).
@@ -15,12 +17,11 @@ uniform mat4 ProjInv;
 uniform mat4 ViewInv;
 uniform mat4 ViewProj;
 uniform float Time;
-uniform float Red;
+uniform float Grade;
 uniform float Night;
 uniform float Dark;
+uniform float Streaks;
 uniform vec3 Flash;
-uniform vec3 MoonDir;
-uniform float MoonSize;
 uniform vec4 Sphere;
 uniform float SphereLight;
 uniform float Lens;
@@ -34,10 +35,10 @@ uniform float CraterDepth;
 in vec2 texCoord;
 out vec4 fragColor;
 
-const vec3 SHADOW = vec3(0.06, 0.004, 0.012);
-const vec3 MID = vec3(0.62, 0.11, 0.10);
-const vec3 HIGH = vec3(1.0, 0.78, 0.70);
-const vec3 HAZE = vec3(0.55, 0.12, 0.10);
+const vec3 SHADOW = vec3(0.05, 0.035, 0.12);
+const vec3 MID = vec3(0.50, 0.25, 0.42);
+const vec3 HIGH = vec3(1.0, 0.82, 0.84);
+const vec3 HAZE = vec3(0.62, 0.26, 0.46);
 const vec3 VIOLET = vec3(0.62, 0.24, 1.0);
 
 vec3 tone(float l) {
@@ -74,32 +75,38 @@ float fbm(vec2 p) {
 }
 
 vec3 sky(vec3 dir) {
-    float up = clamp(dir.y, -0.2, 1.0);
-    // Nuit de sang : horizon cramoisi, zenith presque noir, longues bandes de nuages sombres.
-    vec3 night = mix(vec3(0.52, 0.06, 0.05), vec3(0.09, 0.0, 0.015), smoothstep(-0.05, 0.75, up));
-    vec2 flow = dir.xz / max(0.08, dir.y + 0.18);
-    float clouds = fbm(flow * vec2(0.9, 2.6) + vec2(Time * 0.004, 0.0));
-    night = mix(night, night * vec3(0.35, 0.18, 0.2), smoothstep(0.45, 0.75, clouds) * (1.0 - smoothstep(0.1, 0.8, up)));
-    night += vec3(0.5, 0.05, 0.03) * smoothstep(0.6, 0.85, clouds) * 0.18 * (1.0 - up);
-    // Jour rouge du bilan : orange a l'horizon, rouge sombre au zenith.
-    vec3 day = mix(vec3(0.95, 0.42, 0.22), vec3(0.42, 0.1, 0.09), smoothstep(-0.05, 0.85, up));
-    day *= 0.85 + 0.2 * clouds;
-    vec3 color = mix(day, night, Night);
-    // Lune de sang : disque rouge aux mers sombres, limbe assombri, halo.
-    float m = dot(dir, MoonDir);
-    float angle = acos(clamp(m, -1.0, 1.0));
-    vec3 east = normalize(cross(MoonDir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
-    vec3 north = cross(east, MoonDir);
-    vec2 p = vec2(dot(dir, east), dot(dir, north)) / sin(MoonSize);
-    float r = length(p);
-    float disc = 1.0 - smoothstep(0.985, 1.0, r);
-    float maria = smoothstep(0.42, 0.68, fbm(p * 2.2 + 3.1));
-    float limb = sqrt(max(0.0, 1.0 - r * r));
-    vec3 moon = mix(vec3(0.82, 0.1, 0.06), vec3(0.38, 0.02, 0.03), maria) * (0.45 + 0.65 * limb);
-    moon += vec3(1.0, 0.3, 0.15) * pow(1.0 - limb, 6.0) * 0.4;
-    float glow = exp(-max(0.0, angle - MoonSize) * 9.0) * 0.45 + exp(-max(0.0, angle - MoonSize) * 2.2) * 0.12;
-    vec3 withMoon = mix(color + vec3(0.9, 0.12, 0.06) * glow, moon, disc);
-    return mix(color, withMoon, Night);
+    float up = clamp(dir.y, -0.4, 1.0);
+    // Degrade du crepuscule : brume violet bleu sous l'horizon, liseré orange rose, bande magenta, cramoisi, zenith
+    // bordeaux presque noir.
+    vec3 color = mix(vec3(0.24, 0.17, 0.40), vec3(0.10, 0.07, 0.20), smoothstep(0.0, -0.35, up));
+    color = mix(color, vec3(1.0, 0.56, 0.46), smoothstep(-0.04, 0.0, up));
+    color = mix(color, vec3(0.98, 0.32, 0.52), smoothstep(0.0, 0.07, up));
+    color = mix(color, vec3(0.55, 0.10, 0.28), smoothstep(0.07, 0.32, up));
+    color = mix(color, vec3(0.10, 0.025, 0.09), smoothstep(0.32, 0.85, up));
+    // Nuages lourds : bandes sombres etirees, plus denses vers le haut, dessous rosis pres de l'horizon.
+    vec2 flow = dir.xz / max(0.06, dir.y + 0.12);
+    float clouds = fbm(flow * vec2(0.7, 2.4) + vec2(Time * 0.004, 0.0));
+    float cover = smoothstep(0.62 - 0.22 * Night - 0.25 * smoothstep(0.05, 0.6, up), 0.85, clouds) * smoothstep(0.0, 0.05, up);
+    vec3 cloud = mix(vec3(0.18, 0.04, 0.10), vec3(0.07, 0.015, 0.06), smoothstep(0.1, 0.7, up));
+    cloud += vec3(1.0, 0.36, 0.48) * (1.0 - smoothstep(0.0, 0.3, up)) * smoothstep(0.55, 0.8, clouds) * 0.45;
+    color = mix(color, cloud, cover * 0.92);
+    // Apres l'impact, le ciel s'eclaircit vers l'orange rose du bilan (Night retombe).
+    color *= mix(1.15, 0.8, Night);
+    return color;
+}
+
+/** Traits de pression : lignes fines et sombres qui tombent, au hasard des colonnes de l'ecran. */
+float streaks(vec2 uv) {
+    float columns = 260.0;
+    float column = floor(uv.x * columns);
+    float seed = hash(vec2(column, 7.13));
+    if (seed < 0.83) return 0.0;
+    float across = abs(fract(uv.x * columns) - 0.5);
+    float thin = 1.0 - smoothstep(0.08, 0.22 + 0.12 * fract(seed * 13.0), across);
+    float speed = 1.6 + 2.4 * fract(seed * 31.0);
+    float run = fract(uv.y * (0.7 + fract(seed * 7.0)) + Time * speed * 0.05 + seed * 9.0);
+    float span = 0.25 + 0.45 * fract(seed * 57.0);
+    return thin * smoothstep(0.0, 0.04, run) * (1.0 - smoothstep(span - 0.1, span, run));
 }
 
 void main() {
@@ -144,9 +151,10 @@ void main() {
     if (isSky) {
         graded = sky(dir);
     } else {
-        graded = tone(l) * (1.0 - 0.45 * Night);
-        float haze = 1.0 - exp(-length(pos) / 110.0);
-        graded = mix(graded, mix(vec3(0.9, 0.4, 0.22), HAZE, Night), haze * 0.55);
+        // Les teintes de la scene restent lisibles : la tonalite violette et rose se melange a la couleur d'origine.
+        graded = mix(tone(l), scene * vec3(1.0, 0.70, 0.92), 0.38) * (1.0 - 0.35 * Night);
+        float haze = 1.0 - exp(-length(pos) / 140.0);
+        graded = mix(graded, mix(vec3(0.95, 0.48, 0.52), HAZE, Night), haze * 0.6);
         // Lueur violette de la singularite sur le relief.
         if (Sphere.w > 0.05) {
             vec3 toSphere = pos - Sphere.xyz;
@@ -181,10 +189,11 @@ void main() {
         }
     }
     graded *= 1.0 - Dark * 0.5;
-    vec3 color = mix(scene, graded, Red);
-    color += photon * Red;
+    graded *= 1.0 - Streaks * 0.7 * streaks(texCoord);
+    vec3 color = mix(scene, graded, Grade);
+    color += photon * Grade;
     color += Flash;
     vec2 v = texCoord - 0.5;
-    color *= 1.0 - Red * 0.55 * dot(v, v) * 1.8;
+    color *= 1.0 - Grade * 0.45 * dot(v, v) * 1.8;
     fragColor = vec4(color, 1.0);
 }

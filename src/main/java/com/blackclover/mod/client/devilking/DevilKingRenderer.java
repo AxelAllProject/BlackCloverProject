@@ -49,7 +49,8 @@ import static com.blackclover.mod.magic.gravity.DevilKingTimeline.*;
  *     <li>apres les entites : les pans de terrain arraches, dessines avec leurs vrais blocs, qui montent en spirale
  *     vers la singularite, tournoient, sont avales ou retombent ;</li>
  *     <li>a la fin du rendu du monde, avec la vue reconstruite : etalonnage ({@code devil_king_grade}) qui fait
- *     virer le monde au sang, leve une lune rouge geante derriere Lucifero, eclaire le relief de la lueur violette
+ *     pose le ciel du crepuscule de l'anime (nuages bordeaux, horizon magenta), tire le relief vers le violet et le
+ *     rose sans l'aplatir, fait tomber les traits de pression, eclaire le relief de la lueur violette
  *     de la singularite, courbe la lumiere autour d'elle (lentille gravitationnelle), fait courir les ondes au sol et
  *     rougeoyer les marches du cratere ;</li>
  *     <li>la singularite : sphere noire opaque au lisere violet, halo additif, disque d'accretion incline ;</li>
@@ -216,22 +217,20 @@ public final class DevilKingRenderer {
         return new Matrix4f().set(new Matrix3f(RenderSystem.getInverseViewRotationMatrix()).invert());
     }
 
-    /** Sang : ciel nocturne et lune de la montee jusqu'au bilan, puis jour rouge qui s'eteint a la fin. */
-    static float red(float t) {
+    /** Crepuscule de l'ultime : il monte avec Lucifero et s'eteint a la fin. */
+    static float grade(float t) {
         return (float) (smooth(ramp(t, 0, 18)) * (1 - smooth(ramp(t, RELEASE, END))));
     }
 
+    /** Ciel lourd et sombre jusqu'a l'impact, puis eclairci vers l'orange rose du bilan. */
     static float night(float t) {
         return (float) (smooth(ramp(t, 0, 24)) * (1 - smooth(ramp(t, IMPACT + 12, REVIEW + 30))));
     }
 
-    /** Direction de la lune : derriere Lucifero vu du plan de la montee, qui se leve pendant les premieres secondes. */
-    static Vec3 moon(DevilKingClient.Active active, float t) {
-        double elevation = Math.toRadians(Mth.lerp(smooth(ramp(t, 0, FINGER + 10)), 12, 34));
-        Vec3 back = active.heading.scale(-1);
-        Vec3 side = new Vec3(-active.heading.z, 0, active.heading.x).scale(.18);
-        Vec3 flat = back.add(side).normalize();
-        return new Vec3(flat.x * Math.cos(elevation), Math.sin(elevation), flat.z * Math.cos(elevation));
+    /** Traits de pression : ils tombent a l'index leve, s'epaississent a la tension, cessent a l'impact. */
+    static float streaks(float t) {
+        double press = smooth(ramp(t, FINGER + 6, FINGER + 18)) * .55 + smooth(ramp(t, TENSION - 10, TENSION + 4)) * .45;
+        return (float) (press * (1 - ramp(t, IMPACT, IMPACT + 2)));
     }
 
     private static void uniforms(DevilKingClient.Active active, float weight, RenderLevelStageEvent event, Matrix4f view,
@@ -243,16 +242,14 @@ public final class DevilKingRenderer {
         grade.safeGetUniform("ViewInv").set(new Matrix4f(view).invert());
         grade.safeGetUniform("ViewProj").set(new Matrix4f(projection).mul(view));
         grade.safeGetUniform("Time").set(t);
-        grade.safeGetUniform("Red").set(red(t) * weight);
+        grade.safeGetUniform("Grade").set(grade(t) * weight);
         grade.safeGetUniform("Night").set(night(t));
         float dark = (float) (.55 * smooth(ramp(t, TENSION - 4, FALL - 4)) * (1 - ramp(t, IMPACT, IMPACT + 3)));
         grade.safeGetUniform("Dark").set(dark * weight);
         float flash = (float) (Math.pow(1 - ramp(t, IMPACT, IMPACT + 14), 2.4) * (t >= IMPACT ? .5 : 0)
                 + Math.pow(1 - ramp(t, FINGER + 8, FINGER + 16), 2) * (t >= FINGER + 8 ? .08 : 0)) * weight;
         grade.safeGetUniform("Flash").set(flash * .85f, flash * .7f, flash);
-        Vec3 moon = moon(active, t);
-        grade.safeGetUniform("MoonDir").set((float) moon.x, (float) moon.y, (float) moon.z);
-        grade.safeGetUniform("MoonSize").set((float) Math.toRadians(13));
+        grade.safeGetUniform("Streaks").set(streaks(t) * weight);
         Vec3 sphere = active.sphere(t).subtract(eye);
         double radius = singularityRadius(t, s);
         grade.safeGetUniform("Sphere").set((float) sphere.x, (float) sphere.y, (float) sphere.z, (float) radius);
@@ -278,11 +275,11 @@ public final class DevilKingRenderer {
         grade.safeGetUniform("CraterDepth").set((float) (CRATER_DEPTH * s));
     }
 
-    /** Sans shaders : voile multiplicatif rouge sang. */
+    /** Sans shaders : voile multiplicatif violet rose, plus sombre tant que le ciel est lourd. */
     private static void veil(DevilKingClient.Active active, float weight, float partial) {
         float t = active.time(partial);
-        float red = red(t) * weight;
-        if (red <= .01f) return;
+        float tint = grade(t) * weight;
+        if (tint <= .01f) return;
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ZERO);
         RenderSystem.disableDepthTest();
@@ -296,7 +293,7 @@ public final class DevilKingRenderer {
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         float dark = night(t) * .35f;
-        float r = (1 - red * .08f) * (1 - dark), g = (1 - red * .78f) * (1 - dark), b = (1 - red * .72f) * (1 - dark);
+        float r = (1 - tint * .08f) * (1 - dark), g = (1 - tint * .42f) * (1 - dark), b = (1 - tint * .2f) * (1 - dark);
         buffer.vertex(-1, -1, 0).color(r, g, b, 1).endVertex();
         buffer.vertex(1, -1, 0).color(r, g, b, 1).endVertex();
         buffer.vertex(1, 1, 0).color(r, g, b, 1).endVertex();

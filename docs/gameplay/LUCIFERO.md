@@ -30,7 +30,7 @@ Source : `Astas New Devil Union vs Lucifero  Yami Returns 💀 「Black Clover S
 | 1:51 | Sourire, crocs | Présence, plaisir de dominer |
 | 1:52 | Coup de poing au visage ; Asta part au loin à travers une sphère sombre, ondes en arc | **Poing** qui expédie la cible à des dizaines de blocs |
 | 1:56-2:06 | Tous les personnages sont plaqués face contre un sol fissuré, incapables de se relever | **Écrasement de zone** : tout le monde cloué au sol |
-| 2:07-2:08 | Debout, de face, ailes ouvertes devant une lune rouge géante | Ciel rouge, lune de sang : **l'ambiance de son ultime** |
+| 2:07-2:08 | Debout, de face, ailes ouvertes ; derrière lui, une lune bordeaux très sombre, presque fondue dans les nuages | Ciel de crépuscule : **l'ambiance de son ultime**. Pas de lune dans le jeu : rendue en disque rouge vif, elle masquait tout (retirée le 2026-12-08 à la demande de l'utilisateur) |
 | 3:14-3:31 | Des pans entiers de château flottent dans le ciel et se disloquent | **Renversement de gravité** : blocs soulevés en l'air |
 | 3:43-3:47 | Des tourbillons sphériques traversent la pierre et laissent des trous parfaitement ronds | **Singularités** qui forent des tunnels propres |
 | 3:50 | Les habitants plaqués au sol, terrifiés | La pression touche même les spectateurs lointains |
@@ -108,14 +108,14 @@ Même architecture que les deux ultimes existants (GUIDE_01) : `DevilKingTimelin
 
 | Tick | Phase | Ce qu'on voit | Caméra |
 |---|---|---|---|
-| 0 | Montée | Lucifero s'élève de 14 blocs, les six ailes s'ouvrent une à une. Le ciel vire au rouge sang, une **lune rouge géante** se lève derrière lui | Plan bas, de face, en contre-plongée (2:07) |
-| 30 | Index levé | Il lève lentement l'index droit. Silence. Tout ce qui est dans la zone est plaqué au sol (pression, comme 1:56) | Gros plan sur la main, son visage flou derrière (1:05) |
+| 0 | Montée | Lucifero s'élève de 14 blocs, les six ailes s'ouvrent une à une. Le ciel vire au **crépuscule de l'animé** (1:31-2:13) : nuages lourds bordeaux en haut, bande magenta brûlante à l'horizon, brume violet bleu au sol ; le relief garde ses couleurs, tiré vers le violet et le rose. Aucun disque derrière lui | Plan bas, de face, en contre-plongée (2:07) |
+| 30 | Index levé | Il lève lentement l'index droit. Silence. Tout ce qui est dans la zone est plaqué au sol (pression, comme 1:56) ; de fins traits sombres tombent à l'écran (lignes de gravité de 1:31 et 1:39) | Gros plan sur la main, son visage flou derrière (1:05) |
 | 50 | Singularité | Une sphère noire naît très haut au-dessus de la zone ; elle grossit par pulsations de plus en plus rapprochées, bord violet, distorsion | Plan large presque horizontal |
 | 80 | Arrachement | Le sol se détache en dizaines de pans de terrain qui montent en spirale vers la sphère (maillages 3D fixes dans le monde, comme 3:14) | Plan latéral qui tourne lentement |
 | 140 | Tension | La sphère avale les pans, tout se tait, une onde annulaire parcourt le sol | Par-dessus l'épaule de Lucifero, la sphère au fond |
 | 160 | Chute | Il abaisse l'index d'un geste sec : la singularité s'effondre sur le sol | Coupe franche sur le point d'impact |
 | 162 | Impact | Destruction instantanée : un **cratère circulaire à gradins de 64 blocs de rayon** (terrasses concentriques, comme 1:07), douze cratères secondaires là où retombent les pans, onde de choc | Plan large qui recule |
-| 200 | Bilan | Plan aérien qui s'élève au-dessus du cratère ; le jour rouge revient lentement | Plan aérien (1:07) |
+| 200 | Bilan | Plan aérien qui s'élève au-dessus du cratère ; le ciel s'éclaircit vers l'orange rose | Plan aérien (1:07) |
 | 250 | Fin | Lucifero redescend, ailes repliées ; la caméra rend la main | — |
 
 Règles : ciblage d'une zone (le point visé jusqu'à 96 blocs, au sol), sans cible obligatoire. Une charge interrompue par un coup ne coûte rien. Une fois lâché, l'ultime est ininterruptible et Lucifero encaisse 40 % des dégâts. **Dégâts : 90 au centre, décroissant jusqu'au bord du cratère, plafond 140 par cible.** La pression initiale cloue tout dans 96 blocs. Le boss peut le lancer (`castNpc`, ligne de vue requise) avec la même mise en scène, **en dessous de 40 % de ses PV, une seule fois par combat**. Échelle réglable par `[gravity] devilKingScale` (0,1 à 3). Le GameTest réduit l'échelle pendant son exécution.
@@ -141,7 +141,7 @@ La puissance doit se sentir avant même qu'il attaque.
 **Seuil « première mage ».** La demande disait « vice-capitaine et en dessous KO, capitaine et au-dessus tiennent ». Le seuil par défaut est donc la puissance du Capitaine (7). Si « première mage » désignait les mages de première classe (grade Senior, puissance 4), il suffit de régler `fieldTankPower = 4` : les Seniors, Grands mages et Vice-capitaines tiendront alors aussi.
 
 **Apparition du boss** (œuf, `/summon` ou apparition scriptée), environ 4 s :
-1. Le ciel s'assombrit vers le rouge pour les joueurs à moins de 96 blocs (étalonnage client, pas de changement d'heure).
+1. Le ciel s'assombrit en crépuscule pourpre pour les joueurs à moins de 96 blocs (étalonnage client, pas de changement d'heure).
 2. Une sphère noire s'ouvre 8 blocs au-dessus du point d'apparition ; de l'encre noire en coule.
 3. Lucifero descend lentement de la sphère (clip `entrance`), ailes repliées, puis les ouvre d'un coup.
 4. À son arrivée, une onde de pression plaque au sol tout ce qui l'entoure dans 24 blocs pendant 2 s, et un cercle de fissures s'ouvre sous lui (cratère peu profond, restaurable).

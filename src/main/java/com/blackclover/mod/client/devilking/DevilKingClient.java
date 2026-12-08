@@ -237,7 +237,7 @@ public final class DevilKingClient {
 
     private static CloudStatus savedClouds;
 
-    /** Les nuages vanilla traverseraient le ciel de sang et la lune : retires pendant l'ultime. */
+    /** Les nuages vanilla traverseraient le ciel du crepuscule : retires pendant l'ultime. */
     private static void clouds(Minecraft mc) {
         boolean hide = false;
         for (Active active : ACTIVE) {

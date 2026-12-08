@@ -26,7 +26,7 @@ public final class DevilKingTimeline {
     /** Portee de visee du joueur, en blocs. */
     public static final double RANGE = 96;
 
-    /** Lucifero s'eleve, la lune vire au sang, la pression tombe sur la zone. */
+    /** Lucifero s'eleve, le ciel vire au crepuscule, la pression tombe sur la zone. */
     public static final int RISE = 0;
     /** Il leve un doigt : le ciel se creuse au-dessus de la cible. */
     public static final int FINGER = 30;

@@ -92,7 +92,7 @@
       ]
     },
     {
-      "name": "Red",
+      "name": "Grade",
       "type": "float",
       "count": 1,
       "values": [
@@ -116,6 +116,14 @@
       ]
     },
     {
+      "name": "Streaks",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "Flash",
       "type": "float",
       "count": 3,
@@ -123,24 +131,6 @@
         0,
         0,
         0
-      ]
-    },
-    {
-      "name": "MoonDir",
-      "type": "float",
-      "count": 3,
-      "values": [
-        0,
-        1,
-        0
-      ]
-    },
-    {
-      "name": "MoonSize",
-      "type": "float",
-      "count": 1,
-      "values": [
-        0.2
       ]
     },
     {
