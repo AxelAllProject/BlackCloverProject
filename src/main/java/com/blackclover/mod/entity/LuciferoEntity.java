@@ -31,7 +31,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 /**
  * Lucifero, Roi demon a 50 % (docs/gameplay/LUCIFERO.md). Il reprend l'IA commune des PNJ ({@code NpcCombatGoal}) avec
  * la magie de gravite, et y ajoute son apparition, sa barre de boss violette, le vol en combat et deux phases : sous
- * 60 % de vie ses recharges raccourcissent et l'aura grossit ; sous 40 %, une fois, il relache son ultime.
+ * 75 % de vie ses recharges raccourcissent, l'aura grossit et son ultime s'ouvre (une fois) ; sous 40 %, troisieme phase.
  */
 public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.idle");
@@ -42,9 +42,9 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     private static final EntityDataAccessor<Integer> PHASE =
             SynchedEntityData.defineId(LuciferoEntity.class, EntityDataSerializers.INT);
     /** Hauteur de vol au-dessus du sol : au repos, en combat a distance, au contact. */
-    private static final double HOVER_IDLE = .3, HOVER_FIGHT = 3, HOVER_MELEE = .6;
+    private static final double HOVER_IDLE = .3, HOVER_FIGHT = 1.4, HOVER_MELEE = .6;
     /** Seuils de phase (part de la vie). */
-    private static final float PHASE_TWO = .6f, PHASE_THREE = .4f;
+    private static final float PHASE_TWO = .75f, PHASE_THREE = .4f;
     /** Hauteur d'ou il sort de la sphere, au debut de l'apparition. */
     private static final double ENTRANCE_LIFT = 4.5;
 
@@ -60,12 +60,12 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 600)
+                .add(Attributes.MAX_HEALTH, 1024)
                 .add(Attributes.ARMOR, 14)
-                .add(Attributes.MOVEMENT_SPEED, .32)
+                .add(Attributes.MOVEMENT_SPEED, .42)
                 .add(Attributes.ATTACK_DAMAGE, 12)
                 .add(Attributes.FOLLOW_RANGE, 64)
-                .add(Attributes.KNOCKBACK_RESISTANCE, .9);
+                .add(Attributes.KNOCKBACK_RESISTANCE, .7);
     }
 
     @Override
@@ -78,11 +78,26 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     /** Ticks d'apparition restants : Lucifero descend de sa sphere, intouchable et immobile. */
     public int entranceLeft() { return entityData.get(ENTRANCE); }
 
-    /** Phase de combat : 1, 2 sous 60 % de vie, 3 sous 40 %. */
+    /** Phase de combat : 1, 2 sous 75 % de vie, 3 sous 40 %. */
     public int phase() { return entityData.get(PHASE); }
 
-    /** L'IA peut-elle relacher la Gravite du Roi demon ? Une seule fois, en troisieme phase. */
-    public boolean mayUnleash() { return phase() >= 3 && !unleashed && entranceLeft() <= 0; }
+    /**
+     * L'IA peut-elle relacher la Gravite du Roi demon ? Une seule fois par combat : des la deuxieme phase, ou des qu'il
+     * affronte au moins deux adversaires qui tiennent dans son champ (Capitaine et plus), comme face a Yami et Asta.
+     */
+    public boolean mayUnleash() { return !unleashed && entranceLeft() <= 0 && (phase() >= 2 || outnumbered()); }
+
+    /** Deux adversaires ou plus, a 32 blocs, qui le visent et tiennent debout dans son champ. */
+    private boolean outnumbered() {
+        int foes = 0;
+        for (var living : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(32))) {
+            if (living == this || !living.isAlive() || DevilPresence.hold(this, living) != DevilPresence.Hold.TANK) continue;
+            boolean foe = living instanceof net.minecraft.world.entity.Mob mob ? mob.getTarget() == this
+                    : living instanceof net.minecraft.world.entity.player.Player player && !player.isCreative() && !player.isSpectator();
+            if (foe && ++foes >= 2) return true;
+        }
+        return false;
+    }
 
     @Override
     public void tick() {
@@ -155,6 +170,10 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
 
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
+
+    /** Souverain de l'Enfer : trois fois la reserve et la regeneration de mana d'un PNJ de son niveau. */
+    @Override
+    protected float manaFactor() { return 3; }
 
     @Override
     protected float spellCooldownFactor() { return phase() >= 2 ? .75f : 1; }

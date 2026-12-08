@@ -31,14 +31,16 @@ import java.util.Map;
 
 /**
  * Rendu des teleportations, le meme pour tous les personnages : le corps est masque pendant le trajet, un
- * faisceau de traits de vitesse fins file du depart a l'arrivee et s'efface en trois dixiemes de seconde, une
- * image remanente reste la ou etait le corps et un peu de poussiere se souleve. Les traits sont modelises dans
- * Blender ({@code tools/cinematic/build_combat_fx.py}).
+ * faisceau de traits de vitesse file du depart a l'arrivee et s'efface en un demi-seconde, une image remanente
+ * reste la ou etait le corps, un eclair blanc marque le depart et une onde de poussiere s'ecarte a l'arrivee. Les
+ * traits sont modelises dans Blender ({@code tools/cinematic/build_combat_fx.py}).
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class FlashStepFx {
     /** Duree des traits de vitesse, en ticks. */
-    private static final int LIFE = 6;
+    private static final int LIFE = 10;
+    /** Epaisseur du faisceau : assez large pour se lire de loin, en combat entre PNJ. */
+    private static final double WIDTH = 1.8;
     /** Centre des traits au-dessus des pieds : mi-hauteur d'un corps. */
     private static final double HEIGHT = .9;
     /** Blanc a peine bleute, commun a tous. */
@@ -65,15 +67,28 @@ public final class FlashStepFx {
         if (!(mc.level.getEntity(packet.entityId()) instanceof LivingEntity entity)) return;
         // Esquive et vacillement laissent une image du corps a l'endroit quitte ; le dash a deja les siennes.
         if (packet.kind() != FlashStep.Kind.DASH && BCConfig.DASH_AFTERIMAGES.get()) {
-            DashAfterimages.post(entity, packet.from(), COLOR, 5, .5f);
+            DashAfterimages.post(entity, packet.from(), COLOR, 8, .65f);
         }
         int amount = switch (mc.options.particles().get()) {
-            case ALL -> 8;
-            case DECREASED -> 4;
+            case ALL -> 16;
+            case DECREASED -> 8;
             case MINIMAL -> 0;
         };
         dust(mc, entity, packet.from(), amount);
         if (moved) dust(mc, entity, packet.to(), amount / 2);
+        if (amount == 0 || !moved && packet.kind() == FlashStep.Kind.DASH) return;
+        // Eclair au depart et onde a l'arrivee : la teleportation se voit meme de loin, entre deux PNJ.
+        mc.level.addParticle(ParticleTypes.FLASH, packet.from().x, packet.from().y + HEIGHT, packet.from().z, 0, 0, 0);
+        ring(mc, moved ? packet.to() : packet.from(), amount);
+    }
+
+    /** Onde de poussiere qui s'ecarte au sol, en cercle. */
+    private static void ring(Minecraft mc, Vec3 at, int amount) {
+        for (int i = 0; i < amount; i++) {
+            double angle = Math.PI * 2 * i / amount;
+            double dx = Math.cos(angle), dz = Math.sin(angle);
+            mc.level.addParticle(ParticleTypes.CLOUD, at.x + dx * .4, at.y + .1, at.z + dz * .4, dx * .28, .01, dz * .28);
+        }
     }
 
     /** Petite bouffee de poussiere aux pieds, la ou le corps part et la ou il arrive. */
@@ -138,7 +153,7 @@ public final class FlashStepFx {
             right = right.normalize();
             Vec3 up = forward.cross(right);
             float alpha = (float) Math.pow(1 - age, 1.1);
-            LINES.draw(buffer, pose, camera, streak.from.add(0, HEIGHT, 0), right, up, forward, 1, 1,
+            LINES.draw(buffer, pose, camera, streak.from.add(0, HEIGHT, 0), right, up, forward, WIDTH, WIDTH,
                     tail * length, head * length, 0, COLOR, alpha);
         }
         VolumeMesh.end(buffer);

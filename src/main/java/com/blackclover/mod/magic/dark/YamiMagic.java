@@ -32,8 +32,11 @@ public final class YamiMagic extends MagicAttribute {
     @Override
     public void onUnequipped(ServerPlayer player) { DarkCombat.clear(player); }
 
-    /** Part de vie sous laquelle le PNJ Yami peut relacher son ultime. */
-    static final float NPC_ULTIMATE_HEALTH = .5f;
+    /**
+     * Part de vie sous laquelle le PNJ Yami peut relacher son ultime. Face a plus fort que lui (Julius, Lucifero), il
+     * le relache sans attendre : sous 50 %, contre Lucifero, il mourait avant de l'avoir lance.
+     */
+    static final float NPC_ULTIMATE_HEALTH = .75f;
 
     /**
      * L'ordre est celui du kit : Selected est un index sauvegarde, ajouter en fin de liste. Le role et les portees
@@ -103,7 +106,8 @@ public final class YamiMagic extends MagicAttribute {
             double distance = caster.distanceTo(target);
             if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
             if (!caster.hasLineOfSight(target)) return false;
-            if (technique == Technique.DIMENSION && caster.getHealth() > caster.getMaxHealth() * NPC_ULTIMATE_HEALTH) {
+            if (technique == Technique.DIMENSION && caster.getHealth() > caster.getMaxHealth() * NPC_ULTIMATE_HEALTH
+                    && com.blackclover.mod.rpg.RpgStats.rank(target).power() <= com.blackclover.mod.rpg.RpgStats.rank(caster).power()) {
                 return false;
             }
             return DarkCombat.begin(caster, technique, technique.damage, target);

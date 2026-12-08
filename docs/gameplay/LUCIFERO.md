@@ -44,7 +44,7 @@ Images toutes les 0,5 s de 1:00 à 4:00, puis rafales de 0,1 à 0,2 s sur le poi
 | Rayon du champ | 1:55-2:07 : Noelle au premier plan et Yami au fond sont plaqués en même temps, à 25-40 longueurs de corps l'un de l'autre ; le plan aérien de 2:06 montre des corps plaqués sur tout le cadre | au moins 50 à 70 m autour de lui | `fieldRadius` **64** (×1,5 en phase 2, donc 96) |
 | Durée du plaquage | De 1:55 à 2:07, personne ne se relève | au moins 12 s, sans interruption | renouvelé toutes les 10 ticks tant qu'on est dans le champ |
 | Qui résiste | Noelle et Yami (capitaine) rampent et relèvent la tête, mais restent au sol ; les spectateurs de 3:50 sont plaqués aussi | tout le monde est touché, les plus forts gardent un peu de mouvement | seuil `fieldTankPower` = 7 (Capitaine) : au-dessus, ralenti et légers dégâts ; en dessous, plaqué |
-| Portée du poing | 1:52,5 : impact ; à 1:53,1-1:53,6, Asta n'est plus qu'un point au bord du cadre, à côté d'un piton rocheux d'environ 30 m | 100 à 200 m en environ 1,5 s | `fistDistance` **160** blocs, à 6 blocs par tick (environ 1,3 s) ; le corps perce les murs et s'écrase au sol |
+| Portée du poing | 1:52,5 : impact ; à 1:53,1-1:53,6, Asta n'est plus qu'un point au bord du cadre, à côté d'un piton rocheux d'environ 30 m | 100 à 200 m en environ 1,5 s | `fistDistance` **40** blocs, à 6 blocs par tick (environ 0,3 s) ; le corps perce les murs et s'écrase au sol. Réduit de 160 le 2026-12-08 : à 160 blocs, la cible sortait des chunks chargés et disparaissait |
 | Zone de l'Écrasement | 1:56-2:06 : tous les combattants du champ de bataille sont plaqués en même temps | la même échelle que le champ | rayon **64** blocs, cuvette centrale de 38 |
 | Cratère de l'ultime | 1:08 : cuvette ronde à gradins, de la taille d'une ville | plusieurs centaines de mètres de large pour quelques dizaines de profondeur : plus de 10 de large pour 1 de profond | l'ultime garde son cratère à gradins de 64 blocs |
 | Sol du champ | 1:55-2:07 : plaques fissurées de 2 à 4 longueurs de corps, gravats ; les corps s'impriment à peine dans le sol | de nombreuses cuvettes de 4 à 8 m, profondes de moins d'un mètre | cratères du champ de 12 à 22 blocs de rayon et 2 de profondeur, un toutes les 30 ticks ; Écrasement sur 64 blocs : une cuvette plate centrale et douze secondaires |
@@ -89,7 +89,7 @@ Lucifero se bat **à mains nues**, avec le style Poings et les techniques commun
 | 3 | `singularity` | Singularité | 40 / 6 s | Une sphère noire tourbillonnante part en ligne droite sur 48 blocs. Elle **fore un tunnel parfaitement rond** (rayon 1,5) dans tout ce qui n'est pas plus dur que l'obsidienne, aspire les êtres proches de sa trajectoire (18 dégâts par contact), puis implose au bout. **Accroupi, sort tenu : jusqu'à cinq sphères en éventail**, une toutes les 4 ticks, avec entretien en mana comme la rafale des Épées de lumière. | 3:43-3:47 |
 | 4 | `gravity_reversal` | Renversement | 70 / 16 s | Dans un rayon de 10 blocs autour du point visé, **le sol et les êtres s'arrachent vers le ciel** : la croûte du terrain se détache en blocs qui montent en tournoyant, les ennemis flottent, impuissants. Après 2 s, il abaisse la main : tout retombe d'un coup (30 dégâts, cratère, gravats). | 1:34, 3:14-3:31 |
 | 5 | `gravity_ring` | Anneau de gravité | 45 / 14 s | Un anneau noir tourne autour de lui pendant 5 s. Il **dévie les projectiles** et repousse à 6 blocs quiconque frappe au corps à corps, avec un recul sec. Lucifero peut attaquer pendant ce temps. | 1:33 |
-| 6 | `kings_fist` | Poing du Roi démon | 50 / 9 s | Il attire la cible visée (jusqu'à 20 blocs) devant lui par la gravité, puis l'**expédie d'un coup de poing** : 34 dégâts, projection de **160 blocs** (`fistDistance`) à 6 blocs par tick. **Le corps défonce ce qu'il percute** : trou rond de 2,5 blocs de rayon dans chaque mur, 6 dégâts par mur (5 murs au plus), 12 contre un mur trop dur pour céder. Il retombe dans un cratère de 9 blocs de rayon et prend 8 dégâts à l'atterrissage, jamais les dégâts de chute vanilla. Le vol s'arrête avant tout chunk non simulé. De la saisie à l'atterrissage, le champ ne plaque pas la cible. Décisif : éclat d'impact. | 1:52 |
+| 6 | `kings_fist` | Poing du Roi démon | 50 / 9 s | Il attire la cible visée (jusqu'à 20 blocs) devant lui par la gravité, puis l'**expédie d'un coup de poing** : 34 dégâts, projection de **40 blocs** (`fistDistance`) à 6 blocs par tick. **Le corps défonce ce qu'il percute** : trou rond de 2,5 blocs de rayon dans chaque mur, 6 dégâts par mur (5 murs au plus), 12 contre un mur trop dur pour céder. Il retombe dans un cratère de 9 blocs de rayon et prend 8 dégâts à l'atterrissage, jamais les dégâts de chute vanilla. Le vol s'arrête avant tout chunk non simulé. De la saisie à l'atterrissage, le champ ne plaque pas la cible. Décisif : éclat d'impact. | 1:52 |
 | 7 | `devil_king_gravity` | Gravité du Roi démon (ultime) | 260 / 75 s, charge 2 s | Cinématique, section 4. | 1:07, 2:07, 3:14 |
 
 **Dégâts et défenses** : tous les sorts passent par les règles communes (esquive du grade, parade des sorts, posture, `NpcEndurance`). Les techniques à plusieurs coups utilisent le plafond par cible (`cappedHurt`). Seul l'ultime est inesquivable, comme la Taillade de Yami.
@@ -118,7 +118,7 @@ Même architecture que les deux ultimes existants (GUIDE_01) : `DevilKingTimelin
 | 200 | Bilan | Plan aérien qui s'élève au-dessus du cratère ; le ciel s'éclaircit vers l'orange rose | Plan aérien (1:07) |
 | 250 | Fin | Lucifero redescend, ailes repliées ; la caméra rend la main | — |
 
-Règles : ciblage d'une zone (le point visé jusqu'à 96 blocs, au sol), sans cible obligatoire. Une charge interrompue par un coup ne coûte rien. Une fois lâché, l'ultime est ininterruptible et Lucifero encaisse 40 % des dégâts. **Dégâts : 90 au centre, décroissant jusqu'au bord du cratère, plafond 140 par cible.** La pression initiale cloue tout dans 96 blocs. Le boss peut le lancer (`castNpc`, ligne de vue requise) avec la même mise en scène, **en dessous de 40 % de ses PV, une seule fois par combat**. Échelle réglable par `[gravity] devilKingScale` (0,1 à 3). Le GameTest réduit l'échelle pendant son exécution.
+Règles : ciblage d'une zone (le point visé jusqu'à 96 blocs, au sol), sans cible obligatoire. Une charge interrompue par un coup ne coûte rien. Une fois lâché, l'ultime est ininterruptible et Lucifero encaisse 40 % des dégâts. **Dégâts : 90 au centre, décroissant jusqu'au bord du cratère, plafond 140 par cible.** La pression initiale cloue tout dans 96 blocs. Le boss peut le lancer (`castNpc`, ligne de vue requise) avec la même mise en scène, **en dessous de 75 % de ses PV ou face à deux adversaires de rang Capitaine ou plus, une seule fois par combat**. Échelle réglable par `[gravity] devilKingScale` (0,1 à 3). Le GameTest réduit l'échelle pendant son exécution.
 
 ## 5. Aura et présence
 
@@ -136,7 +136,7 @@ La puissance doit se sentir avant même qu'il attaque.
 - puissance au moins égale à `fieldTankPower` (7, le Capitaine) : l'être **tient**. Il est ralenti selon l'écart et prend `fieldTankDamagePerSecond` (0,5) × écart de puissance par seconde : 1 par seconde pour un capitaine, 0,5 pour le Roi sorcier ;
 - en dessous (Vice-capitaine et moins) : l'être est **plaqué face contre terre**. Il ne peut ni bouger, ni sauter, ni frapper, ni lancer de sort. Il prend `fieldKnockoutDamagePerSecond` (4) par seconde, sans descendre sous `fieldHealthFloor` (10 % de ses PV) : le champ seul ne tue pas. Un PNJ plaqué lâche sa cible. Le client couche le modèle au sol (forme `PIN` du `GravityFxPacket`) ;
 - les projectiles qui entrent dans le rayon sont rabattus vers le sol ;
-- tant que quelqu'un subit le champ, un cratère large et peu profond s'ouvre toutes les 30 ticks (`fieldCraterTicks`) quelque part dans le rayon : 12 à 22 blocs de rayon, 2 de profondeur. Un cratère de 7 blocs s'ouvre aussi sous chaque corps qui vient d'être plaqué. Tout passe par `Destruction.press` (budget en temps, aucune mise à jour de voisins), coupable par `fieldCraters`.
+- tant que quelqu'un subit le champ, un cratère large et peu profond s'ouvre toutes les 30 ticks (`fieldCraterTicks`) quelque part dans le rayon : 12 à 22 blocs de rayon, 2 de profondeur. Depuis le 2026-12-08, il s'ouvre **loin des combattants** (le démon et ceux qui tiennent dans son champ, à rayon + 4 blocs au moins) et **à l'écart des 16 derniers cratères** (`DevilPresence.craterSpot`) : autant de destruction, mais répartie sur le terrain. Avant, les cratères s'empilaient sous le combat, qui finissait au fond d'une fosse. Un cratère de 7 blocs s'ouvre aussi sous chaque corps qui vient d'être plaqué. Tout passe par `Destruction.press` (budget en temps, aucune mise à jour de voisins), coupable par `fieldCraters`.
 
 **Seuil « première mage ».** La demande disait « vice-capitaine et en dessous KO, capitaine et au-dessus tiennent ». Le seuil par défaut est donc la puissance du Capitaine (7). Si « première mage » désignait les mages de première classe (grade Senior, puissance 4), il suffit de régler `fieldTankPower = 4` : les Seniors, Grands mages et Vice-capitaines tiendront alors aussi.
 
@@ -163,23 +163,33 @@ La session « Rework de Julius et rangs de puissance supplémentaires » (branch
 
 | Stat | Valeur | Repère |
 |---|---|---|
-| PV | 600, hors `npcHealthMultiplier` | Julius 300, Patry ~556 |
+| PV | 1024 (plafond de l'attribut vanilla), hors `npcHealthMultiplier` | Julius 616, Yami 434 en endurance |
 | Armure | 14 | Licht 9 |
 | Dégâts de mêlée | 12 | Licht 7,5 |
-| Vitesse | 0,32 (vol rapide en combat) | Patry 0,39 |
-| Résistance au recul | 0,9 | Licht 0,55 |
+| Vitesse | 0,42 (vol rapide en combat) ; dash de 10 blocs toutes les 14 ticks | Patry 0,39 |
+| Résistance au recul | 0,7 | Licht 0,55, Julius 0,4, Yami 0,3 |
 | Portée de suivi | 64 | Licht 48 |
 | Niveau | 50 | — |
-| Profil d'IA | BALANCED, mêlée et sorts à parts égales | — |
+| Profil d'IA | RANGED : il enchaîne ses sorts et ne descend au contact que pour frapper | — |
+| Mana | trois fois la règle commune (`manaFactor`) : 2 700 de réserve, environ 21 par seconde | — |
 | Faction | `underworld_devils`, hostile à tous les royaumes | — |
 | Apparition naturelle | Très rare et unique : `minecraft:dark_forest` et `minecraft:deep_dark`, joueur de niveau 50, `chancePerCheck` 0,002 (depuis le 8 décembre 2026) | Yami 0,006, Julius 0,012 |
 
 ### 6.3 IA du boss
 
 Il réutilise `NpcCombatGoal` et ses règles communes (posture, parades, endurance, télégraphes), avec trois ajouts :
-- **il se bat en l'air** : il flotte 2 à 4 blocs au-dessus du sol et descend pour les coups de mêlée ;
+- **il se bat en l'air, à hauteur d'homme** : il flotte à 1,4 bloc du sol (3 avant le 2026-12-08, ce qui rendait le combat vertical) et descend pour les coups de mêlée ;
 - **phrases de combat** : Index du Roi pour ouvrir, Poing du Roi démon contre une cible à mi-distance, Singularité contre une cible lointaine ou à couvert, Écrasement quand deux ennemis ou plus sont proches, Anneau quand il est pressé au corps à corps, Renversement contre un groupe ;
-- **phases** : sous 60 % de PV, ses recharges raccourcissent de 25 % et l'aura grossit ; sous 40 %, une fois, l'ultime.
+- **phases** : sous 75 % de PV, ses recharges raccourcissent de 25 %, l'aura grossit et l'ultime devient disponible (une fois par combat) ; sous 40 %, troisième phase. L'ultime s'ouvre aussi dès que deux adversaires ou plus, à 32 blocs, le visent et tiennent debout dans son champ (Capitaine et plus), comme face à Yami et Asta ;
+- **choix des sorts** : l'Anneau (contre) n'est lancé que sous la menace (coup qui part, cible au contact, riposte ouverte), sinon il vidait la réserve ; un ultime prêt reçoit un bonus de priorité.
+
+### 6.4 Domination au combat (2026-12-08)
+
+Réglé sur le GameTest `LuciferoDuelTests.luciferoDefeatsYamiAndJuliusTogether` : Lucifero seul contre Yami et Julius à la fois, endurance active.
+- **Coups du roi** (`DevilPresence.devilBlows`) : ses sorts et ses poings portent ×2 (`DEVIL_BLOWS`) sur tout ce qui n'est pas démon.
+- **Coups affaiblis** (`weakenedBlows`) : ceux qui tiennent dans le champ frappent à 1 − 0,25 × écart de puissance, jamais sous 35 % (Julius 75 %, Yami 50 %).
+- **Soins écrasés** (`crushedHealing`) : ceux qui tiennent dans le champ d'un Lucifero au combat ne gardent que 40 % de leurs soins (régénération d'endurance, Retour du temps).
+- Mesure (2026-12-08) : Yami tombe vers 2 400 ticks, Julius vers 3 800, Lucifero finit à 864 / 1 024 PV. Il lance Index, Poing, Écrasement, Anneau, Renversement et Singularité ; l'ultime part face aux deux adversaires.
 
 ## 7. Architecture prévue
 

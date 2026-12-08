@@ -60,7 +60,8 @@ public final class CombatTests {
                 if (elapsed == 42) {
                     h.assertTrue(Math.abs(100 - target.getHealth() - total) < .01,
                             "Quatre coups de base : " + (100 - target.getHealth()) + " au lieu de " + total);
-                    h.assertTrue(peakRecoil[0] < .5 && target.getDeltaMovement().y <= 0,
+                    // Un coup de base recule nettement (combats moins statiques), sans atteindre le coup final.
+                    h.assertTrue(peakRecoil[0] < 1 && target.getDeltaMovement().y <= 0,
                             "Un coup de base ne projette pas : " + peakRecoil[0]);
                     h.succeed();
                 }

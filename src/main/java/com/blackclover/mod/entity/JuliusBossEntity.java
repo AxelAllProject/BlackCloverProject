@@ -66,7 +66,7 @@ public class JuliusBossEntity extends RpgNpcEntity implements GeoEntity {
                 .add(Attributes.MOVEMENT_SPEED, 0.36)
                 .add(Attributes.ATTACK_DAMAGE, 9)
                 .add(Attributes.FOLLOW_RANGE, 48)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.8);
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.4);
     }
 
     @Override

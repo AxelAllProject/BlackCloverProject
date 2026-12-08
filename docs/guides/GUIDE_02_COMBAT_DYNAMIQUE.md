@@ -199,6 +199,7 @@ Chaque PNJ reçoit les mêmes briques, avec un profil (style, arts connus, sorts
 
 Remplacer la décision coup par coup de `NpcCombatGoal` par des **phrases** de 2 à 4 actions :
 - approche éclair, combo court, sortie latérale ;
+- au contact, les PNJ d'élite tournent autour de leur cible par bonds latéraux de 3,5 à 6 blocs (`NpcCombatGoal`, 2026-12-08) : le combat se déplace sur le terrain au lieu de rester sur place ;
 - feinte, garde, contre ;
 - lanceur, poursuite aérienne, smash ;
 - distance, sort, téléportation dans l'ouverture.

@@ -66,6 +66,14 @@ public final class Destruction {
     /** Aucun plancher : chantiers d'ultime, fleches de la pluie, coupes. */
     private static final int NO_FLOOR = Integer.MIN_VALUE;
 
+    /**
+     * Sol d'origine de chaque zone de 4 x 4 colonnes deja touchee par une destruction, par monde : aucune
+     * destruction ne descend plus de {@code combatDepthLimit} blocs dessous, meme apres un ultime ou une
+     * suite de crateres (le combat s'etend au lieu de s'enfoncer). Oublie apres {@link #SCAR_TICKS} sans impact.
+     */
+    private record Ground(int y, long until) {}
+    private static final Map<ServerLevel, Map<Long, Ground>> GROUNDS = new HashMap<>();
+
     /** Plans verticaux en file (coupe dimensionnelle) : une colonne de blocs par entree, sous le meme budget. */
     private static final int MAX_COLUMNS_PER_LEVEL = 60_000;
     private static final Map<ServerLevel, java.util.ArrayDeque<Column>> COLUMNS = new HashMap<>();
@@ -83,6 +91,7 @@ public final class Destruction {
         JOBS.remove(level);
         COLUMNS.remove(level);
         SCARS.remove(level);
+        GROUNDS.remove(level);
     }
 
     private static final class Job {
@@ -557,6 +566,7 @@ public final class Destruction {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             JOBS.remove(level);
+            GROUNDS.remove(level);
             PITS.remove(level);
             COLUMNS.remove(level);
             CLOCK.remove(level);
@@ -630,10 +640,36 @@ public final class Destruction {
                 (float) Math.max(.45, 1.3 - radius * .04));
     }
 
+    /** Ce bloc est-il sous le plancher de combat de sa zone ? Le premier impact y retient le sol d'origine. */
+    private static boolean belowCombatFloor(ServerLevel level, BlockPos pos) {
+        int limit = BCConfig.COMBAT_DEPTH_LIMIT.get();
+        if (limit <= 0) return false;
+        Map<Long, Ground> grounds = GROUNDS.computeIfAbsent(level, ignored -> new HashMap<>());
+        long now = level.getGameTime();
+        long key = BlockPos.asLong(pos.getX() >> 2, 0, pos.getZ() >> 2);
+        Ground ground = grounds.get(key);
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
+                pos.getX(), pos.getZ()) - 1;
+        // Sous un plafond ou au-dessus du vide, la surface vue du ciel ne veut rien dire : le bloc vise sert de sol.
+        int surface = top <= level.getMinBuildHeight() || top < pos.getY() - 24 || top > pos.getY() + 48 ? pos.getY() : top;
+        // Les sorts ne descendent jamais sous le plancher : une colonne plus basse a change autrement (pioche,
+        // explosion, terrain rebati ou GameTest suivant au meme endroit), et le sol retenu ne vaut plus.
+        boolean stale = ground != null && surface < ground.y() - limit - 2;
+        if (ground == null || ground.until() < now || stale) {
+            if (grounds.size() >= MAX_SCARS_PER_LEVEL) grounds.values().removeIf(g -> g.until() < now);
+            ground = new Ground(surface, now + SCAR_TICKS);
+        } else {
+            ground = new Ground(ground.y(), now + SCAR_TICKS);
+        }
+        grounds.put(key, ground);
+        return pos.getY() < ground.y() - limit;
+    }
+
     private static boolean canRemove(ServerLevel level, LivingEntity caster, BlockPos pos,
                                      BlockState state, double resistance) {
         if (state.isAir() || level.isOutsideBuildHeight(pos) || !level.isLoaded(pos)
                 || !level.getWorldBorder().isWithinBounds(pos)) return false;
+        if (belowCombatFloor(level, pos)) return false;
         if (state.hasBlockEntity() || !state.getFluidState().isEmpty()
                 || state.getDestroySpeed(level, pos) < 0 || !state.canEntityDestroy(level, pos, caster)
                 || state.getBlock().getExplosionResistance() > resistance) return false;

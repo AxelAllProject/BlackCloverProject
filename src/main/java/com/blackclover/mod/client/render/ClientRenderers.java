@@ -132,7 +132,18 @@ public final class ClientRenderers {
     }
 
     public static GeoEntityRenderer<JuliusBossEntity> julius(EntityRendererProvider.Context ctx) {
-        GeoEntityRenderer<JuliusBossEntity> r = new GeoEntityRenderer<>(ctx, new BCGeoModel<>("julius_novachrono", "entity", true));
+        // Melee commune (poings Iron Lotus, epee Battle Arts) comme les autres PNJ GeckoLib.
+        var model = new BCGeoModel<JuliusBossEntity>("julius_novachrono", "entity", true) {
+            @Override
+            public void setCustomAnimations(JuliusBossEntity julius, long instanceId, AnimationState<JuliusBossEntity> state) {
+                super.setCustomAnimations(julius, instanceId, state);
+                var frame = CombatClient.frame(julius, Minecraft.getInstance().getFrameTime());
+                if (frame == null) return;
+                var clip = CombatAnimations.clip(frame.style(), frame.step());
+                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.JULIUS);
+            }
+        };
+        GeoEntityRenderer<JuliusBossEntity> r = new GeoEntityRenderer<>(ctx, model);
         r.withScale(0.95f);
         return r;
     }

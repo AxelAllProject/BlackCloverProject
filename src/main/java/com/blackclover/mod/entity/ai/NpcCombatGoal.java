@@ -228,6 +228,15 @@ public final class NpcCombatGoal extends Goal {
                 nextPath = now + (elite ? 5 : 9) + npc.getRandom().nextInt(4);
             }
         } else if (npc.onGround()) {
+            // Les combattants d'elite tournent autour de leur cible par bonds lateraux : le combat se deplace sur le
+            // terrain au lieu de rester sur place.
+            if (elite && sees && !retreat && npc.getRandom().nextInt(16) == 0) {
+                Vec3 side = new Vec3(towards.z, 0, -towards.x).scale(flank);
+                if (dash.start(npc, side.add(towards.scale(.25)), 3.5 + npc.getRandom().nextDouble() * 2.5)) {
+                    if (npc.getRandom().nextBoolean()) flank = -flank;
+                    return;
+                }
+            }
             npc.getNavigation().stop();
             face(target);
             npc.getMoveControl().strafe(distance < near ? -.35f : distance > reach ? .58f : .22f, flank * .72f);
@@ -314,12 +323,15 @@ public final class NpcCombatGoal extends Goal {
             int score = switch (use.role()) {
                 case HEAL -> npc.getHealth() < npc.getMaxHealth() * .5f ? 90 : 0;
                 case CONTROL -> TimeStop.isFrozen(target) ? 0 : (pressure || retreat || counter ? 75 : 38 + rank * 3);
-                case COUNTER -> 98;
+                // Un contre ne sert que sous la menace : sans elle, l'Anneau de Lucifero vidait sa reserve.
+                case COUNTER -> pressure || inReach || counter ? 98 : 0;
                 case AREA -> lowMana && !pressure ? 0 : (distance < 2.8 || counter ? 62 : 46);
                 case RANGED -> lowMana ? 0 : (profile == CombatProfile.RANGED || counter ? 55 : inReach ? 12 : 37);
                 case MOBILITY -> lowMana || retreat || distance <= profile.far ? 0 : (profile == CombatProfile.RANGED ? 28 : 54);
                 case BUFF -> lowMana || CombatTempo.surging(npc) || distance > 10 ? 0 : (pressure || counter ? 72 : 58);
             };
+            // Un ultime pret part en priorite : sa longue recharge suffit a l'espacer.
+            if (spell.isUltimate() && score > 0) score += 30;
             if (finisher && score > 0 && (use.role() == Spell.NpcRole.AREA || use.role() == Spell.NpcRole.RANGED)) {
                 score += spell.isUltimate() ? 42 : 26;
             }

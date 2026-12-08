@@ -700,3 +700,43 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Changement.** Quand un PNJ (Patry, Yami, Lucifero) lance son ultime, les clients ne jouent plus la mise en scène : pas de bandes noires, pas d'étalonnage (ciel rouge de la Taillade, crépuscule du Roi démon, assombrissement du Jugement), pas de nuages retirés, pas d'aide de cadrage du témoin. Les formes de l'attaque, les pans arrachés, les sons et les dégâts restent. Le joueur qui lance lui-même un ultime garde sa cinématique.
 - **Commande.** `./gradlew compileJava`, puis `./gradlew runGameTestServer` : `All 174 required tests passed :)`. Le changement est uniquement côté client, et les GameTests ne couvrent pas le rendu.
 - **Limites.** Pas vérifié en client. Il faut regarder un PNJ lancer son ultime et vérifier qu'aucun cadre noir ni étalonnage n'apparaît, mais que l'attaque se voit.
+
+### Lucifero contre Yami et Julius, recul des coups, Poing raccourci du 8 décembre 2026
+
+- **Demande.** Le PNJ Lucifero ne blessait ni Yami ni Julius en 1 contre 2, n'utilisait pas tout son kit, et son Poing envoyait la cible si loin qu'elle disparaissait. Combats trop statiques (pas de recul), téléportations et esquives peu visibles, Lucifero trop lent par rapport à la vidéo.
+- **Mesure.** Nouveau GameTest `LuciferoDuelTests.luciferoDefeatsYamiAndJuliusTogether` : arène fermée de 41 × 41 blocs à 60 blocs de haut, endurance active, Lucifero seul contre Yami et Julius. Le journal `[Duel]` donne, par paire et par type, les dégâts demandés et reçus, et les sorts lancés. Le test exige la victoire de Lucifero et ses sept sorts.
+  - Avant : Lucifero mourait vers t=1 650 (Yami : 2 700 demandés, environ 530 reçus) ; cinq sorts sur sept, ni Singularité ni ultime. Il manquait de mana (900, 6,9/s) et vidait sa réserve dans l'Anneau, noté 98 en permanence.
+- **Changements.**
+  - IA : l'Anneau (rôle COUNTER) ne part que sous la menace ; un ultime prêt reçoit +30 ; Lucifero passe en profil RANGED.
+  - Mana des PNJ : `manaFactor()` (1 par défaut), 3 pour Lucifero.
+  - Lucifero : 1 024 PV (plafond vanilla de l'attribut), vitesse 0,42, dash de 10 blocs toutes les 14 ticks, résistance au recul 0,7, phase 2 à 75 %, ultime dès la phase 2 ou face à deux adversaires de rang Capitaine ou plus.
+  - Champ (`DevilPresence`) : coups du roi ×2, coups affaiblis à 1 − 0,25 × écart (plancher 35 %), soins à 40 % pour ceux qui tiennent dans le champ d'un Lucifero au combat.
+  - Endurance : chaque palier de supériorité de l'attaquant retire trois paliers à la puissance retenue.
+  - Recul : les coups de base portent 0,40 à 0,60 (au lieu de 0,12 à 0,27), poings comme épée ; Julius 0,4 et Yami 0,3 de résistance au recul.
+  - Poing du Roi : `fistDistance` 40 blocs (au lieu de 160). Un PNJ qui a une cible ou vient d'être frappé ne disparaît plus loin du joueur (`removeWhenFarAway`).
+  - Julius PNJ joue la mêlée commune (poings Iron Lotus, épée Battle Arts) par `GeoCombatPose.JULIUS`. Les autres PNJ la jouaient déjà : gardes, éclaireurs, capitaines, chevaliers, bandits et Licht par `CombatPlayerModel`, Patry, Yami et Lucifero par `GeoCombatPose`.
+  - Téléportations et esquives (`FlashStepFx`, commun à tous) : traits de vitesse 1,8 fois plus larges et visibles 10 ticks, image rémanente plus longue et plus nette, deux fois plus de poussière, éclair blanc au départ, onde de poussière à l'arrivée.
+- **Tests ajustés.** Recul du coup de base sous 1 bloc (au lieu de 0,5), portée du Poing entre 24 et 64 blocs, plafond de l'Écrasement multiplié par les coups du roi, ultime ouvert dès la phase 2, cible de la parade parfaite arrêtée avant le direct de référence (le recul plus fort la faisait sortir de portée). Le duel réduit l'échelle de l'ultime à 0,1 pendant son lot, car les lots tournent en parallèle.
+- **Deuxième retour (même jour).** Les combats s'enfonçaient, Yami ne lançait pas son ultime, et le combat était trop vertical. Les destructions sont gardées.
+  - Cratères du champ : toujours un toutes les 30 ticks, mais loin des combattants (rayon + 4 blocs) et à l'écart des 16 derniers (`DevilPresence.craterSpot`, GameTest `fieldCratersSpreadAwayFromTheFight`).
+  - Lucifero vole à 1,4 bloc en combat (3 avant).
+  - Les PNJ d'élite tournent autour de leur cible par bonds latéraux de 3,5 à 6 blocs.
+  - Yami ouvre la Taillade sous 75 % de PV (50 % avant), ou sans attendre face à plus fort que lui.
+  - Troisième retour : combat encore trop vertical. Plancher de combat commun (`combatDepthLimit`, 8 blocs sous le sol d'origine) pour toutes les destructions de sorts, GameTest `destructionNeverDigsBelowTheCombatFloor`. La capture précédente montrait l'ultime de Lucifero en gradins, puis les trous noirs de Yami qui creusaient au même endroit jusqu'à percer dans l'eau.
+- **Commande.** `./gradlew runGameTestServer`.
+  - Pendant le réglage : 4 échecs (dont le duel), puis 2, 4, 0, 0 et 1. Ce dernier, `lichtandjuliusduelautonomously`, a été lancé avant le lot du duel et n'a pas de lien avec lui.
+  - Après le confinement de l'ultime : `All 176 required tests passed :)` deux fois.
+  - Après le deuxième retour : 1 échec (`cloverandspadeduelwithoutplayertargeting`, instable connu), puis `All 177 required tests passed :)` deux fois.
+  - Avec le plancher de combat : `devilkingtearsterrainandcanberestored` échouait deux fois de suite. Les lots de GameTests réutilisent les mêmes coordonnées, et le plancher retenait le sol plus haut d'un test précédent. Correction : une colonne plus basse que ce que le plancher permet est jugée changée autrement, et son sol est repris. Ensuite : 2 échecs instables connus (`cloverandspadeduelwithoutplayertargeting`, `juliusbossfreezesitstarget`), puis `All 178 required tests passed :)`.
+  - Duel, cinq exécutions avant le plancher : Lucifero gagne à chaque fois, à t=2 880 à 3 751 et avec 638 à 956 PV sur 1 024. Il lance ses sept sorts, ultime compris ; Yami lance sa Taillade dans chacun des trois derniers duels.
+  - Duel avec le plancher de combat, quatre exécutions : Lucifero gagne à chaque fois (849, 640, 998 et 884 PV sur 1 024). Son ultime et la Taillade de Yami partent dans chacune.
+- **Vérification visuelle.** Harnais de capture temporaire, supprimé ensuite : monde de test recopié puis restauré, arène rasée, caméra qui suit le centre du combat, une image toutes les 2 à 4 ticks, planches regardées.
+  - Avant le plancher : l'ultime de Lucifero en gradins, puis les trous noirs de Yami creusaient au même endroit jusqu'à percer dans l'eau (t=672).
+  - Avec le plancher : le sol reste plat après l'ultime, et le combat se déplace sur toute l'arène.
+  - On voit les traits des téléportations, l'éclair et la poussière des esquives, et Julius projeté à plusieurs blocs.
+- **Limites.**
+  - La pose de Julius aux poings n'a pas été vue de près : la scène de contrôle n'a pas pu le faire frapper sans IA (`pressNpc` renvoie faux).
+  - Les autres PNJ jouaient déjà les clips communs.
+  - L'eau proche de l'arène de capture vient du terrain d'origine, que l'ultime a ouvert.
+  - Pas de vérification multijoueur.
+

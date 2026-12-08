@@ -114,7 +114,9 @@ public final class GravityMagicTests {
         h.runAfterDelay(75, () -> {
             float lost = before - target.getHealth();
             h.assertTrue(!rose[0], "Nothing rises inside the crush");
-            h.assertTrue(lost > 0 && lost <= GravityCombat_cap() + .5f, "Three hits of 6 at most, actual " + lost);
+            // Le cap porte sur la technique ; les coups du roi des demons le multiplient ensuite.
+            h.assertTrue(lost > 0 && lost <= (GravityCombat_cap() + .5f) * DevilPresence.DEVIL_BLOWS,
+                    "Three hits of 6 at most, doubled by the devil's blows, actual " + lost);
             done(h, lucifero, target);
         });
     }
@@ -256,7 +258,9 @@ public final class GravityMagicTests {
         h.assertTrue(!GravityCombat.flyable(h.getLevel(), new Vec3(here.x, h.getLevel().getMinBuildHeight() - 4, here.z)),
                 "Nor leaves the world");
         double distance = BCConfig.GRAVITY_FIST_DISTANCE.getDefault();
-        h.assertTrue(distance >= 150, "The fist sends at the anime's scale: " + distance);
+        // 160 blocs faisaient sortir la cible des chunks charges et la faisaient disparaitre : la portee reste longue
+        // mais sous la distance de despawn des PNJ (128 blocs) et la distance de simulation habituelle.
+        h.assertTrue(distance >= 24 && distance <= 64, "The fist sends far but keeps the target loaded: " + distance);
         done(h, lucifero);
     }
 
@@ -412,8 +416,8 @@ public final class GravityMagicTests {
         lucifero.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(lucifero.blockPosition()),
                 MobSpawnType.SPAWN_EGG, null, null);
         double health = lucifero.getMaxHealth();
-        h.assertTrue(health >= 600 && health < 600 * RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1 || RpgConfig.NPC_HEALTH_MULTIPLIER.get() <= 1,
-                "The boss keeps its own health, outside the NPC multiplier: " + health);
+        h.assertTrue(health >= 1000 && health < 1024 * RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1 || RpgConfig.NPC_HEALTH_MULTIPLIER.get() <= 1,
+                "The boss keeps its own health, outside the NPC multiplier, above Julius: " + health);
         h.assertTrue(lucifero.entranceLeft() == DevilPresence.ENTRANCE_TICKS, "A fresh boss plays its entrance");
         float before = lucifero.getHealth();
         lucifero.hurt(lucifero.damageSources().generic(), 20);
@@ -422,10 +426,10 @@ public final class GravityMagicTests {
         h.assertTrue(lucifero.phase() == 1 && !lucifero.mayUnleash(), "Phase 1 at full health, no ultimate");
         lucifero.setHealth(lucifero.getMaxHealth() * .5f);
         lucifero.updatePhase();
-        h.assertTrue(lucifero.phase() == 2 && !lucifero.mayUnleash(), "Phase 2 below 60 %");
+        h.assertTrue(lucifero.phase() == 2 && lucifero.mayUnleash(), "Phase 2 below 75 % opens the ultimate");
         lucifero.setHealth(lucifero.getMaxHealth() * .3f);
         lucifero.updatePhase();
-        h.assertTrue(lucifero.phase() == 3 && lucifero.mayUnleash(), "Phase 3 below 40 % opens the ultimate");
+        h.assertTrue(lucifero.phase() == 3 && lucifero.mayUnleash(), "Phase 3 below 40 % keeps the ultimate open");
         lucifero.setHealth(lucifero.getMaxHealth());
         lucifero.updatePhase();
         h.assertTrue(lucifero.phase() == 3, "A phase never goes back");

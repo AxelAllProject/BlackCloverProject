@@ -42,7 +42,7 @@ public final class YamiEntity extends RpgNpcEntity implements GeoEntity {
         return RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 210).add(Attributes.ARMOR, 8).add(Attributes.ATTACK_DAMAGE, 7)
                 .add(Attributes.MOVEMENT_SPEED, .34).add(Attributes.FOLLOW_RANGE, 40)
-                .add(Attributes.KNOCKBACK_RESISTANCE, .5);
+                .add(Attributes.KNOCKBACK_RESISTANCE, .3);
     }
 
     @Override

@@ -20,6 +20,7 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue CRATER_DEPTH_FACTOR;
     public static final ForgeConfigSpec.DoubleValue CRATER_HEIGHT_FACTOR;
     public static final ForgeConfigSpec.BooleanValue CRATER_STACKING_LIMIT;
+    public static final ForgeConfigSpec.IntValue COMBAT_DEPTH_LIMIT;
     public static final ForgeConfigSpec.BooleanValue SCREEN_SHAKE;
     public static final ForgeConfigSpec.DoubleValue SHAKE_INTENSITY;
     public static final ForgeConfigSpec.DoubleValue PARTICLE_INTENSITY;
@@ -193,6 +194,8 @@ public final class BCConfig {
                 .defineInRange("craterHeightFactor", 0.4, 0, 1);
         CRATER_STACKING_LIMIT = b.comment("Les impacts repetes au meme endroit ne descendent pas plus bas que le plus profond cratere deja ouvert : la zone s'elargit au lieu de s'enfoncer")
                 .define("limitCraterStacking", true);
+        COMBAT_DEPTH_LIMIT = b.comment("Profondeur maximale, en blocs sous le sol d'origine, que toutes les destructions de sorts peuvent atteindre a un endroit, quels que soient les impacts qui s'y succedent : le combat s'etend sur le terrain au lieu de s'enfoncer (0 : sans limite)")
+                .defineInRange("combatDepthLimit", 8, 0, 128);
         SCREEN_SHAKE = b.comment("Tremblement d'ecran lors des impacts").define("screenShake", true);
         CINEMATIC_CAMERA = b.comment("Plans de camera scriptes pendant un ultime lance par le joueur (cote client ; Accroupi pour passer)")
                 .define("cinematicCamera", true);
@@ -489,7 +492,7 @@ public final class BCConfig {
         GRAVITY_FIELD_CRATER_TICKS = b.comment("Intervalle entre deux crateres du champ, en ticks")
                 .defineInRange("fieldCraterTicks", 30, 5, 600);
         GRAVITY_FIST_DISTANCE = b.comment("Distance de projection du Poing du Roi demon, en blocs ; le vol s'arrete avant les chunks non charges")
-                .defineInRange("fistDistance", 160.0, 4, 400);
+                .defineInRange("fistDistance", 40.0, 4, 400);
         GRAVITY_FLIGHT_MANA = b.comment("Mana depense par seconde de vol par le joueur qui incarne Lucifero")
                 .defineInRange("flightManaPerSecond", 2.0, 0, 50);
         DEVIL_KING_SCALE = b.comment("Echelle de l'ultime Gravite du Roi demon : rayon du cratere, zone de pression, pans arraches")

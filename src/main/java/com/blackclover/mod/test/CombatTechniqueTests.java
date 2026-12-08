@@ -190,6 +190,8 @@ public final class CombatTechniqueTests {
         // Combo echu et invulnerabilite passee : un direct ordinaire sert de reference.
         h.runAfterDelay(30, () -> {
             enemy.setPos(enemyMark[0]);
+            // Le recul de la riposte glisse encore : sans l'arreter, la cible sort de portee du direct.
+            enemy.setDeltaMovement(Vec3.ZERO);
             enemy.setHealth(100);
             enemy.invulnerableTime = 0;
             h.assertTrue(CombatEngine.pressNpc(npc), "Le direct de reference doit partir");

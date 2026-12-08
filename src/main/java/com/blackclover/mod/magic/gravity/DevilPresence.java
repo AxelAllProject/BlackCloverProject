@@ -32,6 +32,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -115,6 +116,48 @@ public final class DevilPresence {
         return GravityCombat.canHit(devil, living);
     }
 
+    /**
+     * Les etres qui tiennent dans le champ frappent affaiblis : un palier de puissance d'ecart avec le demon retire
+     * 25 % a leurs coups contre lui (Julius 75 %, Yami 50 %), jamais sous 35 %. Reglage tire du duel
+     * Lucifero contre Yami et Julius ({@code LuciferoDuelTests}).
+     */
+    @SubscribeEvent
+    public static void weakenedBlows(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        LivingEntity devil = event.getEntity();
+        if (devil.level().isClientSide || !(devil instanceof LuciferoEntity)
+                || !(event.getSource().getEntity() instanceof LivingEntity attacker)
+                || attacker.distanceTo(devil) > radius(devil) || hold(devil, attacker) != Hold.TANK) return;
+        double gap = RpgStats.rank(devil).power() - RpgStats.rank(attacker).power();
+        event.setAmount((float) (event.getAmount() * Math.max(.35, 1 - .25 * gap)));
+    }
+
+    /** Coups du roi des demons : ses sorts et ses poings portent le double de degats sur tout ce qui n'est pas demon. */
+    public static final float DEVIL_BLOWS = 2f;
+
+    @SubscribeEvent
+    public static void devilBlows(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide || isDevil(target)
+                || !(event.getSource().getEntity() instanceof LuciferoEntity)) return;
+        event.setAmount(event.getAmount() * DEVIL_BLOWS);
+    }
+
+    /** Part des soins gardee par ceux qui tiennent dans le champ d'un Lucifero au combat : la gravite les ecrase. */
+    public static final float CRUSHED_HEALING = .4f;
+
+    @SubscribeEvent
+    public static void crushedHealing(net.minecraftforge.event.entity.living.LivingHealEvent event) {
+        LivingEntity living = event.getEntity();
+        if (living.level().isClientSide || isDevil(living)) return;
+        double reach = BCConfig.GRAVITY_FIELD_RADIUS.get() * 1.5;
+        for (LuciferoEntity devil : living.level().getEntitiesOfClass(LuciferoEntity.class, living.getBoundingBox().inflate(reach))) {
+            if (devil.getTarget() != null && devil.distanceTo(living) <= radius(devil) && hold(devil, living) == Hold.TANK) {
+                event.setAmount(event.getAmount() * CRUSHED_HEALING);
+                return;
+            }
+        }
+    }
+
     /** Vrai tant que le champ d'un demon plaque cet etre au sol : ni deplacement, ni saut, ni attaque, ni sort. */
     public static boolean pinned(LivingEntity living) {
         Pin pin = PINNED.get(living);
@@ -179,11 +222,42 @@ public final class DevilPresence {
         }
         if (now >= NEXT_CRATER.getOrDefault(devil, 0L)) {
             NEXT_CRATER.put(devil, now + BCConfig.GRAVITY_FIELD_CRATER_TICKS.get());
-            double angle = level.random.nextDouble() * Math.PI * 2;
-            double distance = radius * (.15 + .75 * Math.sqrt(level.random.nextDouble()));
-            Vec3 at = devil.position().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
-            crater(level, devil, at, FIELD_CRATER_MIN + level.random.nextDouble() * (FIELD_CRATER_MAX - FIELD_CRATER_MIN));
+            double size = FIELD_CRATER_MIN + level.random.nextDouble() * (FIELD_CRATER_MAX - FIELD_CRATER_MIN);
+            Vec3 at = craterSpot(level, devil, area, radius, size);
+            if (at != null) crater(level, devil, at, size);
         }
+    }
+
+    /** Derniers crateres de champ, par demon : les suivants s'ouvrent ailleurs. */
+    private static final Map<LivingEntity, java.util.ArrayDeque<Vec3>> RECENT_CRATERS = new WeakHashMap<>();
+    private static final int RECENT_CRATER_COUNT = 16;
+
+    /**
+     * Point d'un cratere de champ : au hasard dans le rayon, mais loin des combattants (le demon et ceux qui tiennent
+     * dans son champ) et des derniers crateres. Autant de destruction, repartie sur le terrain : sans cela, les
+     * crateres s'empilaient sous le combat, qui finissait au fond d'une fosse. Rien si aucune place ne convient.
+     */
+    public static Vec3 craterSpot(ServerLevel level, LivingEntity devil, AABB area, double radius, double size) {
+        List<LivingEntity> fighters = new java.util.ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, area,
+                living -> living != devil && subject(devil, living)));
+        fighters.add(devil);
+        var recent = RECENT_CRATERS.computeIfAbsent(devil, d -> new java.util.ArrayDeque<>());
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2;
+            double distance = radius * (.25 + .7 * Math.sqrt(level.random.nextDouble()));
+            Vec3 at = devil.position().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+            boolean clear = fighters.stream().noneMatch(f -> horizontal(f.position(), at) < size + 4)
+                    && recent.stream().noneMatch(r -> horizontal(r, at) < size + FIELD_CRATER_MIN * .5);
+            if (!clear) continue;
+            recent.addLast(at);
+            if (recent.size() > RECENT_CRATER_COUNT) recent.removeFirst();
+            return at;
+        }
+        return null;
+    }
+
+    private static double horizontal(Vec3 a, Vec3 b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
     }
 
     /**

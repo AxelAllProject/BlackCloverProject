@@ -8,7 +8,7 @@ import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
 import software.bernie.geckolib.core.animation.AnimationProcessor;
 
 /**
- * Joue un clip de melee partage sur un rig GeckoLib (Yami, Patry).
+ * Joue un clip de melee partage sur un rig GeckoLib (Yami, Patry, Lucifero, Julius).
  *
  * Les clips cuits donnent des rotations et des decalages en espace du modele vanilla, ou chaque partie est a la
  * racine. GeckoLib differe sur trois points :
@@ -37,6 +37,8 @@ final class GeoCombatPose {
     static final Rig PATRY = new Rig(new Vector3f(-1, -1, 1), "sword", "leg_right", "leg_left", 11);
     /** Lucifero : rig de Yami, jambes nommees du bon cote, mains nues (pas d'os de lame). */
     static final Rig LUCIFERO = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 11);
+    /** Julius : buste pivote a 12 pixels sous le cou, jambes du bon cote, mains nues. */
+    static final Rig JULIUS = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 12);
 
     private GeoCombatPose() {}
 

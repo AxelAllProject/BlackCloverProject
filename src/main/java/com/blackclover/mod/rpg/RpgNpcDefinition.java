@@ -243,14 +243,15 @@ public enum RpgNpcDefinition {
                 case CLOVER_KNIGHT -> CombatProfile.BALANCED;
                 case BANDIT -> CombatProfile.AGGRESSIVE;
                 case LICHT, PATRY -> CombatProfile.MELEE;
-                case LUCIFERO -> CombatProfile.BALANCED;
+                // Lucifero se bat surtout a la gravite, a distance, comme Julius au temps ; ses poings au contact.
+                case LUCIFERO -> CombatProfile.RANGED;
                 case YAMI -> CombatProfile.MELEE;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
-                    def == PATRY || def == JULIUS || def == LUCIFERO ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
+                    def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
                             : def == BANDIT ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
-                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 30 : def == LICHT ? 34 : def == YAMI ? 40
+                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 14 : def == LICHT ? 34 : def == YAMI ? 40
                             : def == BANDIT ? 96 : 60, 10, 400);
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);

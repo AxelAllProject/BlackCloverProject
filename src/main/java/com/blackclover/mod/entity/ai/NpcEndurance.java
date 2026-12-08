@@ -81,7 +81,10 @@ public final class NpcEndurance {
 
     /** Diviseur des degats subis par {@code target} quand ils viennent d'un combattant de grade {@code attacker}. */
     public static double toughness(double target, double attacker) {
-        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.min(target, attacker + 1);
+        // Un attaquant nettement plus fort perce la resistance : chaque palier d'avance retire trois paliers comptes.
+        // Lucifero (9) frappe Yami (7) a 1,5 au lieu de 4,5 ; deux rivaux proches (Julius, Patry) s'usent toujours.
+        double superiority = Math.max(0, attacker - target);
+        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.max(0, Math.min(target, attacker + 1) - 3 * superiority);
     }
 
     /**

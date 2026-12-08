@@ -103,8 +103,8 @@ public class RpgNpcEntity extends PathfinderMob {
         super.customServerAiStep();
         if (tickCount % 20 == 1) {
             xpReward = definition.vanillaXp();
-            mana = Float.isFinite(mana) ? Math.min(maxMana(), mana + BCConfig.MANA_REGEN_PER_SECOND.get().floatValue()
-                    + BCConfig.MANA_REGEN_PER_LEVEL.get().floatValue() * (definition.level() - 1)) : maxMana();
+            mana = Float.isFinite(mana) ? Math.min(maxMana(), mana + (BCConfig.MANA_REGEN_PER_SECOND.get().floatValue()
+                    + BCConfig.MANA_REGEN_PER_LEVEL.get().floatValue() * (definition.level() - 1)) * manaFactor()) : maxMana();
             RpgStats.applyAttributes(this);
             NpcEndurance.tick(this);
             grudges.values().removeIf(until -> until <= level().getGameTime());
@@ -175,9 +175,12 @@ public class RpgNpcEntity extends PathfinderMob {
     }
 
     private int maxMana() {
-        return BCConfig.BASE_MAX_MANA.get() + BCConfig.MANA_PER_LEVEL.get() * (definition.level() - 1)
-                + (int) Math.round(definition.bonus(RpgStat.MANA));
+        return (int) Math.round((BCConfig.BASE_MAX_MANA.get() + BCConfig.MANA_PER_LEVEL.get() * (definition.level() - 1)
+                + definition.bonus(RpgStat.MANA)) * manaFactor());
     }
+
+    /** Reserve et regeneration de mana de ce PNJ, relatives a la regle commune (Lucifero en a bien plus). */
+    protected float manaFactor() { return 1; }
 
     public float manaAfter(Spell spell) {
         if (!Float.isFinite(mana)) mana = maxMana();
@@ -197,6 +200,15 @@ public class RpgNpcEntity extends PathfinderMob {
 
     /** Multiplicateur des recharges de sort de ce PNJ (Lucifero les raccourcit dans sa deuxieme phase). */
     protected float spellCooldownFactor() { return 1; }
+
+    /**
+     * Un PNJ en plein combat ne disparait pas, meme projete loin du joueur (Poing du roi, recul) : il ne redevient
+     * effacable qu'une fois sans cible et sans coup recu depuis trente secondes.
+     */
+    @Override
+    public boolean removeWhenFarAway(double distanceSqr) {
+        return getTarget() == null && tickCount - getLastHurtByMobTimestamp() > 600 && super.removeWhenFarAway(distanceSqr);
+    }
 
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }
     public void onSpellCast(Spell spell) { swing(InteractionHand.MAIN_HAND); }

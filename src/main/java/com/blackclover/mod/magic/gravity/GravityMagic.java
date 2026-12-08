@@ -43,7 +43,7 @@ public final class GravityMagic extends MagicAttribute {
         RING("gravity_ring", 45, 280, 0, Spell.NpcRole.COUNTER, 0, 5),
         FIST("kings_fist", 50, 180, 34, Spell.NpcRole.CONTROL, 3, 20),
         /** Ultime cinematique : Lucifero reste engage jusqu'a sa liberation (voir DevilKingTimeline). */
-        DEVIL_KING("devil_king_gravity", 260, 1500, 90, Spell.NpcRole.AREA, 8, 64);
+        DEVIL_KING("devil_king_gravity", 260, 1500, 90, Spell.NpcRole.AREA, 0, 64);
 
         public final String id;
         public final int mana, cooldown;
