@@ -64,6 +64,38 @@ public final class NpcEnduranceTests {
         }
     }
 
+    /**
+     * Un joueur qui progresse frappe plus fort, jamais moins : face a Patry, un Civil garde la regle commune, un
+     * Capitaine ne compte que le demi-grade qui lui manque, un Demon supreme frappe sans resistance d'endurance.
+     */
+    @GameTest(template = "platform", batch = "npc_endurance_rules", timeoutTicks = 20)
+    public static void strongerPlayersHitBossesHarderNotSofter(GameTestHelper h) {
+        RpgNpcEntity patry = npc(h, ModEntities.PATRY.get(), new BlockPos(4, 2, 4));
+        try {
+            double perRank = BCConfig.NPC_TOUGHNESS_PER_RANK.get();
+            double patryPower = RpgRank.LEGEND.power();
+            float civil = NpcEndurance.endure(patry, playerMagic(h, RpgRank.CIVIL), 10);
+            h.assertTrue(Math.abs(civil - 10 / NpcEndurance.toughness(patryPower, 0)) < 1e-3,
+                    "A Civil player keeps the shared rule: " + civil);
+            float captain = NpcEndurance.endure(patry, playerMagic(h, RpgRank.CAPTAIN), 10);
+            h.assertTrue(Math.abs(captain - 10 / (1 + perRank * (patryPower - RpgRank.CAPTAIN.power()))) < 1e-3,
+                    "A Captain only counts the half rank he lacks: " + captain);
+            float devil = NpcEndurance.endure(patry, playerMagic(h, RpgRank.SUPREME_DEVIL), 10);
+            h.assertTrue(Math.abs(devil - 10) < 1e-3, "A Supreme Devil hits Patry at full strength: " + devil);
+            h.assertTrue(devil > captain && captain > civil, "Progress must raise the damage dealt");
+            h.succeed();
+        } finally {
+            patry.discard();
+        }
+    }
+
+    private static DamageSource playerMagic(GameTestHelper h, RpgRank rank) {
+        var player = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "rank_" + rank.id()));
+        com.blackclover.mod.rpg.RpgProgression.forceRank(player,
+                com.blackclover.mod.data.ManaCapability.get(player).orElseThrow(), rank);
+        return player.damageSources().indirectMagic(player, player);
+    }
+
     @GameTest(template = "platform", batch = "npc_endurance_regen", timeoutTicks = 120)
     public static void anNpcRecoversOnlyDuringALull(GameTestHelper h) {
         RpgNpcEntity licht = npc(h, ModEntities.LICHT.get(), new BlockPos(4, 2, 4));

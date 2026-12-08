@@ -38,6 +38,16 @@ public final class RpgCharacters {
         return List.copyOf(options.values());
     }
 
+    /**
+     * Fiche PNJ du personnage canonique (meme identifiant que le personnage), ou null. Le joueur qui a obtenu tous
+     * les exploits atteint son grade et ses statistiques : Lucifero devient Demon supreme (docs/gameplay/RPG.md).
+     */
+    public static RpgNpcDefinition canon(ResourceLocation id) {
+        if (id == null || !id.getNamespace().equals(BlackClover.MODID)) return null;
+        for (RpgNpcDefinition definition : RpgNpcDefinition.values()) if (definition.id().equals(id.getPath())) return definition;
+        return null;
+    }
+
     public static Character get(ResourceLocation id) {
         if (id == null) return null;
         for (Character character : all()) if (character.id().equals(id)) return character;

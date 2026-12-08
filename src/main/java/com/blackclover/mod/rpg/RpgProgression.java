@@ -86,16 +86,37 @@ public final class RpgProgression {
                 changed = true;
             }
             RpgRank next = profile.rank().next();
-            if (next == null || data.level() < next.level() || !next.requirements().stream().allMatch(profile::rewarded)) continue;
-            profile.promote(next);
-            RpgStats.applyAttributes(player);
-            player.displayClientMessage(Component.translatable("rpg.blackclover.promotion", next.label())
-                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
-                    SoundSource.PLAYERS, .75f, 1.15f);
-            SpellUtil.screenFx(player, 0, 14, .16f, 0);
+            if (next == null) {
+                // Au sommet de la piste des chevaliers, tous les exploits obtenus : le personnage prend son grade
+                // canonique s'il est plus haut (Lucifero, Demon supreme).
+                RpgRank peak = canonicalPeak(profile, data.level());
+                if (peak == null) continue;
+                promote(player, profile, peak);
+                changed = true;
+                continue;
+            }
+            if (data.level() < next.level() || !next.requirements().stream().allMatch(profile::rewarded)) continue;
+            promote(player, profile, next);
             changed = true;
         } while (changed);
+    }
+
+    /** Grade canonique du personnage, une fois la piste finie et tous les exploits obtenus ; null sinon. */
+    static RpgRank canonicalPeak(RpgProfile profile, int level) {
+        RpgNpcDefinition canon = RpgCharacters.canon(profile.character());
+        if (canon == null || profile.rank().next() != null || !profile.allAchievements()) return null;
+        RpgRank peak = canon.rank();
+        return peak.power() > profile.rank().power() && level >= peak.level() ? peak : null;
+    }
+
+    private static void promote(ServerPlayer player, RpgProfile profile, RpgRank next) {
+        profile.promote(next);
+        RpgStats.applyAttributes(player);
+        player.displayClientMessage(Component.translatable("rpg.blackclover.promotion", next.label())
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
+                SoundSource.PLAYERS, .75f, 1.15f);
+        SpellUtil.screenFx(player, 0, 14, .16f, 0);
     }
 
     /** Commande de test : fixe le rang sans passer par le niveau ni les exploits. */

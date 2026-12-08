@@ -397,6 +397,57 @@ public final class RpgTests {
 
     private static boolean close(double a, double b) { return Math.abs(a - b) < .001; }
 
+    /**
+     * Tous les exploits obtenus, au sommet de la piste : Lucifero joue devient Demon supreme et prend les statistiques
+     * du PNJ, sans points a repartir. Il faut bien tous les exploits ; un personnage sans grade plus haut n'en change pas.
+     */
+    @GameTest(template = "platform")
+    public static void allAchievementsUnlockTheCharactersCanonicalPower(GameTestHelper h) {
+        ServerPlayer player = player(h);
+        ManaData data = ManaCapability.get(player).orElseThrow();
+        h.assertTrue(RpgIdentity.create(player, data, RpgCharacters.LUCIFERO.id(), RpgRace.HUMAN, RpgKingdom.SPADE,
+                CombatStyle.FISTS), "Player can pick Lucifero");
+        h.assertTrue(!RpgConfig.MANUAL_POINTS.get() && !data.rpg().canInvest(RpgStat.MAGIC),
+                "No stat points to spend by default");
+        data.setLevel(50);
+        var all = new net.minecraft.nbt.ListTag();
+        for (RpgAchievement achievement : RpgAchievement.values()) {
+            if (achievement != RpgAchievement.TRUSTED) all.add(net.minecraft.nbt.StringTag.valueOf(achievement.id()));
+        }
+        CompoundTag tag = data.rpg().save();
+        tag.putString("Rank", RpgRank.WIZARD_KING.id());
+        tag.put("Rewarded", all.copy());
+        data.rpg().load(tag, data.level());
+        RpgProgression.refresh(player, data);
+        h.assertTrue(data.rpg().rank() == RpgRank.WIZARD_KING && !data.rpg().allAchievements(),
+                "One missing achievement keeps the Wizard King rank: " + data.rpg().rank());
+        all.add(net.minecraft.nbt.StringTag.valueOf(RpgAchievement.TRUSTED.id()));
+        tag.put("Rewarded", all);
+        data.rpg().load(tag, data.level());
+        RpgProgression.refresh(player, data);
+        h.assertTrue(data.rpg().rank() == RpgRank.SUPREME_DEVIL, "All achievements make Lucifero a Supreme Devil: "
+                + data.rpg().rank());
+        for (RpgStat stat : RpgStat.values()) {
+            h.assertTrue(data.rpg().bonus(stat) >= RpgNpcDefinition.LUCIFERO.bonus(stat) - 1e-9,
+                    "The player gets at least the NPC's " + stat.id() + ": " + data.rpg().bonus(stat));
+        }
+        h.assertTrue(RpgStats.rank(player) == RpgRank.SUPREME_DEVIL, "Combat reads the canonical rank");
+
+        ServerPlayer julius = player(h);
+        ManaData juliusData = ManaCapability.get(julius).orElseThrow();
+        RpgIdentity.create(julius, juliusData, RpgCharacters.JULIUS.id(), RpgRace.HUMAN, RpgKingdom.CLOVER, CombatStyle.FISTS);
+        juliusData.setLevel(50);
+        CompoundTag juliusTag = juliusData.rpg().save();
+        juliusTag.putString("Rank", RpgRank.WIZARD_KING.id());
+        juliusTag.put("Rewarded", all.copy());
+        juliusData.rpg().load(juliusTag, 50);
+        RpgProgression.refresh(julius, juliusData);
+        h.assertTrue(juliusData.rpg().rank() == RpgRank.WIZARD_KING
+                        && juliusData.rpg().bonus(RpgStat.MANA) >= RpgNpcDefinition.JULIUS.bonus(RpgStat.MANA) - 1e-9,
+                "Julius stays Wizard King and gets the NPC's mana: " + juliusData.rpg().bonus(RpgStat.MANA));
+        h.succeed();
+    }
+
     private static ServerPlayer player(GameTestHelper h) {
         return FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "rpg_test"));
     }

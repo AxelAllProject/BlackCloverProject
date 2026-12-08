@@ -84,6 +84,16 @@ public final class NpcEndurance {
         return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.min(target, attacker + 1);
     }
 
+    /**
+     * Diviseur face a un joueur. Le joueur n'a pas d'endurance de PNJ : la regle entre PNJ (deux forts s'usent
+     * lentement) le bloquerait d'autant plus qu'il progresse, jusqu'a frapper Patry trois fois moins fort en Demon
+     * supreme qu'en Civil. Ici, seul le grade qui lui manque encore compte, sans jamais depasser la regle commune.
+     */
+    public static double toughnessAgainstPlayer(double target, double attacker) {
+        double counted = Math.min(Math.min(target, attacker + 1), Math.max(0, target - attacker));
+        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * counted;
+    }
+
     /** Part maximale des PV qu'un coup retire ; elle remonte vite quand l'attaquant depasse sa cible. */
     public static double maxHitFraction(double target, double attacker) {
         double gap = Math.max(0, attacker - target);
@@ -95,7 +105,8 @@ public final class NpcEndurance {
         if (!enabled(npc) || amount <= 0 || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return amount;
         double target = npc.definition().rank().power();
         double attacker = rank(source.getEntity());
-        double reduced = amount / toughness(target, attacker);
+        double reduced = amount / (source.getEntity() instanceof Player
+                ? toughnessAgainstPlayer(target, attacker) : toughness(target, attacker));
         double cap = npc.getMaxHealth() * maxHitFraction(target, attacker);
         return (float) Math.min(reduced, cap);
     }

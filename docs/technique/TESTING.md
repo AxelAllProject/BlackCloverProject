@@ -614,3 +614,17 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Commande.** `./gradlew runGameTestServer`, deux exécutions : `All 161 required tests passed :)` les deux fois. `luciferoKitAndCharacter` vérifie le nom du modèle et la présence du modèle, des clips et de la texture.
 - **Vérification en client** (harnais temporaire, jamais commité ; monde `LuciferoTest`) : `/blackclover rebind @s blackclover:gravity` avec un grimoire en main. Le joueur prend l'apparence de Lucifero ; son grimoire flottant et celui du boss utilisent `gravity_grimoire`, fermés puis ouverts (clips `open` et `pages`). Le grimoire tenu en main s'affiche en troisième et en première personne.
 - **Limite.** Pas de comparaison côte à côte avec les autres grimoires, ni de vue de près du dos et des cornes.
+
+### Puissance du personnage joué et dégâts des joueurs sur les PNJ du 8 décembre 2026
+
+- **Constat** (journal `[Diag]` d'une partie du joueur en Lucifero) : aucun sort bloqué, mais un Poing du Roi de 44 retire 12 PV à Patry (557 PV), qui revient à 557 en une dizaine de secondes. Trois causes : le joueur était Civil niveau 1 ; Patry se gardait de face (environ 55 % absorbés) ; il régénère 1 % par seconde après 3 s sans coup. Calcul fait : la règle d'endurance entre PNJ aurait fait frapper Patry trois fois moins fort à un joueur Démon suprême qu'à un Civil.
+- **Changement.** Tous les exploits obtenus en haut de la piste : grade canonique du personnage (Lucifero : Démon suprême) et statistiques au moins égales à celles du PNJ. Face à un joueur, l'endurance ne compte que la puissance qui lui manque (`NpcEndurance.toughnessAgainstPlayer`). La règle entre PNJ ne change pas.
+- **Commande.** `./gradlew runGameTestServer`, quatre exécutions :
+  - 1re : `All 163 required tests passed :)` ;
+  - 2e, 3e et 4e : un échec à chaque fois, chaque fois un test différent, tous des combats entre PNJ sans joueur : `fieldpinstheweakandonlybruisesthestrong` (11,1 PV pris par le capitaine, pour 6,5 permis ; repassé aux 1re, 3e et 4e), `cloverandspadeduelwithoutplayertargeting` et `patroldueltempo` (instables connus).
+
+  Les nouveaux tests `allachievementsunlockthecharacterscanonicalpower` et `strongerplayershitbosseshardernotsofter` passent aux quatre exécutions.
+- **Limites.**
+  - Pas de vérification en client : un vrai combat contre Patry au grade Démon suprême reste à faire (`/blackclover rank @s supreme_devil` pour l'essai).
+  - La garde de face des PNJ et leur régénération n'ont pas changé.
+  - Un joueur débutant garde les mêmes dégâts qu'avant.

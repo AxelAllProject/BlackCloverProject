@@ -152,7 +152,24 @@ public final class RpgProfile {
     }
 
     public double bonus(RpgStat stat) {
-        return Mth.clamp(personalBonus(stat) + rank.bonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+        double own = Mth.clamp(personalBonus(stat) + rank.bonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+        RpgNpcDefinition canon = canonReached();
+        return canon == null ? own : Math.max(own, canon.bonus(stat));
+    }
+
+    /** Tous les exploits sont obtenus. */
+    public boolean allAchievements() {
+        for (RpgAchievement achievement : RpgAchievement.values()) if (!rewarded(achievement.id())) return false;
+        return true;
+    }
+
+    /**
+     * Fiche du personnage canonique quand le joueur a atteint sa puissance : tous les exploits, et un grade au moins
+     * egal au sien. Ses statistiques comptent alors chacune au moins autant que celles du PNJ, sans points a repartir.
+     */
+    public RpgNpcDefinition canonReached() {
+        RpgNpcDefinition canon = RpgCharacters.canon(character);
+        return canon != null && rank.atLeast(canon.rank()) && allAchievements() ? canon : null;
     }
 
     /** Points du personnage et race, sans le bonus de grade. */
