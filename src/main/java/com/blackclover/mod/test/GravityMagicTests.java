@@ -418,8 +418,6 @@ public final class GravityMagicTests {
         float before = lucifero.getHealth();
         lucifero.hurt(lucifero.damageSources().generic(), 20);
         h.assertTrue(lucifero.getHealth() == before, "Untouchable during the entrance");
-        h.assertTrue(lucifero.bossBar().getName().getString().contains("Lucifero")
-                || lucifero.bossBar().getName().getContents().toString().contains("lucifero"), "Boss bar named after Lucifero");
         lucifero.skipEntrance();
         h.assertTrue(lucifero.phase() == 1 && !lucifero.mayUnleash(), "Phase 1 at full health, no ultimate");
         lucifero.setHealth(lucifero.getMaxHealth() * .5f);

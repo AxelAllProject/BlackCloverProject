@@ -7,14 +7,10 @@ import com.blackclover.mod.magic.gravity.DevilPresence;
 import com.blackclover.mod.magic.gravity.GravityCombat;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -53,15 +49,12 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     private static final double ENTRANCE_LIFT = 4.5;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final ServerBossEvent bossBar = new ServerBossEvent(Component.translatable("entity.blackclover.lucifero.boss"),
-            BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_10);
     private boolean unleashed;
 
     public LuciferoEntity(EntityType<? extends LuciferoEntity> type, Level level) {
         super(type, level, RpgNpcDefinition.LUCIFERO);
         setPersistenceRequired();
         setNoGravity(true);
-        bossBar.setDarkenScreen(true);
         xpReward = 500;
     }
 
@@ -120,7 +113,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         updatePhase();
         if (!DevilKingGravity.active(this)) hover();
         if (tickCount % 10 == 0) DevilPresence.press((ServerLevel) level(), this);
-        bossBar.setProgress(getHealth() / getMaxHealth());
     }
 
     /** Pendant l'apparition, il fait face au joueur le plus proche. */
@@ -178,21 +170,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
 
     @Override
     public void onCombatDash(Vec3 heading) { triggerAnim("actions", "dash"); }
-
-    @Override
-    public void startSeenByPlayer(ServerPlayer player) {
-        super.startSeenByPlayer(player);
-        bossBar.addPlayer(player);
-    }
-
-    @Override
-    public void stopSeenByPlayer(ServerPlayer player) {
-        super.stopSeenByPlayer(player);
-        bossBar.removePlayer(player);
-    }
-
-    /** Visible pour les tests : la barre de boss et ses joueurs. */
-    public ServerBossEvent bossBar() { return bossBar; }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {

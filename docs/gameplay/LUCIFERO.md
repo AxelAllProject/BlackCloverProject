@@ -6,7 +6,7 @@ Lucifero est le démon le plus haut placé de l'Underworld. Il manie la **magie 
 
 Il existe sous deux formes qui partagent le même kit, le même modèle et les mêmes effets :
 - **jouable**, comme Yami : le joueur qui prend le personnage Lucifero reçoit la magie de gravité et le modèle remplace son skin ;
-- **boss / PNJ** : une entité `blackclover:lucifero`, avec son IA, sa barre de boss et une apparition mise en scène.
+- **boss / PNJ** : une entité `blackclover:lucifero`, avec l'IA commune des PNJ et une apparition mise en scène, sans barre de boss (comme Julius et les autres PNJ).
 
 ## 1. Référence vidéo
 
@@ -145,7 +145,7 @@ La puissance doit se sentir avant même qu'il attaque.
 2. Une sphère noire s'ouvre 8 blocs au-dessus du point d'apparition ; de l'encre noire en coule.
 3. Lucifero descend lentement de la sphère (clip `entrance`), ailes repliées, puis les ouvre d'un coup.
 4. À son arrivée, une onde de pression plaque au sol tout ce qui l'entoure dans 24 blocs pendant 2 s, et un cercle de fissures s'ouvre sous lui (cratère peu profond, restaurable).
-5. Barre de boss : « Lucifero, Roi démon (50 %) », en violet.
+5. Pas de barre de boss : comme Julius, Patry et Yami, sa vie se lit comme celle des autres PNJ (retirée le 8 décembre 2026 à la demande de l'utilisateur).
 
 **Transformation du joueur** (choix du personnage ou `/blackclover rebind @s blackclover:gravity`) : la même apparition en version courte (2 s), sans pression sur les alliés.
 
