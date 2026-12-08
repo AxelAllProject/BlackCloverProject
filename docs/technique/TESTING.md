@@ -652,6 +652,12 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - 2e, 3e et 4e : un échec à chaque fois, chaque fois un test différent, tous des combats entre PNJ sans joueur : `fieldpinstheweakandonlybruisesthestrong` (11,1 PV pris par le capitaine, pour 6,5 permis ; repassé aux 1re, 3e et 4e), `cloverandspadeduelwithoutplayertargeting` et `patroldueltempo` (instables connus).
 
   Les nouveaux tests `allachievementsunlockthecharacterscanonicalpower` et `strongerplayershitbosseshardernotsofter` passent aux quatre exécutions.
+- **Après la fusion du PNJ Yami** (86cf5d9), trois exécutions, sans aucun passage propre :
+  - 1re : `cloverandspadeduelwithoutplayertargeting`, `kingsfistpullsstrikesandlaunches` (deux coups de mur au lieu d'un) et `flashdamageignoresthedestructionrule` (0 dégât au second tir) ;
+  - 2e : `perfectparryblinksbehindandopensariposte` ;
+  - 3e : `reversalliftsthenslams` et `perfectparryblinksbehindandopensariposte`.
+
+  Aucun de ces tests ne passe par le code modifié : PNJ contre PNJ, ou joueur Civil contre un PNJ sans endurance (la règle est identique pour un Civil). Chaque échec disparaît à l'exécution suivante. Piste : les lots parallèles, avec le champ de 64 blocs de Lucifero, désormais aussi en apparition naturelle rare. Les deux nouveaux tests passent aux trois exécutions.
 - **Limites.**
   - Pas de vérification en client : un vrai combat contre Patry au grade Démon suprême reste à faire (`/blackclover rank @s supreme_devil` pour l'essai).
   - La garde de face des PNJ et leur régénération n'ont pas changé.
