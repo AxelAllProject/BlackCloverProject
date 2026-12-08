@@ -109,6 +109,15 @@ public final class DarkPoses {
         if (playing != null && playing.idle) PLAYING.remove(entity.getId());
     }
 
+    /**
+     * Une vraie pose de sort est en cours (pas une pose de katana hors combat, qui boucle sans fin) : c'est ce qui
+     * allume l'aura de tenebres.
+     */
+    public static boolean casting(Entity entity) {
+        Playing playing = playing(entity);
+        return playing != null && !playing.idle && frame(entity, 0f) != null;
+    }
+
     /** Le lanceur est engage : sa pose passe devant toute autre. */
     public static boolean engaged(Entity entity) {
         Playing playing = playing(entity);

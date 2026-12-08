@@ -25,6 +25,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -67,32 +68,102 @@ public final class DevilPresence {
                 || entity instanceof ServerPlayer player && SpellUtil.attributeOf(player) == MagicAttributes.GRAVITY;
     }
 
-    // -------------------------------------------------------------------------------------------- pression
+    // ------------------------------------------------------------------------------------------ champ
 
-    /** Rayon de la pression : il grossit de moitie dans la deuxieme phase du boss. */
+    /** Effet du champ sur un etre : rien, il tient debout (rang eleve), ou il est plaque au sol (KO). */
+    public enum Hold { NONE, TANK, PINNED }
+
+    /** Etre plaque au sol jusqu'au tick {@code until} par le champ du demon {@code devil}. */
+    private record Pin(long until, int devil) {}
+
+    /** Etres plaques au sol, maintenus a chaque tick (le champ ne repasse que tous les {@link #PRESSURE_PERIOD}). */
+    private static final Map<LivingEntity, Pin> PINNED = new WeakHashMap<>();
+    /** Prochain cratere de champ, par demon et par etre plaque (tick de jeu). */
+    private static final Map<LivingEntity, Long> NEXT_CRATER = new WeakHashMap<>();
+    /** Derniere onde visible du champ, par demon. */
+    private static final Map<LivingEntity, Long> LAST_PULSE = new WeakHashMap<>();
+    /** Dernier retrait de PV du champ, par etre : une fois par seconde au plus. */
+    private static final Map<LivingEntity, Long> LAST_SQUEEZE = new WeakHashMap<>();
+    /** Rayon d'un cratere de champ : sous un etre plaque, et au hasard dans le champ. */
+    static final double PIN_CRATER = 6, FIELD_CRATER_MIN = 8, FIELD_CRATER_MAX = 14;
+    /** Profondeur des crateres de champ : larges et peu profonds (rapport d'environ 1 pour 6). */
+    static final double FIELD_CRATER_DEPTH = 2;
+
+    /** Rayon du champ : il grossit de moitie dans la deuxieme phase du boss. */
     public static double radius(LivingEntity devil) {
-        double radius = BCConfig.GRAVITY_AURA_RADIUS.get();
+        double radius = BCConfig.GRAVITY_FIELD_RADIUS.get();
         return devil instanceof LuciferoEntity boss && boss.phase() >= 2 ? radius * 1.5 : radius;
     }
 
     /**
-     * Une impulsion de pression : les etres de grade inferieur sont ralentis selon l'ecart (Lenteur I a III), les
-     * projectiles rabattus vers le sol, et les PNJ de grade Junior ou moins renoncent a l'attaquer et reculent.
+     * Ce que le champ de ce demon fait a cet etre, d'apres les puissances de rang ({@link RpgRank#power()}, jamais
+     * l'ordre de declaration). Rang egal ou superieur : rien. Au-dessus du seuil {@code fieldTankPower} (Capitaine
+     * par defaut) : il tient debout et encaisse. En dessous (Vice-capitaine et moins) : plaque au sol, KO.
+     */
+    public static Hold hold(LivingEntity devil, LivingEntity living) {
+        double power = RpgStats.rank(living).power();
+        if (RpgStats.rank(devil).power() - power <= 0) return Hold.NONE;
+        return power >= BCConfig.GRAVITY_FIELD_TANK_POWER.get() ? Hold.TANK : Hold.PINNED;
+    }
+
+    /** Le champ touche les joueurs, les PNJ du RPG et les monstres ennemis, jamais les animaux ni les allies. */
+    public static boolean subject(LivingEntity devil, LivingEntity living) {
+        if (living == devil || !living.isAlive() || living.isSpectator() || isDevil(living)) return false;
+        if (living instanceof ServerPlayer player && player.isCreative()) return false;
+        if (!(living instanceof net.minecraft.world.entity.player.Player || living instanceof RpgNpcEntity
+                || living instanceof net.minecraft.world.entity.monster.Enemy)) return false;
+        return GravityCombat.canHit(devil, living);
+    }
+
+    /** Vrai tant que le champ d'un demon plaque cet etre au sol : ni deplacement, ni saut, ni attaque, ni sort. */
+    public static boolean pinned(LivingEntity living) {
+        Pin pin = PINNED.get(living);
+        return pin != null && living.level().getGameTime() <= pin.until;
+    }
+
+    /**
+     * Une impulsion du champ, tous les {@link #PRESSURE_PERIOD} ticks : les etres plus faibles que le seuil sont
+     * plaques au sol et prennent de gros degats, les plus forts ralentissent et encaissent un peu. Le champ seul ne
+     * tue pas ({@code fieldHealthFloor}). Les projectiles sont rabattus ; des crateres larges s'ouvrent.
      */
     public static void press(ServerLevel level, LivingEntity devil) {
         if (!BCConfig.GRAVITY_AURA_PRESSURE.get()) return;
         double radius = radius(devil);
+        if (radius <= 0) return;
         double power = RpgStats.rank(devil).power();
+        long now = level.getGameTime();
+        boolean engaged = false;
         AABB area = devil.getBoundingBox().inflate(radius);
-        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != devil && e.isAlive()
-                && !e.isSpectator() && !devil.isAlliedTo(e) && e.distanceToSqr(devil) <= radius * radius)) {
-            if (living instanceof ServerPlayer player && (player.isCreative() || isDevil(player))) continue;
+        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, area,
+                e -> e.distanceToSqr(devil) <= radius * radius && subject(devil, e))) {
+            // La cible du Poing en vol n'est pas plaquee : le coup l'emporte, le champ la reprend a l'atterrissage.
+            if (GravityCombat.flying(living)) continue;
+            Hold hold = hold(devil, living);
+            if (hold == Hold.NONE) continue;
+            engaged = true;
             double gap = power - RpgStats.rank(living).power();
-            if (gap <= 0) continue;
-            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, PRESSURE_PERIOD + 6,
-                    Math.min((int) Math.ceil(gap), 3) - 1, false, false, true));
-            if (living instanceof RpgNpcEntity npc && !npc.definition().rank().atLeast(RpgRank.INTERMEDIATE)) {
-                cower(npc, devil);
+            if (hold == Hold.TANK) {
+                living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, PRESSURE_PERIOD + 6,
+                        Math.min((int) Math.ceil(gap), 3) - 1, false, false, true));
+                squeeze(living, now, (float) (BCConfig.GRAVITY_FIELD_TANK_DAMAGE.get() * gap));
+                continue;
+            }
+            boolean fresh = !pinned(living);
+            PINNED.put(living, new Pin(now + PRESSURE_PERIOD + 2, devil.getId()));
+            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, PRESSURE_PERIOD + 6, 9, false, false, true));
+            // Saut negatif : le corps ne decolle plus du sol, joueur compris (sa physique est cote client).
+            living.addEffect(new MobEffectInstance(MobEffects.JUMP, PRESSURE_PERIOD + 6, -10, false, false, false));
+            if (living instanceof RpgNpcEntity npc) {
+                npc.getNavigation().stop();
+                if (npc.getTarget() == devil) npc.setTarget(null);
+            }
+            // Pose couchee cote client, renouvelee a chaque impulsion tant que l'etre reste plaque.
+            BCNetwork.sendNear(living, new GravityFxPacket(Shape.PIN, living.getId(), living.position(),
+                    living.position(), living.getBbWidth(), PRESSURE_PERIOD + 4));
+            squeeze(living, now, BCConfig.GRAVITY_FIELD_KO_DAMAGE.get().floatValue());
+            if (fresh || now >= NEXT_CRATER.getOrDefault(living, 0L)) {
+                NEXT_CRATER.put(living, now + BCConfig.GRAVITY_FIELD_CRATER_TICKS.get() * 3L);
+                crater(level, devil, living.position(), PIN_CRATER);
             }
         }
         for (Projectile projectile : level.getEntitiesOfClass(Projectile.class, area,
@@ -100,15 +171,67 @@ public final class DevilPresence {
             projectile.setDeltaMovement(projectile.getDeltaMovement().add(0, -.12, 0));
             projectile.hurtMarked = true;
         }
+        if (!engaged) return;
+        if (now - LAST_PULSE.getOrDefault(devil, -1000L) >= 200) {
+            LAST_PULSE.put(devil, now);
+            Vec3 feet = GravityCombat.ground(level, devil.position());
+            BCNetwork.sendNear(devil, new GravityFxPacket(Shape.PRESSURE, devil.getId(), feet, feet, (float) radius, 30));
+        }
+        if (now >= NEXT_CRATER.getOrDefault(devil, 0L)) {
+            NEXT_CRATER.put(devil, now + BCConfig.GRAVITY_FIELD_CRATER_TICKS.get());
+            double angle = level.random.nextDouble() * Math.PI * 2;
+            double distance = radius * (.15 + .75 * Math.sqrt(level.random.nextDouble()));
+            Vec3 at = devil.position().add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+            crater(level, devil, at, FIELD_CRATER_MIN + level.random.nextDouble() * (FIELD_CRATER_MAX - FIELD_CRATER_MIN));
+        }
     }
 
-    /** Un PNJ faible lache Lucifero et recule de quelques blocs. */
-    static void cower(RpgNpcEntity npc, LivingEntity devil) {
-        if (npc.getTarget() == devil) npc.setTarget(null);
-        Vec3 away = npc.position().subtract(devil.position()).multiply(1, 0, 1);
-        if (away.lengthSqr() < 1e-4) away = new Vec3(1, 0, 0);
-        Vec3 goal = npc.position().add(away.normalize().scale(8));
-        npc.getNavigation().moveTo(goal.x, goal.y, goal.z, 1.3);
+    /**
+     * Cratere de champ : large et peu profond, pose sur la surface sous le point (carte des hauteurs, a 24 blocs au
+     * plus du demon). Il passe par {@link Destruction#press}, budget en temps et sans empilement.
+     */
+    public static boolean crater(ServerLevel level, LivingEntity devil, Vec3 at, double radius) {
+        if (!BCConfig.GRAVITY_FIELD_CRATERS.get()) return false;
+        int x = net.minecraft.util.Mth.floor(at.x), z = net.minecraft.util.Mth.floor(at.z);
+        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        if (Math.abs(top - at.y) > 24) top = net.minecraft.util.Mth.floor(at.y);
+        double scale = BCConfig.DESTRUCTION_SCALE.get();
+        return Destruction.press(level, devil, new BlockPos(x, top, z), radius * scale, FIELD_CRATER_DEPTH * scale,
+                radius * .3 * scale, GravityCombat.resistance());
+    }
+
+    /** Degats du champ : magiques, sans auteur (ni esquive ni recul), jamais sous le plancher de PV. */
+    private static void squeeze(LivingEntity living, long now, float amount) {
+        // Une fois par seconde et par etre, quel que soit le nombre de demons ou d'impulsions qui le touchent.
+        if (now - LAST_SQUEEZE.getOrDefault(living, -1000L) < 20) return;
+        float room = living.getHealth() - living.getMaxHealth() * BCConfig.GRAVITY_FIELD_HEALTH_FLOOR.get().floatValue();
+        if (amount <= 0 || room <= 0) return;
+        // Retrait direct, sans passer par hurt : ni posture, ni multiplicateurs RPG, ni fenetre d'invulnerabilite volee
+        // aux vrais coups. Le champ ne tue jamais, il n'a donc pas besoin de la mort de hurt. Le flash rouge reste.
+        LAST_SQUEEZE.put(living, now);
+        living.setHealth(living.getHealth() - Math.min(amount, room));
+        if (living.level() instanceof ServerLevel level) level.broadcastDamageEvent(living, living.damageSources().magic());
+    }
+
+    /**
+     * Maintien des etres plaques, au debut de leur tick (avant leur deplacement) : vitesse nulle, corps rabattu au
+     * sol, pas de degats de chute. Le joueur bouge cote client : sa vitesse lui est renvoyee.
+     */
+    @SubscribeEvent
+    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+        LivingEntity living = event.getEntity();
+        if (PINNED.isEmpty() || living.level().isClientSide) return;
+        Pin pin = PINNED.get(living);
+        if (pin == null) return;
+        if (!living.isAlive() || living.level().getGameTime() > pin.until() || GravityCombat.flying(living)) {
+            PINNED.remove(living);
+            return;
+        }
+        Vec3 motion = living.getDeltaMovement();
+        living.setDeltaMovement(0, living.onGround() ? Math.min(motion.y, 0) : Math.min(motion.y, -.8), 0);
+        living.fallDistance = 0;
+        living.hurtMarked = true;
     }
 
     // ------------------------------------------------------------------------------------------ apparition

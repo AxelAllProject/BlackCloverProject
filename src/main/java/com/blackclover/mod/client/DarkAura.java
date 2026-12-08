@@ -35,18 +35,25 @@ public final class DarkAura {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return;
         long now = mc.level.getGameTime();
-        boolean casting = DarkPoses.frame(player, 0f) != null
+        // Les poses de katana hors combat (lame sur l'epaule) bouclent sans fin : les compter comme un sort laissait
+        // l'aura allumee en permanence, une trentaine de volutes sombres collees a la camera.
+        boolean casting = DarkPoses.casting(player)
                 || (ClientManaData.charging() && ClientManaData.attribute() == MagicAttributes.DARK);
         if (casting) lastActive = now;
         if (!enabled || now - lastActive > LINGER_TICKS || now % 2 != 0) return;
         // L'ultime a sa propre aura, dessinee autour de la lame : les volutes passives encombreraient ses plans.
         if (com.blackclover.mod.client.dimension.DimensionClient.mine() != null) return;
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        var look = player.getLookAngle();
         for (int i = 0; i < 3; i++) {
             double angle = mc.level.random.nextDouble() * Math.PI * 2;
             double radius = .7 + mc.level.random.nextDouble() * .5;
+            double x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+            // En premiere personne, une volute a un bloc de l'oeil couvre l'ecran : seulement sur les cotes et derriere.
+            if (firstPerson && x * look.x + z * look.z > .2 * radius) continue;
             mc.level.addParticle(ModParticles.DARK_WISP.get(),
-                    player.getX() + Math.cos(angle) * radius, player.getY() + .4 + mc.level.random.nextDouble() * 1.8,
-                    player.getZ() + Math.sin(angle) * radius, 0, .04, 0);
+                    player.getX() + x, player.getY() + .4 + mc.level.random.nextDouble() * 1.8,
+                    player.getZ() + z, 0, .04, 0);
         }
     }
 

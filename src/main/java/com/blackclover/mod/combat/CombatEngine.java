@@ -351,7 +351,7 @@ public final class CombatEngine {
 
     private static boolean canAttack(LivingEntity player) {
         return player.isAlive() && !player.isSpectator() && !player.isUsingItem() && !player.isSleeping()
-                && !isStunned(player)
+                && !isStunned(player) && !com.blackclover.mod.magic.gravity.DevilPresence.pinned(player)
                 && !TimeStop.isFrozen(player) && !com.blackclover.mod.magic.light.LightCombat.committed(player)
                 && !com.blackclover.mod.magic.dark.DarkCombat.committed(player)
                 && (!(player instanceof Player p) || !ManaCapability.get(p).map(ManaData::isCharging).orElse(false))

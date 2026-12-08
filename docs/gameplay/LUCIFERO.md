@@ -35,6 +35,19 @@ Source : `Astas New Devil Union vs Lucifero  Yami Returns 💀 「Black Clover S
 | 3:43-3:47 | Des tourbillons sphériques traversent la pierre et laissent des trous parfaitement ronds | **Singularités** qui forent des tunnels propres |
 | 3:50 | Les habitants plaqués au sol, terrifiés | La pression touche même les spectateurs lointains |
 
+### 1.1 Mesures chiffrées (2026-12-08)
+
+Images toutes les 0,5 s de 1:00 à 4:00, puis rafales de 0,1 à 0,2 s sur le poing (1:51,6-1:54,2), le cratère (1:06,8-1:09) et les corps plaqués (1:55,4-2:07). L'échelle vient de la taille d'un corps (1,8 m, soit 1,8 bloc) : ce sont des **ordres de grandeur**, pas des relevés précis.
+
+| Mesure | Ce qu'on voit | Estimation | Valeur retenue en jeu |
+|---|---|---|---|
+| Rayon du champ | 1:55-2:07 : Noelle au premier plan et Yami au fond sont plaqués en même temps, à 25-40 longueurs de corps l'un de l'autre ; le plan aérien de 2:06 montre des corps plaqués sur tout le cadre | au moins 50 à 70 m autour de lui | `fieldRadius` **64** (×1,5 en phase 2, donc 96) |
+| Durée du plaquage | De 1:55 à 2:07, personne ne se relève | au moins 12 s, sans interruption | renouvelé toutes les 10 ticks tant qu'on est dans le champ |
+| Qui résiste | Noelle et Yami (capitaine) rampent et relèvent la tête, mais restent au sol ; les spectateurs de 3:50 sont plaqués aussi | tout le monde est touché, les plus forts gardent un peu de mouvement | seuil `fieldTankPower` = 7 (Capitaine) : au-dessus, ralenti et légers dégâts ; en dessous, plaqué |
+| Portée du poing | 1:52,5 : impact ; à 1:53,1-1:53,6, Asta n'est plus qu'un point au bord du cadre, à côté d'un piton rocheux d'environ 30 m | 100 à 200 m en environ 1,5 s | `fistDistance` **160** blocs, à 6 blocs par tick (environ 1,3 s) |
+| Cratère de l'ultime | 1:08 : cuvette ronde à gradins, de la taille d'une ville | plusieurs centaines de mètres de large pour quelques dizaines de profondeur : plus de 10 de large pour 1 de profond | l'ultime garde son cratère à gradins de 64 blocs |
+| Sol du champ | 1:55-2:07 : plaques fissurées de 2 à 4 longueurs de corps, gravats ; les corps s'impriment à peine dans le sol | de nombreuses cuvettes de 4 à 8 m, profondes de moins d'un mètre | cratères du champ de 8 à 14 blocs de rayon et 2 de profondeur, un toutes les 30 ticks ; Écrasement : un cratère plat central et six secondaires |
+
 ## 2. Apparence (modèle Blockbench pour GeckoLib)
 
 - **Taille** : plus grand qu'un humain. Le boss mesure environ 2,6 blocs (boîte de collision 0,8 × 2,6). **Pour le joueur, garder la boîte de collision vanilla et dessiner le modèle à l'échelle 1,15 (environ 2,1 blocs)**, pour ne pas toucher aux collisions du joueur.
@@ -69,11 +82,11 @@ Lucifero se bat **à mains nues**, avec le style Poings et les techniques commun
 | # | Identifiant | Nom | Mana / recharge | Ce que ça fait | Vidéo |
 |---|---|---|---|---|---|
 | 1 | `kings_finger` | Index du Roi | 25 / 2 s | Il pointe l'index : l'être visé jusqu'à 40 blocs (en vue) est **plaqué au sol à la verticale**. Dégâts 24, puits de 2,5 blocs sous la cible, anneau de fissures au sol. Une cible en l'air est rabattue au sol. | 1:05, 1:48-1:50 |
-| 2 | `gravity_crush` | Pression du Roi démon | 60 / 12 s | **Écrasement de zone** de 14 blocs autour de lui pendant 3 s : tous les êtres sont cloués (ni saut, ni vol, ni dash, lenteur extrême), 6 dégâts par seconde. Le sol s'affaisse en un cratère large et plat, des fissures rayonnent. | 1:56-2:06, 3:50 |
+| 2 | `gravity_crush` | Pression du Roi démon | 60 / 12 s | **Écrasement de zone** de 24 blocs autour de lui pendant 3 s : tous les êtres sont cloués (ni saut, ni vol, ni dash, lenteur extrême), 6 dégâts par seconde. Le sol s'affaisse en un cratère large et plat (rayon 0,6 × zone, profondeur 2,5), entouré de six cratères secondaires qui couvrent tout le rayon. | 1:56-2:06, 3:50 |
 | 3 | `singularity` | Singularité | 40 / 6 s | Une sphère noire tourbillonnante part en ligne droite sur 48 blocs. Elle **fore un tunnel parfaitement rond** (rayon 1,5) dans tout ce qui n'est pas plus dur que l'obsidienne, aspire les êtres proches de sa trajectoire (18 dégâts par contact), puis implose au bout. **Accroupi, sort tenu : jusqu'à cinq sphères en éventail**, une toutes les 4 ticks, avec entretien en mana comme la rafale des Épées de lumière. | 3:43-3:47 |
 | 4 | `gravity_reversal` | Renversement | 70 / 16 s | Dans un rayon de 10 blocs autour du point visé, **le sol et les êtres s'arrachent vers le ciel** : la croûte du terrain se détache en blocs qui montent en tournoyant, les ennemis flottent, impuissants. Après 2 s, il abaisse la main : tout retombe d'un coup (30 dégâts, cratère, gravats). | 1:34, 3:14-3:31 |
 | 5 | `gravity_ring` | Anneau de gravité | 45 / 14 s | Un anneau noir tourne autour de lui pendant 5 s. Il **dévie les projectiles** et repousse à 6 blocs quiconque frappe au corps à corps, avec un recul sec. Lucifero peut attaquer pendant ce temps. | 1:33 |
-| 6 | `kings_fist` | Poing du Roi démon | 50 / 9 s | Il attire la cible visée (jusqu'à 20 blocs) devant lui par la gravité, puis l'**expédie d'un coup de poing** : 34 dégâts, projection de 30 blocs à l'horizontale ; chaque mur traversé est percé (projection existante de `CombatEngine`). Décisif : éclat d'impact. | 1:52 |
+| 6 | `kings_fist` | Poing du Roi démon | 50 / 9 s | Il attire la cible visée (jusqu'à 20 blocs) devant lui par la gravité, puis l'**expédie d'un coup de poing** : 34 dégâts, projection de **160 blocs** (`fistDistance`) à 6 blocs par tick ; chaque mur traversé est percé. Le vol s'arrête avant tout chunk non simulé, et la retombée ne fait aucun dégât de chute pendant 5 s. Un cratère plat s'ouvre à l'atterrissage. Décisif : éclat d'impact. | 1:52 |
 | 7 | `devil_king_gravity` | Gravité du Roi démon (ultime) | 260 / 75 s, charge 2 s | Cinématique, section 4. | 1:07, 2:07, 3:14 |
 
 **Dégâts et défenses** : tous les sorts passent par les règles communes (esquive du grade, parade des sorts, posture, `NpcEndurance`). Les techniques à plusieurs coups utilisent le plafond par cible (`cappedHurt`). Seul l'ultime est inesquivable, comme la Taillade de Yami.
@@ -115,7 +128,14 @@ La puissance doit se sentir avant même qu'il attaque.
 - yeux bleus émissifs ;
 - grondement grave en boucle, audible à 16 blocs.
 
-**Pression gravitationnelle** (serveur) : dans un rayon de 10 blocs, chaque être d'un grade inférieur subit une lenteur et une baisse de saut proportionnelles à l'écart de grade (Lenteur I pour un grade d'écart, jusqu'à III). Les projectiles qui entrent dans le rayon sont légèrement rabattus vers le sol. **Les PNJ du RPG de grade Junior ou moins refusent de l'attaquer et reculent.** Les entités de grade égal ou supérieur ne sentent rien.
+**Champ de gravité** (serveur, `DevilPresence.press`, toutes les 10 ticks, réglages `[gravity]`) : un rayon de **64 blocs** (`fieldRadius`, ×1,5 en phase 2). Il touche les joueurs, les PNJ du RPG et les monstres hostiles que Lucifero peut frapper. Les animaux, les démons, les spectateurs et les joueurs en créatif sont épargnés. L'effet dépend de la **puissance du rang** (`RpgRank.power()`), jamais de son numéro d'ordre :
+- puissance égale ou supérieure à la sienne : rien ;
+- puissance au moins égale à `fieldTankPower` (7, le Capitaine) : l'être **tient**. Il est ralenti selon l'écart et prend `fieldTankDamagePerSecond` (0,5) × écart de puissance par seconde : 1 par seconde pour un capitaine, 0,5 pour le Roi sorcier ;
+- en dessous (Vice-capitaine et moins) : l'être est **plaqué face contre terre**. Il ne peut ni bouger, ni sauter, ni frapper, ni lancer de sort. Il prend `fieldKnockoutDamagePerSecond` (4) par seconde, sans descendre sous `fieldHealthFloor` (10 % de ses PV) : le champ seul ne tue pas. Un PNJ plaqué lâche sa cible. Le client couche le modèle au sol (forme `PIN` du `GravityFxPacket`) ;
+- les projectiles qui entrent dans le rayon sont rabattus vers le sol ;
+- tant que quelqu'un subit le champ, un cratère large et peu profond s'ouvre toutes les 30 ticks (`fieldCraterTicks`) quelque part dans le rayon : 8 à 14 blocs de rayon, 2 de profondeur. Il s'ouvre aussi sous chaque corps qui vient d'être plaqué. Tout passe par `Destruction.press` (budget en temps, aucune mise à jour de voisins), coupable par `fieldCraters`.
+
+**Seuil « première mage ».** La demande disait « vice-capitaine et en dessous KO, capitaine et au-dessus tiennent ». Le seuil par défaut est donc la puissance du Capitaine (7). Si « première mage » désignait les mages de première classe (grade Senior, puissance 4), il suffit de régler `fieldTankPower = 4` : les Seniors, Grands mages et Vice-capitaines tiendront alors aussi.
 
 **Apparition du boss** (œuf, `/summon` ou apparition scriptée), environ 4 s :
 1. Le ciel s'assombrit vers le rouge pour les joueurs à moins de 96 blocs (étalonnage client, pas de changement d'heure).
@@ -198,9 +218,10 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
 - **Vol du joueur** : pas de saut maintenu. La magie de gravité donne le **vol du mode créatif** (double saut). Chaque tick en vol coûte `[gravity] flightManaPerSecond` / 20 (2 de mana par seconde). À sec, le vol est coupé, sans dégâts de chute ; il revient quand 10 % du mana est revenu. Changer de magie retire le vol, même après une reconnexion (marque persistante sur le joueur).
 - **Apparition** : pas d'assombrissement du ciel. La sphère, la descente, l'onde de pression sur 24 blocs et le cratère peu profond sont là.
 - **Sons** : les identifiants `gravity.*` sont enregistrés. Les fichiers `.ogg`, eux, sont sur la branche de l'ultime : avant sa fusion, les sorts sont muets. Le grondement d'aura en boucle n'est pas encore joué.
-- **Rang** : `SUPREME_DEVIL` depuis la fusion avec l'échelle par puissance (8171fe1) ; la pression de l'aura compare les puissances, plus les numéros d'ordre.
+- **Rang** : `SUPREME_DEVIL` depuis la fusion avec l'échelle par puissance (8171fe1) ; le champ compare les puissances, plus les numéros d'ordre.
+- **Champ de gravité** (2026-12-08) : l'ancienne aura de 10 blocs (lenteur selon l'écart, recul des Juniors) est remplacée par le champ de 64 blocs de la section 5. Le réglage `auraRadius` disparaît au profit de `fieldRadius` ; une config existante garde l'ancienne clé sans effet.
 - **Fichiers réels** :
   - rendu : `client/render/LuciferoRenderers` (boss, échelle 1,3) et `LuciferoPlayerRenderer` (joueur, échelle 1,1, réglage client `luciferoModel`) ;
   - effets : `client/gravity/GravityFx`, `GravityShapes` (formes et aura, dessinées par les passes de `DarkShapes`) et `LuciferoPoses` (clips de sort du joueur, horloge client) ;
   - il n'y a pas de `DevilAuraFx` ;
-  - tests : `test/GravityMagicTests` (13 tests). `test/DevilKingTests` (7 tests) est sur la branche de l'ultime.
+  - tests : `test/GravityMagicTests` (17 tests). `test/DevilKingTests` (7 tests) est sur la branche de l'ultime.

@@ -14,6 +14,10 @@ public final class GravityFx {
             if (index >= 0 && index < Pose.values().length) LuciferoPoses.play(packet.owner(), Pose.values()[index], packet.ticks());
             return;
         }
+        if (packet.shape() == Shape.PIN) {
+            PinnedPose.pin(packet.owner(), packet.ticks());
+            return;
+        }
         GravityShapes.add(packet);
     }
 }

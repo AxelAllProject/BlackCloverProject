@@ -199,41 +199,159 @@ public final class GravityMagicTests {
         });
     }
 
-    @GameTest(template = "platform", batch = "gravity_fist", timeoutTicks = 50)
+    @GameTest(template = "platform", batch = "gravity_fist", timeoutTicks = 90)
     public static void kingsFistPullsStrikesAndLaunches(GameTestHelper h) {
         floor(h);
         var lucifero = lucifero(h, new BlockPos(1, 2, 4));
         var target = target(h, ModEntities.GUARD.get(), new BlockPos(7, 2, 4));
         lucifero.lookAt(EntityAnchorArgument.Anchor.EYES, target.getBoundingBox().getCenter());
         float before = target.getHealth();
+        float[] afterHit = {-1};
+        // Sans joueur, seuls les chunks des scenes sont simules : le vol s'arreterait au bord de celle-ci.
+        simulateAhead(h, 40);
         h.assertTrue(SpellCaster.castNpc(lucifero, target, "kings_fist"), "Lucifero must cast the fist");
         h.runAfterDelay(10, () -> h.assertTrue(target.distanceTo(lucifero) < 4.5, "The target is pulled in: "
                 + target.distanceTo(lucifero)));
-        h.runAfterDelay(22, () -> {
+        h.runAfterDelay(17, () -> {
             h.assertTrue(target.getHealth() < before, "The fist must hit");
-            h.assertTrue(target.distanceTo(lucifero) > 8, "The target is launched: " + target.distanceTo(lucifero));
+            afterHit[0] = target.getHealth();
         });
-        h.runAfterDelay(34, () -> {
+        h.runAfterDelay(30, () -> {
+            double distance = target.distanceTo(lucifero);
+            // fistDistance vaut 18 pendant ce lot (160 en jeu) : la cible vole toute la distance, sans s'arreter.
+            h.assertTrue(distance > 12, "The target is launched far: " + distance);
             h.assertTrue(!target.isNoGravity(), "The target falls again after its flight");
+            h.assertTrue(GravityCombat.fallSafe(target), "Its fall is covered after the landing");
+        });
+        h.runAfterDelay(70, () -> {
+            h.assertTrue(target.isAlive() && target.getHealth() >= afterHit[0],
+                    "No fall damage after the flight: " + afterHit[0] + " -> " + target.getHealth());
             done(h, lucifero, target);
         });
+    }
+
+    @GameTest(template = "platform", batch = "gravity_rules", timeoutTicks = 10)
+    public static void kingsFistFlightStaysInsideSimulatedChunks(GameTestHelper h) {
+        var lucifero = lucifero(h, new BlockPos(4, 2, 4));
+        Vec3 here = h.absoluteVec(new Vec3(4, 3, 4));
+        h.assertTrue(GravityCombat.flyable(h.getLevel(), here), "The test area is simulated");
+        h.assertTrue(!GravityCombat.flyable(h.getLevel(), here.add(200_000, 0, 0)),
+                "A flight never enters an unloaded chunk");
+        h.assertTrue(!GravityCombat.flyable(h.getLevel(), new Vec3(here.x, h.getLevel().getMinBuildHeight() - 4, here.z)),
+                "Nor leaves the world");
+        double distance = BCConfig.GRAVITY_FIST_DISTANCE.getDefault();
+        h.assertTrue(distance >= 150, "The fist sends at the anime's scale: " + distance);
+        done(h, lucifero);
     }
 
     // ------------------------------------------------------------------------------------------ presence
 
     @GameTest(template = "platform", batch = "gravity_rules", timeoutTicks = 10)
-    public static void auraPressureFollowsTheRankGap(GameTestHelper h) {
+    public static void fieldThresholdSplitsCaptainFromViceCaptain(GameTestHelper h) {
         floor(h);
         var lucifero = lucifero(h, new BlockPos(4, 2, 4));
-        var scout = target(h, ModEntities.SCOUT.get(), new BlockPos(2, 2, 4));
-        var julius = target(h, ModEntities.JULIUS.get(), new BlockPos(6, 2, 4));
-        scout.setTarget(lucifero);
-        DevilPresence.press(h.getLevel(), lucifero);
-        var slow = scout.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
-        h.assertTrue(slow != null && slow.getAmplifier() == 2, "A Junior far below feels Slowness III");
-        h.assertTrue(!julius.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "The same rank feels nothing");
-        h.assertTrue(scout.getTarget() == null, "A Junior NPC gives up attacking Lucifero");
-        done(h, lucifero, scout, julius);
+        var guard = target(h, ModEntities.GUARD.get(), new BlockPos(2, 2, 4));
+        var captain = target(h, ModEntities.CAPTAIN.get(), new BlockPos(6, 2, 4));
+        var julius = target(h, ModEntities.JULIUS.get(), new BlockPos(4, 2, 6));
+        var twin = lucifero(h, new BlockPos(4, 2, 2));
+        Mage vice = mage(h, 1.5, 1.5), knight = mage(h, 7.5, 1.5);
+        com.blackclover.mod.rpg.RpgProgression.forceRank(vice, vice.data(), com.blackclover.mod.rpg.RpgRank.VICE_CAPTAIN);
+        com.blackclover.mod.rpg.RpgProgression.forceRank(knight, knight.data(), com.blackclover.mod.rpg.RpgRank.CAPTAIN);
+        h.assertTrue(DevilPresence.hold(lucifero, guard) == DevilPresence.Hold.PINNED, "A Senior NPC is pinned");
+        h.assertTrue(DevilPresence.hold(lucifero, captain) == DevilPresence.Hold.TANK, "A Captain NPC holds");
+        h.assertTrue(DevilPresence.hold(lucifero, julius) == DevilPresence.Hold.TANK, "The Wizard King holds");
+        h.assertTrue(DevilPresence.hold(lucifero, twin) == DevilPresence.Hold.NONE, "The same rank feels nothing");
+        h.assertTrue(DevilPresence.hold(lucifero, vice) == DevilPresence.Hold.PINNED, "A Vice-captain player is pinned");
+        h.assertTrue(DevilPresence.hold(lucifero, knight) == DevilPresence.Hold.TANK, "A Captain player holds");
+        double threshold = BCConfig.GRAVITY_FIELD_TANK_POWER.get();
+        try {
+            BCConfig.GRAVITY_FIELD_TANK_POWER.set(6.0);
+            h.assertTrue(DevilPresence.hold(lucifero, vice) == DevilPresence.Hold.TANK, "The threshold is a power in the config");
+        } finally {
+            BCConfig.GRAVITY_FIELD_TANK_POWER.set(threshold);
+        }
+        h.assertTrue(BCConfig.GRAVITY_FIELD_TANK_POWER.getDefault() == com.blackclover.mod.rpg.RpgRank.CAPTAIN.power(),
+                "By default the Captain is the first rank that holds");
+        done(h, lucifero, guard, captain, julius, twin, vice, knight);
+    }
+
+    @GameTest(template = "platform", batch = "gravity_rules", timeoutTicks = 60)
+    public static void fieldPinsTheWeakAndOnlyBruisesTheStrong(GameTestHelper h) {
+        floor(h);
+        var lucifero = lucifero(h, new BlockPos(4, 2, 4));
+        var guard = target(h, ModEntities.GUARD.get(), new BlockPos(2, 2, 4));
+        var captain = target(h, ModEntities.CAPTAIN.get(), new BlockPos(6, 2, 4));
+        // Le champ est ramene a 4 blocs dans ce lot : ce garde-ci est hors de portee.
+        var far = target(h, ModEntities.GUARD.get(), new BlockPos(4, 2, 8));
+        far.moveTo(far.getX(), far.getY(), lucifero.getZ() + 5.5);
+        // Temoin hors du champ : les PV d'un capitaine bougent aussi tout seuls (PV minimum du grade, regeneration).
+        var control = target(h, ModEntities.CAPTAIN.get(), new BlockPos(8, 2, 8));
+        float guardMax = guard.getMaxHealth();
+        guard.setHealth(guardMax * .3f);
+        double ground = guard.getY(), x = guard.getX();
+        h.onEachTick(() -> {
+            if (h.getLevel().getGameTime() % 10 == 0) DevilPresence.press(h.getLevel(), lucifero);
+        });
+        h.runAfterDelay(12, () -> {
+            h.assertTrue(DevilPresence.pinned(guard), "The Senior guard is pinned");
+            h.assertTrue(!DevilPresence.pinned(captain) && captain.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+                    "The Captain holds, slowed");
+            h.assertTrue(!DevilPresence.pinned(far) && !far.hasEffect(MobEffects.MOVEMENT_SLOWDOWN),
+                    "Out of the field radius, nothing");
+            // Il essaie de sauter et de fuir : le champ le rabat.
+            guard.setDeltaMovement(.6, .8, 0);
+        });
+        h.runAfterDelay(16, () -> h.assertTrue(guard.getY() < ground + .2 && Math.abs(guard.getX() - x) < .4,
+                "A pinned body cannot move: dy " + (guard.getY() - ground) + " dx " + (guard.getX() - x)));
+        h.runAfterDelay(50, () -> {
+            float floorHealth = guardMax * BCConfig.GRAVITY_FIELD_HEALTH_FLOOR.get().floatValue();
+            h.assertTrue(guard.isAlive() && guard.getHealth() < guardMax * .3f, "Heavy damage on the pinned body");
+            h.assertTrue(guard.getHealth() >= floorHealth - .01f, "The field alone does not kill: " + guard.getHealth());
+            float lost = control.getHealth() - captain.getHealth();
+            double gap = com.blackclover.mod.rpg.RpgRank.SUPREME_DEVIL.power() - com.blackclover.mod.rpg.RpgRank.CAPTAIN.power();
+            h.assertTrue(lost > 0 && lost <= BCConfig.GRAVITY_FIELD_TANK_DAMAGE.get() * gap * 3 + .5,
+                    "The Captain only takes light damage: " + lost);
+            done(h, lucifero, guard, captain, far, control);
+        });
+    }
+
+    @GameTest(template = "platform", batch = "gravity_rules", timeoutTicks = 10)
+    public static void fieldRadiusIsHugeAndGrowsInPhaseTwo(GameTestHelper h) {
+        var lucifero = lucifero(h, new BlockPos(4, 2, 4));
+        double radius = BCConfig.GRAVITY_FIELD_RADIUS.getDefault();
+        h.assertTrue(radius >= 48, "The field covers a battlefield by default: " + radius);
+        double configured = BCConfig.GRAVITY_FIELD_RADIUS.get();
+        h.assertTrue(DevilPresence.radius(lucifero) == configured, "Phase one: the configured radius");
+        lucifero.setHealth(lucifero.getMaxHealth() * .5f);
+        lucifero.updatePhase();
+        h.assertTrue(Math.abs(DevilPresence.radius(lucifero) - configured * 1.5) < 1e-6, "Phase two: half again wider");
+        var cow = h.spawnWithNoFreeWill(EntityType.COW, new BlockPos(5, 2, 4));
+        h.assertTrue(!DevilPresence.subject(lucifero, cow), "Animals are left alone");
+        done(h, lucifero, cow);
+    }
+
+    @GameTest(template = "platform", batch = "gravity_crater", timeoutTicks = 40)
+    public static void fieldCratersAreWideAndShallow(GameTestHelper h) {
+        floor(h);
+        for (int x = 0; x <= 8; x++) for (int z = 0; z <= 8; z++) {
+            h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            h.setBlock(new BlockPos(x, 2, z), Blocks.STONE);
+        }
+        var lucifero = lucifero(h, new BlockPos(4, 3, 4));
+        Vec3 center = h.absoluteVec(new Vec3(4.5, 3, 4.5));
+        h.runAfterDelay(1, () -> h.assertTrue(DevilPresence.crater(h.getLevel(), lucifero, center, 4),
+                "The field opens a crater"));
+        h.runAfterDelay(15, () -> {
+            int width = 0, depth = 0;
+            for (int x = 0; x <= 8; x++) if (h.getBlockState(new BlockPos(x, 2, 4)).isAir()) width++;
+            for (int y = 2; y >= 0; y--) if (h.getBlockState(new BlockPos(4, y, 4)).isAir()) depth++;
+            h.assertTrue(depth >= 1 && depth <= 2, "Shallow: " + depth + " blocks deep");
+            h.assertTrue(width >= 3 * depth, "Wide: " + width + " blocks across for " + depth + " deep");
+            h.assertTrue(!h.getBlockState(new BlockPos(4, 0, 4)).isAir(), "Never deeper than its depth");
+            int queued = GravityCombat.crushCraters(h.getLevel(), lucifero, center, 6);
+            h.assertTrue(queued >= 5, "The crush spreads several craters over its radius: " + queued);
+            done(h, lucifero);
+        });
     }
 
     @GameTest(template = "platform", batch = "gravity_rules", timeoutTicks = 10)
@@ -355,19 +473,35 @@ public final class GravityMagicTests {
      * Les zones de gravite (Ecrasement 14 blocs, Renversement 10, aura 10) deborderaient sur les scenes voisines,
      * alignees a 9 blocs : les lots qui les lancent les reduisent, puis rendent la configuration.
      */
-    private static double scale = -1, aura = -1;
+    private static double scale = -1, aura = -1, fist = -1, destruction = -1;
+    private static Boolean craters;
 
     private static void confine(double zone) {
         if (scale < 0) scale = BCConfig.GRAVITY_SCALE.get();
-        if (aura < 0) aura = BCConfig.GRAVITY_AURA_RADIUS.get();
+        if (aura < 0) aura = BCConfig.GRAVITY_FIELD_RADIUS.get();
+        if (fist < 0) fist = BCConfig.GRAVITY_FIST_DISTANCE.get();
+        if (destruction < 0) destruction = BCConfig.DESTRUCTION_SCALE.get();
+        if (craters == null) craters = BCConfig.GRAVITY_FIELD_CRATERS.get();
+        // Les crateres secondaires deborderaient sur les scenes voisines : seul le lot des crateres les garde.
+        BCConfig.GRAVITY_FIELD_CRATERS.set(zone == CRATER_ZONE);
         BCConfig.GRAVITY_SCALE.set(zone);
-        BCConfig.GRAVITY_AURA_RADIUS.set(4.0);
+        // Champ de 64 blocs et poing de 160 : ramenes a la taille d'une scene (alignees a 9 blocs).
+        BCConfig.GRAVITY_FIELD_RADIUS.set(4.0);
+        BCConfig.GRAVITY_FIST_DISTANCE.set(24.0);
+        BCConfig.DESTRUCTION_SCALE.set(1.0);
     }
 
     private static void unconfine(ServerLevel level) {
         if (scale >= 0) BCConfig.GRAVITY_SCALE.set(scale);
-        if (aura >= 0) BCConfig.GRAVITY_AURA_RADIUS.set(aura);
-        scale = aura = -1;
+        if (aura >= 0) BCConfig.GRAVITY_FIELD_RADIUS.set(aura);
+        if (fist >= 0) BCConfig.GRAVITY_FIST_DISTANCE.set(fist);
+        if (destruction >= 0) BCConfig.DESTRUCTION_SCALE.set(destruction);
+        if (craters != null) BCConfig.GRAVITY_FIELD_CRATERS.set(craters);
+        craters = null;
+        scale = aura = fist = destruction = -1;
+        // Un test qui echoue n'appelle pas done() : son Lucifero garderait son champ, revenu a 64 blocs, et
+        // plaquerait les PNJ des lots suivants. Les lots s'executent l'un apres l'autre, aucun autre n'en a besoin.
+        for (var devil : level.getEntities(ModEntities.LUCIFERO.get(), devil -> true)) devil.discard();
         com.blackclover.mod.magic.Destruction.clearJobs(level);
         BlockHistory.rewind(level, Vec3.ZERO, 1e7, Long.MAX_VALUE / 4);
     }
@@ -385,10 +519,39 @@ public final class GravityMagicTests {
     public static void restoreTunnel(ServerLevel level) { unconfine(level); }
 
     @BeforeBatch(batch = "gravity_fist")
-    public static void confineFist(ServerLevel level) { confine(.5); }
+    public static void confineFist(ServerLevel level) {
+        // Les scenes voisines tournent en meme temps : vol court et cratere d'atterrissage d'un bloc.
+        confine(.2);
+        BCConfig.GRAVITY_FIST_DISTANCE.set(18.0);
+    }
 
     @AfterBatch(batch = "gravity_fist")
-    public static void restoreFist(ServerLevel level) { unconfine(level); }
+    public static void restoreFist(ServerLevel level) {
+        for (long chunk : FORCED) level.setChunkForced(net.minecraft.world.level.ChunkPos.getX(chunk),
+                net.minecraft.world.level.ChunkPos.getZ(chunk), false);
+        FORCED.clear();
+        unconfine(level);
+    }
+
+    /** Chunks simules le temps du lot du Poing, rendus ensuite. */
+    private static final Set<Long> FORCED = new HashSet<>();
+
+    /** Simule les chunks sur {@code length} blocs devant la scene (+x), la ou la cible du Poing s'envole. */
+    private static void simulateAhead(GameTestHelper h, int length) {
+        BlockPos start = h.absolutePos(new BlockPos(0, 2, 4));
+        for (int dx = 0; dx <= length; dx += 8) {
+            var chunk = new net.minecraft.world.level.ChunkPos(start.offset(dx, 0, 0));
+            if (FORCED.add(chunk.toLong())) h.getLevel().setChunkForced(chunk.x, chunk.z, true);
+        }
+    }
+
+    @BeforeBatch(batch = "gravity_crater")
+    public static void confineCrater(ServerLevel level) { confine(CRATER_ZONE); }
+
+    private static final double CRATER_ZONE = .99;
+
+    @AfterBatch(batch = "gravity_crater")
+    public static void restoreCrater(ServerLevel level) { unconfine(level); }
 
     @BeforeBatch(batch = "gravity_rules")
     public static void confineRules(ServerLevel level) { confine(.3); }

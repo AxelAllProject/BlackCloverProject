@@ -64,7 +64,10 @@ public final class GravityCombat {
     static final double FINGER_RANGE = 40, FINGER_PIT = 2.5;
     // Ecrasement : trois secondes de pression a partir du tick 8, un coup par seconde.
     static final int CRUSH_START = 8, CRUSH_END = 68, CRUSH_PERIOD = 20, CRUSH_HITS = 3;
-    static final double CRUSH_RADIUS = 14;
+    static final double CRUSH_RADIUS = 24;
+    /** Crateres de l'Ecrasement : un central large et plat, puis une couronne de crateres secondaires. */
+    static final int CRUSH_CRATERS = 7;
+    static final double CRUSH_CRATER_DEPTH = 2.5;
     // Singularite : sphere lancee au tick 6, 2,4 blocs par tick ; elle fore un tunnel puis implose.
     static final int SINGULARITY_LAUNCH = 6;
     /** Vitesse de la sphere, lue aussi par le client qui la fait avancer seul. */
@@ -81,9 +84,16 @@ public final class GravityCombat {
     static final int RING_END = 100;
     static final double RING_RADIUS = 4;
     static final float RING_MELEE_TAKEN = .5f;
-    // Poing du Roi : attraction jusqu'au tick 8, coup au tick 14, vol de douze ticks a travers les murs.
-    static final int FIST_PULL_END = 8, FIST_HIT = 14, FIST_FLIGHT = 12;
-    static final double FIST_REACH = 4.5, FIST_SPEED = 2.5;
+    // Poing du Roi : attraction jusqu'au tick 8, coup au tick 14, puis vol rasant a travers les murs sur
+    // fistDistance blocs (160 par defaut, a l'echelle de l'anime ou Asta part sur des kilometres).
+    static final int FIST_PULL_END = 8, FIST_HIT = 14;
+    static final double FIST_REACH = 4.5, FIST_SPEED = 6, FIST_RISE = .05;
+    /** Apres l'atterrissage, la cible ne prend pas de degats de chute pendant ce temps (ticks). */
+    static final int FIST_SAFE_FALL = 100;
+    /** Cibles du Poing en vol, jusqu'au tick indique (garde-fou si l'atterrissage est manque). */
+    private static final Map<LivingEntity, Long> FLYING = new java.util.WeakHashMap<>();
+    /** Cibles projetees par le Poing, protegees des degats de chute jusqu'au tick indique. */
+    private static final Map<UUID, Long> SAFE_FALL = new HashMap<>();
 
     private GravityCombat() {}
 
@@ -112,7 +122,7 @@ public final class GravityCombat {
         int lastSphere = -100;
         LivingEntity grabbed;
         Vec3 launch;
-        int flight = -1;
+        int flight = -1, flightTicks;
         final List<UUID> lifted = new ArrayList<>();
 
         Cast(Technique technique, Vec3 aim, float damage) {
@@ -314,8 +324,7 @@ public final class GravityCombat {
         Vec3 center = ground(level, cast.aim);
         if (tick == CRUSH_START) {
             fx(caster, Shape.CRUSH, center, center, (float) radius, CRUSH_END - CRUSH_START);
-            Destruction.crater(level, caster, BlockPos.containing(center), radius * .5 * destruction(),
-                    2 * destruction(), resistance());
+            crushCraters(level, caster, center, radius);
             SpellUtil.screenFx(level, center, radius * 2.5, .9f, 18, 0, 3, GravityMagic.COLOR);
         }
         if (tick < CRUSH_START) return true;
@@ -331,6 +340,27 @@ public final class GravityCombat {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 4, false, false));
         }
         return tick < CRUSH_END;
+    }
+
+    /**
+     * Crateres de l'Ecrasement, en largeur et pas en profondeur (1:56-2:06 de la reference) : un grand cratere plat au
+     * centre, puis une couronne de crateres secondaires qui couvre tout le rayon. Ils passent par
+     * {@link Destruction#press} (budget en temps, aucun empilement) : la zone s'aplatit sans retarder le serveur.
+     * Renvoie le nombre de crateres mis en file.
+     */
+    public static int crushCraters(ServerLevel level, LivingEntity caster, Vec3 center, double radius) {
+        double scale = BCConfig.DESTRUCTION_SCALE.get();
+        int opened = 0;
+        if (Destruction.press(level, caster, BlockPos.containing(center), radius * .6 * scale,
+                Math.max(1, CRUSH_CRATER_DEPTH * scale), radius * .15, resistance())) opened++;
+        Random random = new Random(caster.getId() * 17L + level.getGameTime());
+        for (int i = 1; i < CRUSH_CRATERS; i++) {
+            double angle = Mth.TWO_PI * i / (CRUSH_CRATERS - 1) + random.nextDouble() * .5;
+            double distance = radius * (.6 + .3 * random.nextDouble());
+            Vec3 at = center.add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+            if (DevilPresence.crater(level, caster, at, radius * (.2 + .1 * random.nextDouble()))) opened++;
+        }
+        return opened;
     }
 
     /** Singularite : une sphere noire fore le decor en ligne droite puis implose en attirant tout. */
@@ -447,8 +477,8 @@ public final class GravityCombat {
                 hurt(caster, target, cast.damage, cast.technique);
             }
             cast.lifted.clear();
-            Destruction.crater(level, caster, BlockPos.containing(center), radius * .8 * destruction(),
-                    3 * destruction(), resistance());
+            Destruction.press(level, caster, BlockPos.containing(center), radius * .9 * BCConfig.DESTRUCTION_SCALE.get(),
+                    3 * destruction(), radius * .2, resistance());
             fx(caster, Shape.SLAM, center.add(0, REVERSAL_HEIGHT, 0), center, (float) radius, 16);
             SpellUtil.sound(level, center, ModSounds.GRAVITY_REVERSAL_SLAM.get(), 2f, 1f);
             SpellUtil.screenFx(level, center, radius * 3, 1.4f, 20, .15f, 4, GravityMagic.COLOR);
@@ -524,7 +554,7 @@ public final class GravityCombat {
             target.hurtMarked = true;
         }
         if (tick == FIST_HIT) {
-            Vec3 heading = flatLook(caster).add(0, .12, 0).normalize();
+            Vec3 heading = flatLook(caster).add(0, FIST_RISE, 0).normalize();
             Vec3 knuckles = hand(caster).add(heading.scale(1.2));
             fx(caster, Shape.FIST, knuckles, knuckles.add(heading.scale(4)), 1.2f, 10);
             SpellUtil.sound(level, knuckles, ModSounds.GRAVITY_FIST.get(), 1.6f, 1f);
@@ -539,7 +569,9 @@ public final class GravityCombat {
             }
             cast.launch = heading.scale(FIST_SPEED);
             cast.flight = 0;
+            cast.flightTicks = flightTicks(caster);
             target.setNoGravity(true);
+            FLYING.put(target, level.getGameTime() + cast.flightTicks + 2);
             fx(caster, Shape.IMPACT, target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 2.2f, 10);
             SpellUtil.screenFx(level, target.position(), 32, 1.1f, 12, .1f, 5, GravityMagic.COLOR);
         }
@@ -550,6 +582,12 @@ public final class GravityCombat {
     private static boolean flight(ServerLevel level, LivingEntity caster, Cast cast, LivingEntity target) {
         Vec3 center = target.getBoundingBox().getCenter();
         Vec3 ahead = center.add(cast.launch);
+        // Jamais hors de la zone simulee : une cible qui entrerait dans un chunk sans tick resterait figee en l'air,
+        // sans gravite. Le vol s'arrete donc juste avant, comme contre un mur trop dur.
+        if (!flyable(level, ahead.add(cast.launch.normalize().scale(target.getBbWidth() + 1)))) {
+            land(level, caster, cast, target, target.position());
+            return false;
+        }
         BlockHitResult hit = clip(level, caster, center, ahead.add(cast.launch.normalize().scale(target.getBbWidth())));
         if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
             // Le corps perce le mur : un trou a sa taille, ou un cratere s'il ne peut pas passer.
@@ -570,7 +608,7 @@ public final class GravityCombat {
         target.setDeltaMovement(cast.launch);
         target.hurtMarked = true;
         target.fallDistance = 0;
-        if (++cast.flight >= FIST_FLIGHT) {
+        if (++cast.flight >= cast.flightTicks) {
             land(level, caster, cast, target, target.position());
             return false;
         }
@@ -578,16 +616,57 @@ public final class GravityCombat {
     }
 
     private static void land(ServerLevel level, LivingEntity caster, Cast cast, LivingEntity target, Vec3 point) {
+        FLYING.remove(target);
         target.setNoGravity(false);
-        target.setDeltaMovement(cast.launch.scale(.15));
+        target.setDeltaMovement(cast.launch.normalize().scale(.4));
         target.hurtMarked = true;
+        target.fallDistance = 0;
+        if (SAFE_FALL.size() > 256) SAFE_FALL.values().removeIf(until -> until < level.getGameTime());
+        SAFE_FALL.put(target.getUUID(), level.getGameTime() + FIST_SAFE_FALL);
         cast.grabbed = null;
-        Destruction.crater(level, caster, BlockPos.containing(point), 4 * destruction(), 2.5 * destruction(), resistance());
+        Destruction.press(level, caster, BlockPos.containing(point), 6 * destruction(), 2 * destruction(), 2,
+                resistance());
         fx(caster, Shape.IMPACT, point, point, 3.5f, 14);
         SpellUtil.screenFx(level, point, 28, .9f, 12, 0, 3, GravityMagic.COLOR);
     }
 
     // ---------------------------------------------------------------------------------------------- outils
+
+    /** Nombre de ticks de vol du Poing : la distance configuree, mise a l'echelle de la portee du lanceur. */
+    static int flightTicks(LivingEntity caster) {
+        return Math.max(1, (int) Math.ceil(BCConfig.GRAVITY_FIST_DISTANCE.get() * rangeFactor(caster) / FIST_SPEED));
+    }
+
+    /** Une cible projetee peut-elle passer ici : chunk simule (entites tickees), dans la bordure et le monde. */
+    public static boolean flyable(ServerLevel level, Vec3 at) {
+        BlockPos pos = BlockPos.containing(at);
+        return !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos)
+                && level.isPositionEntityTicking(pos);
+    }
+
+    /**
+     * Cible du Poing en plein vol. Le champ de Lucifero ne la plaque pas : sinon, sa propre aura (qui touche une
+     * cible de grade inferieur au Capitaine) annulerait la projection au premier tick.
+     */
+    public static boolean flying(LivingEntity target) {
+        Long until = FLYING.get(target);
+        return until != null && target.level().getGameTime() <= until;
+    }
+
+    /** La cible du Poing est encore protegee de la chute qui suit sa projection. */
+    public static boolean fallSafe(LivingEntity target) {
+        Long until = SAFE_FALL.get(target.getUUID());
+        return until != null && target.level().getGameTime() <= until;
+    }
+
+    /** Pas de degats de chute apres une projection du Poing : la retombee fait partie du coup, pas d'un bug. */
+    @SubscribeEvent
+    public static void safeFall(net.minecraftforge.event.entity.living.LivingFallEvent event) {
+        LivingEntity target = event.getEntity();
+        if (target.level().isClientSide || SAFE_FALL.isEmpty()) return;
+        if (fallSafe(target)) event.setDamageMultiplier(0);
+        else SAFE_FALL.remove(target.getUUID());
+    }
 
     static boolean canHit(LivingEntity caster, LivingEntity target) {
         if (caster == target || !target.isAlive() || target.isSpectator() || caster.isAlliedTo(target)) return false;

@@ -10,6 +10,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 19 : GravityFxPacket gagne la forme PIN (etre plaque au sol par le champ de Lucifero).
+    // 18 : magie de gravite de Lucifero (GravityFxPacket, DevilKingPacket), apparence par identifiant.
     // 17 : DimensionPacket declenche la cinematique de la Taillade dimensionnelle de Yami.
     // 16 : magie des tenebres de Yami (DarkFxPacket, KiSensePacket) et apparence du joueur (AppearancePacket).
     // 15 : FlashStepPacket ne porte plus de magie (effet de vitesse commun).
@@ -18,7 +20,7 @@ public final class BCNetwork {
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "18";
+    private static final String PROTOCOL = "19";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 

@@ -185,6 +185,28 @@ public final class Destruction {
     }
 
     /**
+     * Cratere de pression (gravite de Lucifero) : large et peu profond, avec un dome rase de {@code height} blocs au
+     * centre. Meme forme et meme regle d'empilement que {@link #crater} (la zone s'elargit au lieu de s'enfoncer),
+     * mais creuse dans le budget en temps des crateres d'ultime, sans mise a jour des voisins : un champ de gravite
+     * peut en ouvrir beaucoup sans retarder le serveur. Renvoie false si la file est pleine ou la destruction interdite.
+     */
+    public static boolean press(ServerLevel level, LivingEntity caster, BlockPos center, double radius, double depth,
+                                double height, double resistance) {
+        if (!allowed(level, caster) || radius < 1 || depth < 1 || caster == null) return false;
+        List<Job> jobs = JOBS.computeIfAbsent(level, ignored -> new ArrayList<>());
+        if (jobs.size() >= MAX_JOBS_PER_LEVEL) return false;
+        jobs.add(new Job(caster.getUUID(), center, radius, depth, resistance, RADIUS_PER_TICK * 2, true,
+                Math.max(1, height), floor(level, center, radius, depth)));
+        return true;
+    }
+
+    /** Crateres en file dans ce monde (GameTests). */
+    public static int pendingCraters(ServerLevel level) {
+        List<Job> jobs = JOBS.get(level);
+        return jobs == null ? 0 : jobs.size();
+    }
+
+    /**
      * Petit cratere de combat instantane (lames et coups de lumiere) : comme {@link #pitNow}, mais sans
      * descendre sous le fond deja atteint par les impacts precedents au meme endroit.
      */

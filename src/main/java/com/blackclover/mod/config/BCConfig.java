@@ -141,8 +141,15 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_DAMAGE_TAKEN;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_SCALE;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_BLOCK_RESISTANCE;
-    public static final ForgeConfigSpec.DoubleValue GRAVITY_AURA_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_RADIUS;
     public static final ForgeConfigSpec.BooleanValue GRAVITY_AURA_PRESSURE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_TANK_POWER;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_TANK_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_KO_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_HEALTH_FLOOR;
+    public static final ForgeConfigSpec.BooleanValue GRAVITY_FIELD_CRATERS;
+    public static final ForgeConfigSpec.IntValue GRAVITY_FIELD_CRATER_TICKS;
+    public static final ForgeConfigSpec.DoubleValue GRAVITY_FIST_DISTANCE;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_FLIGHT_MANA;
     public static final ForgeConfigSpec.DoubleValue DEVIL_KING_SCALE;
     public static final ForgeConfigSpec.DoubleValue DEVIL_KING_DAMAGE_TAKEN;
@@ -464,10 +471,25 @@ public final class BCConfig {
                 .defineInRange("zoneScale", 1.0, 0.1, 3);
         GRAVITY_BLOCK_RESISTANCE = b.comment("Resistance maximale des blocs arraches par la gravite (50 : jusqu'a l'obsidienne exclue)")
                 .defineInRange("blockResistance", 40.0, 0, 1200);
-        GRAVITY_AURA_RADIUS = b.comment("Rayon de la pression gravitationnelle permanente de Lucifero, en blocs")
-                .defineInRange("auraRadius", 10.0, 0, 32);
-        GRAVITY_AURA_PRESSURE = b.comment("La pression de l'aura ralentit les etres de grade inferieur et fait reculer les PNJ faibles")
+        GRAVITY_FIELD_RADIUS = b.comment("Rayon du champ de gravite permanent de Lucifero, en blocs (la phase 2 du boss l'elargit de moitie)")
+                .defineInRange("fieldRadius", 64.0, 0, 160);
+        GRAVITY_AURA_PRESSURE = b.comment("Le champ de gravite permanent agit (false : Lucifero ne presse plus rien hors de ses sorts)")
                 .define("auraPressure", true);
+        GRAVITY_FIELD_TANK_POWER = b.comment("Puissance de rang a partir de laquelle on tient debout dans le champ (7 : Capitaine). En dessous, "
+                + "on est plaque au sol, immobile ; Vice-capitaine = 6, Mage de premiere classe (Senior) = 4")
+                .defineInRange("fieldTankPower", 7.0, 0, 12);
+        GRAVITY_FIELD_TANK_DAMAGE = b.comment("Degats par seconde du champ sur un etre qui le tient, par point de puissance d'ecart avec Lucifero")
+                .defineInRange("fieldTankDamagePerSecond", 0.5, 0, 20);
+        GRAVITY_FIELD_KO_DAMAGE = b.comment("Degats par seconde du champ sur un etre plaque au sol")
+                .defineInRange("fieldKnockoutDamagePerSecond", 4.0, 0, 50);
+        GRAVITY_FIELD_HEALTH_FLOOR = b.comment("Part de ses PV max sous laquelle le champ seul ne fait plus baisser un etre : il ne tue pas, les coups et sorts si")
+                .defineInRange("fieldHealthFloor", 0.1, 0, 1);
+        GRAVITY_FIELD_CRATERS = b.comment("Le champ ouvre des crateres larges et peu profonds sous les etres plaques et autour de Lucifero en combat")
+                .define("fieldCraters", true);
+        GRAVITY_FIELD_CRATER_TICKS = b.comment("Intervalle entre deux crateres du champ, en ticks")
+                .defineInRange("fieldCraterTicks", 30, 5, 600);
+        GRAVITY_FIST_DISTANCE = b.comment("Distance de projection du Poing du Roi demon, en blocs ; le vol s'arrete avant les chunks non charges")
+                .defineInRange("fistDistance", 160.0, 4, 400);
         GRAVITY_FLIGHT_MANA = b.comment("Mana depense par seconde de vol par le joueur qui incarne Lucifero")
                 .defineInRange("flightManaPerSecond", 2.0, 0, 50);
         DEVIL_KING_SCALE = b.comment("Echelle de l'ultime Gravite du Roi demon : rayon du cratere, zone de pression, pans arraches")

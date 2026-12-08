@@ -18,7 +18,9 @@ public record GravityFxPacket(Shape shape, int owner, Vec3 start, Vec3 end, floa
     /** L'ordinal est transmis : ajouter en fin de liste. */
     public enum Shape {
         /** Pose de Lucifero : {@code ticks} = duree, {@code size} = indice du clip ({@link Pose}). */
-        POSE, FINGER, CRUSH, SINGULARITY, IMPLODE, REVERSAL, SLAM, RING, PULL, FIST, IMPACT, CHARGE, ENTRANCE, PRESSURE
+        POSE, FINGER, CRUSH, SINGULARITY, IMPLODE, REVERSAL, SLAM, RING, PULL, FIST, IMPACT, CHARGE, ENTRANCE, PRESSURE,
+        /** Etre plaque au sol par le champ : {@code owner} = l'etre, couche face contre terre pendant {@code ticks}. */
+        PIN
     }
 
     /** Clips de sort de Lucifero ; l'ordinal est transmis dans {@code size}. */
