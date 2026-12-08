@@ -630,3 +630,15 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Commande.** `./gradlew runGameTestServer`, deux exécutions : `All 161 required tests passed :)` les deux fois. `luciferoKitAndCharacter` vérifie le nom du modèle et la présence du modèle, des clips et de la texture.
 - **Vérification en client** (harnais temporaire, jamais commité ; monde `LuciferoTest`) : `/blackclover rebind @s blackclover:gravity` avec un grimoire en main. Le joueur prend l'apparence de Lucifero ; son grimoire flottant et celui du boss utilisent `gravity_grimoire`, fermés puis ouverts (clips `open` et `pages`). Le grimoire tenu en main s'affiche en troisième et en première personne.
 - **Limite.** Pas de comparaison côte à côte avec les autres grimoires, ni de vue de près du dos et des cornes.
+
+### Fusion du PNJ Yami sur main du 8 décembre 2026
+
+- **Changement.** `origin/main` (a2a7cfc, grimoire de gravité de Lucifero) est fusionné dans la branche du PNJ Yami. `yamiNpcKeepsHisUltimateForAnEngagedFight` mesure maintenant la coupe entre juste avant et juste après l'impact : en parallèle, un sort de zone voisin avait entamé la cible avant l'impact et faisait échouer l'ancienne assertion stricte.
+- **Commande.** `./gradlew runGameTestServer`, quatre exécutions après la fusion :
+  - 1re : `theheldguardforbidsattacksuntilreleased` ;
+  - 2e : `yaminpckeepshisultimateforanengagedfight`, corrigé ensuite, et `juliusengagesanenemypatrol` ;
+  - 3e, après la correction : `cloverandspadeduelwithoutplayertargeting` et `twoshaftsthesameticklosenocrater`, budget de temps de destruction dépassé de peu (35,2 ms) ;
+  - 4e : `All 171 required tests passed :)`.
+- **Limites.**
+  - Pas de vérification en client du PNJ Yami (animations, katana en main, ultime vu par le joueur).
+  - Le champ de gravité de Lucifero (64 blocs) peut atteindre les tests voisins qui tournent en parallèle. C'est une piste pour les échecs intermittents nouveaux.
