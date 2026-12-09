@@ -116,48 +116,6 @@ public final class DevilPresence {
         return GravityCombat.canHit(devil, living);
     }
 
-    /**
-     * Les etres qui tiennent dans le champ frappent affaiblis : un palier de puissance d'ecart avec le demon retire
-     * 25 % a leurs coups contre lui (Julius 75 %, Yami 50 %), jamais sous 35 %. Reglage tire du duel
-     * Lucifero contre Yami et Julius ({@code LuciferoDuelTests}).
-     */
-    @SubscribeEvent
-    public static void weakenedBlows(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
-        LivingEntity devil = event.getEntity();
-        if (devil.level().isClientSide || !(devil instanceof LuciferoEntity)
-                || !(event.getSource().getEntity() instanceof LivingEntity attacker)
-                || attacker.distanceTo(devil) > radius(devil) || hold(devil, attacker) != Hold.TANK) return;
-        double gap = RpgStats.rank(devil).power() - RpgStats.rank(attacker).power();
-        event.setAmount((float) (event.getAmount() * Math.max(.35, 1 - .25 * gap)));
-    }
-
-    /** Coups du roi des demons : ses sorts et ses poings portent le double de degats sur tout ce qui n'est pas demon. */
-    public static final float DEVIL_BLOWS = 2f;
-
-    @SubscribeEvent
-    public static void devilBlows(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
-        LivingEntity target = event.getEntity();
-        if (target.level().isClientSide || isDevil(target)
-                || !(event.getSource().getEntity() instanceof LuciferoEntity)) return;
-        event.setAmount(event.getAmount() * DEVIL_BLOWS);
-    }
-
-    /** Part des soins gardee par ceux qui tiennent dans le champ d'un Lucifero au combat : la gravite les ecrase. */
-    public static final float CRUSHED_HEALING = .4f;
-
-    @SubscribeEvent
-    public static void crushedHealing(net.minecraftforge.event.entity.living.LivingHealEvent event) {
-        LivingEntity living = event.getEntity();
-        if (living.level().isClientSide || isDevil(living)) return;
-        double reach = BCConfig.GRAVITY_FIELD_RADIUS.get() * 1.5;
-        for (LuciferoEntity devil : living.level().getEntitiesOfClass(LuciferoEntity.class, living.getBoundingBox().inflate(reach))) {
-            if (devil.getTarget() != null && devil.distanceTo(living) <= radius(devil) && hold(devil, living) == Hold.TANK) {
-                event.setAmount(event.getAmount() * CRUSHED_HEALING);
-                return;
-            }
-        }
-    }
-
     /** Vrai tant que le champ d'un demon plaque cet etre au sol : ni deplacement, ni saut, ni attaque, ni sort. */
     public static boolean pinned(LivingEntity living) {
         Pin pin = PINNED.get(living);

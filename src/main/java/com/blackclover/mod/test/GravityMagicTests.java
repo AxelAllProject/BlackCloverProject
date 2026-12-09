@@ -114,9 +114,9 @@ public final class GravityMagicTests {
         h.runAfterDelay(75, () -> {
             float lost = before - target.getHealth();
             h.assertTrue(!rose[0], "Nothing rises inside the crush");
-            // Le cap porte sur la technique ; les coups du roi des demons le multiplient ensuite.
-            h.assertTrue(lost > 0 && lost <= (GravityCombat_cap() + .5f) * DevilPresence.DEVIL_BLOWS,
-                    "Three hits of 6 at most, doubled by the devil's blows, actual " + lost);
+            // Le cap porte sur la technique ; la Magie de fiche du lanceur (RpgEvents) s'applique ensuite.
+            double magic = 1 + com.blackclover.mod.rpg.RpgStats.bonus(lucifero, com.blackclover.mod.rpg.RpgStat.MAGIC);
+            h.assertTrue(lost > 0 && lost <= (GravityCombat_cap() + .5f) * magic, "Three hits of 6 at most, actual " + lost);
             done(h, lucifero, target);
         });
     }
@@ -416,25 +416,26 @@ public final class GravityMagicTests {
         lucifero.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(lucifero.blockPosition()),
                 MobSpawnType.SPAWN_EGG, null, null);
         double health = lucifero.getMaxHealth();
-        h.assertTrue(health >= 1000 && health < 1024 * RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1 || RpgConfig.NPC_HEALTH_MULTIPLIER.get() <= 1,
+        h.assertTrue(health >= 700 && health < 720 * RpgConfig.NPC_HEALTH_MULTIPLIER.get() - 1 || RpgConfig.NPC_HEALTH_MULTIPLIER.get() <= 1,
                 "The boss keeps its own health, outside the NPC multiplier, above Julius: " + health);
         h.assertTrue(lucifero.entranceLeft() == DevilPresence.ENTRANCE_TICKS, "A fresh boss plays its entrance");
         float before = lucifero.getHealth();
         lucifero.hurt(lucifero.damageSources().generic(), 20);
         h.assertTrue(lucifero.getHealth() == before, "Untouchable during the entrance");
         lucifero.skipEntrance();
-        h.assertTrue(lucifero.phase() == 1 && !lucifero.mayUnleash(), "Phase 1 at full health, no ultimate");
+        var foe = h.spawnWithNoFreeWill(ModEntities.CLOVER_KNIGHT.get(), new BlockPos(8, 2, 4));
+        h.assertTrue(lucifero.phase() == 1 && !lucifero.mayUseUltimate(foe), "Phase 1 at full health, no ultimate");
         lucifero.setHealth(lucifero.getMaxHealth() * .5f);
         lucifero.updatePhase();
-        h.assertTrue(lucifero.phase() == 2 && lucifero.mayUnleash(), "Phase 2 below 75 % opens the ultimate");
+        h.assertTrue(lucifero.phase() == 2 && lucifero.mayUseUltimate(foe), "Below 75 % the common rule opens the ultimate");
         lucifero.setHealth(lucifero.getMaxHealth() * .3f);
         lucifero.updatePhase();
-        h.assertTrue(lucifero.phase() == 3 && lucifero.mayUnleash(), "Phase 3 below 40 % keeps the ultimate open");
+        h.assertTrue(lucifero.phase() == 3 && lucifero.mayUseUltimate(foe), "Phase 3 below 40 % keeps the ultimate open");
         lucifero.setHealth(lucifero.getMaxHealth());
         lucifero.updatePhase();
         h.assertTrue(lucifero.phase() == 3, "A phase never goes back");
         h.assertTrue(!lucifero.causeFallDamage(40, 1, lucifero.damageSources().fall()), "No fall damage for the boss");
-        done(h, lucifero);
+        done(h, lucifero, foe);
     }
 
     @GameTest(template = "platform", batch = "gravity_rules")

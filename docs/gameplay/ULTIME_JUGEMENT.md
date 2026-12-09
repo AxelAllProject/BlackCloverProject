@@ -39,7 +39,7 @@ Les flèches sont physiques : chacune a un point d'impact réel, le même chez l
   - Le grand cratère s'ouvre en vague, environ un bloc de rayon par tick, en un peu plus d'une seconde (`Destruction.burst`).
   - **Budget en temps, pas en blocs.** Ces deux destructions ne prennent que le temps libre du tick : au plus `[effects] destructionMillisPerTick` (8 ms), et jamais une fois 35 ms écoulées dans le tick. Le surplus attend le tick suivant, et un anneau de grand cratère interrompu reprend tel quel. Un serveur occupé fait donc attendre les cratères au lieu d'être ralenti par eux.
   - Environ 150 000 blocs détruits au total, pour environ 1 s de calcul étalée sur les 12 s du sort. Les blocs projetés sont purement visuels : aucune entité, aucun objet, rien à dupliquer.
-- **PNJ** : Patry lance l'ultime par `castNpc` quand elle est entamée ou face à plusieurs adversaires dans un rayon de 12 blocs. Elle vole, joue la chorégraphie GeckoLib, et les joueurs proches voient tout sauf les plans de caméra.
+- **PNJ** : Patry lance l'ultime par `castNpc` selon la règle commune des ultimes de PNJ (`RpgNpcEntity.mayUseUltimate`, 2026-12-09) : une fois par combat, sous 75 % de PV, face à une cible de rang supérieur ou à deux adversaires qui la visent. Elle vole, joue la chorégraphie GeckoLib, et les joueurs proches voient tout sauf les plans de caméra.
 
 Les anciennes clés `rainRadius`, `rainDamageCap`, `rainBlockBudget`, `rainCraterRadius` et `judgmentStrikeCraters` sont remplacées par les clés `judgment*` de la section `[light]`.
 

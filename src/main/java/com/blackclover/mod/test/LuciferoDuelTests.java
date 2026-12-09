@@ -228,6 +228,8 @@ public final class LuciferoDuelTests {
             String prefix = lucifero.getName().getString() + " ";
             long kit = spells.keySet().stream().filter(key -> key.startsWith(prefix)).count();
             h.assertTrue(won, "Lucifero must defeat Yami and Julius together: " + result);
+            // Victoire disputee : Yami et Julius l'entament nettement (mesure du 2026-12-09 : 47 a 52 % de PV restants).
+            h.assertTrue(lucifero.getHealth() <= lucifero.getMaxHealth() * .7f, "Lucifero must be worn down: " + result);
             // Tout le kit : ses six techniques et, face a deux adversaires de taille, son ultime.
             h.assertTrue(kit >= 7, "Lucifero must use his whole kit (7 spells), used " + kit + " : " + spells);
             h.succeed();

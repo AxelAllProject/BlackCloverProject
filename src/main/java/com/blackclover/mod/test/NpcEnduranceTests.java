@@ -111,7 +111,11 @@ public final class NpcEnduranceTests {
         h.runAfterDelay(BCConfig.NPC_RECOVERY_DELAY.get() + 5, () -> {
             float before = licht.getHealth();
             NpcEndurance.tick(licht);
-            h.assertTrue(licht.getHealth() > before, "The NPC must recover during a lull: " + licht.getHealth());
+            h.assertTrue(licht.getHealth() == before, "No regeneration with the target at hand: " + licht.getHealth());
+            // Repli : la cible a 12 blocs ou plus, la regeneration de combat reprend.
+            captain.teleportTo(licht.getX(), licht.getY(), licht.getZ() + NpcEndurance.RETREAT_DISTANCE + 2);
+            NpcEndurance.tick(licht);
+            h.assertTrue(licht.getHealth() > before, "The NPC must recover during a lull, once it has retreated: " + licht.getHealth());
             licht.discard();
             captain.discard();
             h.succeed();

@@ -163,33 +163,36 @@ La session « Rework de Julius et rangs de puissance supplémentaires » (branch
 
 | Stat | Valeur | Repère |
 |---|---|---|
-| PV | 1024 (plafond de l'attribut vanilla), hors `npcHealthMultiplier` | Julius 616, Yami 434 en endurance |
+| PV | 720 (1 024 du 8 au 9 décembre 2026), hors `npcHealthMultiplier` ; son rang (puissance 9) divise les dégâts reçus par 5,5 face à Julius | Julius 616, Yami 434 en endurance |
 | Armure | 14 | Licht 9 |
-| Dégâts de mêlée | 12 | Licht 7,5 |
+| Dégâts de mêlée | 24 | Licht 7,5 |
+| Statistiques de fiche | Magie +0,39, Force +0,3, Résistance +0,1 (`RpgNpcDefinition`, réglables dans `[rpg.npcs.lucifero.stats]`) | Yami Force +0,1, Julius Mana +150 |
 | Vitesse | 0,42 (vol rapide en combat) ; dash de 10 blocs toutes les 14 ticks | Patry 0,39 |
 | Résistance au recul | 0,7 | Licht 0,55, Julius 0,4, Yami 0,3 |
 | Portée de suivi | 64 | Licht 48 |
 | Niveau | 50 | — |
 | Profil d'IA | RANGED : il enchaîne ses sorts et ne descend au contact que pour frapper | — |
-| Mana | trois fois la règle commune (`manaFactor`) : 2 700 de réserve, environ 21 par seconde | — |
+| Mana | règle commune par rang (`RpgNpcEntity.manaScale`) : une réserve et une régénération entières de plus par palier au-dessus de l'Empereur-Mage, soit ×2 pour un démon suprême | — |
 | Faction | `underworld_devils`, hostile à tous les royaumes | — |
 | Apparition naturelle | Très rare et unique : `minecraft:dark_forest` et `minecraft:deep_dark`, joueur de niveau 50, `chancePerCheck` 0,002 (depuis le 8 décembre 2026) | Yami 0,006, Julius 0,012 |
 
 ### 6.3 IA du boss
 
-Il réutilise `NpcCombatGoal` et ses règles communes (posture, parades, endurance, télégraphes), avec trois ajouts :
+Il réutilise `NpcCombatGoal` et ses règles communes (posture, parades, endurance, télégraphes, choix de cible), avec ces particularités de kit et de présentation :
 - **il se bat en l'air, à hauteur d'homme** : il flotte à 1,4 bloc du sol (3 avant le 2026-12-08, ce qui rendait le combat vertical) et descend pour les coups de mêlée ;
 - **phrases de combat** : Index du Roi pour ouvrir, Poing du Roi démon contre une cible à mi-distance, Singularité contre une cible lointaine ou à couvert, Écrasement quand deux ennemis ou plus sont proches, Anneau quand il est pressé au corps à corps, Renversement contre un groupe ;
-- **phases** : sous 75 % de PV, ses recharges raccourcissent de 25 %, l'aura grossit et l'ultime devient disponible (une fois par combat) ; sous 40 %, troisième phase. L'ultime s'ouvre aussi dès que deux adversaires ou plus, à 32 blocs, le visent et tiennent debout dans son champ (Capitaine et plus), comme face à Yami et Asta ;
+- **phases** : sous 75 % de PV, l'aura grossit ; sous 40 %, troisième phase. Les phases ne touchent plus ni ses recharges ni son ultime ;
+- **ultime** : règle commune à tous les PNJ (`RpgNpcEntity.mayUseUltimate`) : une fois par combat, sous 75 % de PV, ou dès que deux adversaires ou plus le visent à 32 blocs ;
 - **choix des sorts** : l'Anneau (contre) n'est lancé que sous la menace (coup qui part, cible au contact, riposte ouverte), sinon il vidait la réserve ; un ultime prêt reçoit un bonus de priorité.
 
-### 6.4 Domination au combat (2026-12-08)
+### 6.4 Équilibrage par les seules statistiques (2026-12-09)
 
 Réglé sur le GameTest `LuciferoDuelTests.luciferoDefeatsYamiAndJuliusTogether` : Lucifero seul contre Yami et Julius à la fois, endurance active.
-- **Coups du roi** (`DevilPresence.devilBlows`) : ses sorts et ses poings portent ×2 (`DEVIL_BLOWS`) sur tout ce qui n'est pas démon.
-- **Coups affaiblis** (`weakenedBlows`) : ceux qui tiennent dans le champ frappent à 1 − 0,25 × écart de puissance, jamais sous 35 % (Julius 75 %, Yami 50 %).
-- **Soins écrasés** (`crushedHealing`) : ceux qui tiennent dans le champ d'un Lucifero au combat ne gardent que 40 % de leurs soins (régénération d'endurance, Retour du temps).
-- Mesure (2026-12-08) : Yami tombe vers 2 400 ticks, Julius vers 3 800, Lucifero finit à 864 / 1 024 PV. Il lance Index, Poing, Écrasement, Anneau, Renversement et Singularité ; l'ultime part face aux deux adversaires.
+- Les règles qui ne valaient que pour lui (coups ×2, coups adverses affaiblis dans son champ, soins écrasés, mana ×3, recharges raccourcies en phase 2, porte d'ultime à part) sont retirées le 2026-12-09 : il était intouchable, Yami et Julius ne lui retiraient pas un quart de ses PV.
+- Son avantage vient désormais de son rang (puissance 9 dans `NpcEndurance`), de ses statistiques (tableau 6.2) et de son kit, comme pour tout PNJ.
+- Règles communes ajoutées ou corrigées pour tous les PNJ (détail dans [COMBATS_LONGS.md](COMBATS_LONGS.md)) : choix de cible (adversaire plus entamé ou plus menaçant), contrôles raccourcis par l'écart de rang (Chrono Stasis), soins divisés face à plus fort, régénération de combat seulement après un repli, mana par rang.
+- Statistiques : 720 PV, mêlée 24, Magie +0,39, Force +0,3, Résistance +0,1.
+- Mesure, quatre duels : il gagne à chaque fois avec 47 à 52 % de ses PV (Yami tombe vers t=1 600, Julius vers t=4 500 à 5 200). Le test exige qu'il finisse à 70 % de ses PV ou moins.
 
 ## 7. Architecture prévue
 

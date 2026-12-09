@@ -17,14 +17,23 @@ Code : `entity/ai/NpcEndurance`, appelé chaque seconde par `RpgNpcEntity`. Conf
 
 | Règle | Défaut | Effet |
 | --- | --- | --- |
-| Résistance | `toughnessPerRank = 0.5` | Les dégâts sont divisés par 1 + 0,5 × puissance du grade ([échelle](RPG.md#rangs-et-puissance)). La puissance retenue est la plus faible des deux combattants, l'attaquant comptant un palier de plus. Entre deux Mages légendaires (7,5), les dégâts sont divisés par 4,75. Un fort garde l'avantage sur un faible, et un joueur débutant ne se heurte pas à un mur. Depuis le 2026-12-08, chaque palier de supériorité de l'attaquant retire trois paliers à la puissance retenue : Lucifero (9) frappe Julius (8) ÷ 3,5 au lieu de ÷ 5, Yami (7) ÷ 1,5. Le cas de l'attaquant plus faible ne change pas. |
+| Résistance | `toughnessPerRank = 0.5` | Les dégâts sont divisés par 1 + 0,5 × puissance du grade ([échelle](RPG.md#rangs-et-puissance)). La puissance retenue est la plus faible des deux combattants, l'attaquant comptant un palier de plus. Entre deux Mages légendaires (7,5), les dégâts sont divisés par 4,75. Un fort garde l'avantage sur un faible, et un joueur débutant ne se heurte pas à un mur. Depuis le 2026-12-08, chaque palier de supériorité de l'attaquant retire trois paliers à la puissance retenue : Lucifero (9) frappe Julius (8) ÷ 3,5 au lieu de ÷ 5, Yami (7) ÷ 1,5. Le cas de l'attaquant plus faible ne change pas (`NpcEndurance.SUPERIORITY`). |
 | Résistance face à un joueur | même réglage | Le joueur n'a pas d'endurance de PNJ. La règle entre PNJ le bloquait d'autant plus qu'il progressait : un Démon suprême frappait Patry trois fois moins fort qu'un Civil. Face à un joueur, seule compte la puissance qui lui manque (puissance de la cible moins la sienne), jamais plus que la règle commune. Contre Patry (7,5) : Civil ÷ 1,5 (inchangé), Capitaine ÷ 1,25, Empereur-Mage et au-dessus ÷ 1. `NpcEndurance.toughnessAgainstPlayer`. |
 | Plafond par coup | `maxHitFraction = 0.2` | Un coup retire au plus 20 % des PV quand l'attaquant ne dépasse pas sa cible. Le plafond est multiplié par 1 + écart² de puissance : avec deux paliers d'écart, il disparaît ; un demi-palier le multiplie par 1,25. |
 | PV minimum | `minimumHealthPerRank = 20` | 20 PV par palier de puissance (140 pour un capitaine, 150 pour un Mage légendaire). Le plancher tient compte du multiplicateur de PV des PNJ (avant le 7 décembre 2026, il était manqué quand ce multiplicateur s'appliquait). Les PV déjà plus élevés ne changent pas. |
-| Régénération de combat | `recoveryRegenPercent = 1`, `recoveryDelayTicks = 60` | 1 % des PV max par seconde, après 3 s sans dégât. Elle profite du repli des PNJ blessés. Sous pression continue, rien ne remonte, donc le combat finit toujours. |
+| Régénération de combat | `recoveryRegenPercent = 1`, `recoveryDelayTicks = 60` | 1 % des PV max par seconde, après 3 s sans dégât, et seulement après un repli : sans cible, ou à 12 blocs ou plus d'elle (`RETREAT_DISTANCE`, depuis le 2026-12-09). Au contact, un PNJ qui encaisse peu ne remonte plus tout seul. Sous pression continue, rien ne remonte, donc le combat finit toujours. |
+| Soins sous pression | écart de puissance | Face à une cible de rang supérieur, les soins d'un PNJ (sorts, régénération) sont divisés par 1 + l'écart de puissance (2026-12-09). Julius (8) face à Lucifero (9) garde la moitié de son Retour du temps. Entre égaux, rien ne change. `NpcEndurance.onHeal`. |
 | Régénération au repos | `restRegenPercent = 4`, `restDelayTicks = 200` | 4 % par seconde, sans cible depuis 10 s. |
 
-Les dégâts qui contournent l'invulnérabilité (`/kill`, vide) ne sont pas filtrés. `enabled = false` rend le comportement d'avant.
+Les dégâts qui contournent l'invulnérabilité (`/kill`, vide) ne sont pas filtrés.
+
+### Règles communes de l'IA (2026-12-09)
+
+Toutes les IA de PNJ suivent le même code ; leur puissance ne diffère que par le rang, les statistiques et le kit.
+- **Choix de cible** (`RpgNpcEntity.refocus`, toutes les 2 s en combat) : parmi ceux qui le visent ou l'ont frappé, le PNJ se tourne vers l'adversaire nettement plus intéressant (part de PV restante, distance, part des dégâts qu'il lui a infligés ces dernières secondes ; écart de 0,2 exigé pour éviter les va-et-vient). Avant, le premier attaquant restait la cible tout le combat.
+- **Ultime** (`RpgNpcEntity.mayUseUltimate`) : une fois par combat, sous 75 % de PV ou face à deux adversaires qui le visent. Lucifero, Yami et Patry passent par cette seule règle.
+- **Mana** (`RpgNpcEntity.manaScale`) : la règle commune, plus une réserve entière par palier au-dessus de l'Empereur-Mage (démons suprêmes ×2).
+- **Contrôles** (`RpgStats.controlTicks`) : la durée d'un gel (Chrono Stasis, PNJ comme joueur) est divisée par 1 + l'écart de puissance quand la cible est plus forte que le lanceur. `enabled = false` rend le comportement d'avant.
 
 ### Mesures (GameTests, arène de bedrock 31 × 31)
 

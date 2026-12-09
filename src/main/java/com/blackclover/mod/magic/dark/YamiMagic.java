@@ -33,12 +33,6 @@ public final class YamiMagic extends MagicAttribute {
     public void onUnequipped(ServerPlayer player) { DarkCombat.clear(player); }
 
     /**
-     * Part de vie sous laquelle le PNJ Yami peut relacher son ultime. Face a plus fort que lui (Julius, Lucifero), il
-     * le relache sans attendre : sous 50 %, contre Lucifero, il mourait avant de l'avoir lance.
-     */
-    static final float NPC_ULTIMATE_HEALTH = .75f;
-
-    /**
      * L'ordre est celui du kit : Selected est un index sauvegarde, ajouter en fin de liste. Le role et les portees
      * sont ceux du PNJ (docs/gameplay/YAMI_PNJ.md) : onde a distance, estoc au contact apres la ruee, posture du ki
      * quand l'adversaire est sur lui, trou noir ouvert sur la cible, Lune comme renforcement, ultime a distance.
@@ -98,18 +92,15 @@ public final class YamiMagic extends MagicAttribute {
         public void startCharge(ServerPlayer caster) { DarkCombat.startCharge(caster); }
 
         /**
-         * Le PNJ vise sa cible, a portee et en vue, sans charge. L'ultime se garde pour un combat engage : sous la
-         * moitie de sa vie, comme la troisieme phase de Lucifero.
+         * Le PNJ vise sa cible, a portee et en vue, sans charge. L'ultime suit la regle commune des PNJ
+         * ({@link RpgNpcEntity#mayUseUltimate}).
          */
         @Override
         public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
             double distance = caster.distanceTo(target);
             if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
             if (!caster.hasLineOfSight(target)) return false;
-            if (technique == Technique.DIMENSION && caster.getHealth() > caster.getMaxHealth() * NPC_ULTIMATE_HEALTH
-                    && com.blackclover.mod.rpg.RpgStats.rank(target).power() <= com.blackclover.mod.rpg.RpgStats.rank(caster).power()) {
-                return false;
-            }
+            if (technique == Technique.DIMENSION && !caster.mayUseUltimate(target)) return false;
             return DarkCombat.begin(caster, technique, technique.damage, target);
         }
     }

@@ -111,10 +111,8 @@ public final class LightMagic extends MagicAttribute {
             if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
             if (technique != Technique.HEAL && !caster.hasLineOfSight(target)) return false;
             if (technique == Technique.HEAL && distance < 6 && caster.hasLineOfSight(target)) return false;
-            // L'ultime se garde pour un combat engage : PNJ entame, ou plusieurs adversaires groupes.
-            if (technique == Technique.RAIN && caster.getHealth() > caster.getMaxHealth() * .72f
-                    && caster.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(12),
-                    caster::mayFight).size() < 2) return false;
+            // L'ultime suit la regle commune des PNJ (RpgNpcEntity#mayUseUltimate).
+            if (technique == Technique.RAIN && !caster.mayUseUltimate(target)) return false;
             return LightCombat.begin(caster, target.getBoundingBox().getCenter(), technique, technique.damage);
         }
 

@@ -45,7 +45,7 @@ public class ChronoStasisSpell extends Spell {
     @Override
     public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
         if (TimeStop.isFrozen(target) || caster.distanceToSqr(target) > 400 || !caster.hasLineOfSight(target)) return false;
-        int ticks = TimeStop.freeze(target, target instanceof ServerPlayer ? 28 : 42, null);
+        int ticks = TimeStop.freeze(target, com.blackclover.mod.rpg.RpgStats.controlTicks(caster, target, target instanceof ServerPlayer ? 28 : 42), null);
         if (ticks <= 0) return false;
         ServerLevel level = (ServerLevel) caster.level();
         float radius = Math.max(target.getBbWidth(), target.getBbHeight()) * 0.7f + 0.35f;
@@ -83,7 +83,7 @@ public class ChronoStasisSpell extends Spell {
         int livingCount = 0;
         int frozenCount = 0;
         for (Entity target : targets) {
-            int real = TimeStop.freeze(target, duration, caster);
+            int real = TimeStop.freeze(target, com.blackclover.mod.rpg.RpgStats.controlTicks(caster, target, duration), caster);
             if (real <= 0) continue;
             frozenCount++;
             float r = Math.max(target.getBbWidth(), target.getBbHeight()) * 0.7f + 0.35f;
@@ -125,7 +125,7 @@ public class ChronoStasisSpell extends Spell {
                     && !(projectile.getOwner() instanceof LivingEntity owner && !TimeOffense.isHostileTo(caster, owner))
                     && projectile.getDeltaMovement().lengthSqr() > 0.001;
             if (!hostile && !shot) continue;
-            if (TimeStop.freeze(entity, duration, caster) <= 0) continue;
+            if (TimeStop.freeze(entity, com.blackclover.mod.rpg.RpgStats.controlTicks(caster, entity, duration), caster) <= 0) continue;
             caught++;
             float sphere = Math.max(entity.getBbWidth(), entity.getBbHeight()) * 0.7f + 0.35f;
             TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.STASIS_SPHERE, entity.getX(), entity.getY(), entity.getZ(),

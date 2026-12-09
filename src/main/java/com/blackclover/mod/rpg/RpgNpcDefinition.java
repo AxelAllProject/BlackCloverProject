@@ -188,6 +188,13 @@ public enum RpgNpcDefinition {
             case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
             // Le capitaine du Taureau noir frappe plus fort qu'un capitaine ordinaire.
             case YAMI -> stat == RpgStat.STRENGTH ? .1 : 0;
+            // Souverain de l'Enfer : sa magie et ses poings depassent ceux de l'Empereur-Mage, et il encaisse mieux.
+            case LUCIFERO -> switch (stat) {
+                case MAGIC -> .39;
+                case STRENGTH -> .3;
+                case RESISTANCE -> .1;
+                default -> 0;
+            };
             default -> 0;
         };
     }

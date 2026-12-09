@@ -49,7 +49,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     private static final double ENTRANCE_LIFT = 4.5;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private boolean unleashed;
 
     public LuciferoEntity(EntityType<? extends LuciferoEntity> type, Level level) {
         super(type, level, RpgNpcDefinition.LUCIFERO);
@@ -60,10 +59,10 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 1024)
+                .add(Attributes.MAX_HEALTH, 720)
                 .add(Attributes.ARMOR, 14)
                 .add(Attributes.MOVEMENT_SPEED, .42)
-                .add(Attributes.ATTACK_DAMAGE, 12)
+                .add(Attributes.ATTACK_DAMAGE, 24)
                 .add(Attributes.FOLLOW_RANGE, 64)
                 .add(Attributes.KNOCKBACK_RESISTANCE, .7);
     }
@@ -80,24 +79,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
 
     /** Phase de combat : 1, 2 sous 75 % de vie, 3 sous 40 %. */
     public int phase() { return entityData.get(PHASE); }
-
-    /**
-     * L'IA peut-elle relacher la Gravite du Roi demon ? Une seule fois par combat : des la deuxieme phase, ou des qu'il
-     * affronte au moins deux adversaires qui tiennent dans son champ (Capitaine et plus), comme face a Yami et Asta.
-     */
-    public boolean mayUnleash() { return !unleashed && entranceLeft() <= 0 && (phase() >= 2 || outnumbered()); }
-
-    /** Deux adversaires ou plus, a 32 blocs, qui le visent et tiennent debout dans son champ. */
-    private boolean outnumbered() {
-        int foes = 0;
-        for (var living : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(32))) {
-            if (living == this || !living.isAlive() || DevilPresence.hold(this, living) != DevilPresence.Hold.TANK) continue;
-            boolean foe = living instanceof net.minecraft.world.entity.Mob mob ? mob.getTarget() == this
-                    : living instanceof net.minecraft.world.entity.player.Player player && !player.isCreative() && !player.isSpectator();
-            if (foe && ++foes >= 2) return true;
-        }
-        return false;
-    }
 
     @Override
     public void tick() {
@@ -171,19 +152,11 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
 
-    /** Souverain de l'Enfer : trois fois la reserve et la regeneration de mana d'un PNJ de son niveau. */
-    @Override
-    protected float manaFactor() { return 3; }
-
-    @Override
-    protected float spellCooldownFactor() { return phase() >= 2 ? .75f : 1; }
-
     @Override
     public boolean isCommittedToSpell() { return super.isCommittedToSpell() || GravityCombat.committed(this); }
 
     @Override
     public void onSpellCast(Spell spell) {
-        if (spell.isUltimate()) unleashed = true;
         triggerAnim("actions", spell.id());
     }
 
@@ -195,7 +168,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         super.addAdditionalSaveData(tag);
         tag.putInt("LuciferoEntrance", entranceLeft());
         tag.putInt("LuciferoPhase", phase());
-        tag.putBoolean("LuciferoUnleashed", unleashed);
     }
 
     @Override
@@ -203,7 +175,6 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         super.readAdditionalSaveData(tag);
         if (tag.contains("LuciferoEntrance")) entityData.set(ENTRANCE, tag.getInt("LuciferoEntrance"));
         if (tag.contains("LuciferoPhase")) entityData.set(PHASE, Math.max(1, tag.getInt("LuciferoPhase")));
-        unleashed = tag.getBoolean("LuciferoUnleashed");
     }
 
     /** Une apparition ne se rejoue pas : sans apparition a jouer (tests, commandes), le boss est pret tout de suite. */

@@ -31,8 +31,10 @@ import java.util.WeakHashMap;
  *   un fort contre un faible garde l'avantage ; un joueur debutant ne se heurte pas a un mur.</li>
  *   <li><b>Plafond par coup</b> : un seul coup ne retire pas plus de {@code maxHitFraction} des PV d'un PNJ que
  *   l'attaquant ne depasse pas. Un Cataclysme ou un ultime entame un rival sans le finir d'un coup.</li>
- *   <li><b>Regeneration</b> : pendant une accalmie (aucun degat depuis quelques secondes, typiquement apres un
- *   repli), puis plus vite hors combat. Sous pression continue, rien ne remonte : le combat finit toujours.</li>
+ *   <li><b>Regeneration</b> : pendant une accalmie (aucun degat depuis quelques secondes, et sans cible ou a
+ *   12 blocs d'elle : un repli), puis plus vite hors combat. Sous pression continue, rien ne remonte : le combat finit toujours.</li>
+ *   <li><b>Soins sous pression</b> : face a une cible de rang superieur, les soins sont divises par
+ *   {@code 1 + ecart de puissance}.</li>
  *   <li><b>PV minimum par grade</b> : un capitaine ou une legende ne garde pas les 42 PV d'un soldat.</li>
  * </ul>
  *
@@ -79,12 +81,15 @@ public final class NpcEndurance {
         return 0;
     }
 
+    /** Paliers de puissance comptes en moins par palier d'avance de l'attaquant. */
+    public static final double SUPERIORITY = 3;
+
     /** Diviseur des degats subis par {@code target} quand ils viennent d'un combattant de grade {@code attacker}. */
     public static double toughness(double target, double attacker) {
         // Un attaquant nettement plus fort perce la resistance : chaque palier d'avance retire trois paliers comptes.
         // Lucifero (9) frappe Yami (7) a 1,5 au lieu de 4,5 ; deux rivaux proches (Julius, Patry) s'usent toujours.
         double superiority = Math.max(0, attacker - target);
-        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.max(0, Math.min(target, attacker + 1) - 3 * superiority);
+        return 1 + BCConfig.NPC_TOUGHNESS_PER_RANK.get() * Math.max(0, Math.min(target, attacker + 1) - SUPERIORITY * superiority);
     }
 
     /**
@@ -122,6 +127,20 @@ public final class NpcEndurance {
         }
     }
 
+    /**
+     * Soins sous la pression d'un plus fort, la meme regle pour tous les PNJ : face a une cible de rang superieur,
+     * les soins (sorts, regeneration) sont divises par 1 + l'ecart de puissance. Julius (8) face a Lucifero (9) ne
+     * garde que la moitie de son Retour du temps ; entre egaux, rien ne change.
+     */
+    @SubscribeEvent
+    public static void onHeal(net.minecraftforge.event.entity.living.LivingHealEvent event) {
+        if (!(event.getEntity() instanceof RpgNpcEntity npc) || npc.level().isClientSide || !enabled(npc)) return;
+        var foe = npc.getTarget();
+        if (foe == null || !foe.isAlive()) return;
+        double gap = rank(foe) - rank(npc);
+        if (gap > 0) event.setAmount((float) (event.getAmount() / (1 + gap)));
+    }
+
     /** Appele chaque seconde par le PNJ : PV minimum de son grade, puis regeneration selon son etat. */
     public static void tick(RpgNpcEntity npc) {
         applyHealth(npc);
@@ -130,9 +149,21 @@ public final class NpcEndurance {
         long quiet = last == null ? Long.MAX_VALUE : npc.level().getGameTime() - last;
         double percent;
         if (npc.getTarget() == null && quiet >= BCConfig.NPC_REST_DELAY.get()) percent = BCConfig.NPC_REST_REGEN.get();
-        else if (quiet >= BCConfig.NPC_RECOVERY_DELAY.get()) percent = BCConfig.NPC_RECOVERY_REGEN.get();
+        else if (quiet >= BCConfig.NPC_RECOVERY_DELAY.get() && retreated(npc)) percent = BCConfig.NPC_RECOVERY_REGEN.get();
         else return;
         if (percent > 0) npc.heal((float) (npc.getMaxHealth() * percent / 100));
+    }
+
+    /** Distance a sa cible, en blocs, a partir de laquelle un PNJ en combat s'est replie et peut regenerer. */
+    public static final double RETREAT_DISTANCE = 12;
+
+    /**
+     * Accalmie reelle : sans cible, ou a {@link #RETREAT_DISTANCE} blocs d'elle. Au contact, meme sans etre touche
+     * depuis quelques secondes, le PNJ ne regenere pas : un plus fort qui encaisse peu ne remontait plus tout seul.
+     */
+    private static boolean retreated(RpgNpcEntity npc) {
+        var target = npc.getTarget();
+        return target == null || !target.isAlive() || npc.distanceTo(target) >= RETREAT_DISTANCE;
     }
 
     /** Combien un point ajoute rapporte de PV maximum, multiplicateurs compris. */

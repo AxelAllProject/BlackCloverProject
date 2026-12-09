@@ -40,6 +40,17 @@ public final class RpgStats {
                 ? ManaCapability.get(player).map(data -> data.rpg().rank()).orElse(RpgRank.CIVIL) : RpgRank.CIVIL;
     }
 
+    /**
+     * Duree d'un controle (gel du temps, immobilisation) selon l'ecart de rang, la meme regle pour tous : une cible
+     * plus forte que le lanceur s'en libere d'autant plus vite (duree / (1 + ecart de puissance)). Contre plus
+     * faible ou egal, rien ne change.
+     */
+    public static int controlTicks(LivingEntity caster, net.minecraft.world.entity.Entity target, int ticks) {
+        if (!(target instanceof LivingEntity living)) return ticks;
+        double gap = rank(living).power() - rank(caster).power();
+        return gap <= 0 ? ticks : (int) Math.max(1, Math.round(ticks / (1 + gap)));
+    }
+
     public static double bonus(LivingEntity entity, RpgStat stat) {
         if (entity instanceof RpgNpcEntity npc) return npc.definition().bonus(stat);
         return entity instanceof Player player ? ManaCapability.get(player)

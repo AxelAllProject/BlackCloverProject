@@ -122,8 +122,7 @@ public final class GravityMagic extends MagicAttribute {
             if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
             if (!caster.hasLineOfSight(target)) return false;
             if (technique == Technique.DEVIL_KING) {
-                return caster instanceof com.blackclover.mod.entity.LuciferoEntity lucifero && lucifero.mayUnleash()
-                        && DevilKingGravity.start(caster, target.position(), technique.damage);
+                return caster.mayUseUltimate(target) && DevilKingGravity.start(caster, target.position(), technique.damage);
             }
             return GravityCombat.begin(caster, technique, target.getBoundingBox().getCenter(), technique.damage);
         }

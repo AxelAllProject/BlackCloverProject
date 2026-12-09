@@ -30,7 +30,7 @@ Les six sorts du joueur, servis par `DarkCombat`, qui accepte maintenant tout `L
 | Perception du ki (`ki_perception`) | `COUNTER` | 0 à 6 blocs | 260 ticks |
 | Trou noir (`black_hole`) | `AREA`, ouvert sur la cible | 6 à 28 blocs | 240 ticks |
 | Lune noire (`black_moon`) | `BUFF` | 0 à 10 blocs | 640 ticks |
-| Taillade dimensionnelle (`dimension_slash`) | `AREA`, sous 75 % de PV, ou sans attendre face à plus fort que lui (Julius, Lucifero) | 4 à 48 blocs | 1200 ticks |
+| Taillade dimensionnelle (`dimension_slash`) | `AREA`, règle commune des ultimes de PNJ : une fois par combat, sous 75 % de PV, face à plus fort que lui (Julius, Lucifero) ou à deux adversaires | 4 à 48 blocs | 1200 ticks |
 
 - Tous demandent la cible en vue. L'ultime ne se charge pas : il part directement, avec la même cinématique côté client (le joueur visé la voit de face) et la même réduction des dégâts subis pendant la coupe.
 - La posture du ki esquive deux coups et riposte comme pour le joueur. La perception des êtres alentour (`KiSensePacket`) n'est envoyée qu'à un joueur.
@@ -42,7 +42,7 @@ Les six sorts du joueur, servis par `DarkCombat`, qui accepte maintenant tout `L
 
 ## Tests
 
-`test/YamiNpcTests` (lots `yami_npc` et `yami_npc_ultimate`) : chaque technique lancée sur un capitaine de Spade, recharge, portées et vue, ultime réservé sous la moitié des PV, rang et équilibrage, kit, katana et règles d'apparition (Lucifero compris). Le kit joueur reste couvert par `DarkMagicTests`. Résultats dans [TESTING.md](../technique/TESTING.md).
+`test/YamiNpcTests` (lots `yami_npc` et `yami_npc_ultimate`) : chaque technique lancée sur un capitaine de Spade, recharge, portées et vue, ultime réservé par la règle commune (sous 75 % des PV), rang et équilibrage, kit, katana et règles d'apparition (Lucifero compris). Le kit joueur reste couvert par `DarkMagicTests`. Résultats dans [TESTING.md](../technique/TESTING.md).
 
 ## Limites
 
