@@ -447,7 +447,7 @@ public final class PatryFormTests {
 
     @GameTest(template = "platform", batch = "patry_dark_rain", timeoutTicks = 240)
     public static void darkJudgmentDragsSurvivorsBack(GameTestHelper test) {
-        var h = arena(test, 315);
+        var h = arena(test, 300);
         judgment(h, LightForms.DARK_ELF, (patry, foe, ally) -> h.runAfterDelay(JudgmentTimeline.IMPACT + 12, () ->
                 h.assertTrue(foe.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "The undertow holds the survivors")));
     }
@@ -482,6 +482,14 @@ public final class PatryFormTests {
         PatryEntity ally = patry(h, new BlockPos(7, 2, 6), null);
         patry.setHealth(85);
         float before = foe.getHealth();
+        // Les PNJ choisissent seuls leur cible : seul le lanceur peut toucher la sienne, et son allie ne se bat pas.
+        ally.setNoAi(true);
+        java.util.function.Consumer<net.minecraftforge.event.entity.living.LivingAttackEvent> shield = event -> {
+            if (event.getEntity() == foe && event.getSource().getEntity() != patry
+                    || event.getEntity() == ally || event.getEntity() == patry) event.setCanceled(true);
+        };
+        MinecraftForge.EVENT_BUS.addListener(shield);
+        h.runAfterDelay(JudgmentTimeline.RELEASE + 1, () -> MinecraftForge.EVENT_BUS.unregister(shield));
         BCConfig.LIGHT_JUDGMENT_RADIUS.set(8.0);
         BCConfig.LIGHT_JUDGMENT_CRATER_RADIUS.set(0.0);
         BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.set(0.0);
