@@ -140,6 +140,8 @@ Réglages : sections `[manaSkin]` et `[manaZone]` de `config/blackclover-common.
 
 Un personnage est « fait » quand il a **tout** : modèle Blockbench dédié, animations, sorts, PNJ, ultime, **toutes ses formes**, et ses exploits. On n'en commence pas un nouveau avant d'avoir fini le précédent. C'est ce qui a manqué à Licht, retiré du jeu pour cette raison (section 9).
 
+Cette règle vaut pour les personnages **jouables**. Un PNJ nommé que le joueur ne peut pas jouer (Revchi, Heath, Lotus, Mars, Rades…) reste simple : un modèle à lui, un grimoire classique, trois ou quatre compétences sans démesure, ni ultime ni forme.
+
 | Personnage | En jeu | Formes à ajouter, dans l'ordre |
 |---|---|---|
 | Julius | Adulte, 10 sorts | Zone de mana (ch. 143) → magie du temps ultime (ch. 389) |

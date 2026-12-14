@@ -32,9 +32,17 @@ Asta, Yuno et Noelle, jouables avec toutes leurs formes, se glissent où tu veux
 > - `./gradlew runGameTestServer` deux fois ; rapporte le résultat exact, instables connus compris. Consigne dans `docs/technique/TESTING.md`.
 > - Intègre sur `main`, sans PR, après avoir récupéré `origin/main`.
 
-Pour tout **personnage nommé**, ajoute :
+Avant de concevoir des compétences, lis aussi : la section du personnage dans `docs/lore/LORE_histoire_arcs.md`, `docs/guides/GUIDE_02_COMBAT_DYNAMIQUE.md`, `GUIDE_03` et `GUIDE_04`, `docs/gameplay/COMBAT_DYNAMICS.md`, et une fiche existante comme modèle (`YAMI_PNJ.md`, `LUCIFERO.md`). `GUIDE_01` ne sert que pour un ultime cinématique.
+
+Pour tout **personnage jouable**, ajoute :
 
 > Le personnage est livré **complet** : modèle et texture dédiés, animations, sorts, PNJ avec statistiques, ultime, et **toutes les formes** du tableau de la section 6 de PROGRESSION.md. Chaque forme est verrouillée par un `StoryUnlock` versé par un chapitre. Écris d'abord sa fiche `docs/gameplay/<NOM>.md`. Termine par l'ouverture du chapitre (section 10), avec ses exploits.
+
+Pour un **PNJ nommé que le joueur ne peut pas jouer** (règle du 14 décembre 2026), ajoute à la place :
+
+> Le personnage a un modèle et une texture à lui, reconnaissables, et un **grimoire classique** (trois feuilles, modèle commun teinté par sa magie). Il a **trois ou quatre compétences simples** : en général un projectile, une attaque de zone ou de contrôle et une défense. Pas d'ultime cinématique, pas de forme, pas de destruction massive. Sa magie n'est pas proposée aux joueurs. Ses sorts restent lisibles, annoncés, et se distinguent de ceux des mages sans nom. Fiche courte : une page suffit, une seule pour tous les PNJ d'un lot.
+
+Jouables, donc complets : Julius, Patry, Yami, Lucifero, Nacht, Zenon, puis Asta, Yuno, Noelle. Zagred et Lucius sont des boss majeurs : leurs phases sont décrites dans leurs lots. Les autres suivent la règle des PNJ, sauf demande contraire.
 
 ## Prompts
 
@@ -66,7 +74,7 @@ Pour tout **personnage nommé**, ajoute :
 
 ### Lot C : premiers boss
 
-> Revchi (chaînes, boss du chapitre 1), Heath Grice (glace, chapitre 2), Lotus (fumée) et Mars (cristal et feu, chapitre 3). Un personnage à la fois, dans cet ordre, chacun fini avant le suivant. Remplace les exploits génériques trop proches par « Vaincre <boss> » sans renommer les identifiants existants : ajoute de nouvelles lignes, la part de chacune se recalcule. Revchi doit tomber face à un joueur de niveau 3 à 5 ; Mars, face à un joueur de niveau 15.
+> Quatre PNJ non jouables, donc à compétences simples et grimoire classique. Revchi (chaînes, boss du chapitre 1), Heath Grice (glace, chapitre 2), Lotus (fumée) et Mars (cristal et feu, chapitre 3). Un personnage à la fois, dans cet ordre, chacun fini avant le suivant. Remplace les exploits génériques trop proches par « Vaincre <boss> » sans renommer les identifiants existants : ajoute de nouvelles lignes, la part de chacune se recalcule. Revchi doit tomber face à un joueur de niveau 3 à 5 ; Mars, face à un joueur de niveau 15.
 
 ### Lot D : l'attaque de la capitale
 
