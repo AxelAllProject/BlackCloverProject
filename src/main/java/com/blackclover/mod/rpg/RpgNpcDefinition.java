@@ -61,7 +61,14 @@ public enum RpgNpcDefinition {
     /** Mage encapuchonne de l'Oeil du Soleil de minuit, humain lui aussi. */
     HOODED_MAGE("eye_hooded_mage", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 18, RpgRank.INTERMEDIATE, CombatStyle.FISTS,
             RpgRace.HUMAN, "", 13, 1, .10, 4, 12, 3600, false,
-            List.of("#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill", "minecraft:swamp", "minecraft:meadow"));
+            List.of("#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill", "minecraft:swamp", "minecraft:meadow")),
+    /**
+     * Nacht Faust, vice-capitaine du Taureau noir (docs/gameplay/NACHT.md). Magie d'ombre et quatre demons ; juste sous
+     * Yami, il se bat au contact et change d'Union au fil du combat.
+     */
+    NACHT("nacht_faust", RpgKingdom.CLOVER, "clover_magic_knights", 42, RpgRank.VICE_CAPTAIN, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:shadow", 140, 0, .005, 1, 28, 72000, true,
+            List.of("minecraft:dark_forest", "minecraft:forest", "minecraft:birch_forest", "minecraft:taiga"));
 
     /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
     private static final class Lands {
@@ -214,7 +221,7 @@ public enum RpgNpcDefinition {
             case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
             case ICE_DISCIPLE -> List.of(Element.ICE);
             case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
-            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI -> List.of();
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, NACHT -> List.of();
         };
         return known.stream().map(Element::id).toList();
     }
@@ -233,6 +240,8 @@ public enum RpgNpcDefinition {
             case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
             // Le capitaine du Taureau noir frappe plus fort qu'un capitaine ordinaire.
             case YAMI -> stat == RpgStat.STRENGTH ? .1 : 0;
+            // Nacht vit de ses sorts : sa reserve doit tenir quatre Unions et son ultime.
+            case NACHT -> stat == RpgStat.MANA ? 100 : 0;
             // Premier adversaire du jeu : aux poings et sans esquive, un joueur niveau 1 bat un bandit, pas trois.
             case BANDIT -> switch (stat) {
                 case STRENGTH -> -.55;
@@ -284,6 +293,9 @@ public enum RpgNpcDefinition {
                                 "gravity_ring", "kings_fist", "devil_king_gravity");
                         case YAMI -> List.of("dark_cloaked_slash", "death_thrust", "ki_perception", "black_hole",
                                 "black_moon", "dimension_slash");
+                        case NACHT -> List.of("shadow_dive", "shadow_bind", "shadow_corridor", "dark_garden_invitation",
+                                "dark_prison_hunting_ground", "unite_canis", "unite_equus", "unite_felis", "unite_gallus",
+                                "monument_of_atonement", "unite_four_devils");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -306,17 +318,17 @@ public enum RpgNpcDefinition {
                 case LICHT, PATRY -> CombatProfile.MELEE;
                 // Lucifero se bat surtout a la gravite, a distance, comme Julius au temps ; ses poings au contact.
                 case LUCIFERO -> CombatProfile.RANGED;
-                case YAMI -> CombatProfile.MELEE;
+                case YAMI, NACHT -> CombatProfile.MELEE;
                 case CLOVER_INTERMEDIATE -> CombatProfile.BALANCED;
                 case CLOVER_SENIOR -> CombatProfile.MELEE;
                 // Les mages de l'Oeil restent a distance et laissent parler leur magie.
                 case ICE_DISCIPLE, HOODED_MAGE -> CombatProfile.RANGED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
-                    def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
+                    def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == NACHT ? 6.0 : def == YAMI ? 5.6
                             : def == BANDIT ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
-                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 14 : def == LICHT ? 34 : def == YAMI ? 40
+                    def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 14 : def == LICHT || def == NACHT ? 34 : def == YAMI ? 40
                             : def == BANDIT ? 96 : 60, 10, 400);
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);

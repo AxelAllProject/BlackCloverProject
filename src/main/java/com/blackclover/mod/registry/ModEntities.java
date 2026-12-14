@@ -8,8 +8,10 @@ import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.LuciferoEntity;
+import com.blackclover.mod.entity.ShadowCloneEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.entity.NachtEntity;
 import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.entity.YamiEntity;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
@@ -92,6 +94,15 @@ public final class ModEntities {
             () -> EntityType.Builder.of(YamiEntity::new, MobCategory.CREATURE)
                     .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":yami_sukehiro"));
 
+    /** Nacht Faust, vice-capitaine du Taureau noir : modele GeckoLib de l'apparence de joueur et de ses formes. */
+    public static final RegistryObject<EntityType<NachtEntity>> NACHT = ENTITIES.register("nacht_faust",
+            () -> EntityType.Builder.of(NachtEntity::new, MobCategory.CREATURE)
+                    .sized(.6f, 1.9f).clientTrackingRange(10).build(BlackClover.MODID + ":nacht_faust"));
+    /** Clone a tete de chien de son Union avec Canis : jamais sauvegarde. */
+    public static final RegistryObject<EntityType<ShadowCloneEntity>> SHADOW_CLONE = ENTITIES.register("shadow_clone",
+            () -> EntityType.Builder.<ShadowCloneEntity>of(ShadowCloneEntity::new, MobCategory.MISC)
+                    .sized(.6f, 1.9f).clientTrackingRange(8).noSave().noSummon().fireImmune().build(BlackClover.MODID + ":shadow_clone"));
+
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> {
             var builder = EntityType.Builder.<RpgNpcEntity>of(
@@ -131,5 +142,7 @@ public final class ModEntities {
                 .add(Attributes.KNOCKBACK_RESISTANCE, .47).build());
         event.put(LUCIFERO.get(), LuciferoEntity.createAttributes().build());
         event.put(YAMI.get(), YamiEntity.createAttributes().build());
+        event.put(NACHT.get(), NachtEntity.createAttributes().build());
+        event.put(SHADOW_CLONE.get(), ShadowCloneEntity.createAttributes().build());
     }
 }

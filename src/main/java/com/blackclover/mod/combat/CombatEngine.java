@@ -6,6 +6,7 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.form.Forms;
 import com.blackclover.mod.magic.Destruction;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.light.LightCombat;
@@ -141,7 +142,7 @@ public final class CombatEngine {
 
     private static boolean holdGuard(LivingEntity entity, long until) {
         CombatStyle style = entity instanceof ServerPlayer player ? selectedStyle(player)
-                : entity instanceof RpgNpcEntity npc ? npc.definition().style() : null;
+                : entity instanceof RpgNpcEntity npc ? npcStyle(npc) : null;
         if (style == null) return false;
         Combo combo = COMBOS.get(entity);
         boolean guarding = combo != null && combo.action == CombatAction.GUARD;
@@ -167,7 +168,7 @@ public final class CombatEngine {
     }
 
     public static boolean startNpcAction(RpgNpcEntity npc, CombatAction action) {
-        return startAction(npc, npc.definition().style(), action);
+        return startAction(npc, npcStyle(npc), action);
     }
 
     private static boolean startAction(LivingEntity entity, CombatStyle style, CombatAction action) {
@@ -175,7 +176,7 @@ public final class CombatEngine {
     }
 
     private static boolean startAction(LivingEntity entity, CombatStyle style, CombatAction action, boolean charged) {
-        if (entity.level().isClientSide || !canAttack(entity) || !style.matches(entity.getMainHandItem())
+        if (entity.level().isClientSide || !canAttack(entity) || !wields(entity, style)
                 || !action.availableIn(entity) || action != CombatAction.GUARD && isGuardHeld(entity)) return false;
         if (!charged && hasActiveStrike(entity) && !cancelsInto(entity, action)) return false;
         long now = entity.level().getGameTime();
@@ -302,7 +303,7 @@ public final class CombatEngine {
         if (combo != null && combo.action == null && combo.step == CombatStyle.COMBO_LENGTH - 1
                 && npc.level().getGameTime() < combo.ends + NPC_SEQUENCE_PAUSE_TICKS) return false;
         npc.setYRot(npc.getYHeadRot());
-        press(npc, npc.definition().style());
+        press(npc, npcStyle(npc));
         return hasActiveStrike(npc);
     }
 
@@ -314,7 +315,7 @@ public final class CombatEngine {
     }
 
     public static double npcReach(RpgNpcEntity npc) {
-        CombatStyle style = npc.definition().style();
+        CombatStyle style = npcStyle(npc);
         Combo combo = COMBOS.get(npc);
         int step = combo != null && combo.action == null && combo.matches(npc, style)
                 ? (combo.step + 1) % CombatStyle.COMBO_LENGTH : 0;
@@ -322,7 +323,7 @@ public final class CombatEngine {
     }
 
     private static void press(LivingEntity player, CombatStyle style) {
-        if (!canAttack(player) || !style.matches(player.getMainHandItem())
+        if (!canAttack(player) || !wields(player, style)
                 || TELEGRAPHS.containsKey(player) || isGuardHeld(player)) return;
         long now = player.level().getGameTime();
         Combo combo = COMBOS.get(player);
@@ -354,6 +355,7 @@ public final class CombatEngine {
                 && !isStunned(player) && !com.blackclover.mod.magic.gravity.DevilPresence.pinned(player)
                 && !TimeStop.isFrozen(player) && !com.blackclover.mod.magic.light.LightCombat.committed(player)
                 && !com.blackclover.mod.magic.dark.DarkCombat.committed(player)
+                && !com.blackclover.mod.magic.shadow.ShadowCombat.busy(player)
                 && (!(player instanceof Player p) || !ManaCapability.get(p).map(ManaData::isCharging).orElse(false))
                 && (!(player instanceof RpgNpcEntity npc) || npc.getTarget() != null && npc.mayFight(npc.getTarget()));
     }
@@ -525,7 +527,7 @@ public final class CombatEngine {
 
     public static void tickNpc(RpgNpcEntity npc) {
         ManaZone.tickNpc(npc);
-        tick(npc, npc.definition().style());
+        tick(npc, npcStyle(npc));
     }
 
     private static void tick(LivingEntity player, CombatStyle style) {
@@ -622,7 +624,7 @@ public final class CombatEngine {
         Telegraph telegraph = TELEGRAPHS.get(entity);
         if (telegraph == null) return false;
         long now = entity.level().getGameTime();
-        if (!canAttack(entity) || !style.matches(entity.getMainHandItem())
+        if (!canAttack(entity) || !wields(entity, style)
                 || !telegraph.action.availableIn(entity)) {
             TELEGRAPHS.remove(entity);
             return false;
@@ -868,7 +870,7 @@ public final class CombatEngine {
     private static void reaction(LivingEntity entity, Reaction reaction) {
         CombatStyle style;
         if (entity instanceof ServerPlayer player) style = selectedStyle(player);
-        else if (entity instanceof RpgNpcEntity npc) style = npc.definition().style();
+        else if (entity instanceof RpgNpcEntity npc) style = npcStyle(npc);
         else return;
         broadcast(entity, new CombatPosePacket(entity.getId(), style, reaction.slot(), reaction.ticks, 1, 0, false));
     }
@@ -1057,7 +1059,7 @@ public final class CombatEngine {
         var ready = ACTION_READY.computeIfAbsent(entity, unused -> new EnumMap<>(CombatAction.class));
         for (CombatAction action : CombatAction.values()) ready.merge(action, until, Math::max);
         CombatStyle style = entity instanceof ServerPlayer player ? selectedStyle(player)
-                : entity instanceof RpgNpcEntity npc ? npc.definition().style() : null;
+                : entity instanceof RpgNpcEntity npc ? npcStyle(npc) : null;
         if (style == null) return;
         int hold = Math.max(0, ticks - GUARD_BREAK_MOTION);
         broadcast(entity, new CombatPosePacket(entity.getId(), style, CombatAction.guardBreakSlot(), ticks, 2, hold, false));
@@ -1173,13 +1175,33 @@ public final class CombatEngine {
         return delta.lengthSqr() * (2 - delta.normalize().dot(forward));
     }
 
+    /** Style de melee d'un PNJ : celui de sa forme, sinon celui de sa fiche. */
+    private static CombatStyle npcStyle(RpgNpcEntity npc) {
+        CombatStyle formed = Forms.style(npc);
+        return formed == null ? npc.definition().style() : formed;
+    }
+
+    /** Porte-t-il l'arme de ce style ? Une forme armee (epee d'ombre) n'a besoin d'aucun objet. */
+    private static boolean wields(LivingEntity entity, CombatStyle style) {
+        return Forms.style(entity) == style || style.matches(entity.getMainHandItem());
+    }
+
+    /** Une forme armee commence ou finit : le coup en cours s'arrete et le joueur recoit son style. */
+    public static void formChanged(LivingEntity entity) {
+        clear(entity);
+        if (entity instanceof ServerPlayer player) sendStyle(player);
+    }
+
     public static CombatStyle selectedStyle(Player player) {
+        CombatStyle formed = Forms.style(player);
+        if (formed != null) return formed;
         String saved = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getString(STYLE_KEY);
         for (CombatStyle style : CombatStyle.values()) if (style.id().equals(saved)) return style;
         return CombatStyle.FISTS;
     }
 
     public static void changeStyle(ServerPlayer player) {
+        if (Forms.style(player) != null) return;
         CombatStyle[] styles = CombatStyle.values();
         CombatStyle style = styles[(selectedStyle(player).ordinal() + 1) % styles.length];
         selectStyle(player, style);
@@ -1356,7 +1378,7 @@ public final class CombatEngine {
         private Technique technique() { return action == null ? style.strike(step) : action.technique(style); }
         private boolean remainingContacts() { return contactIndex < (action == null ? 1 : action.contactCount()); }
         private boolean matches(LivingEntity player, CombatStyle selected) {
-            return style == selected && item == player.getMainHandItem().getItem() && style.matches(player.getMainHandItem());
+            return style == selected && item == player.getMainHandItem().getItem() && wields(player, style);
         }
     }
 }

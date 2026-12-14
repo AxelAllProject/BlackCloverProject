@@ -1,6 +1,8 @@
 package com.blackclover.mod.form;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatEngine;
+import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.network.BCNetwork;
@@ -81,6 +83,12 @@ public final class Forms {
         return form == null ? 1 : form.power();
     }
 
+    /** Style de melee impose par la forme en cours, ou null. */
+    public static CombatStyle style(LivingEntity entity) {
+        Form form = active(entity);
+        return form == null ? null : form.style();
+    }
+
     public static int cooldown(LivingEntity entity, Form form) {
         long ready = READY.getOrDefault(entity.getUUID(), Map.of()).getOrDefault(form.id(), 0L);
         return (int) Math.max(0, ready - entity.level().getGameTime());
@@ -129,6 +137,7 @@ public final class Forms {
             attribute.addTransientModifier(modifier.value());
         }
         publish(entity);
+        if (form.style() != null) CombatEngine.formChanged(entity);
         form.behavior().enter(entity);
         return true;
     }
@@ -148,6 +157,7 @@ public final class Forms {
                     .put(state.form.id(), state.level.getGameTime() + state.form.cooldown());
         }
         publish(entity);
+        if (state.form.style() != null) CombatEngine.formChanged(entity);
         state.form.behavior().end(entity, reason);
     }
 

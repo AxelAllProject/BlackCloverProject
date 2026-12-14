@@ -152,6 +152,7 @@ public final class SpellCaster {
     private static boolean blocked(ServerPlayer player) {
         return com.blackclover.mod.magic.light.LightCombat.committed(player)
                 || com.blackclover.mod.magic.dark.DarkCombat.committed(player)
+                || com.blackclover.mod.magic.shadow.ShadowCombat.busy(player)
                 || com.blackclover.mod.magic.gravity.DevilPresence.pinned(player);
     }
 
@@ -201,6 +202,7 @@ public final class SpellCaster {
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
         if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || npc.isCommittedToSpell() || TimeStop.isFrozen(npc)
                 || com.blackclover.mod.magic.gravity.DevilPresence.pinned(npc)
+                || com.blackclover.mod.magic.shadow.ShadowCombat.busy(npc)
                 || !target.isAlive() || !npc.mayFight(target) || !npc.knowsSpell(spellId)) return false;
         MagicAttribute magic = npc.magic();
         if (magic == null) return false;

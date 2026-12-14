@@ -7,6 +7,7 @@ import com.blackclover.mod.magic.sword.SwordMagic;
 import com.blackclover.mod.magic.light.LightMagic;
 import com.blackclover.mod.magic.dark.YamiMagic;
 import com.blackclover.mod.magic.gravity.GravityMagic;
+import com.blackclover.mod.magic.shadow.ShadowMagic;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
@@ -24,6 +25,7 @@ public final class MagicAttributes {
     public static final MagicAttribute LIGHT = register(new LightMagic());
     public static final MagicAttribute DARK = register(new YamiMagic());
     public static final MagicAttribute GRAVITY = register(new GravityMagic());
+    public static final MagicAttribute SHADOW = register(new ShadowMagic());
 
     /** Magies des mages sans nom : une par element, reservees aux PNJ. */
     private static final Map<Element, ElementMagic> ELEMENTS = new EnumMap<>(Element.class);

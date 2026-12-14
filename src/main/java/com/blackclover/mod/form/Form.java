@@ -1,6 +1,7 @@
 package com.blackclover.mod.form;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.rpg.StoryUnlock;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -33,6 +34,7 @@ public final class Form {
     private final float power, damageTaken;
     private final StoryUnlock unlock;
     private final ResourceLocation magic;
+    private final CombatStyle style;
     private final List<Modifier> modifiers;
     private final Behavior behavior;
 
@@ -46,6 +48,7 @@ public final class Form {
         damageTaken = builder.damageTaken;
         unlock = builder.unlock;
         magic = builder.magic;
+        style = builder.style;
         modifiers = List.copyOf(builder.modifiers);
         behavior = builder.behavior;
     }
@@ -66,6 +69,8 @@ public final class Form {
     public StoryUnlock unlock() { return unlock; }
     /** Magie qui porte cette forme, ou null : un joueur qui en change la perd. */
     public ResourceLocation magic() { return magic; }
+    /** Style de melee impose par la forme, sans objet en main (epee d'ombre), ou null : celui du porteur. */
+    public CombatStyle style() { return style; }
     public Component displayName() { return Component.translatable("form." + id.getNamespace() + "." + id.getPath()); }
 
     List<Modifier> modifiers() { return modifiers; }
@@ -82,6 +87,7 @@ public final class Form {
         private float power = 1, damageTaken = 1;
         private StoryUnlock unlock;
         private ResourceLocation magic;
+        private CombatStyle style;
         private final List<Modifier> modifiers = new ArrayList<>();
         private Behavior behavior = new Behavior() {};
 
@@ -95,6 +101,7 @@ public final class Form {
         public Builder damageTaken(float value) { damageTaken = value; return this; }
         public Builder unlock(StoryUnlock value) { unlock = value; return this; }
         public Builder magic(ResourceLocation value) { magic = value; return this; }
+        public Builder style(CombatStyle value) { style = value; return this; }
         public Builder behavior(Behavior value) { behavior = value; return this; }
 
         /** Modificateur d'attribut, transitoire : il n'entre jamais dans une sauvegarde. */

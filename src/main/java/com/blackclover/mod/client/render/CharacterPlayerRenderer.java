@@ -12,27 +12,37 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RenderArmEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.constant.DataTickets;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.AnimationProcessor;
 import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
+import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.HashMap;
@@ -51,6 +61,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
 
     private CharacterPlayerRenderer(EntityRendererProvider.Context context) {
         super(context, new Model(), new Body());
+        addRenderLayer(new HeldItems(this));
         addRenderLayer(new AutoGlowingGeoLayer<>(this) {
             @Override
             public void render(PoseStack pose, Body body, BakedGeoModel model, RenderType type, MultiBufferSource buffers,
@@ -90,6 +101,15 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
             if (ClientFrozen.isFrozen(player.getId())) buffers = new FrozenTintBufferSource(buffers);
             float yaw = Mth.lerp(event.getPartialTick(), player.yRotO, player.getYRot());
             instance.render(player, yaw, event.getPartialTick(), event.getPoseStack(), buffers, event.getPackedLight());
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
+    public static final class Hands {
+        @SubscribeEvent
+        public static void arm(RenderArmEvent event) {
+            String model = model(event.getPlayer());
+            if (model != null) instance.drawArm(event, model);
         }
     }
 
@@ -143,12 +163,14 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
 
         @Override
         public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-            controllers.add(new AnimationController<>(this, "main", 4, Body::animate));
+            controllers.add(new AnimationController<>(this, "main", 4, state ->
+                    state.getData(DataTickets.ENTITY) instanceof Player player
+                            ? animate(state, player, EpicFightMobilityRenderer.dashing(player)) : PlayState.STOP));
         }
 
-        private static PlayState animate(AnimationState<Body> state) {
-            if (!(state.getData(DataTickets.ENTITY) instanceof Player player)) return PlayState.STOP;
-            AnimationController<Body> controller = state.getController();
+        /** Clip de ce corps a cet instant, pour un joueur comme pour un PNJ dessine avec les memes modeles. */
+        static <T extends GeoAnimatable> PlayState animate(AnimationState<T> state, LivingEntity player, boolean dashing) {
+            AnimationController<T> controller = state.getController();
             CharacterClips.Frame frame = CharacterClips.frame(player.getId(), state.getPartialTick());
             if (frame != null) {
                 controller.transitionLength(0);
@@ -159,7 +181,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
                         name -> RawAnimation.begin().thenPlayAndHold("animation." + name)));
             }
             controller.transitionLength(4);
-            if (EpicFightMobilityRenderer.dashing(player)) return state.setAndContinue(DASH);
+            if (dashing) return state.setAndContinue(DASH);
             if (!player.onGround() && !player.isPassenger() && !player.isInWater() && !player.onClimbable()) {
                 return state.setAndContinue(AIR);
             }
@@ -170,30 +192,108 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
         public AnimatableInstanceCache getAnimatableInstanceCache() { return cache; }
     }
 
-    private static final class Model extends BCGeoModel<Body> {
+    /** Objets tenus ; une forme qui porte son arme cache celui de la main principale. */
+    private static final class HeldItems extends BlockAndItemGeoLayer<Body> {
+        private final CharacterPlayerRenderer owner;
+
+        HeldItems(CharacterPlayerRenderer owner) {
+            super(owner);
+            this.owner = owner;
+        }
+
+        @Override
+        protected ItemStack getStackForBone(GeoBone bone, Body body) {
+            Player player = owner.currentEntity;
+            var rig = style().rig();
+            if (bone.getName().equals(rig.armRight())) {
+                var form = ClientForms.active(player.getId());
+                return form != null && form.style() != null ? null : player.getMainHandItem();
+            }
+            return bone.getName().equals(rig.armLeft()) ? player.getOffhandItem() : null;
+        }
+
+        @Override
+        protected ItemDisplayContext getTransformTypeForStack(GeoBone bone, ItemStack stack, Body body) {
+            return bone.getName().equals(style().rig().armRight()) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                    : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        }
+
+        @Override
+        protected void renderStackForBone(PoseStack pose, GeoBone bone, ItemStack stack, Body body, MultiBufferSource buffers,
+                                          float partialTick, int light, int overlay) {
+            boolean right = bone.getName().equals(style().rig().armRight());
+            pose.translate((right ? 1.4 : -1.4) / 16, -10.5 / 16, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            super.renderStackForBone(pose, bone, stack, body, buffers, partialTick, light, OverlayTexture.NO_OVERLAY);
+        }
+    }
+
+    /**
+     * Premiere personne : le bras du modele a la place de celui du skin. {@link RenderArmEvent} arrive dans l'espace du
+     * modele vanilla, bras au repos ; l'arme portee par l'os du bras vient avec lui.
+     */
+    private void drawArm(RenderArmEvent event, String model) {
+        current = model;
+        var rig = style().rig();
+        var body = new Body();
+        GeoBone arm = getGeoModel().getBakedModel(getGeoModel().getModelResource(body))
+                .getBone(event.getArm() == HumanoidArm.RIGHT ? rig.armRight() : rig.armLeft()).orElse(null);
+        if (arm == null) return;
+        event.setCanceled(true);
+        PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.scale(-1, -1, 1);
+        pose.translate(0, -1.5, 0);
+        drawRest(pose, arm, event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(getGeoModel().getTextureResource(body))),
+                event.getPackedLight());
+        pose.popPose();
+    }
+
+    /** Os au repos, sans l'animation que le dernier rendu a laissee dedans. */
+    private void drawRest(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light) {
+        pose.pushPose();
+        var rest = bone.getInitialSnapshot();
+        if (rest != null) {
+            pose.translate(bone.getPivotX() / 16, bone.getPivotY() / 16, bone.getPivotZ() / 16);
+            pose.mulPose(Axis.ZP.rotation(rest.getRotZ()));
+            pose.mulPose(Axis.YP.rotation(rest.getRotY()));
+            pose.mulPose(Axis.XP.rotation(rest.getRotX()));
+            pose.translate(-bone.getPivotX() / 16, -bone.getPivotY() / 16, -bone.getPivotZ() / 16);
+        }
+        renderCubesOfBone(pose, bone, buffer, light, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
+        for (GeoBone child : bone.getChildBones()) drawRest(pose, child, buffer, light);
+        pose.popPose();
+    }
+
+    static final class Model extends BCGeoModel<Body> {
         Model() { super(body -> current, "entity", true); }
 
         @Override
         public void setCustomAnimations(Body body, long instanceId, AnimationState<Body> state) {
             super.setCustomAnimations(body, instanceId, state);
-            if (!(state.getData(DataTickets.ENTITY) instanceof Player player)) return;
-            float partialTick = state.getPartialTick();
+            if (state.getData(DataTickets.ENTITY) instanceof Player player) {
+                pose(getAnimationProcessor(), player, state.getPartialTick(), style());
+            }
+        }
+
+        /** Monte, accroupi ou en plein coup : ce que les clips du modele ne portent pas. */
+        static void pose(AnimationProcessor<?> bones, LivingEntity player, float partialTick, CharacterStyles.Style style) {
             boolean casting = CharacterClips.frame(player.getId(), partialTick) != null;
             if (player.isPassenger()) {
-                rotate("leg_right", 1.41f, .31f);
-                rotate("leg_left", 1.41f, -.31f);
+                rotate(bones, "leg_right", 1.41f, .31f);
+                rotate(bones, "leg_left", 1.41f, -.31f);
             } else if (player.isCrouching() && !casting) {
-                CoreGeoBone torso = getAnimationProcessor().getBone("body");
+                CoreGeoBone torso = bones.getBone("body");
                 if (torso != null) torso.setRotX(torso.getRotX() - .35f);
             }
             if (casting) return;
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
             var clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
-            if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, style().rig());
+            if (clip != null) GeoCombatPose.apply(bones, clip, frame, style.rig());
         }
 
-        private void rotate(String name, float x, float y) {
-            CoreGeoBone bone = getAnimationProcessor().getBone(name);
+        private static void rotate(AnimationProcessor<?> bones, String name, float x, float y) {
+            CoreGeoBone bone = bones.getBone(name);
             if (bone == null) return;
             bone.setRotX(x);
             bone.setRotY(y);

@@ -69,7 +69,7 @@ public final class CombatRenderEvents {
             if (player == null || player.isInvisible() || event.getHand() != InteractionHand.MAIN_HAND) return;
             if (renderDarkHand(event, mc, player)) return;
             CombatClient.Frame frame = CombatClient.frame(player, event.getPartialTick());
-            if (frame == null || !frame.style().matches(event.getItemStack())) return;
+            if (frame == null || !CombatClient.wields(player, frame.style())) return;
             CombatAnimations.Clip clip = CombatAnimations.clip(frame.style(), frame.step());
             if (clip == null || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
             event.setCanceled(true);

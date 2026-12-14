@@ -69,6 +69,8 @@ public final class TimeClientEvents {
             event.registerEntityRenderer(ModEntities.JULIUS.get(), com.blackclover.mod.client.render.ClientRenderers::julius);
             event.registerEntityRenderer(ModEntities.LUCIFERO.get(), com.blackclover.mod.client.render.LuciferoRenderers::boss);
             event.registerEntityRenderer(ModEntities.YAMI.get(), com.blackclover.mod.client.render.ClientRenderers::yami);
+            event.registerEntityRenderer(ModEntities.NACHT.get(), com.blackclover.mod.client.render.NachtRenderers::nacht);
+            event.registerEntityRenderer(ModEntities.SHADOW_CLONE.get(), com.blackclover.mod.client.render.NachtRenderers::clone);
         }
 
         @SubscribeEvent

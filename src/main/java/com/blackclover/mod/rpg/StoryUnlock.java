@@ -12,7 +12,9 @@ public enum StoryUnlock {
     /** Passif : une couche de mana absorbe une part des degats. */
     MANA_SKIN,
     /** Actif : le mana ambiant renforce et deplace les competences compatibles. */
-    MANA_ZONE;
+    MANA_ZONE,
+    /** Les cinq formes de Nacht (docs/gameplay/NACHT.md, section 4). */
+    UNION_CANIS("shadow"), UNION_EQUUS("shadow"), UNION_FELIS("shadow"), UNION_GALLUS("shadow"), UNION_FOUR("shadow");
 
     private final String magic;
 

@@ -109,7 +109,8 @@ public final class DevilPresence {
 
     /** Le champ touche les joueurs, les PNJ du RPG et les monstres ennemis, jamais les animaux ni les allies. */
     public static boolean subject(LivingEntity devil, LivingEntity living) {
-        if (living == devil || !living.isAlive() || living.isSpectator() || isDevil(living)) return false;
+        if (living == devil || !living.isAlive() || living.isSpectator() || isDevil(living)
+                || com.blackclover.mod.magic.shadow.NachtForms.steadfast(living)) return false;
         if (living instanceof ServerPlayer player && player.isCreative()) return false;
         if (!(living instanceof net.minecraft.world.entity.player.Player || living instanceof RpgNpcEntity
                 || living instanceof net.minecraft.world.entity.monster.Enemy)) return false;

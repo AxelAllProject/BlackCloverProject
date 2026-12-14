@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  */
 public record AppearancePacket(int entityId, Look look) {
     /** L'ordinal est transmis : ajouter en fin de liste. */
-    public enum Look { NONE, YAMI, LUCIFERO }
+    public enum Look { NONE, YAMI, LUCIFERO, NACHT }
 
     public AppearancePacket(int entityId, boolean yami) { this(entityId, yami ? Look.YAMI : Look.NONE); }
 

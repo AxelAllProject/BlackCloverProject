@@ -12,6 +12,7 @@ import com.blackclover.mod.client.render.CombatAnimations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -46,11 +47,17 @@ public final class CombatClient {
 
     private CombatClient() {}
 
+    /** Porte-t-il l'arme de ce style ? Une forme armee n'a besoin d'aucun objet, comme cote serveur. */
+    public static boolean wields(LivingEntity entity, CombatStyle wanted) {
+        var form = ClientForms.active(entity.getId());
+        return form != null && form.style() == wanted || wanted.matches(entity.getMainHandItem());
+    }
+
     @SubscribeEvent
     public static void onAttack(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (!event.isAttack() || mc.screen != null || mc.player == null || mc.player.isSpectator()
-                || mc.player.isUsingItem() || !style.matches(mc.player.getMainHandItem())
+                || mc.player.isUsingItem() || !wields(mc.player, style)
                 || (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)) return;
         event.setCanceled(true);
         event.setSwingHand(false);

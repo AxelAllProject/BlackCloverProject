@@ -92,7 +92,7 @@ public final class GroundDash {
         return player.isAlive() && !player.isSpectator()
                 && (player.onGround() || usesLight(player) || CombatEngine.canEscapeProjection(player))
                 && !player.isPassenger() && !LightCombat.committed(player) && !DarkCombat.committed(player)
-                && !CombatEngine.isStunned(player)
+                && !CombatEngine.isStunned(player) && !com.blackclover.mod.magic.shadow.ShadowCombat.busy(player)
                 && !player.getAbilities().flying && !player.isInWaterOrBubble() && !player.isInLava()
                 && !player.isSleeping() && !player.isUsingItem() && !TimeStop.isFrozen(player)
                 && !ManaCapability.get(player).map(ManaData::isCharging).orElse(false);
