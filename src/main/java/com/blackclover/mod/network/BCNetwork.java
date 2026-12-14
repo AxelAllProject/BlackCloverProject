@@ -10,6 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
+    // 21 : Peau et Zone de mana (ManaZonePacket, ManaFxPacket, etats dans SyncManaPacket).
     // 19 : GravityFxPacket gagne la forme PIN (etre plaque au sol par le champ de Lucifero).
     // 18 : magie de gravite de Lucifero (GravityFxPacket, DevilKingPacket), apparence par identifiant.
     // 17 : DimensionPacket declenche la cinematique de la Taillade dimensionnelle de Yami.
@@ -20,7 +21,7 @@ public final class BCNetwork {
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "20";
+    private static final String PROTOCOL = "21";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -94,9 +95,15 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(GravityFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(GravityFxPacket::encode).decoder(GravityFxPacket::new)
                 .consumerMainThread(GravityFxPacket::handle).add();
-        CHANNEL.messageBuilder(DevilKingPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(DevilKingPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(DevilKingPacket::encode).decoder(DevilKingPacket::new)
                 .consumerMainThread(DevilKingPacket::handle).add();
+        CHANNEL.messageBuilder(ManaZonePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ManaZonePacket::encode).decoder(ManaZonePacket::new)
+                .consumerMainThread(ManaZonePacket::handle).add();
+        CHANNEL.messageBuilder(ManaFxPacket.class, id, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ManaFxPacket::encode).decoder(ManaFxPacket::new)
+                .consumerMainThread(ManaFxPacket::handle).add();
     }
 
     public static void syncRpg(ServerPlayer player, ManaData data) {

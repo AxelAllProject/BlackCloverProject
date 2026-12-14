@@ -103,15 +103,37 @@ La renommée mesure la réputation de combattant. Elle vient des PNJ vaincus et 
 
 | Capacité | Type | Ouverte par | Effet prévu | État |
 |---|---|---|---|---|
-| **Peau de mana** | Passif | Chapitre 3 | Une part des dégâts est absorbée en mana ; plus rien à sec | ⬜ lot B |
+| **Peau de mana** | Passif | Chapitre 3 | 20 % des dégâts sont payés en mana ; plus rien à sec | ✅ |
 | **Ki** | Passif | Chapitre 5 | Prévenir d'une attaque dans le dos, esquive améliorée | ⬜ |
-| **Zone de mana** | Actif | Chapitre 9 (Enfer : 5) | Touche dédiée, coût par seconde. Les sorts compatibles partent de n'importe où dans la zone, avec plus de portée et de puissance | ⬜ lot B |
+| **Zone de mana** | Actif | Chapitre 9 (Enfer : 5) | Touche dédiée, coût par seconde. Les sorts compatibles partent de n'importe où dans la zone, avec plus de portée et de puissance | ✅ touche **N** |
 | **Magie ultime** | Actif | Chapitre 10 | Variante ultime d'un sort du personnage | ⬜ |
 | **Formes** | Actif | Chapitres 7 à 12 | Propres à chaque personnage (section 6) | ⬜ |
 
 Dans le manga, la peau de mana n'est nommée qu'avant le tournoi (~ch. 108) et la zone de mana au ch. 137. La peau de mana arrive plus tôt ici parce que presque tous les chevaliers en ont une sans le savoir, et que le joueur a besoin d'un premier déblocage tôt.
 
-Un sort compatible avec la zone de mana le déclare lui-même (`Spell.manaZone`). Les autres se lancent normalement.
+### 5.1 Peau de mana
+
+- Part des dégâts payée en mana, mesurée après l'armure et la résistance. Le vide et `/kill` ne sont jamais absorbés.
+- À sec, elle tombe. Elle revient quand le mana remonte à 15 % de la réserve, même après une reconnexion.
+- Fine pellicule de la couleur de la magie au moment de l'impact, rien en permanence. Icône au-dessus du panneau de mana : elle s'éclaire à l'impact et se fend à sec.
+
+### 5.2 Zone de mana
+
+- **N** l'ouvre et la referme. La première seconde est payée à l'ouverture, puis 3 % de la réserve par seconde. Elle se ferme seule quand le mana manque. Recharge de 20 s à partir de la fermeture.
+- Dedans, les sorts du lanceur font +25 % de dégâts et portent 35 % plus loin.
+- Un sort compatible le déclare (`Spell.manaZone`) : il naît quelques blocs devant le point visé au lieu de la main, dans un rayon de 16 blocs, jamais derrière un mur. Les autres se lancent normalement.
+- Rendu commun : un anneau bas qui suit le relief, teinté par la magie, et un petit anneau là où naît le sort.
+
+| Personnage | Sorts compatibles |
+|---|---|
+| Julius | Chrono Blast, Chrono Barrage |
+| Patry | Épées lumineuses du jugement, Éclair qui fend le ciel |
+| Yami | Taillade voilée de ténèbres, Estoc mortel (sans la ruée : la pointe naît devant la cible) |
+| Lucifero | Index du Roi, Singularité |
+
+**PNJ.** Tout PNJ de rang Capitaine ou plus a les deux, avec les mêmes valeurs. Il ouvre sa zone face à un adversaire en vue et dans le rayon, avec au moins 90 % de son mana ; il la referme sans adversaire ou sous 70 %, pour garder de quoi lancer ses sorts.
+
+Réglages : sections `[manaSkin]` et `[manaZone]` de `config/blackclover-common.toml`.
 
 ## 6. Un personnage se code jusqu'au bout
 
@@ -187,6 +209,6 @@ Licht n'avait ni modèle dédié en jeu ni vraies attaques. Il n'apparaît plus,
 
 **Ouvrir un chapitre** : coder ses PNJ, ajouter ses lignes dans `StoryQuest`, les textes `rpg.blackclover.quest.<id>` et `.detail` dans les deux langues, un progrès par exploit dans `data/blackclover/advancements/story/`, puis passer `open` à vrai. `StoryTests.storyLineDataIsConsistent` refuse un oubli : poids faux, cible inconnue, progrès manquant, chapitre ouvert derrière un chapitre fermé.
 
-**Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover fame <joueur> <quantité>` ajoute de la renommée. En jeu, `J` puis l'onglet **Histoire**.
+**Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover fame <joueur> <quantité>` ajoute de la renommée, `/blackclover unlock <joueur> <mana_skin|mana_zone>` accorde une capacité sans l'histoire (`/blackclover reset` la retire). En jeu, `J` puis l'onglet **Histoire**.
 
 Les sauvegardes d'avant s'ouvrent sans conversion : renommée et victoires par faction partent de zéro, le niveau, le rang et les biomes déjà obtenus comptent.

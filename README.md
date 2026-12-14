@@ -43,12 +43,14 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 | **H** + direction | Dash au sol. Sans direction, le dash part vers l’avant |
 | **R** (maintenir) | Charger puis lancer le sort sélectionné |
 | **V** / **G** | Sort suivant / précédent |
+| **N** | Ouvrir ou refermer la Zone de mana, une fois débloquée par l’histoire |
 | `/blackclover grimoire <joueur> blackclover:time` | Donner un grimoire de la Magie du Temps |
 | `/blackclover mana <joueur>` | Remplir le mana et le temps stocké, remettre les recharges à zéro |
 | `/blackclover level <joueur> <1-50>` | Changer le niveau RPG |
 | `/blackclover chapter <joueur>` | Terminer le chapitre d’histoire en cours (essais) |
 | `/blackclover fame <joueur> <quantité>` | Ajouter de la renommée (essais) |
-| `/blackclover reset <joueur>` | Retirer l'attribut |
+| `/blackclover unlock <joueur> <mana_skin\|mana_zone>` | Accorder une capacité de l’histoire (essais) |
+| `/blackclover reset <joueur>` | Retirer l'attribut et les capacités accordées |
 | `/gamerule bcSpellDestruction false` | Désactiver la destruction de blocs |
 
 Pour observer un duel autonome, place un chevalier de Clover et un éclaireur de Spade à quelques blocs l’un de l’autre avec leurs œufs du menu créatif. Les deux factions se détectent naturellement.

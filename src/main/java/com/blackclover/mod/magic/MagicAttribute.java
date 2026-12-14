@@ -50,7 +50,7 @@ public abstract class MagicAttribute {
 
     /**
      * Point d'accroche : multiplicateur des degats des sorts de cet attribut (1 = normal).
-     * Sert aux etats qui amplifient la magie, comme la Mana Zone de Julius.
+     * Sert aux etats propres a une magie, comme la Lune noire. La Zone de mana, commune, s'y ajoute dans SpellUtil.
      */
     public float powerFactor(ServerPlayer caster) { return 1f; }
 

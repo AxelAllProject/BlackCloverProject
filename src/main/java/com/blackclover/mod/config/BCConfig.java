@@ -140,6 +140,14 @@ public final class BCConfig {
     public static final ForgeConfigSpec.DoubleValue LIGHT_JUDGMENT_CRATER_DEPTH;
     public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_SCALE;
     public static final ForgeConfigSpec.DoubleValue DARK_DIMENSION_DAMAGE_TAKEN;
+    public static final ForgeConfigSpec.DoubleValue MANA_SKIN_ABSORPTION;
+    public static final ForgeConfigSpec.DoubleValue MANA_SKIN_COST;
+    public static final ForgeConfigSpec.DoubleValue MANA_SKIN_RECOVER;
+    public static final ForgeConfigSpec.DoubleValue MANA_ZONE_RADIUS;
+    public static final ForgeConfigSpec.DoubleValue MANA_ZONE_POWER;
+    public static final ForgeConfigSpec.DoubleValue MANA_ZONE_RANGE;
+    public static final ForgeConfigSpec.DoubleValue MANA_ZONE_COST;
+    public static final ForgeConfigSpec.IntValue MANA_ZONE_COOLDOWN;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_SCALE;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_BLOCK_RESISTANCE;
     public static final ForgeConfigSpec.DoubleValue GRAVITY_FIELD_RADIUS;
@@ -468,6 +476,26 @@ public final class BCConfig {
                 .defineInRange("dimensionZoneScale", 1.0, 0.1, 3);
         DARK_DIMENSION_DAMAGE_TAKEN = b.comment("Part des degats encaissee par Yami pendant la Taillade dimensionnelle, qui ne peut pas etre interrompue")
                 .defineInRange("dimensionDamageTaken", 0.4, 0, 1);
+        b.pop();
+        b.push("manaSkin");
+        MANA_SKIN_ABSORPTION = b.comment("Part des degats recus que la Peau de mana paie en mana (0 : aucune)")
+                .defineInRange("absorption", 0.2, 0, 0.9);
+        MANA_SKIN_COST = b.comment("Mana depense par point de degat absorbe")
+                .defineInRange("manaPerDamage", 1.0, 0, 20);
+        MANA_SKIN_RECOVER = b.comment("A sec, la Peau de mana tombe ; elle revient quand le mana remonte a ce pourcentage de la reserve")
+                .defineInRange("recoverPercent", 15.0, 1, 100);
+        b.pop();
+        b.push("manaZone");
+        MANA_ZONE_RADIUS = b.comment("Rayon de la Zone de mana, en blocs : jusqu'ou un sort compatible part du point vise")
+                .defineInRange("radius", 16.0, 4, 48);
+        MANA_ZONE_POWER = b.comment("Multiplicateur des degats des sorts du lanceur dans sa Zone de mana")
+                .defineInRange("powerMultiplier", 1.25, 1, 4);
+        MANA_ZONE_RANGE = b.comment("Multiplicateur de la portee de ses sorts dans sa Zone de mana")
+                .defineInRange("rangeMultiplier", 1.35, 1, 4);
+        MANA_ZONE_COST = b.comment("Cout de la Zone de mana par seconde, en pourcentage de la reserve de mana ; la premiere seconde est payee a l'ouverture")
+                .defineInRange("costPercentPerSecond", 3.0, 0, 100);
+        MANA_ZONE_COOLDOWN = b.comment("Recharge de la Zone de mana en ticks, a partir de sa fermeture")
+                .defineInRange("cooldownTicks", 400, 0, 12000);
         b.pop();
         b.push("gravity");
         GRAVITY_SCALE = b.comment("Echelle des zones des sorts de gravite de Lucifero (Ecrasement, Renversement, tunnels)")

@@ -74,6 +74,7 @@ public final class YamiMagic extends MagicAttribute {
 
         private static Builder builderFor(Technique technique) {
             Builder builder = builder(technique.id).mana(technique.mana).cooldown(technique.cooldown);
+            if (technique == Technique.SLASH || technique == Technique.THRUST) builder.manaZone();
             return technique == Technique.DIMENSION ? builder.charge(DarkCombat.DIMENSION_CHARGE).ultimate() : builder;
         }
 

@@ -2,6 +2,7 @@ package com.blackclover.mod.magic.light;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatEvasion;
+import com.blackclover.mod.combat.ManaZone;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCGameRules;
 import com.blackclover.mod.data.ManaCapability;
@@ -47,6 +48,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = BlackClover.MODID)
 public final class LightCombat {
     private static final int MAX_CASTS = 32;
+    /** Recul des lames et des orbes devant le point vise, dans la Zone de mana : la volee doit tenir autour. */
+    private static final double ZONE_STANDOFF = 5;
     private static final Map<ServerLevel, Map<UUID, Cast>> ACTIVE = new HashMap<>();
     private static final ThreadLocal<RainHit> RAIN_HIT = new ThreadLocal<>();
 
@@ -134,6 +137,8 @@ public final class LightCombat {
         boolean held;
         /** Dernier tick ou le son de tir d'une lame a ete joue : il s'espace au lieu de partir a chaque lame. */
         int fireSound = -100;
+        /** Zone de mana : point d'ou partent les lames ou les orbes ; null, elles partent de la main. */
+        Vec3 source;
         Vec3 whipDirection;
         Vec3 whipContact;
         LivingEntity shaftSource;
@@ -156,6 +161,9 @@ public final class LightCombat {
         if (casts.size() >= MAX_CASTS || casts.containsKey(caster.getUUID())) return false;
         Cast cast = new Cast(technique, aim, damage, caster instanceof RpgNpcEntity);
         if (technique == Technique.RAIN) cast.judgment = LightJudgment.start(level, caster, aim, damage);
+        Vec3 hand = hand(caster);
+        Vec3 source = ManaZone.origin(caster, technique.id, hand, aim, ZONE_STANDOFF);
+        if (source != hand) cast.source = source;
         casts.put(caster.getUUID(), cast);
         // L'ultime garde son carillon d'origine ; les autres techniques jouent leur propre son au tick 0.
         if (technique == Technique.RAIN) SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f, .7f);
@@ -324,7 +332,7 @@ public final class LightCombat {
             int j = shot * SWORDS_PER_TICK + n;
             if (j >= SWORD_COUNT) break;
             Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
-            beam(level, caster, cast, visibleOrigin(level, caster, origin), cast.aim, SWORD_RANGE, .20, true);
+            beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE, .20, true);
         }
         if (tick == SWORD_CRATER && cast.swordImpact != null) {
             rupture(level, caster, cast.swordImpact, 5.0, 3.5);
@@ -346,7 +354,7 @@ public final class LightCombat {
     private static void arm(ServerLevel level, LivingEntity caster, Cast cast, int from, int to, int lifetime) {
         for (int j = from; j < Math.min(SWORD_COUNT, to); j++) {
             int index = SWORD_ORDER[j];
-            Vec3 origin = formation(caster, cast.aim, index);
+            Vec3 origin = formation(caster, cast, index);
             Vec3 heading = cast.aim.subtract(origin).normalize();
             cast.bladeOrigins[index] = origin;
             fx(caster, Shape.BLADE, origin, origin.add(heading.scale(2)), .22f);
@@ -374,7 +382,7 @@ public final class LightCombat {
             for (int n = 0; n < SWORDS_PER_TICK; n++) {
                 int j = ((tick - SWORD_FIRST_SHOT) * SWORDS_PER_TICK + n) % SWORD_COUNT;
                 Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
-                beam(level, caster, cast, visibleOrigin(level, caster, origin), cast.aim, SWORD_RANGE, .20, true);
+                beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE, .20, true);
             }
         }
         return cast.held && tick < BARRAGE_MAX_TICKS;
@@ -472,7 +480,7 @@ public final class LightCombat {
     /** Couronne de cinq orbes, chacune s'etire en goutte puis crache un faisceau d'un bloc, a 3 ticks d'ecart. */
     private static boolean flash(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
-            cast.flashOrigin = hand(caster);
+            cast.flashOrigin = muzzle(caster, cast);
             SpellUtil.sound(level, cast.flashOrigin, ModSounds.LIGHT_FLASH_CHARGE.get(), 1f, 1f);
         }
         if (tick == 0 || tick == 3 || tick == 6) {
@@ -625,10 +633,8 @@ public final class LightCombat {
         }
     }
 
-    /** Multiplicateur de puissance applique par {@link SpellUtil#hurt} aux sorts du joueur. */
-    private static float power(LivingEntity caster) {
-        return caster instanceof ServerPlayer player ? SpellUtil.powerFactor(player) : 1f;
-    }
+    /** Multiplicateur de puissance : deja applique par {@link SpellUtil#hurt} aux sorts du joueur, par {@link #hurt} au PNJ. */
+    private static float power(LivingEntity caster) { return SpellUtil.powerFactor(caster); }
 
     /** Plafond par cible d'une technique a coups multiples : nombre de coups x degats d'un coup. */
     private static float cap(LivingEntity caster, Cast cast) {
@@ -712,12 +718,12 @@ public final class LightCombat {
      * Eventail de trois rangs autour du lanceur : rayons 1,6, 2,7 et 3,8 blocs, rang du milieu decale d'une
      * demi-colonne, chaque rang un peu plus en retrait que le precedent.
      */
-    private static Vec3 formation(LivingEntity caster, Vec3 target, int index) {
+    private static Vec3 formation(LivingEntity caster, Cast cast, int index) {
         int row = index / SWORDS_PER_ROW, column = index % SWORDS_PER_ROW;
         double radius = 1.6 + row * 1.1;
         double angle = (column - (SWORDS_PER_ROW - 1) / 2d) * .42 + (row == 1 ? .21 : 0);
-        Vec3 hand = hand(caster);
-        Vec3 forward = target.subtract(hand);
+        Vec3 hand = muzzle(caster, cast);
+        Vec3 forward = cast.aim.subtract(hand);
         Vec3 side = side(forward);
         Vec3 back = new Vec3(forward.x, 0, forward.z).normalize().scale(-.6 * row);
         return hand.add(side.scale(Math.sin(angle) * radius)).add(0, Math.cos(angle) * radius, 0).add(back);
@@ -729,8 +735,11 @@ public final class LightCombat {
         return caster.getEyePosition().add(0, -.36, 0).add(caster.getLookAngle().scale(.44));
     }
 
-    private static Vec3 visibleOrigin(ServerLevel level, LivingEntity caster, Vec3 origin) {
-        return visible(level, caster, hand(caster), origin) ? origin : hand(caster);
+    private static Vec3 muzzle(LivingEntity caster, Cast cast) { return cast.source != null ? cast.source : hand(caster); }
+
+    private static Vec3 visibleOrigin(ServerLevel level, LivingEntity caster, Cast cast, Vec3 origin) {
+        Vec3 muzzle = muzzle(caster, cast);
+        return visible(level, caster, muzzle, origin) ? origin : muzzle;
     }
 
     static boolean visible(ServerLevel level, LivingEntity caster, Vec3 start, Vec3 end) {
@@ -762,7 +771,7 @@ public final class LightCombat {
 
     static boolean hurt(LivingEntity caster, LivingEntity target, float damage, Technique technique) {
         if (caster instanceof ServerPlayer player) return SpellUtil.hurt(target, player, damage, technique.id);
-        return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage);
+        return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage * power(caster));
     }
 
     static void impact(ServerLevel level, LivingEntity caster, Vec3 point, float radius) {

@@ -35,7 +35,9 @@ public final class StoryLine {
         return null;
     }
 
+    /** Capacite ouverte par un chapitre termine, ou accordee par {@code /blackclover unlock}. */
     public static boolean unlocked(RpgProfile profile, StoryUnlock unlock) {
+        if (profile.granted(unlock)) return true;
         StoryCamp camp = StoryCamp.of(profile);
         if (camp == null) return false;
         for (StoryChapter chapter : StoryChapter.of(camp)) {

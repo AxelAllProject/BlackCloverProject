@@ -5,6 +5,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CastSpellPacket;
 import com.blackclover.mod.network.CycleSpellPacket;
 import com.blackclover.mod.network.DashPacket;
+import com.blackclover.mod.network.ManaZonePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -29,6 +30,7 @@ public final class ClientEvents {
             event.register(BCKeys.GUARD);
             event.register(BCKeys.PROJECTION);
             event.register(BCKeys.DARK_AURA);
+            event.register(BCKeys.MANA_ZONE);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }
@@ -70,6 +72,9 @@ public final class ClientEvents {
                     BCNetwork.sendToServer(new DashPacket(forward, left));
                 }
             }
+            while (BCKeys.MANA_ZONE.consumeClick()) {
+                if (mc.screen == null) BCNetwork.sendToServer(new ManaZonePacket());
+            }
             while (BCKeys.CAST.consumeClick()) { /* l'etat isDown suffit */ }
         }
 
@@ -78,6 +83,7 @@ public final class ClientEvents {
             ClientManaData.reset();
             ClientRpgData.reset();
             ClientTempo.reset();
+            ManaFx.reset();
             castWasDown = false;
         }
     }

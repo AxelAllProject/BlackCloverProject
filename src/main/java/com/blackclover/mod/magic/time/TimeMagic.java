@@ -40,8 +40,8 @@ public class TimeMagic extends MagicAttribute {
                 new AcceleratedAgingSpell(Spell.builder("accelerated_aging").mana(30).cooldown(120)),
                 new TimeReversalSpell(Spell.builder("time_reversal").mana(20).storedTime(20).cooldown(200)),
                 new ChronoAnastasisSpell(Spell.builder("chrono_anastasis").mana(80).cooldown(600).charge(40)),
-                new OffensiveTimeSpell(Spell.builder("condensed_time").mana(42).storedTime(10).cooldown(120).charge(24), Attack.BARRAGE),
-                new OffensiveTimeSpell(Spell.builder("chrono_blast").mana(18).cooldown(32).charge(12), Attack.BLAST),
+                new OffensiveTimeSpell(Spell.builder("condensed_time").mana(42).storedTime(10).cooldown(120).charge(24).manaZone(), Attack.BARRAGE),
+                new OffensiveTimeSpell(Spell.builder("chrono_blast").mana(18).cooldown(32).charge(12).manaZone(), Attack.BLAST),
                 new OffensiveTimeSpell(Spell.builder("chrono_burst").mana(30).cooldown(80), Attack.BURST),
                 new OffensiveTimeSpell(Spell.builder("chrono_cataclysm").mana(95).storedTime(55).cooldown(900).charge(55).ultimate(), Attack.CATACLYSM)
         ));

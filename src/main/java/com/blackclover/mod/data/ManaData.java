@@ -28,6 +28,8 @@ public class ManaData {
     private int storedTime = 0;
     /** id du sort -> tick de jeu ou la recharge se termine. */
     private final Map<String, Long> cooldownEnds = new HashMap<>();
+    /** Peau de mana tombee a sec (voir {@code ManaSkin}) : sauvegardee, pour qu'une reconnexion ne la rende pas. */
+    private boolean skinBroken;
 
     // Etat transitoire (non sauvegarde)
     private long chargeStart = -1;
@@ -126,12 +128,14 @@ public class ManaData {
         return attr == null ? null : attr.spell(index);
     }
 
-    public int cooldownRemaining(Spell spell, long gameTime) {
-        Long end = cooldownEnds.get(spell.id());
+    public int cooldownRemaining(Spell spell, long gameTime) { return cooldownRemaining(spell.id(), gameTime); }
+    public int cooldownRemaining(String id, long gameTime) {
+        Long end = cooldownEnds.get(id);
         return end == null ? 0 : (int) Math.max(0, end - gameTime);
     }
-    public void startCooldown(Spell spell, long gameTime, int ticks) {
-        cooldownEnds.put(spell.id(), gameTime + ticks);
+    public void startCooldown(Spell spell, long gameTime, int ticks) { startCooldown(spell.id(), gameTime, ticks); }
+    public void startCooldown(String id, long gameTime, int ticks) {
+        cooldownEnds.put(id, gameTime + ticks);
         dirty = true;
     }
     public void clearCooldowns() { cooldownEnds.clear(); dirty = true; }
@@ -161,6 +165,9 @@ public class ManaData {
     public void payBarrage(long gameTime) { barragePaid = gameTime; }
     public void cancelBarrage() { barrageSpell = -1; }
 
+    public boolean skinBroken() { return skinBroken; }
+    public void setSkinBroken(boolean broken) { if (skinBroken != broken) { skinBroken = broken; dirty = true; } }
+
     public boolean isDirty() { return dirty; }
     public void markDirty() { dirty = true; }
     public void clearDirty() { dirty = false; }
@@ -174,6 +181,7 @@ public class ManaData {
         tag.putInt("Selected", selected);
         tag.putInt("StoredTime", storedTime);
         tag.put("Rpg", rpg.save());
+        if (skinBroken) tag.putBoolean("ManaSkinBroken", true);
         return tag;
     }
 
@@ -184,6 +192,7 @@ public class ManaData {
         rpg.load(tag.getCompound("Rpg"), level);
         selected = tag.getInt("Selected");
         storedTime = Mth.clamp(tag.getInt("StoredTime"), 0, MAX_STORED_TIME);
+        skinBroken = tag.getBoolean("ManaSkinBroken");
         float savedMana = tag.contains("Mana") ? tag.getFloat("Mana") : maxMana();
         mana = Float.isFinite(savedMana) ? Mth.clamp(savedMana, 0, maxMana()) : maxMana();
         dirty = true;

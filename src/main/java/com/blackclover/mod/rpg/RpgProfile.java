@@ -39,9 +39,15 @@ public final class RpgProfile {
     private final Map<String, Integer> npcVictories = new HashMap<>();
     private final Map<String, Integer> factionVictories = new HashMap<>();
     private int fame;
+    /** Capacites accordees par la commande d'essai, en plus de celles des chapitres ; effacees par /blackclover reset. */
+    private final Set<String> granted = new HashSet<>();
     /** Part de l'histoire parcourue, recalculee quand une recompense ou l'identite change. */
     private double storyShare = -1;
     private boolean dirty = true;
+
+    boolean granted(StoryUnlock unlock) { return granted.contains(unlock.id()); }
+    public void grant(StoryUnlock unlock) { if (granted.add(unlock.id())) dirty = true; }
+    public void clearGrants() { if (!granted.isEmpty()) { granted.clear(); dirty = true; } }
 
     public RpgRank rank() { return rank; }
     void promote(RpgRank next) { rank = next; dirty = true; }
@@ -232,6 +238,7 @@ public final class RpgProfile {
         tag.put("RankedVictories", kills);
         tag.putInt("Fame", fame);
         tag.put("NpcVictories", saveCounts(npcVictories));
+        if (!granted.isEmpty()) tag.put("GrantedUnlocks", saveSet(granted));
         tag.put("FactionVictories", saveCounts(factionVictories));
         for (RpgStat stat : RpgStat.values()) {
             CompoundTag values = new CompoundTag();
@@ -294,6 +301,7 @@ public final class RpgProfile {
         for (RpgRank tier : RpgRank.values()) rankedVictories.put(tier, Mth.clamp(kills.getInt(tier.id()), 0, 1_000_000));
         fame = Mth.clamp(tag.getInt("Fame"), 0, StoryFame.MAX);
         loadCounts(tag.getCompound("NpcVictories"), npcVictories);
+        loadSet(tag.getList("GrantedUnlocks", Tag.TAG_STRING), granted, 64);
         loadCounts(tag.getCompound("FactionVictories"), factionVictories);
         points = tag.contains("Points", Tag.TAG_INT) ? Mth.clamp(tag.getInt("Points"), 0, MAX_POINTS)
                 : (legacyLevel - 1) * RpgConfig.POINTS_PER_LEVEL.get();

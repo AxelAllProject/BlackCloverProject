@@ -3,6 +3,7 @@ package com.blackclover.mod.client;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
+import com.blackclover.mod.network.SyncManaPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,6 +29,45 @@ public class ManaHud implements IGuiOverlay {
     private static final int TEMPO_PIP = 4;
     private static final int TEMPO_ON = 0xFFF5B942;
     private static final int TEMPO_OFF = 0xFF2A2A33;
+    private static final int ICON = 15;
+    private static final int OFF = 0xFF6A6A74;
+    /** Une silhouette dans son contour, la meme fendue, et un lanceur au centre de son anneau. */
+    private static final String[] SKIN_GLYPH = {
+            "...#####...",
+            "..#.....#..",
+            ".#..###..#.",
+            ".#..###..#.",
+            "#.........#",
+            "#.#######.#",
+            "#.#######.#",
+            "#..#####..#",
+            ".#..###..#.",
+            "..#.....#..",
+            "...#####..."};
+    private static final String[] CRACK_GLYPH = {
+            "......#....",
+            ".....#.....",
+            "....##.....",
+            ".....##....",
+            "......#....",
+            ".....#.....",
+            "....##.....",
+            ".....##....",
+            "......#....",
+            ".....#.....",
+            "....#......"};
+    private static final String[] ZONE_GLYPH = {
+            "...#...#...",
+            "..#.....#..",
+            ".#.......#.",
+            "#....#....#",
+            "....###....",
+            "...#####...",
+            "....###....",
+            "#....#....#",
+            ".#.......#.",
+            "..#.....#..",
+            "...#...#..."};
 
     @Override
     public void render(ForgeGui gui, GuiGraphics g, float partialTick, int screenWidth, int screenHeight) {
@@ -50,6 +90,8 @@ public class ManaHud implements IGuiOverlay {
 
         g.fill(x, y, x + WIDTH, y + height, PANEL);
         g.fill(x, y, x + 2, y + height, color);
+
+        arts(g, font, x, y - ICON - 3, color);
 
         int tx = x + 6;
         int ty = y + 4;
@@ -114,6 +156,48 @@ public class ManaHud implements IGuiOverlay {
             g.fill(left - 1, y - 1, left + TEMPO_PIP + 1, y + TEMPO_PIP + 1, 0xAA000000);
             g.fill(left, y, left + TEMPO_PIP, y + TEMPO_PIP, i < tier ? TEMPO_ON : TEMPO_OFF);
         }
+    }
+
+    /**
+     * Peau et Zone de mana, au-dessus du panneau, des qu'elles sont debloquees. Peau : une silhouette dans son contour, qui s'allume a
+     * l'impact et se fend a sec. Zone : un anneau, sa touche a cote, ou sa recharge en secondes.
+     */
+    private static void arts(GuiGraphics g, Font font, int x, int y, int color) {
+        if (ClientManaData.art(SyncManaPacket.SKIN)) {
+            boolean broken = ClientManaData.art(SyncManaPacket.SKIN_BROKEN);
+            frame(g, x, y, broken ? OFF : color);
+            int fill = broken ? OFF : mix(color, 0xFFFFFFFF, ManaFx.film(Minecraft.getInstance().player, 0));
+            glyph(g, x, y, SKIN_GLYPH, fill);
+            if (broken) glyph(g, x, y, CRACK_GLYPH, 0xFFFF6B6B);
+            x += ICON + 3;
+        }
+        if (!ClientManaData.art(SyncManaPacket.ZONE)) return;
+        boolean open = ClientManaData.art(SyncManaPacket.ZONE_OPEN);
+        int cooldown = open ? 0 : ClientManaData.zoneCooldown();
+        frame(g, x, y, cooldown > 0 ? OFF : color);
+        if (open) g.fill(x + 1, y + 1, x + ICON - 1, y + ICON - 1, color & 0x00FFFFFF | 0x66000000);
+        glyph(g, x, y, ZONE_GLYPH, cooldown > 0 ? OFF : open ? 0xFFFFFFFF : color);
+        String label = cooldown > 0 ? (cooldown + 19) / 20 + "s" : BCKeys.MANA_ZONE.getTranslatedKeyMessage().getString();
+        g.drawString(font, label, x + ICON + 3, y + (ICON - 7) / 2, cooldown > 0 ? 0xFFFF6B6B : 0xFFFFFFFF, true);
+    }
+
+    private static void frame(GuiGraphics g, int x, int y, int color) {
+        g.fill(x, y, x + ICON, y + ICON, PANEL);
+        g.renderOutline(x, y, ICON, ICON, color);
+    }
+
+    /** Dessin d'icone, un pixel par caractere, centre dans le cadre. */
+    private static void glyph(GuiGraphics g, int x, int y, String[] rows, int color) {
+        int left = x + (ICON - rows[0].length()) / 2, top = y + (ICON - rows.length) / 2;
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                if (rows[row].charAt(column) == '#') g.fill(left + column, top + row, left + column + 1, top + row + 1, color);
+            }
+        }
+    }
+
+    private static int mix(int from, int to, float share) {
+        return net.minecraft.util.FastColor.ARGB32.lerp(Math.max(0, Math.min(1, share)), from, to);
     }
 
     private static void bar(GuiGraphics g, int x, int y, int w, float ratio, int colorA, int colorB) {

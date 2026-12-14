@@ -57,9 +57,10 @@ public final class NpcEndurance {
 
     private NpcEndurance() {}
 
-    public static boolean enabled(RpgNpcEntity npc) {
-        return BCConfig.NPC_ENDURANCE.get() && (!suspended || TESTED.containsKey(npc));
-    }
+    public static boolean enabled(RpgNpcEntity npc) { return BCConfig.NPC_ENDURANCE.get() && live(npc); }
+
+    /** Faux seulement sur le serveur de GameTests, pour un PNJ que son test n'a pas active. Vaut aussi pour ManaArts. */
+    public static boolean live(RpgNpcEntity npc) { return !suspended || TESTED.containsKey(npc); }
 
     /** Reserve aux GameTests : active l'endurance pour ce seul PNJ sur le serveur de tests. */
     public static void enableForTest(RpgNpcEntity npc) {

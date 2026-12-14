@@ -19,6 +19,8 @@ public final class ClientManaData {
     private static int selected;
     private static float charge = -1f;
     private static int[] cooldowns = new int[0];
+    private static int arts;
+    private static int zoneCooldown;
 
     private ClientManaData() {}
 
@@ -34,11 +36,14 @@ public final class ClientManaData {
         selected = p.selected();
         charge = p.charge();
         cooldowns = p.cooldowns();
+        arts = p.arts();
+        zoneCooldown = p.zoneCooldown();
     }
 
     /** Avance l'etat local entre deux synchronisations (recharges, charge). */
     public static void tick() {
         for (int i = 0; i < cooldowns.length; i++) if (cooldowns[i] > 0) cooldowns[i]--;
+        if (zoneCooldown > 0) zoneCooldown--;
         Spell spell = selectedSpell();
         if (charge >= 0 && spell != null && spell.chargeable()) {
             charge = Math.min(1f, charge + 1f / spell.maxChargeTicks());
@@ -49,6 +54,8 @@ public final class ClientManaData {
         attribute = null;
         cooldowns = new int[0];
         charge = -1f;
+        arts = 0;
+        zoneCooldown = 0;
     }
 
     public static MagicAttribute attribute() { return attribute; }
@@ -61,6 +68,9 @@ public final class ClientManaData {
     public static int maxStoredTime() { return maxStoredTime; }
     public static int selected() { return selected; }
     public static float charge() { return charge; }
+    /** Peau et Zone de mana : un des bits de {@link SyncManaPacket}. */
+    public static boolean art(int flag) { return (arts & flag) != 0; }
+    public static int zoneCooldown() { return zoneCooldown; }
     public static boolean charging() { return charge >= 0; }
 
     public static Spell selectedSpell() {

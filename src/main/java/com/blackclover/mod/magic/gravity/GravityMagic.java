@@ -69,6 +69,7 @@ public final class GravityMagic extends MagicAttribute {
 
         private static Builder builderFor(Technique technique) {
             Builder builder = builder(technique.id).mana(technique.mana).cooldown(technique.cooldown);
+            if (technique == Technique.FINGER || technique == Technique.SINGULARITY) builder.manaZone();
             return technique == Technique.DEVIL_KING ? builder.charge(DevilKingTimeline.CHARGE).ultimate() : builder;
         }
 

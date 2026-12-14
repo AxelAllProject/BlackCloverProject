@@ -1,5 +1,6 @@
 package com.blackclover.mod.magic.time;
 
+import com.blackclover.mod.combat.ManaZone;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.config.BCConfig.Attack;
 import com.blackclover.mod.entity.RpgNpcEntity;
@@ -35,13 +36,15 @@ import java.util.UUID;
 public final class TimeOffense {
     private static final int MAX_SHOTS_PER_LEVEL = 96;
     private static final int FLIGHT_TICKS = 34;
+    /** Recul d'une orbe devant le point vise, dans la Zone de mana : un a deux ticks de vol, le temps de la voir. */
+    private static final double ZONE_STANDOFF = 6;
     private static final Map<ServerLevel, Combat> BY_LEVEL = new HashMap<>();
 
     private record Impact(Attack attack, double radius, float damage, double knockback) {}
 
     private record Shot(UUID caster, @Nullable UUID target, Vec3 direction, InteractionHand hand,
                         @Nullable Vec3 destination, long launchAt,
-                        Impact impact) {}
+                        Impact impact, @Nullable Vec3 aimed, float spread) {}
     private static final class Flight {
         final Shot shot;
         final UUID effect;
@@ -91,10 +94,12 @@ public final class TimeOffense {
 
     public static boolean castNpc(RpgNpcEntity caster, LivingEntity target, Attack attack) {
         if (!caster.mayFight(target)) return false;
-        Impact impact = profile(attack, baseDamage(attack) * BCConfig.JULIUS_NPC_DAMAGE.get().floatValue());
+        Impact impact = profile(attack, baseDamage(attack) * BCConfig.JULIUS_NPC_DAMAGE.get().floatValue() * SpellUtil.powerFactor(caster));
         Vec3 aim = target.getBoundingBox().getCenter().subtract(handOrigin(caster, InteractionHand.MAIN_HAND)).normalize();
         return switch (attack) {
-            case BLAST -> queue(caster, List.of(shot(caster, null, aim, InteractionHand.MAIN_HAND, 7, impact)));
+            // L'orbe de base vise le point ou etait la cible : elle s'evite, dans la Zone de mana aussi.
+            case BLAST -> queue(caster, List.of(new Shot(caster.getUUID(), null, aim, InteractionHand.MAIN_HAND, null,
+                    caster.level().getGameTime() + 7, impact, target.getBoundingBox().getCenter(), 0)));
             case BARRAGE -> queue(caster, List.of(shot(caster, target, aim, InteractionHand.MAIN_HAND, 7, impact),
                     shot(caster, target, aim, InteractionHand.OFF_HAND, 14, impact),
                     shot(caster, target, aim, InteractionHand.MAIN_HAND, 21, impact)));
@@ -112,7 +117,7 @@ public final class TimeOffense {
         Vec3 center = target.getBoundingBox().getCenter();
         ServerLevel level = (ServerLevel) caster.level();
         if (!queue(caster, List.of(new Shot(caster.getUUID(), null, aim, InteractionHand.MAIN_HAND, center,
-                level.getGameTime() + 16, bounded)))) return false;
+                level.getGameTime() + 16, bounded, null, 0)))) return false;
         julius.spendTime(cost);
         TimeEffectEntity.spawn(level, TimeEffectEntity.Kind.CHRONO_CHARGE, caster.getX(), caster.getY() + .05,
                 caster.getZ(), 3.2f, 16).attachTo(caster, .05f);
@@ -123,7 +128,35 @@ public final class TimeOffense {
     private static Shot shot(LivingEntity caster, @Nullable LivingEntity target, Vec3 direction,
                              InteractionHand hand, int delay, Impact impact) {
         return new Shot(caster.getUUID(), target == null ? null : target.getUUID(), direction, hand, null,
-                caster.level().getGameTime() + delay, impact);
+                caster.level().getGameTime() + delay, impact, null, spread(caster, direction));
+    }
+
+    /** Ecart horizontal d'un tir de salve par rapport au regard, en radians : il ouvre l'eventail dans la Zone de mana. */
+    private static float spread(LivingEntity caster, Vec3 direction) {
+        Vec3 look = caster.getLookAngle();
+        double cross = look.z * direction.x - look.x * direction.z;
+        return (float) Math.atan2(cross, look.x * direction.x + look.z * direction.z);
+    }
+
+    /** Point vise par un tir : sa cible vivante, le point retenu au lancer, sinon le decor dans son axe. */
+    private static Vec3 aimed(ServerLevel level, LivingEntity caster, Shot shot) {
+        if (shot.target() != null && level.getEntity(shot.target()) instanceof LivingEntity target && canHit(caster, target)) {
+            return target.getBoundingBox().getCenter();
+        }
+        if (shot.aimed() != null) return shot.aimed();
+        Vec3 eye = caster.getEyePosition();
+        Vec3 far = eye.add(shot.direction().scale(64));
+        return !loaded(level, eye, far) ? far : level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, caster)).getLocation();
+    }
+
+    private static String spell(Attack attack) {
+        return switch (attack) {
+            case BLAST -> "chrono_blast";
+            case BARRAGE -> "condensed_time";
+            case BURST -> "chrono_burst";
+            case CATACLYSM -> "chrono_cataclysm";
+        };
     }
 
     private static Vec3 aimedDirection(ServerPlayer caster, double range) {
@@ -189,7 +222,7 @@ public final class TimeOffense {
             Impact wave = new Impact(Attack.CATACLYSM, impact.radius() * (0.62 + 0.19 * i),
                     impact.damage() * (i == 0 ? 0.62f : 0.32f), impact.knockback());
             waves.add(new Shot(caster.getUUID(), null, caster.getViewVector(1), InteractionHand.MAIN_HAND,
-                    center, caster.level().getGameTime() + i * 7L, wave));
+                    center, caster.level().getGameTime() + i * 7L, wave, null, 0));
         }
         return queue(caster, waves);
     }
@@ -263,7 +296,17 @@ public final class TimeOffense {
             HitResult muzzle = level.clip(new ClipContext(caster.getEyePosition(), start,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
             if (muzzle.getType() != HitResult.Type.MISS) start = muzzle.getLocation().lerp(caster.getEyePosition(), 0.15);
-            Vec3 direction = aim(level, caster, shot, start, shot.direction());
+            Vec3 fallback = shot.direction();
+            if (ManaZone.carries(caster, spell(shot.impact().attack()))) {
+                Vec3 aimed = aimed(level, caster, shot);
+                // La salve s'ouvre en eventail autour du point vise : deux orbes ne naissent pas au meme endroit.
+                Vec3 zone = ManaZone.origin(caster, spell(shot.impact().attack()), start, aimed, ZONE_STANDOFF, shot.spread() * 6);
+                if (zone != start) {
+                    start = zone;
+                    fallback = aimed.subtract(zone).normalize();
+                }
+            }
+            Vec3 direction = aim(level, caster, shot, start, fallback);
             float size = switch (shot.impact().attack()) {
                 case BLAST -> 0.37f;
                 case CATACLYSM -> 0.61f;
