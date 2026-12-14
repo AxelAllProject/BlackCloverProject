@@ -72,10 +72,17 @@ public enum RpgNpcDefinition {
             RpgRace.HUMAN, "blackclover:ice", 40, 1, 0, 1, 8, 6000, true,
             List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:snowy_plains", "minecraft:ice_spikes",
                     "minecraft:grove", "minecraft:snowy_slopes", "#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill",
-                    "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach"));
+                    "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach")),
+    /** Lotus Whomalt, mage de fumee de Diamond, nonchalant et ruse : il use l'adversaire et s'efface quand il est blesse. */
+    LOTUS("lotus_whomalt", RpgKingdom.DIAMOND, "diamond_mages", 24, RpgRank.SENIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:smoke", 60, 3, 0, 1, 12, 6000, true, Lands.DUNGEON);
 
     /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
     private static final class Lands {
+        /** Alentours du donjon, a la frontiere de Diamond : large, pour que le chapitre ne se bloque nulle part. */
+        static final List<String> DUNGEON = List.of("#forge:is_mountain", "#minecraft:is_hill", "#minecraft:is_badlands", "#minecraft:is_forest",
+                "#minecraft:is_taiga", "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach", "minecraft:stony_shore",
+                "minecraft:desert", "minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:snowy_plains", "minecraft:swamp");
         static final List<String> CLOVER = List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow",
                 "minecraft:cherry_grove", "#minecraft:is_forest", "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach");
     }
@@ -225,7 +232,7 @@ public enum RpgNpcDefinition {
             case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
             case ICE_DISCIPLE -> List.of(Element.ICE);
             case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
-            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, REVCHI, HEATH -> List.of();
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, REVCHI, HEATH, LOTUS -> List.of();
         };
         return known.stream().map(Element::id).toList();
     }
@@ -269,7 +276,7 @@ public enum RpgNpcDefinition {
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
             def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
-                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE || def == HEATH ? List.of(JULIUS.defaultFaction)
+                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE || def == HEATH || def == LOTUS ? List.of(JULIUS.defaultFaction)
                             : def == LUCIFERO ? List.of("clover_magic_knights", "diamond_mages", "spade_patrol",
                             "road_bandits", "elf_apostles", "eye_of_the_midnight_sun") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -297,6 +304,7 @@ public enum RpgNpcDefinition {
                                 "black_moon", "dimension_slash");
                         case REVCHI -> List.of("chain_grab", "chain_sweep", "chain_snare");
                         case HEATH -> List.of("ice_fang", "ice_shield", "ice_burial");
+                        case LOTUS -> List.of("smoke_bind", "smoke_cloud", "smoke_retreat");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -323,7 +331,7 @@ public enum RpgNpcDefinition {
                 case CLOVER_INTERMEDIATE -> CombatProfile.BALANCED;
                 case CLOVER_SENIOR -> CombatProfile.MELEE;
                 // Les mages de l'Oeil restent a distance et laissent parler leur magie.
-                case ICE_DISCIPLE, HOODED_MAGE, HEATH -> CombatProfile.RANGED;
+                case ICE_DISCIPLE, HOODED_MAGE, HEATH, LOTUS -> CombatProfile.RANGED;
                 case REVCHI -> CombatProfile.BALANCED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
@@ -338,6 +346,7 @@ public enum RpgNpcDefinition {
             def.loot = builder.define("lootItem", switch (def) {
                         case REVCHI -> "minecraft:chain";
                         case HEATH -> "minecraft:clock";
+                        case LOTUS -> "minecraft:diamond";
                         default -> "minecraft:emerald";
                     }, value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

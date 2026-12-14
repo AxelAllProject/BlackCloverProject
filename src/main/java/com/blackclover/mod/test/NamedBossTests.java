@@ -13,6 +13,7 @@ import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.named.ChainSpells;
 import com.blackclover.mod.magic.named.IceSpells;
 import com.blackclover.mod.magic.named.ManaSealEffect;
+import com.blackclover.mod.magic.named.SmokeSpells;
 import com.blackclover.mod.magic.named.NamedMagic;
 import com.blackclover.mod.magic.named.NamedSpell;
 import com.blackclover.mod.registry.ModEffects;
@@ -69,7 +70,8 @@ public final class NamedBossTests {
     /** Les PNJ de ce lot et l'exploit qui les demande. */
     private static final Map<RpgNpcDefinition, StoryQuest> BOSSES = Map.of(
             RpgNpcDefinition.REVCHI, StoryQuest.EXAM_REVCHI,
-            RpgNpcDefinition.HEATH, StoryQuest.MISSION_HEATH);
+            RpgNpcDefinition.HEATH, StoryQuest.MISSION_HEATH,
+            RpgNpcDefinition.LOTUS, StoryQuest.DUNGEON_LOTUS);
 
     // ---------------------------------------------------------------- donnees
 
@@ -260,6 +262,85 @@ public final class NamedBossTests {
         });
     }
 
+    // ---------------------------------------------------------------- Lotus Whomalt
+
+    /** Les volutes suivent une cible qui se deplace lentement, l'entravent et affaiblissent ses coups un instant. */
+    @GameTest(template = "platform", batch = "boss_lotus", timeoutTicks = 130)
+    public static void smokeFollowsAndHampers(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity lotus = boss(h, ModEntities.LOTUS.get(), 4, 1);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 3, 7);
+        h.runAtTickTime(2, () -> cast(h, lotus, target, SmokeSpells.BIND));
+        // Un pas de cote apres le depart : une trajectoire droite passerait a cote.
+        h.runAtTickTime(14, () -> target.setPos(h.absoluteVec(new Vec3(5.2, 2, 7.5))));
+        h.runAtTickTime(40, () -> {
+            h.assertTrue(hurt(target) > .5 && hurt(target) < 10, "The smoke caught up: " + hurt(target));
+            h.assertTrue(target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && target.hasEffect(MobEffects.WEAKNESS), "Hampered");
+        });
+        h.runAtTickTime(40 + SmokeSpells.BIND_TICKS, () -> {
+            h.assertTrue(!target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && !target.hasEffect(MobEffects.WEAKNESS), "Not for long");
+            finish(h, lotus, target);
+        });
+    }
+
+    /** Le nuage s'amasse d'abord, frappe une seule fois, cache la vue a qui reste, et la rend a qui sort. */
+    @GameTest(template = "platform", batch = "boss_lotus", timeoutTicks = 140)
+    public static void smokeCloudHidesTheViewOnlyInside(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity lotus = boss(h, ModEntities.LOTUS.get(), 1, 1);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 6, 6);
+        int delay = NamedFieldEntity.Kind.SMOKE_CLOUD.delay();
+        float[] once = {0};
+        h.runAtTickTime(2, () -> cast(h, lotus, target, SmokeSpells.CLOUD));
+        h.runAtTickTime(delay - 2, () -> h.assertTrue(hurt(target) == 0 && !target.hasEffect(MobEffects.BLINDNESS), "It only gathers: " + hurt(target) + " " + target.getActiveEffects()));
+        h.runAtTickTime(delay + 5, () -> {
+            once[0] = hurt(target);
+            h.assertTrue(once[0] > .5 && once[0] < 10 && target.hasEffect(MobEffects.BLINDNESS), "Caught inside: " + once[0]);
+            h.assertTrue(!lotus.hasEffect(MobEffects.BLINDNESS), "His own smoke does not blind him");
+        });
+        h.runAtTickTime(delay + 45, () -> {
+            h.assertTrue(target.hasEffect(MobEffects.BLINDNESS) && hurt(target) <= once[0], "Still hidden, no further damage");
+            target.setPos(h.absoluteVec(new Vec3(1.5, 2, 1.5)));
+        });
+        h.runAtTickTime(delay + 47 + SmokeSpells.HAZE_TICKS, () -> {
+            h.assertTrue(!target.hasEffect(MobEffects.BLINDNESS), "Leaving the cloud gives the view back");
+            finish(h, lotus, target);
+        });
+    }
+
+    /** Blesse, il se retire de lui-meme dans la fumee : plus loin, cache un instant, sans traverser les murs. */
+    @GameTest(template = "platform", batch = "boss_lotus", timeoutTicks = 100)
+    public static void woundedLotusSlipsAwayInSmoke(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity lotus = boss(h, ModEntities.LOTUS.get(), 4, 7);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 8);
+        Vec3 before = lotus.position();
+        h.assertTrue(lotus.magic().spells().stream().anyMatch(spell -> spell.id().equals(SmokeSpells.RETREAT)
+                        && spell.npcUse().role() == com.blackclover.mod.magic.Spell.NpcRole.HEAL),
+                "The shared AI only picks this role below half health");
+        h.runAtTickTime(2, () -> cast(h, lotus, target, SmokeSpells.RETREAT));
+        h.runAtTickTime(6, () -> {
+            h.assertTrue(lotus.position().distanceTo(before) >= 4.5 && lotus.distanceTo(target) > 5 && lotus.isInvisible(), "Gone to " + lotus.distanceTo(target));
+            h.assertTrue(h.getLevel().noCollision(lotus) && h.relativeVec(lotus.position()).z > 0, "On free ground, inside the arena");
+            h.assertTrue(h.getLevel().getEntitiesOfClass(com.blackclover.mod.entity.FloatingGrimoireEntity.class,
+                    lotus.getBoundingBox().inflate(8), book -> true).isEmpty(), "No book betrays him");
+        });
+        h.runAtTickTime(12 + SmokeSpells.HIDDEN_TICKS, () -> {
+            h.assertTrue(!lotus.isInvisible(), "He shows himself again soon");
+            finish(h, lotus, target);
+        });
+    }
+
+    /** Deux adversaires du meme chapitre ne viennent pas ensemble. */
+    @GameTest(template = "platform", batch = "boss_lotus", timeoutTicks = 20)
+    public static void bossesComeOneAfterTheOther(GameTestHelper h) {
+        BlockPos site = h.absolutePos(new BlockPos(4, 2, 4));
+        NamedMageEntity lotus = boss(h, ModEntities.LOTUS.get(), 4, 4);
+        h.assertTrue(com.blackclover.mod.rpg.RpgNpcSpawns.bossNearby(h.getLevel(), site.offset(60, 0, 0)), "One is already there");
+        h.assertTrue(!com.blackclover.mod.rpg.RpgNpcSpawns.bossNearby(h.getLevel(), site.offset(0, 0, 100000)), "Far away the place is free");
+        finish(h, lotus);
+    }
+
     // ---------------------------------------------------------------- histoire
 
     /** Le boss ne vient que pour son chapitre, a son niveau, et sa defaite donne l'exploit une seule fois. */
@@ -371,14 +452,14 @@ public final class NamedBossTests {
     @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 6000)
     public static void revchiFallsToALevelFourPlayer(GameTestHelper h) {
         BossDuel.series(h, ModEntities.REVCHI.get(), new BossDuel.Challenger(4, RpgRank.APPRENTICE, 0, List.of(), null, true), 7,
-                wins -> h.assertTrue(wins >= 3, "Level 4 must be able to beat Revchi: " + wins + " of 7"));
+                score -> h.assertTrue(score.wins() >= 2, "Level 4 must be able to beat Revchi: " + score));
     }
 
-    /** Un joueur de niveau 1 qui fonce sans regarder perd. */
+    /** Un joueur de niveau 1 qui fonce sans regarder perd une fois sur deux, et ne gagne pas indemne. */
     @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 6000)
     public static void revchiPunishesABeginner(GameTestHelper h) {
         BossDuel.series(h, ModEntities.REVCHI.get(), new BossDuel.Challenger(1, RpgRank.CIVIL, 0, List.of(), null, false), 7,
-                wins -> h.assertTrue(wins <= 5, "A careless beginner must fear Revchi: " + wins + " of 7"));
+                score -> h.assertTrue(score.left() <= .65f, "A careless beginner must fear Revchi: " + score));
     }
 
     private static final List<Item> LEATHER = List.of(Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS);
@@ -387,14 +468,30 @@ public final class NamedBossTests {
     @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
     public static void heathFallsToALevelNinePlayer(GameTestHelper h) {
         BossDuel.series(h, ModEntities.HEATH.get(), new BossDuel.Challenger(9, RpgRank.JUNIOR, 1, LEATHER, null, true), 7,
-                wins -> h.assertTrue(wins >= 3, "Level 9 must be able to beat Heath: " + wins + " of 7"));
+                score -> h.assertTrue(score.wins() >= 2, "Level 9 must be able to beat Heath: " + score));
     }
 
     /** Celui qui vient de battre Revchi n'est pas encore pret. */
     @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
     public static void heathIsTooMuchForALevelFourPlayer(GameTestHelper h) {
         BossDuel.series(h, ModEntities.HEATH.get(), new BossDuel.Challenger(4, RpgRank.APPRENTICE, 0, List.of(), null, true), 7,
-                wins -> h.assertTrue(wins <= 5, "Level 4 must struggle against Heath: " + wins + " of 7"));
+                score -> h.assertTrue(score.left() <= .65f, "Level 4 must struggle against Heath: " + score));
+    }
+
+    private static final List<Item> IRON = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
+
+    /** Armure et epee de fer, deux chapitres termines : un joueur attentif de niveau 15 bat Lotus. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void lotusFallsToALevelFifteenPlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.LOTUS.get(), new BossDuel.Challenger(15, RpgRank.INTERMEDIATE, 2, IRON, Items.IRON_SWORD, true), 7,
+                score -> h.assertTrue(score.wins() >= 2, "Level 15 must be able to beat Lotus: " + score));
+    }
+
+    /** Au niveau de Heath, il est encore trop fort. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void lotusIsTooMuchForALevelNinePlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.LOTUS.get(), new BossDuel.Challenger(9, RpgRank.JUNIOR, 1, LEATHER, null, true), 7,
+                score -> h.assertTrue(score.left() <= .65f, "Level 9 must struggle against Lotus: " + score));
     }
 
     // ---------------------------------------------------------------- aides

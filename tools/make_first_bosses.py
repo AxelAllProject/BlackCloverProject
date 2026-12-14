@@ -305,7 +305,139 @@ def heath():
     build("heath_grice", bones, clips)
 
 
-BOSSES = dict(revchi=revchi, heath_grice=heath)
+# ------------------------------------------------------------------ Lotus Whomalt
+
+def lotus():
+    skin = ("skin", (214, 176, 148))
+    hair = ("hair", (62, 54, 60))
+    coat = ("cloth", (58, 62, 74))
+    lining = ("cloth", (96, 84, 108))
+    shirt = ("cloth", (36, 36, 44))
+    fur = ("fur", (176, 172, 168))
+    boot = ("leather", (44, 40, 44))
+    belt = ("leather", (92, 66, 48))
+    gold = ("metal", (190, 154, 86))
+    gem = ("crystal", (120, 196, 214))
+
+    colours = dict(b=(58, 50, 56), l=(70, 50, 48), w=(236, 232, 226), i=(96, 84, 108), s=(186, 146, 120), m=(128, 76, 70),
+                   h=(54, 46, 52), r=(178, 132, 108))
+    # Paupieres tombantes, yeux mi-clos et sourire en coin : il a toujours l'air de somnoler.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "...bb......bb...",
+        ".bb..b....b..bb.",
+        "................",
+        ".llll......llll.",
+        ".lwil......liwl.",
+        "..ss........ss..",
+        "......s..s......",
+        ".....hhhhhh.....",
+        "....h.mmmm.hm...",
+        ".......hh.......",
+        "......hhhh......",
+    ], colours)
+
+    def scar(art):
+        """Grande balafre en travers du torse nu, recousue."""
+        pale, deep = (238, 204, 184), (170, 112, 98)
+        for y in range(3, art.h - 3):
+            x = round(art.w - 3 - (art.w - 5) * (y - 3) / (art.h - 7))
+            art.put(x, y, deep)
+            art.put(x + 1, y, pale)
+            if y % 4 == 1:
+                art.put(x - 1, y, deep)
+                art.put(x + 2, y, deep)
+        for y in range(5, art.h, 5):
+            art.dim(art.w // 2, y, .88)
+
+    def lozenge(art):
+        """Losange du Royaume du Diamant dans le dos."""
+        cx, cy = art.w // 2, 10
+        for r, colour in ((6, (150, 122, 70)), (4, (72, 76, 90)), (3, (124, 186, 202))):
+            for y in range(-r, r + 1):
+                half = (r - abs(y)) * .72
+                for x in range(-round(half), round(half) + 1):
+                    art.put(cx + x, cy + y, colour)
+
+    def hem(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, (124, 106, 78))
+
+    def folds(art):
+        for x in range(2, art.w, 4):
+            for y in range(art.h // 3, art.h - 2):
+                art.dim(x, y, .84)
+        hem(art)
+
+    edge = {"north": hem, "south": hem, "east": hem, "west": hem}
+    body = [
+        box("torse", [-4.0, 12.6, -2.1], [8.0, 11.2, 4.2], skin, art={"north": scar}, faces={"south": coat, "east": coat, "west": coat}),
+        # Manteau ouvert : deux pans devant, jamais fermes.
+        box("pan droit", [-4.5, 12.0, -2.75], [2.1, 11.4, 5.0], coat, turn=[0, 5, 0], pivot=[-4.5, 18, 2]),
+        box("pan gauche", [2.4, 12.0, -2.75], [2.1, 11.4, 5.0], coat, turn=[0, -5, 0], pivot=[4.5, 18, 2]),
+        box("revers droit", [-2.75, 12.4, -3.0], [.8, 10.4, .6], lining, turn=[0, 0, -4], pivot=[-2.4, 12, -3]),
+        box("revers gauche", [1.95, 12.4, -3.0], [.8, 10.4, .6], lining, turn=[0, 0, 4], pivot=[2.4, 12, -3]),
+        box("ceinture", [-4.2, 11.6, -2.4], [8.4, 1.8, 4.8], belt),
+        box("boucle", [-1.1, 11.4, -2.8], [2.2, 2.2, .6], gold),
+        box("pierre", [-.5, 12.0, -3.05], [1.0, 1.0, .4], gem),
+        box("cou", [-1.8, 22.8, -1.7], [3.6, 1.8, 3.4], skin),
+        # Grand col de fourrure : la silhouette vient de la.
+        box("fourrure dos", [-5.4, 21.6, .9], [10.8, 4.0, 2.7], fur, turn=[-10, 0, 0], pivot=[0, 22, 2]),
+        box("fourrure droite", [-6.2, 21.3, -2.9], [3.5, 3.1, 5.6], fur, turn=[0, 0, 14], pivot=[-4, 22, 0]),
+        box("fourrure gauche", [2.7, 21.3, -2.9], [3.5, 3.1, 5.6], fur, turn=[0, 0, -14], pivot=[4, 22, 0]),
+        box("fourrure pan droit", [-4.4, 17.4, -3.5], [1.9, 5.4, 1.4], fur, turn=[0, 0, 8], pivot=[-3.4, 22, -3]),
+        box("fourrure pan gauche", [2.5, 17.4, -3.5], [1.9, 5.4, 1.4], fur, turn=[0, 0, -8], pivot=[3.4, 22, -3]),
+        box("chaine pendentif", [-.9, 20.2, -2.45], [1.8, .4, .3], gold),
+        box("pendentif", [-.6, 18.7, -2.6], [1.2, 1.2, .5], gem, turn=[0, 0, 45], pivot=[0, 19.3, -2.4]),
+    ]
+    cape = [box("manteau dos", [-5.0, 11.8, 2.1], [10.0, 10.8, .9], coat, art={"south": lozenge}, faces={"north": lining}),
+            box("manteau bas", [-5.3, 3.0, 2.15], [10.6, 9.0, .8], coat, art={"south": folds}, faces={"north": lining})]
+    head = [
+        box("tete", [-3.9, 24, -3.75], [7.8, 8.0, 7.5], skin, art=visage),
+        box("nez", [-.6, 26.0, -4.35], [1.2, 2.2, .8], skin),
+        box("oreille droite", [-4.3, 26.6, -.6], [.6, 1.9, 1.4], skin),
+        box("oreille gauche", [3.7, 26.6, -.6], [.6, 1.9, 1.4], skin),
+        box("bouc", [-.9, 22.9, -4.1], [1.8, 1.7, 1.0], hair),
+        # Cheveux ondules mi-longs, raie au milieu, qui tombent en vagues de chaque cote du visage.
+        box("calotte", [-4.3, 30.6, -3.95], [8.6, 2.2, 8.3], hair),
+        box("raie droite", [-4.7, 30.2, -4.5], [4.5, 2.2, 4.0], hair, turn=[0, 0, 13], pivot=[-.2, 32, -2]),
+        box("raie gauche", [.2, 30.2, -4.5], [4.5, 2.2, 4.0], hair, turn=[0, 0, -13], pivot=[.2, 32, -2]),
+        box("vague haute droite", [-5.0, 27.4, -4.1], [1.3, 3.9, 4.2], hair, turn=[0, 0, -8], pivot=[-4.4, 31, -2]),
+        box("vague haute gauche", [3.7, 27.4, -4.1], [1.3, 3.9, 4.2], hair, turn=[0, 0, 8], pivot=[4.4, 31, -2]),
+        box("vague basse droite", [-5.2, 24.2, -3.7], [1.4, 3.8, 3.6], hair, turn=[0, 0, 11], pivot=[-4.6, 28, -2]),
+        box("vague basse gauche", [3.8, 24.2, -3.7], [1.4, 3.8, 3.6], hair, turn=[0, 0, -11], pivot=[4.6, 28, -2]),
+        box("cote droit", [-4.7, 24.0, -.2], [.9, 7.2, 4.4], hair),
+        box("cote gauche", [3.8, 24.0, -.2], [.9, 7.2, 4.4], hair),
+        box("nuque", [-4.5, 23.4, 2.7], [9.0, 8.2, 1.7], hair),
+        box("ondulation 1", [-4.9, 22.2, 2.9], [3.2, 2.6, 1.9], hair, turn=[-18, 0, 8], pivot=[-3, 24, 3]),
+        box("ondulation 2", [-1.6, 21.7, 3.0], [3.2, 3.0, 1.9], hair, turn=[-20, 0, 0], pivot=[0, 24, 3]),
+        box("ondulation 3", [1.7, 22.2, 2.9], [3.2, 2.6, 1.9], hair, turn=[-18, 0, -8], pivot=[3, 24, 3]),
+    ]
+    cuff = [box("manche", [-7.5, 11.2, -2.15], [3.9, 5.4, 4.3], coat, art=edge),
+            box("fourrure poignet", [-7.7, 10.4, -2.35], [4.3, 1.5, 4.7], fur),
+            box("bague", [-6.95, 9.9, -1.65], [.9, .6, .5], gold)]
+    skirt = [box("pan de manteau", [-4.6, 3.6, -1.6], [1.5, 9.0, 4.2], coat, art=edge, turn=[0, 0, -3], pivot=[-4, 12, 0])]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 22.4, 2.3], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(coat, coat, skin, cuff, flip(cuff), spread=6), *legs(shirt, boot, 5.4, extra=skirt)]
+    clips = locomotion(["cape"], stride=24, swing=14, lean=4) + [
+        # Geste mou du poignet, comme on chasse une mouche.
+        cast("smoke_bind", .95, .42, arm_right=([-70, 0, 46], [-96, -16, 0]), arm_left=([6, 0, -6], [10, 0, -10]),
+             body=([-3, 14, 0], [5, -14, 0]), head=([4, -10, -5], [0, 12, 5]), cape=([6, 0, 0], [18, 0, 0])),
+        # Il ouvre les bras et souffle.
+        cast("smoke_cloud", 1.4, .7, arm_right=([-60, 0, 8], [-52, 0, 62]), arm_left=([-60, 0, -8], [-52, 0, -62]),
+             body=([10, 0, 0], [-8, 0, 0]), head=([16, 0, 0], [-14, 0, 0]), cape=([4, 0, 0], [28, 0, 0])),
+        cast("smoke_retreat", .7, .25, arm_right=([-40, 0, 20], [-118, -22, 0]), arm_left=([-20, 0, -20], [24, 0, -34]),
+             body=([6, 0, 0], [-14, 10, 0]), head=([0, 0, 0], [8, -10, 0]), cape=([10, 0, 0], [52, 0, 0])),
+    ]
+    build("lotus_whomalt", bones, clips)
+
+
+BOSSES = dict(revchi=revchi, heath_grice=heath, lotus_whomalt=lotus)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or BOSSES:

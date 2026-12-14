@@ -104,21 +104,31 @@ final class BossDuel {
         return won;
     }
 
-    /** Enchaine {@code rounds} manches dans l'arene du test et donne le nombre de victoires du joueur. */
-    static void series(GameTestHelper h, EntityType<NamedMageEntity> type, Challenger challenger, int rounds, java.util.function.IntConsumer wins) {
+    /** Victoires du joueur, et part moyenne de ses points de vie en fin de manche. */
+    record Score(int wins, int rounds, float left) {
+        @Override public String toString() { return wins + " of " + rounds + ", " + Math.round(left * 100) + " % health left"; }
+    }
+
+    /**
+     * Enchaine {@code rounds} manches dans l'arene du test. L'IA tire au sort : d'une serie a l'autre le nombre de
+     * victoires varie beaucoup. Les verdicts portent donc des bornes larges ; les vraies mesures sont dans le journal.
+     */
+    static void series(GameTestHelper h, EntityType<NamedMageEntity> type, Challenger challenger, int rounds, java.util.function.Consumer<Score> verdict) {
         CombatTempoTests.encloseArena(h);
         BossDuel[] duel = {new BossDuel(h, type, challenger)};
         int[] score = new int[2];
+        float[] left = {0};
         h.onEachTick(() -> {
             if (duel[0] == null) return;
             Boolean won = duel[0].tick();
             if (won == null) return;
             score[won ? 0 : 1]++;
+            left[0] += Math.max(0, duel[0].player.getHealth() / duel[0].player.getMaxHealth());
             duel[0] = score[0] + score[1] < rounds ? new BossDuel(h, type, challenger) : null;
         });
         h.succeedWhen(() -> {
             h.assertTrue(score[0] + score[1] == rounds, "Still fighting: " + score[0] + " won, " + score[1] + " lost");
-            wins.accept(score[0]);
+            verdict.accept(new Score(score[0], rounds, left[0] / rounds));
         });
     }
 

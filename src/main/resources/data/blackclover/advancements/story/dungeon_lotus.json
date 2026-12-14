@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:gray_dye"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.dungeon_lotus"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.dungeon_lotus.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/root"
+}

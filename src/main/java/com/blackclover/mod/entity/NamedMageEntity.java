@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -115,11 +116,17 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
 
     @Override
     public void onSpellCast(Spell spell) {
-        if (grimoire == null || grimoire.isRemoved()) {
-            grimoire = FloatingGrimoireEntity.create(this, magic());
-            level().addFreshEntity(grimoire);
+        if (hasEffect(MobEffects.INVISIBILITY)) {
+            // Cache dans la fumee, son grimoire ne doit pas le trahir.
+            if (grimoire != null) grimoire.discard();
+            grimoire = null;
+        } else {
+            if (grimoire == null || grimoire.isRemoved()) {
+                grimoire = FloatingGrimoireEntity.create(this, magic());
+                level().addFreshEntity(grimoire);
+            }
+            grimoire.openFor(44);
         }
-        grimoire.openFor(44);
         if (spell instanceof NamedSpell named) castingUntil = level().getGameTime() + named.commitTicks();
         triggerAnim("actions", spell.id());
     }

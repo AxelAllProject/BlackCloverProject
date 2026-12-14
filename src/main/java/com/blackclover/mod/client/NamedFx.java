@@ -26,7 +26,8 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class NamedFx {
     public static final Vec3 AXIS_X = new Vec3(1, 0, 0), AXIS_Y = new Vec3(0, 1, 0), AXIS_Z = new Vec3(0, 0, 1);
-    private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA, FROST = 0x4FA8E8, FROST_PALE = 0xD8F4FF;
+    private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA, FROST = 0x4FA8E8, FROST_PALE = 0xD8F4FF,
+            SMOKE = 0x8F8B98, SMOKE_PALE = 0xADAAB6, SMOKE_DARK = 0x4A4752;
     private static final List<Entity> ACTIVE = new ArrayList<>();
 
     private NamedFx() {}
@@ -52,13 +53,14 @@ public final class NamedFx {
             if (entity.isRemoved()) continue;
             Vec3 at = entity.getPosition(partialTick);
             float age = entity.tickCount + partialTick;
-            if (entity instanceof NamedBoltEntity bolt) bolt(shapes, bolt, at.add(0, bolt.getBbHeight() / 2, 0), age);
+            if (entity instanceof NamedBoltEntity bolt) bolt(shapes, bolt, at.add(0, bolt.getBbHeight() / 2, 0), age, partialTick);
             else if (entity instanceof NamedFieldEntity field) field(shapes, field, at.add(0, .06, 0), age);
         }
     }
 
-    private static void bolt(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age) {
+    private static void bolt(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age, float partialTick) {
         switch (bolt.kind()) {
+            case SMOKE -> smoke(s, bolt, at, age, partialTick);
             case ICE_FANG -> {
                 float ready = Mth.clamp(age / bolt.windup(), 0, 1);
                 if (bolt.winding()) ElementFx.glow(s, at, .3f + .35f * ready, FROST, .15f + .35f * ready * ready);
@@ -79,6 +81,19 @@ public final class NamedFx {
         var kind = field.kind();
         float radius = kind.radius(), ready = Mth.clamp(age / kind.delay(), 0, 1), time = age - kind.delay();
         switch (kind) {
+            case SMOKE_CLOUD -> {
+                if (time < 0) warn(s, at, radius, ready, age, SMOKE, SMOKE_PALE);
+                cloud(s, at, radius, field.getId(), age, ready, time < 0 ? 0 : Mth.clamp(time / 8, 0, 1), Mth.clamp((kind.after() - time) / 24, 0, 1));
+            }
+            case SMOKE_PUFF -> {
+                float open = 1 - (float) Math.pow(1 - Mth.clamp(age / 9, 0, 1), 3), fade = Mth.clamp((kind.after() - time) / 18, 0, 1);
+                for (int i = 0; i < 16; i++) {
+                    float chance = DarkShapes.noise(field.getId(), i);
+                    Vec3 way = direction(i * 2.39996f);
+                    billow(s, at.add(way.scale(radius * open * (.2 + .8 * chance))).add(0, .25 + 1.9 * DarkShapes.noise(field.getId(), i + 30) + age * .02, 0),
+                            (.45f + .45f * chance) * (.5f + .5f * open), i % 3 == 0 ? SMOKE_PALE : SMOKE, .75f * fade);
+                }
+            }
             case ICE_BURIAL -> {
                 if (time < 0) {
                     warn(s, at, radius, ready, age, FROST, FROST_PALE);
@@ -127,6 +142,64 @@ public final class NamedFx {
                     }
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- fumee
+
+    /** Une bouffee : le dessous dans l'ombre, le dessus eclaire, les bords qui se perdent. */
+    private static void billow(DarkShapes s, Vec3 at, float radius, int color, float alpha) {
+        s.disc(Pass.VOID, at.add(0, -radius * .22, 0), s.right, s.up, radius, SMOKE_DARK, alpha * .8f, 0);
+        s.disc(Pass.VOID, at.add(0, radius * .14, 0), s.right, s.up, radius * .8f, color, alpha, 0);
+    }
+
+    private static final int PUFFS = 120;
+
+    /** Volutes qui tournent : d'abord au ras du sol, aspirees vers le centre, puis en dome epais. */
+    private static void cloud(DarkShapes s, Vec3 at, float radius, int seed, float age, float ready, float risen, float fade) {
+        for (int i = 0; i < PUFFS; i++) {
+            float chance = DarkShapes.noise(seed, i), high = DarkShapes.noise(seed, i + 90);
+            float away = Mth.sqrt((i + .5f) / PUFFS), angle = i * 2.39996f + age * (.010f + .014f * (1 - away));
+            double out = radius * away * (1 + .9 * (1 - ready));
+            // Le dome : plus bas vers le bord. Le centre reste a hauteur de bouffee, sinon le sol la coupe net.
+            float size = (.45f + .3f * chance) * (1 + .95f * risen);
+            double up = size * .8 + high * 2.1 * Math.sqrt(1 - .8 * away * away) * risen + Math.sin(age * .06 + i) * .1;
+            billow(s, at.add(direction(angle).scale(out)).add(0, up, 0), size, i % 4 == 0 ? SMOKE_PALE : SMOKE, fade * (.28f * ready + .50f * risen));
+        }
+    }
+
+    private static void smoke(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age, float partialTick) {
+        float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+        if (bolt.winding()) {
+            for (int i = 0; i < 7; i++) {
+                billow(s, at.add(direction(age * .35f + i * .9f).scale(.32 * ready)).add(0, .18 * Math.sin(age * .3 + i * 2), 0), .14f + .20f * ready, i % 2 == 0 ? SMOKE_PALE : SMOKE, .8f * ready);
+            }
+            return;
+        }
+        Entity held = bolt.held();
+        if (held != null) {
+            // Trois anneaux de fumee serres autour du corps pris.
+            Vec3 foot = held.getPosition(partialTick);
+            for (int ring = 0; ring < 3; ring++) {
+                for (int i = 0; i < 9; i++) {
+                    float angle = i * Mth.TWO_PI / 9 + age * (ring % 2 == 0 ? .13f : -.11f);
+                    billow(s, foot.add(direction(angle).scale(held.getBbWidth() * .5 + .28)).add(0, held.getBbHeight() * (.25 + .24 * ring) + .07 * Math.sin(angle * 2 + age * .2), 0),
+                            .26f, i % 3 == 0 ? SMOKE_PALE : SMOKE, .8f);
+                }
+            }
+            return;
+        }
+        Vec3 motion = bolt.getDeltaMovement();
+        if (motion.lengthSqr() < 1e-4) return;
+        Vec3 heading = motion.normalize(), side = heading.cross(AXIS_Y).normalize(), top = side.cross(heading);
+        for (int i = 18; i >= 0; i--) {
+            // Deux meches torsadees derriere une tete epaisse.
+            float turn = age * .5f - i * .55f, wide = .10f + .022f * i;
+            Vec3 point = at.subtract(heading.scale(i * .17));
+            Vec3 twist = side.scale(Mth.cos(turn) * wide).add(top.scale(Mth.sin(turn) * wide));
+            float size = i == 0 ? .42f : .34f - .010f * i, alpha = .85f * (1 - i / 20f);
+            billow(s, point.add(twist), size, SMOKE_PALE, alpha);
+            if (i > 0) billow(s, point.subtract(twist), size, SMOKE, alpha);
         }
     }
 

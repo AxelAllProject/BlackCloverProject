@@ -84,6 +84,7 @@ public final class RpgNpcSpawns {
                 BlockPos site = nearbySurface(level, player, level.random);
                 if (site == null || !biomeAllowed(level, site, rule.biomes().get())) continue;
                 if (!definition.nameless()) {
+                    if (bossNearby(level, site)) break;
                     if (spawn(level, site, definition, ledger) == null) continue;
                     for (ServerPlayer near : level.players()) {
                         if (near.blockPosition().closerThan(site, 96) && awaits(near, definition)) announce(near, site, definition);
@@ -98,6 +99,11 @@ public final class RpgNpcSpawns {
                 break;
             }
         }
+    }
+
+    /** Un chapitre peut demander deux adversaires nommes : ils viennent l'un apres l'autre, jamais ensemble. */
+    public static boolean bossNearby(ServerLevel level, BlockPos site) {
+        return !level.getEntitiesOfClass(com.blackclover.mod.entity.NamedMageEntity.class, new AABB(site).inflate(128), RpgNpcEntity::isAlive).isEmpty();
     }
 
     /** L'histoire de ce joueur demande-t-elle cet adversaire par son nom ? */

@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Matiere des sorts des PNJ nommes, en vrais blocs : les chaines de Revchi. Les lueurs sont dans {@link NamedFx}. */
+/** Matiere des sorts des PNJ nommes, en vrais blocs ou en cristaux : chaines de Revchi, glace de Heath. Les lueurs sont dans {@link NamedFx}. */
 public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T> {
     private static final BlockState LINK = Blocks.CHAIN.defaultBlockState(), IRON = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     /** Longueur d'un troncon de chaine, en blocs. */
@@ -46,6 +46,7 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
             switch (bolt.kind()) {
                 case CHAIN -> thrownChain(bolt, age, partialTick, brush);
                 case ICE_FANG -> fang(bolt, age, partialTick, brush);
+                case SMOKE -> {} // Tout est dans NamedFx : la fumee n'a pas de matiere.
             }
         } else if (entity instanceof NamedFieldEntity field) {
             switch (field.kind()) {
@@ -53,6 +54,7 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
                 case CHAIN_SWEEP -> sweep(field, age, partialTick, brush);
                 case ICE_BURIAL -> burial(field, age, partialTick, brush);
                 case ICE_SHIELD -> shield(field, age, brush);
+                case SMOKE_CLOUD, SMOKE_PUFF -> {}
             }
         }
     }

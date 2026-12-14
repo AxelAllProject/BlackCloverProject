@@ -110,6 +110,7 @@ public final class ModEntities {
     /** Premiers boss de l'histoire, jamais jouables (docs/gameplay/PREMIERS_BOSS.md). */
     public static final RegistryObject<EntityType<NamedMageEntity>> REVCHI = named(RpgNpcDefinition.REVCHI);
     public static final RegistryObject<EntityType<NamedMageEntity>> HEATH = named(RpgNpcDefinition.HEATH);
+    public static final RegistryObject<EntityType<NamedMageEntity>> LOTUS = named(RpgNpcDefinition.LOTUS);
 
     private static RegistryObject<EntityType<NamedMageEntity>> named(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<NamedMageEntity>of(
@@ -148,6 +149,7 @@ public final class ModEntities {
                 .add(Attributes.MAX_HEALTH, 9).add(Attributes.ARMOR, 1).add(Attributes.ATTACK_DAMAGE, 2.6).build());
         event.put(REVCHI.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 44).add(Attributes.ARMOR, 2).build());
         event.put(HEATH.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.ARMOR, 4).build());
+        event.put(LOTUS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 78).add(Attributes.ARMOR, 6).build());
         event.put(LICHT.get(), RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)

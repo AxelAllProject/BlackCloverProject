@@ -4,6 +4,7 @@ import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.named.ChainSpells;
 import com.blackclover.mod.registry.ModEntities;
 import com.blackclover.mod.magic.named.IceSpells;
+import com.blackclover.mod.magic.named.SmokeSpells;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -41,7 +42,11 @@ public final class NamedFieldEntity extends Entity {
         /** Grande zone de Heath, longuement annoncee, d'ou la glace jaillit. */
         ICE_BURIAL(28, 36, 3.7f, 2.8f),
         /** Rempart qui suit Heath sans tourner avec lui ; il tombe avec sa protection. */
-        ICE_SHIELD(4, 70, 1.5f, 0);
+        ICE_SHIELD(4, 70, 1.5f, 0),
+        /** Nuage de Lotus : il s'amasse, puis cache la vue a qui reste dedans. */
+        SMOKE_CLOUD(22, 130, 4.4f, 3.4f),
+        /** Bouffee ou Lotus disparait et reparait. */
+        SMOKE_PUFF(1, 26, 1.6f, 0);
 
         private final int delay, after;
         private final float radius, height;
@@ -89,14 +94,16 @@ public final class NamedFieldEntity extends Entity {
         Vec3 ground = ground(target);
         if (ground == null) return false;
         create(caster, kind, ground, damage);
-        SpellUtil.sound((ServerLevel) caster.level(), ground, kind == Kind.CHAIN_SNARE ? SoundEvents.CHAIN_STEP : SoundEvents.POWDER_SNOW_STEP, 1.2f, .55f);
+        SpellUtil.sound((ServerLevel) caster.level(), ground, kind == Kind.CHAIN_SNARE ? SoundEvents.CHAIN_STEP
+                : kind == Kind.SMOKE_CLOUD ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.POWDER_SNOW_STEP, 1.2f, .55f);
         return true;
     }
 
     /** Autour du lanceur, tourne vers son adversaire. */
     public static boolean around(RpgNpcEntity caster, Kind kind, float damage) {
         create(caster, kind, caster.position(), damage);
-        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), kind == Kind.ICE_SHIELD ? SoundEvents.GLASS_PLACE : SoundEvents.CHAIN_STEP, 1.1f, .9f);
+        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), kind == Kind.ICE_SHIELD ? SoundEvents.GLASS_PLACE
+                : kind == Kind.SMOKE_PUFF ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.CHAIN_STEP, 1.1f, .9f);
         return true;
     }
 
@@ -134,6 +141,10 @@ public final class NamedFieldEntity extends Entity {
         if (tickCount <= kind.delay && !(caster() instanceof RpgNpcEntity caster && caster.isAlive())) discard();
         else if (tickCount == kind.delay) strike(level, (RpgNpcEntity) caster());
         else if (tickCount > kind.delay + kind.after) discard();
+        // Le nuage ne frappe qu'en se refermant ; ensuite il gene la vue, jusqu'a ce qu'il se disperse.
+        else if (kind == Kind.SMOKE_CLOUD && tickCount > kind.delay && tickCount % 10 == 0 && tickCount < kind.delay + kind.after - 15 && caster() instanceof RpgNpcEntity caster) {
+            for (LivingEntity target : reached(caster)) SmokeSpells.blur(target);
+        }
     }
 
     private void strike(ServerLevel level, RpgNpcEntity caster) {
@@ -159,7 +170,11 @@ public final class NamedFieldEntity extends Entity {
                 effects(level, SoundEvents.GLASS_BREAK, .55f);
                 level.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY() + .8, getZ(), 70, kind().radius * .5, .7, kind().radius * .5, .06);
             }
-            case ICE_SHIELD -> {}
+            case SMOKE_CLOUD -> {
+                for (LivingEntity target : reached(caster)) if (hurt(caster, target)) SmokeSpells.blur(target);
+                SpellUtil.sound(level, position(), SoundEvents.FIRE_EXTINGUISH, 1.2f, .45f);
+            }
+            case ICE_SHIELD, SMOKE_PUFF -> {}
         }
     }
 

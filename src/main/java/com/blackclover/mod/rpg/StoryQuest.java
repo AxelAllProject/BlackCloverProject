@@ -26,6 +26,7 @@ public enum StoryQuest {
     DUNGEON_CAPTAIN(StoryChapter.DUNGEON, StoryObjective.rank(RpgRank.CAPTAIN, 1)),
     DUNGEON_LEVEL(StoryChapter.DUNGEON, StoryObjective.level(15)),
     DUNGEON_FAME(StoryChapter.DUNGEON, StoryObjective.fame(400)),
+    DUNGEON_LOTUS(StoryChapter.DUNGEON, StoryObjective.boss("lotus_whomalt", 12), true),
 
     PACT_KNIGHTS(StoryChapter.PACT, StoryObjective.faction("clover_magic_knights", 3)),
     PACT_MAGIC(StoryChapter.PACT, StoryObjective.magic(15)),

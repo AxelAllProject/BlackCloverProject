@@ -25,6 +25,9 @@ public final class NamedMagic extends MagicAttribute {
     /** Magie de la glace de Heath Grice. */
     public static NamedMagic ice() { return new NamedMagic("ice", 0x6FB4E0, IceSpells.all()); }
 
+    /** Magie de la fumee de Lotus Whomalt. */
+    public static NamedMagic smoke() { return new NamedMagic("smoke", 0x9A8FB0, SmokeSpells.all()); }
+
     @Override public boolean offeredToPlayers() { return false; }
     @Override public String grimoireModel() { return GRIMOIRE; }
 
