@@ -774,3 +774,23 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - Troisième, après correction : 1 échec, `twoshaftsthesameticklosenocrater` (budget de temps : 0,499 ms comptées, 91,6 ms au total). Il passait au lancement précédent et mesure du temps réel ; la charge de la machine est la cause probable, non démontrée. **Aucun lancement n'a été entièrement vert.**
 - **Client.** Onglet « Histoire » affiché depuis l'écran titre avec des données factices, par un harnais temporaire retiré ensuite : quatre chapitres regardés en français (en cours, avec capacité, à venir, camp de l'Enfer), texte lisible et sans débordement.
 - **Non vérifié.** Aucune partie jouée : rythme des apparitions, durée d'un chapitre, infobulles, progrès à l'écran, multijoueur. L'équilibre final contre Lucifero est calculé, pas mesuré. La Peau de mana s'annonce au chapitre 3 mais n'a pas encore d'effet (lot B).
+
+### Peau et Zone de mana (lot B) du 14 décembre 2026
+
+- **Contenu.** Peau de mana (passive) et Zone de mana (touche N), deux sorts compatibles par personnage jouable, même règle pour les PNJ de puissance Capitaine ou plus, `/blackclover unlock`, protocole 21. Règles : [PROGRESSION.md](../gameplay/PROGRESSION.md) §5.
+- **Tests ajoutés** (`ManaArtsTests`, 17) : part exacte payée en mana, rupture à sec et retour à 15 %, refus avant déblocage, commande persistante jusqu'à `reset`, coût par seconde puis recharge, fermeture sans mana, deux sorts par magie, départ au point visé pour chacun des huit sorts, aucun départ à travers un mur, règle des capitaines.
+- **Référence avant le lot.** 185 tests, 1 échec : `luciferodefeatsyamiandjuliustogether`. Le `run/config/blackclover-common.toml` du worktree était ancien (`magic = 0`, `strength = 0` pour Lucifero) : cause probable, la référence n'a pas été relancée avec une configuration neuve. Fichier mis de côté pour la suite.
+- **Réglage de la zone des PNJ**, par valeurs communes, sans exception de personnage. Quatre duels Lucifero contre Yami et Julius par réglage :
+
+  | Réglage | Victoires de Lucifero | PV restants | Kit complet |
+  |---|---|---|---|
+  | Sans Peau ni Zone | 4 sur 4 | 37 à 55 % | 4 sur 4 |
+  | Zone ouverte à 75 % de mana, fermée à 45 %, 4 %/s | 4 sur 4 | 44 à 63 % | 3 sur 4 |
+  | **Retenu** : ouverte à 90 %, fermée à 70 %, 3 %/s | 4 sur 4 | 45 à 57 % | 4 sur 4 |
+
+  Une première version (50 %, 20 %) ne laissait que 5 sorts sur 7 à Lucifero : la zone buvait le mana que l'IA réserve à ses sorts.
+- **Commande.** `./gradlew --offline runGameTestServer`, machine très chargée par d'autres programmes (charge de 40 à 240).
+  - Première passe complète, avant réglage : 4 échecs. Ordre attendu faux dans un test du lot (corrigé) ; cible poussée par la salve dans `zonecarriescondensedtime` (test corrigé, la cible ne recule plus) ; kit incomplet de Lucifero (réglage ci-dessus) ; `lightwhipcutsandcollapsesarestorablegash`, 95 blocs d'écart, **cause non établie**.
+  - Deux passes complètes sur le code final, 202 tests. Première : 1 échec, `cloverandspadeduelwithoutplayertargeting`, instable connu ; Lucifero gagne avec 50 % de ses PV et 7 sorts sur 7. Seconde : 1 échec, `twoshaftsthesameticklosenocrater` (4,78 ms comptées, 239,6 ms au total), instable connu sur machine chargée ; Lucifero gagne avec 42 %. Chacun de ces deux tests passe dans l'autre passe, et le test du fouet réussit dans les deux. **Aucune passe n'a été entièrement verte.**
+- **Client.** `runClient`, trois passages d'un harnais temporaire retiré ensuite, captures regardées : anneau de zone doré et violet, de jour et de nuit, qui suit le relief ; les huit sorts partent devant la cible ; pellicule sur les joueurs, les PNJ vanilla et GeckoLib ; icônes du HUD active, à sec et en recharge. Deux corrections en ont découlé : violet trop gris, pellicule trop vive.
+- **Non vérifié.** Aucune partie jouée, pas de multijoueur réel, pas d'essai de la touche N sur un clavier (le harnais envoie le paquet), équilibre non mesuré pour un joueur.
