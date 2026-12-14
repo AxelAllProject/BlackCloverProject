@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:paper"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.mission_fame"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.mission_fame.detail",
+      "with": [
+        "150"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/exam_robe"
+}

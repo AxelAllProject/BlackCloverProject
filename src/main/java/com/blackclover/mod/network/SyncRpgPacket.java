@@ -6,7 +6,11 @@ import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.rpg.RpgAchievement;
 import com.blackclover.mod.rpg.RpgKingdom;
+import com.blackclover.mod.rpg.RpgProfile;
 import com.blackclover.mod.rpg.RpgStat;
+import com.blackclover.mod.rpg.StoryCamp;
+import com.blackclover.mod.rpg.StoryLine;
+import com.blackclover.mod.rpg.StoryQuest;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -20,10 +24,14 @@ import java.util.function.Supplier;
 public record SyncRpgPacket(boolean created, String character, String magic, String race, String kingdom,
                             CombatStyle style, int level, int xp, int xpNext, int availablePoints,
                             Component rank, int nextLevel, Component nextRank, List<String> missing,
-                            List<Stat> stats, List<Achievement> achievements, int[] reputation) {
+                            List<Stat> stats, List<Achievement> achievements, int[] reputation,
+                            int fame, int chapter, List<Quest> quests) {
 
     public record Stat(RpgStat type, int invested, int trained, int marks, int trainingGoal, double bonus, boolean canInvest) {}
     public record Achievement(RpgAchievement type, boolean earned, int progress) {}
+
+    /** Exploit d'histoire du camp du joueur. */
+    public record Quest(StoryQuest type, boolean earned, int progress) {}
 
     public static SyncRpgPacket of(ServerPlayer player, ManaData data) {
         var profile = data.rpg();
@@ -42,7 +50,21 @@ public record SyncRpgPacket(boolean created, String character, String magic, Str
                         profile.marks(stat), profile.nextTraining(stat), profile.bonus(stat), profile.canInvest(stat))).toList(),
                 Arrays.stream(RpgAchievement.values()).map(achievement -> new Achievement(achievement, profile.rewarded(achievement.id()),
                         Math.min(achievement.goal(), achievement.progress(profile, data.level())))).toList(),
-                Arrays.stream(RpgKingdom.values()).mapToInt(profile::reputation).toArray());
+                Arrays.stream(RpgKingdom.values()).mapToInt(profile::reputation).toArray(),
+                profile.fame(), chapter(profile), quests(profile, data.level()));
+    }
+
+    /** Ordinal du chapitre en cours, -1 sans personnage ou histoire terminee. */
+    private static int chapter(RpgProfile profile) {
+        var current = StoryLine.current(profile);
+        return current == null ? -1 : current.ordinal();
+    }
+
+    private static List<Quest> quests(RpgProfile profile, int level) {
+        var camp = StoryCamp.of(profile);
+        return Arrays.stream(StoryQuest.values()).filter(quest -> quest.chapter().camp() == camp)
+                .map(quest -> new Quest(quest, profile.rewarded(quest.rewardId()),
+                        Math.min(quest.objective().goal(), quest.objective().progress(profile, level)))).toList();
     }
 
     private static String id(ResourceLocation id) { return id == null ? "" : id.toString(); }
@@ -53,7 +75,8 @@ public record SyncRpgPacket(boolean created, String character, String magic, Str
                 buf.readComponent(), buf.readList(FriendlyByteBuf::readUtf), buf.readList(b -> new Stat(b.readEnum(RpgStat.class),
                         b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readDouble(), b.readBoolean())),
                 buf.readList(b -> new Achievement(b.readEnum(RpgAchievement.class), b.readBoolean(), b.readVarInt())),
-                buf.readVarIntArray(RpgKingdom.values().length));
+                buf.readVarIntArray(RpgKingdom.values().length), buf.readVarInt(), buf.readInt(),
+                buf.readList(b -> new Quest(b.readEnum(StoryQuest.class), b.readBoolean(), b.readVarInt())));
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -86,6 +109,13 @@ public record SyncRpgPacket(boolean created, String character, String magic, Str
             b.writeVarInt(achievement.progress);
         });
         buf.writeVarIntArray(reputation);
+        buf.writeVarInt(fame);
+        buf.writeInt(chapter);
+        buf.writeCollection(quests, (b, quest) -> {
+            b.writeEnum(quest.type);
+            b.writeBoolean(quest.earned);
+            b.writeVarInt(quest.progress);
+        });
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {

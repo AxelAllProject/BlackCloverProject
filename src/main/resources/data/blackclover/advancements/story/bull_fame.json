@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:wither_skeleton_skull"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.bull_fame"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.bull_fame.detail",
+      "with": [
+        "900"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/border_fame"
+}

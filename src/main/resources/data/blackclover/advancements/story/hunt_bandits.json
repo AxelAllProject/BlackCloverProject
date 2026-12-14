@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_axe"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.hunt_bandits"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.hunt_bandits.detail",
+      "with": [
+        "5"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/pact_power"
+}

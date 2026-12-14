@@ -54,6 +54,7 @@ public final class RpgProgression {
     static void victory(ServerPlayer player, ManaData data, LivingEntity defeated, int opponentLevel, RpgRank rank) {
         boolean stronger = opponentLevel >= data.level() + 3;
         data.rpg().recordVictory(stronger, rank);
+        if (defeated instanceof RpgNpcEntity npc) data.rpg().recordNpc(npc.definition());
         int xp = RpgConfig.COMBAT_XP.get();
         if (xp != 0) {
             int difficulty = (int) Math.min(80, defeated.getMaxHealth() * .65);
@@ -85,9 +86,10 @@ public final class RpgProgression {
                 if (achievement.progress(profile, data.level()) < achievement.goal() || !profile.reward(achievement.id())) continue;
                 grantExperience(player, data, achievement.experience);
                 profile.grantPoints(achievement.points);
-                awardAdvancement(player, achievement);
+                awardAdvancement(player, achievement.advancementId());
                 changed = true;
             }
+            changed |= StoryLine.refresh(player, data);
             RpgRank next = nextRank(profile);
             if (next == null || data.level() < next.level()
                     || !requirements(profile, next).stream().allMatch(profile::rewarded)) continue;
@@ -137,12 +139,16 @@ public final class RpgProgression {
 
     public static void syncAdvancements(ServerPlayer player, RpgProfile profile) {
         for (RpgAchievement achievement : RpgAchievement.values()) {
-            if (profile.rewarded(achievement.id())) awardAdvancement(player, achievement);
+            if (profile.rewarded(achievement.id())) awardAdvancement(player, achievement.advancementId());
         }
+        for (StoryQuest quest : StoryQuest.values()) {
+            if (profile.rewarded(quest.rewardId())) awardAdvancement(player, quest.advancementId());
+        }
+        if (profile.created()) awardAdvancement(player, StoryLine.ROOT);
     }
 
-    private static void awardAdvancement(ServerPlayer player, RpgAchievement achievement) {
-        Advancement advancement = player.server.getAdvancements().getAdvancement(achievement.advancementId());
+    static void awardAdvancement(ServerPlayer player, net.minecraft.resources.ResourceLocation id) {
+        Advancement advancement = player.server.getAdvancements().getAdvancement(id);
         if (advancement != null) player.getAdvancements().award(advancement, "earned");
     }
 }

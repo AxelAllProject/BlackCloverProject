@@ -10,6 +10,8 @@ public final class RpgDiplomacy {
 
     public static Relation between(RpgNpcEntity npc, ServerPlayer player) {
         RpgProfile profile = ManaCapability.get(player).map(data -> data.rpg()).orElse(null);
+        Relation story = StoryLine.relation(profile, npc.definition());
+        if (story != null) return story;
         int reputation = profile == null ? 0 : profile.reputation(npc.definition().kingdom());
         if (reputation <= RpgConfig.REPUTATION_HOSTILE.get()) return Relation.HOSTILE;
         if (reputation >= RpgConfig.REPUTATION_FRIENDLY.get()) return Relation.ALLIED;
@@ -36,7 +38,17 @@ public final class RpgDiplomacy {
 
     static void onVictory(RpgNpcEntity npc, RpgProfile profile) {
         RpgKingdom kingdom = npc.definition().kingdom();
-        profile.adjustReputation(kingdom, -RpgConfig.REPUTATION_AGGRESSION.get());
+        // Les elfes vivent a Clover sans le servir : les combattre ne trahit pas le royaume, au contraire.
+        if (StoryLine.elf(npc.definition())) {
+            if (StoryLine.relation(profile, npc.definition()) == Relation.HOSTILE) {
+                profile.adjustReputation(profile.kingdom(), RpgConfig.REPUTATION_VICTORY.get());
+            }
+            return;
+        }
+        // Une cible du chapitre en cours ne coute rien : l'histoire l'exige.
+        if (!StoryLine.hunted(profile, npc.definition())) {
+            profile.adjustReputation(kingdom, -RpgConfig.REPUTATION_AGGRESSION.get());
+        }
         for (RpgKingdom other : RpgKingdom.values()) {
             if (other.relationTo(kingdom) == Relation.HOSTILE) {
                 profile.adjustReputation(other, RpgConfig.REPUTATION_VICTORY.get());

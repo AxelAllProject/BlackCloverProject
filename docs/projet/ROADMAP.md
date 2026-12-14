@@ -22,6 +22,8 @@ Chaque lot doit rester compilable, préserver Julius et être vérifié avant de
 
 ## Suite du gameplay
 
+L’ordre des prochains lots et leurs prompts sont dans [LOTS_PROGRESSION.md](LOTS_PROGRESSION.md), d’après la ligne de progression de [PROGRESSION.md](../gameplay/PROGRESSION.md).
+
 - Mesurer les escarmouches sur serveur dédié avec plusieurs observateurs, puis ajuster la portée de l’observation, les effets et la cadence des décisions.
 - Étendre la mobilité aérienne avec des déplacements directionnels et une reprise après projection. Harmoniser les animations des dashs PNJ et le rendu physique GeckoLib de Julius.
 - Passer de la récompense au dernier coup à la contribution. Ajouter les premiers mages débutants et les rencontres avancées d’elfes et de démons après validation de la progression de départ.

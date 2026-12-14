@@ -33,6 +33,12 @@ public final class RpgConfig {
     public static ForgeConfigSpec.IntValue REPUTATION_VICTORY;
     public static ForgeConfigSpec.IntValue REPUTATION_AGGRESSION;
 
+    public static ForgeConfigSpec.DoubleValue FAME_MULTIPLIER;
+    public static ForgeConfigSpec.DoubleValue FAME_SPAWN_PER_TIER;
+    public static ForgeConfigSpec.DoubleValue QUEST_SPAWN_FACTOR;
+    public static ForgeConfigSpec.DoubleValue QUEST_SPAWN_MINIMUM;
+    private static final Map<RpgStat, ForgeConfigSpec.DoubleValue> STORY = new EnumMap<>(RpgStat.class);
+
     private RpgConfig() {}
 
     public static void define(ForgeConfigSpec.Builder builder) {
@@ -76,6 +82,21 @@ public final class RpgConfig {
         NPC_HEALTH_MULTIPLIER = builder.comment("Multiplies every RPG NPC's maximum health, after its Vitality")
                 .defineInRange("npcHealthMultiplier", 2.0, .25, 10);
         RpgNpcDefinition.define(builder);
+        builder.push("story");
+        FAME_MULTIPLIER = builder.comment("Renommee gagnee par victoire contre un PNJ").defineInRange("fameMultiplier", 1.0, 0, 20);
+        FAME_SPAWN_PER_TIER = builder.comment("Part d'apparitions ennemies en plus par titre de renommee")
+                .defineInRange("spawnBonusPerFameTier", .25, 0, 5);
+        QUEST_SPAWN_FACTOR = builder.comment("Frequence des PNJ demandes par le chapitre en cours")
+                .defineInRange("questSpawnFactor", 2.5, 1, 20);
+        QUEST_SPAWN_MINIMUM = builder.comment("Chance minimale par controle d'un PNJ demande par le chapitre en cours")
+                .defineInRange("questSpawnMinimum", .08, 0, 1);
+        builder.comment("Bonus total de chaque statistique une fois toute la ligne d'histoire terminee.",
+                "Chaque exploit d'histoire en verse sa part, au-dela des plafonds de [rpg.stats].").push("finalBonus");
+        for (RpgStat stat : RpgStat.values()) {
+            STORY.put(stat, builder.defineInRange(stat.id(), defaultStoryBonus(stat), 0, 1000));
+        }
+        builder.pop();
+        builder.pop();
         builder.push("reputation");
         REPUTATION_HOSTILE = builder.defineInRange("hostileAt", -35, -100, -1);
         REPUTATION_FRIENDLY = builder.defineInRange("friendlyAt", 40, 1, 100);
@@ -95,6 +116,18 @@ public final class RpgConfig {
         };
     }
 
+    /** Le but de la fin : un combat a 50-50 contre Lucifero (docs/gameplay/PROGRESSION.md, section Equilibre). */
+    private static double defaultStoryBonus(RpgStat stat) {
+        return switch (stat) {
+            case STRENGTH, MAGIC -> .35;
+            case VITALITY -> 76;
+            case RESISTANCE -> .18;
+            case AGILITY -> .08;
+            case MANA -> 250;
+        };
+    }
+
+    public static double storyBonus(RpgStat stat) { return STORY.get(stat).get(); }
     public static double rankBonus(RpgStat stat) { return STATS.get(stat).rankBonus().get(); }
     public static int startingPoints(RpgStat stat) { return STATS.get(stat).start().get(); }
     public static double perPoint(RpgStat stat) { return STATS.get(stat).perPoint().get(); }

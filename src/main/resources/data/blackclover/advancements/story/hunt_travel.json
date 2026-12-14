@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:compass"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.hunt_travel"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.hunt_travel.detail",
+      "with": [
+        "6"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/pact_power"
+}

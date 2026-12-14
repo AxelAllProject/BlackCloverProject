@@ -8,6 +8,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
@@ -34,6 +35,12 @@ public final class RpgProfile {
     private int effectiveSpells;
     private long nextEffective = Long.MIN_VALUE;
     private int points;
+    /** Victoires par PNJ et par faction, pour les exploits d'histoire. */
+    private final Map<String, Integer> npcVictories = new HashMap<>();
+    private final Map<String, Integer> factionVictories = new HashMap<>();
+    private int fame;
+    /** Part de l'histoire parcourue, recalculee quand une recompense ou l'identite change. */
+    private double storyShare = -1;
     private boolean dirty = true;
 
     public RpgRank rank() { return rank; }
@@ -41,6 +48,7 @@ public final class RpgProfile {
     public boolean rewarded(String id) { return rewarded.contains(id); }
     boolean reward(String id) {
         if (!rewarded.add(id)) return false;
+        storyShare = -1;
         dirty = true;
         return true;
     }
@@ -59,6 +67,7 @@ public final class RpgProfile {
         this.race = race;
         this.kingdom = kingdom;
         created = true;
+        storyShare = -1;
         dirty = true;
     }
 
@@ -84,6 +93,27 @@ public final class RpgProfile {
         victories = Math.min(1_000_000, victories + 1);
         if (stronger) strongerVictories = Math.min(1_000_000, strongerVictories + 1);
         if (defeated != RpgRank.CIVIL) rankedVictories.merge(defeated, 1, (a, b) -> Math.min(1_000_000, a + b));
+        dirty = true;
+    }
+
+    public int npcVictories(String id) { return npcVictories.getOrDefault(id, 0); }
+    public int factionVictories(String id) { return factionVictories.getOrDefault(id, 0); }
+    public int fame() { return fame; }
+    double storyShare() {
+        if (storyShare < 0) storyShare = StoryLine.share(this);
+        return storyShare;
+    }
+
+    /** Un PNJ vaincu compte pour lui-meme, pour sa faction et pour la renommee. */
+    void recordNpc(RpgNpcDefinition npc) {
+        npcVictories.merge(npc.id(), 1, (a, b) -> Math.min(1_000_000, a + b));
+        factionVictories.merge(npc.faction(), 1, (a, b) -> Math.min(1_000_000, a + b));
+        grantFame(StoryFame.earned(npc.rank().power(), rank.power()));
+    }
+
+    public void grantFame(int earned) {
+        if (earned <= 0) return;
+        fame = (int) Math.min(StoryFame.MAX, (long) fame + earned);
         dirty = true;
     }
 
@@ -154,7 +184,8 @@ public final class RpgProfile {
     public double bonus(RpgStat stat) {
         double own = Mth.clamp(personalBonus(stat) + rank.bonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
         RpgNpcDefinition canon = canonReached();
-        return canon == null ? own : Math.max(own, canon.bonus(stat));
+        // L'histoire s'ajoute au-dela des plafonds : c'est elle qui mene au niveau des derniers adversaires.
+        return (canon == null ? own : Math.max(own, canon.bonus(stat))) + StoryLine.bonus(this, stat);
     }
 
     /** Tous les exploits sont obtenus. */
@@ -199,6 +230,9 @@ public final class RpgProfile {
         CompoundTag kills = new CompoundTag();
         for (var entry : rankedVictories.entrySet()) kills.putInt(entry.getKey().id(), entry.getValue());
         tag.put("RankedVictories", kills);
+        tag.putInt("Fame", fame);
+        tag.put("NpcVictories", saveCounts(npcVictories));
+        tag.put("FactionVictories", saveCounts(factionVictories));
         for (RpgStat stat : RpgStat.values()) {
             CompoundTag values = new CompoundTag();
             values.putInt("Invested", invested(stat));
@@ -208,6 +242,19 @@ public final class RpgProfile {
             tag.put(stat.id(), values);
         }
         return tag;
+    }
+
+    private static CompoundTag saveCounts(Map<String, Integer> counts) {
+        CompoundTag tag = new CompoundTag();
+        counts.forEach(tag::putInt);
+        return tag;
+    }
+
+    private static void loadCounts(CompoundTag tag, Map<String, Integer> counts) {
+        counts.clear();
+        for (String key : tag.getAllKeys()) {
+            if (counts.size() < 512) counts.put(key, Mth.clamp(tag.getInt(key), 0, 1_000_000));
+        }
     }
 
     private static ListTag saveSet(Set<String> entries) {
@@ -223,6 +270,7 @@ public final class RpgProfile {
 
     public void load(CompoundTag tag, int legacyLevel) {
         created = tag.getBoolean("Created");
+        storyShare = -1;
         character = ResourceLocation.tryParse(tag.getString("Character"));
         if (!tag.contains("Character")) character = null;
         race = RpgRace.fromId(tag.getString("Race"));
@@ -244,6 +292,9 @@ public final class RpgProfile {
         CompoundTag kills = tag.getCompound("RankedVictories");
         rankedVictories.clear();
         for (RpgRank tier : RpgRank.values()) rankedVictories.put(tier, Mth.clamp(kills.getInt(tier.id()), 0, 1_000_000));
+        fame = Mth.clamp(tag.getInt("Fame"), 0, StoryFame.MAX);
+        loadCounts(tag.getCompound("NpcVictories"), npcVictories);
+        loadCounts(tag.getCompound("FactionVictories"), factionVictories);
         points = tag.contains("Points", Tag.TAG_INT) ? Mth.clamp(tag.getInt("Points"), 0, MAX_POINTS)
                 : (legacyLevel - 1) * RpgConfig.POINTS_PER_LEVEL.get();
         for (RpgStat stat : RpgStat.values()) {

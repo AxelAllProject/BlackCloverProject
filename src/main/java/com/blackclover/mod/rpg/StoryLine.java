@@ -1,0 +1,145 @@
+package com.blackclover.mod.rpg;
+
+import com.blackclover.mod.data.ManaData;
+import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.rpg.RpgKingdom.Relation;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+
+import java.util.Set;
+
+/** Avancee d'un joueur dans l'histoire, et ce qu'elle change : statistiques, capacites, hostilites, apparitions. */
+public final class StoryLine {
+    static final ResourceLocation ROOT = ResourceLocation.fromNamespaceAndPath("blackclover", "story/root");
+    public static final String DEVILS = "underworld_devils";
+    private static final Set<String> ELVES = Set.of("eye_of_the_midnight_sun", "elf_apostles");
+
+    private StoryLine() {}
+
+    public static boolean elf(RpgNpcDefinition npc) { return ELVES.contains(npc.faction()); }
+
+    /** Chapitre ouvert dont tous les exploits sont obtenus. */
+    public static boolean completed(RpgProfile profile, StoryChapter chapter) {
+        return chapter.open() && chapter.quests().stream().allMatch(quest -> profile.rewarded(quest.rewardId()));
+    }
+
+    /** Premier chapitre non termine du camp, ferme compris ; null sans personnage ou une fois l'histoire finie. */
+    public static StoryChapter current(RpgProfile profile) {
+        StoryCamp camp = StoryCamp.of(profile);
+        if (camp == null) return null;
+        for (StoryChapter chapter : StoryChapter.of(camp)) if (!completed(profile, chapter)) return chapter;
+        return null;
+    }
+
+    public static boolean unlocked(RpgProfile profile, StoryUnlock unlock) {
+        StoryCamp camp = StoryCamp.of(profile);
+        if (camp == null) return false;
+        for (StoryChapter chapter : StoryChapter.of(camp)) {
+            if (!completed(profile, chapter)) return false;
+            if (chapter.unlocks().contains(unlock)) return true;
+        }
+        return false;
+    }
+
+    /** Part de la ligne d'histoire deja parcourue par ce camp, de 0 a 1. */
+    public static double share(RpgProfile profile) {
+        StoryCamp camp = StoryCamp.of(profile);
+        if (camp == null) return 0;
+        double share = 0;
+        for (StoryQuest quest : StoryQuest.values()) {
+            if (quest.chapter().camp() == camp && profile.rewarded(quest.rewardId())) share += quest.share();
+        }
+        return share;
+    }
+
+    static double bonus(RpgProfile profile, RpgStat stat) { return profile.storyShare() * RpgConfig.storyBonus(stat); }
+
+    /** Accorde les exploits atteints du chapitre en cours. Renvoie vrai si quelque chose a change. */
+    static boolean refresh(ServerPlayer player, ManaData data) {
+        RpgProfile profile = data.rpg();
+        StoryChapter chapter = current(profile);
+        if (chapter == null || !chapter.open()) return false;
+        boolean changed = false;
+        for (StoryQuest quest : chapter.quests()) {
+            if (quest.objective().progress(profile, data.level()) < quest.objective().goal()) continue;
+            changed |= grant(player, data, quest);
+        }
+        if (changed && completed(profile, chapter)) announce(player, chapter);
+        return changed;
+    }
+
+    private static boolean grant(ServerPlayer player, ManaData data, StoryQuest quest) {
+        if (!data.rpg().reward(quest.rewardId())) return false;
+        data.rpg().grantFame(quest.fame());
+        RpgProgression.grantExperience(player, data, quest.experience());
+        RpgProgression.awardAdvancement(player, quest.advancementId());
+        RpgStats.applyAttributes(player);
+        return true;
+    }
+
+    private static void announce(ServerPlayer player, StoryChapter chapter) {
+        player.displayClientMessage(Component.translatable("rpg.blackclover.chapter_done", chapter.number(), chapter.title())
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        for (StoryUnlock unlock : chapter.unlocks()) {
+            player.displayClientMessage(Component.translatable("rpg.blackclover.unlocked",
+                    Component.translatable("rpg.blackclover.unlock." + unlock.id())).withStyle(ChatFormatting.AQUA), false);
+        }
+        player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, .9f, 1);
+        SpellUtil.screenFx(player, 0, 18, .2f, 0);
+    }
+
+    /** Commande d'essai : termine le chapitre en cours. Faux si l'histoire est finie ou si le chapitre est ferme. */
+    public static boolean completeCurrent(ServerPlayer player, ManaData data) {
+        StoryChapter chapter = current(data.rpg());
+        if (chapter == null || !chapter.open()) return false;
+        for (StoryQuest quest : chapter.quests()) grant(player, data, quest);
+        announce(player, chapter);
+        return true;
+    }
+
+    /** Le chapitre en cours demande-t-il encore de vaincre ce PNJ ? */
+    public static boolean hunted(RpgProfile profile, RpgNpcDefinition npc) {
+        StoryChapter chapter = current(profile);
+        return chapter != null && chapter.open() && chapter.quests().stream()
+                .anyMatch(quest -> quest.objective().hunts(npc) && !profile.rewarded(quest.rewardId()));
+    }
+
+    /** Le chapitre en cours demande-t-il ce PNJ par son nom ? Lui seul vient sans attendre son niveau minimal. */
+    static boolean named(RpgProfile profile, RpgNpcDefinition npc) {
+        return npc.spawn().unique().get() && hunted(profile, npc);
+    }
+
+    /**
+     * Relation imposee par l'histoire, avant la reputation et la diplomatie ; null quand elle n'a rien a dire.
+     * Les elfes sont hostiles aux chevaliers jusqu'a la chute du demon qui les a trompes, puis allies. Les demons sont
+     * hostiles aux chevaliers et laissent passer les leurs. La cible d'un chapitre se defend toujours.
+     */
+    public static Relation relation(RpgProfile profile, RpgNpcDefinition npc) {
+        StoryCamp camp = StoryCamp.of(profile);
+        if (camp == null) return null;
+        if (hunted(profile, npc)) return Relation.HOSTILE;
+        if (elf(npc)) {
+            if (camp == StoryCamp.ABYSS) return Relation.HOSTILE;
+            if (completed(profile, StoryChapter.ELVES)) return Relation.ALLIED;
+            return profile.race() == RpgRace.ELF ? Relation.NEUTRAL : Relation.HOSTILE;
+        }
+        if (npc.faction().equals(DEVILS)) return camp == StoryCamp.ABYSS ? Relation.NEUTRAL : Relation.HOSTILE;
+        return null;
+    }
+
+    /** Chance d'apparition pres de ce joueur : plus forte pour les cibles du chapitre, et avec la renommee pour les ennemis. */
+    public static double spawnChance(RpgProfile profile, RpgNpcDefinition npc) {
+        double chance = npc.spawn().chance().get();
+        if (hunted(profile, npc)) {
+            chance = Math.max(chance * RpgConfig.QUEST_SPAWN_FACTOR.get(), RpgConfig.QUEST_SPAWN_MINIMUM.get());
+        } else if (!npc.spawn().unique().get() && profile.kingdom() != null
+                && npc.kingdom().relationTo(profile.kingdom()) == Relation.HOSTILE) {
+            chance *= 1 + StoryFame.tier(profile.fame()) * RpgConfig.FAME_SPAWN_PER_TIER.get();
+        }
+        return Math.min(1, chance);
+    }
+}

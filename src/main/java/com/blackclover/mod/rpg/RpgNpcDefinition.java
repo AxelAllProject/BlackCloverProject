@@ -124,6 +124,8 @@ public enum RpgNpcDefinition {
     }
 
     public String id() { return id; }
+    /** Retire du jeu pour l'instant : ni apparition, ni oeuf, ni /summon. L'identifiant reste lisible en sauvegarde. */
+    public boolean retired() { return this == LICHT; }
     public ResourceLocation character() { return ResourceLocation.fromNamespaceAndPath("blackclover", id); }
     public ResourceLocation magic() { return magic.get().isBlank() ? null : ResourceLocation.tryParse(magic.get()); }
     public int level() { return level.get(); }

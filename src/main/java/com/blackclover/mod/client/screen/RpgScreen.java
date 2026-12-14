@@ -8,6 +8,9 @@ import com.blackclover.mod.rpg.RpgCharacters;
 import com.blackclover.mod.rpg.RpgConfig;
 import com.blackclover.mod.rpg.RpgKingdom;
 import com.blackclover.mod.rpg.RpgStat;
+import com.blackclover.mod.rpg.StoryChapter;
+import com.blackclover.mod.rpg.StoryFame;
+import com.blackclover.mod.rpg.StoryQuest;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -18,10 +21,12 @@ import java.util.List;
 import java.util.Locale;
 
 public final class RpgScreen extends RpgPanel {
-    private enum Tab { STATS, ACHIEVEMENTS, KINGDOMS }
+    private enum Tab { STATS, STORY, ACHIEVEMENTS, KINGDOMS }
     private static final int PAGE_SIZE = 6;
     private Tab tab = Tab.STATS;
     private int page;
+    /** Chapitre affiche : decalage par rapport au chapitre en cours. */
+    private int chapterOffset;
     private final List<Button> spend = new ArrayList<>();
 
     public RpgScreen() { super("title"); }
@@ -50,6 +55,15 @@ public final class RpgScreen extends RpgPanel {
                 spend.add(b);
                 row += rowHeight;
             }
+        } else if (tab == Tab.STORY) {
+            List<StoryChapter> chapters = chapters();
+            int shown = chapters.indexOf(shownChapter());
+            Button previous = button(Component.literal("‹"), left + panelWidth - 64, top + panelHeight - 23, 22, 15,
+                    ignored -> { chapterOffset--; rebuildWidgets(); });
+            Button next = button(Component.literal("›"), left + panelWidth - 36, top + panelHeight - 23, 22, 15,
+                    ignored -> { chapterOffset++; rebuildWidgets(); });
+            previous.active = shown > 0;
+            next.active = shown >= 0 && shown < chapters.size() - 1;
         } else if (tab == Tab.ACHIEVEMENTS) {
             Button previous = button(Component.literal("‹"), left + panelWidth - 64, top + panelHeight - 23, 22, 15,
                     ignored -> { page--; rebuildWidgets(); });
@@ -71,6 +85,7 @@ public final class RpgScreen extends RpgPanel {
         int rankX = left + panelWidth - 14 - Math.min(rankWidth, font.width(state.rank()));
         text(g, state.rank(), rankX, top + 13, rankWidth, CREAM);
         if (tab == Tab.STATS) drawStats(g, mouseX, mouseY);
+        else if (tab == Tab.STORY) drawStory(g, mouseX, mouseY);
         else if (tab == Tab.ACHIEVEMENTS) drawAchievements(g, mouseX, mouseY);
         else drawKingdoms(g);
         super.render(g, mouseX, mouseY, delta);
@@ -159,6 +174,75 @@ public final class RpgScreen extends RpgPanel {
             y += rowHeight;
         }
         if (description != null) g.renderTooltip(font, description, mouseX, mouseY);
+    }
+
+    private static List<StoryChapter> chapters() {
+        var quests = ClientRpgData.state().quests();
+        return quests.isEmpty() ? List.of() : StoryChapter.of(quests.get(0).type().chapter().camp());
+    }
+
+    /** Chapitre en cours, ou le dernier une fois l'histoire finie, decale par les fleches. */
+    private StoryChapter shownChapter() {
+        List<StoryChapter> chapters = chapters();
+        if (chapters.isEmpty()) return null;
+        int current = ClientRpgData.state().chapter();
+        int base = current < 0 ? chapters.size() - 1 : chapters.indexOf(StoryChapter.values()[current]);
+        int shown = Math.max(0, Math.min(chapters.size() - 1, base + chapterOffset));
+        chapterOffset = shown - base;
+        return chapters.get(shown);
+    }
+
+    private void drawStory(GuiGraphics g, int mouseX, int mouseY) {
+        var state = ClientRpgData.state();
+        int x = left + 14;
+        int y = top + 53;
+        int right = left + panelWidth - 14;
+        int goal = StoryFame.next(state.fame());
+        text(g, t("fame", StoryFame.title(state.fame())), x, y, panelWidth / 2, GOLD);
+        right(g, Component.literal(goal == 0 ? Integer.toString(state.fame()) : state.fame() + " / " + goal), right, y, MUTED);
+        bar(g, x, y + 11, panelWidth - 28, goal == 0 ? 1 : state.fame() / (double) goal, GOLD);
+        StoryChapter chapter = shownChapter();
+        if (chapter == null) return;
+        y += 20;
+        boolean current = state.chapter() == chapter.ordinal();
+        text(g, t("chapter", chapter.number(), chapter.title()), x, y, panelWidth - 28, current ? CREAM : MUTED);
+        y += 12;
+        for (var line : font.split(chapter.summary(), panelWidth - 28)) {
+            g.drawString(font, line, x, y, MUTED, false);
+            y += 10;
+        }
+        y += 7;
+        if (!chapter.open()) {
+            text(g, t("chapter_closed"), x, y, panelWidth - 28, BLUE);
+            return;
+        }
+        List<Component> tooltip = null;
+        for (var quest : state.quests()) {
+            if (quest.type().chapter() != chapter) continue;
+            g.fill(x, y - 3, right, y + rowHeight - 6, DARK);
+            text(g, quest.type().title(), x + 5, y, panelWidth - 112, CREAM);
+            right(g, quest.earned() ? t("earned") : Component.literal(quest.progress() + " / " + quest.type().objective().goal()),
+                    right - 6, y, quest.earned() ? GREEN : MUTED);
+            if (mouseY >= y - 3 && mouseY < y + rowHeight - 6 && mouseX >= x && mouseX < right) tooltip = questTooltip(quest.type());
+            y += rowHeight;
+        }
+        for (var unlock : chapter.unlocks()) {
+            text(g, t("chapter_unlocks", t("unlock." + unlock.id())), x, y, panelWidth - 92, BLUE);
+            y += 11;
+        }
+        if (tooltip != null) g.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+    }
+
+    /** Ce qu'il faut faire, puis la part de statistiques que l'exploit rapporte. */
+    private static List<Component> questTooltip(StoryQuest quest) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(quest.detail());
+        for (RpgStat stat : RpgStat.values()) {
+            double gain = quest.share() * RpgConfig.storyBonus(stat);
+            if (gain > 0) lines.add(Component.literal(bonusLabel(stat, gain) + " ").append(t("stat." + stat.id()))
+                    .withStyle(net.minecraft.ChatFormatting.AQUA));
+        }
+        return lines;
     }
 
     private static Component achievementName(String id) {

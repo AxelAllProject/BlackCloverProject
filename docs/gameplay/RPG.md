@@ -44,6 +44,8 @@ Chaque rang a une **puissance**, réglable par `[rpg.ranks.<id>] power`. Toutes 
 
 ## Progression
 
+L’histoire, les exploits par chapitre, la renommée et les capacités à débloquer sont décrits dans [PROGRESSION.md](PROGRESSION.md). Ils s’ajoutent aux treize exploits d’entraînement de cette page : leurs bonus passent **au-delà** des plafonds de `[rpg.stats]`.
+
 | Ce que tu fais | Ce que le serveur enregistre |
 |---|---|
 | Vaincre un adversaire de combat | XP RPG, victoires et éventuels exploits. La récompense dépend de la difficulté et du niveau. |
@@ -70,6 +72,7 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 | `[rpg.stats.*]` | Points de départ, effet par point, plafond final, bonus par rang. Les dégâts, la résistance et la vitesse utilisent des fractions. La vitalité utilise des points de vie et le mana des unités. |
 | `[rpg.ranks.*]` | Nom personnalisé, niveau minimal, liste d’exploits obligatoires et libellés des sous-rangs. Les listes `requirements` acceptent les identifiants d’exploits ci-dessous et les identifiants des progrès visibles obtenus après installation. Un rang acquis reste permanent. |
 | `[rpg.races.*]` | Bonus et malus des cinq races. L’écran de création décrit les valeurs par défaut. |
+| `[rpg.story]` | Gain de renommée, apparitions liées au chapitre et à la renommée, bonus de statistiques versé par l’histoire entière (`finalBonus`). |
 | `[rpg.diplomacy]` | Relations bilatérales entre Clover, Diamond, Heart et Spade. Valeurs `ALLIED`, `NEUTRAL` ou `HOSTILE`. |
 | `[rpg.reputation]` | Seuils d’hostilité et de confiance, gains envers les rivaux d’un PNJ vaincu, pénalité pour agression et victoire contre un PNJ. |
 | `[rpg.npcs.*]` | Royaume, identifiant de faction, tempérament, niveau, rang, race, magie, sorts, style, statistiques, butin et XP vanilla. Les apparitions utilisent une liste de biomes ou de tags `#namespace:tag`, une liste de dimensions, un niveau minimal à proximité, une probabilité par contrôle, un plafond d’entités chargées par dimension et un délai de réapparition. |
@@ -80,7 +83,7 @@ Tout se trouve dans `config/blackclover-common.toml`. Les réglages du serveur f
 
 À l'écran, le buste d'un PNJ suit sa tête à 50° près : en pas chassé ou en recul, il ne part plus de côté pendant que la tête fixe l'adversaire. Tout PNJ qui tient une épée porte un fourreau à la hanche (GUIDE_04, « Katana »).
 
-Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Sa probabilité d’apparition naturelle est à zéro par défaut.
+Un profil peut définir `swordItem` pour son arme de départ et `hostileFactions` pour ajouter une hostilité entre PNJ. Licht utilise ces réglages pour recevoir sa lame et engager la faction de Julius. Il est retiré du jeu depuis le 14 décembre 2026 : plus d’œuf, d’invocation ni d’apparition ([pourquoi](PROGRESSION.md#9-licht-est-retiré)).
 
 L’apparition naturelle respecte `doMobSpawning`, les chunks déjà actifs et les emplacements praticables. Le registre du monde réserve les membres uniques naturels à travers les dimensions et les redémarrages. L’œuf de Julius et `/summon blackclover:julius_novachrono` restent utilisables pour invoquer volontairement un autre Julius. Par défaut, le garde de Diamond, l’éclaireur de Spade et le capitaine de Spade apparaissent avec des fréquences et des conditions distinctes. Un capitaine de Spade permet de remplir le défi de rang sans devoir vaincre Julius. Yami Sukehiro (unique, plaines et forêts, joueur de niveau 30) et Lucifero (unique, biomes sombres, joueur de niveau 50) apparaissent rarement, Lucifero beaucoup plus rarement ([YAMI_PNJ.md](YAMI_PNJ.md), [LUCIFERO.md](LUCIFERO.md)).
 

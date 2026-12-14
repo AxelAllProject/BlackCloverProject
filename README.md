@@ -46,12 +46,16 @@ Pour régénérer le guide, utiliser Python avec `reportlab`, puis `python3 tool
 | `/blackclover grimoire <joueur> blackclover:time` | Donner un grimoire de la Magie du Temps |
 | `/blackclover mana <joueur>` | Remplir le mana et le temps stocké, remettre les recharges à zéro |
 | `/blackclover level <joueur> <1-50>` | Changer le niveau RPG |
+| `/blackclover chapter <joueur>` | Terminer le chapitre d’histoire en cours (essais) |
+| `/blackclover fame <joueur> <quantité>` | Ajouter de la renommée (essais) |
 | `/blackclover reset <joueur>` | Retirer l'attribut |
 | `/gamerule bcSpellDestruction false` | Désactiver la destruction de blocs |
 
 Pour observer un duel autonome, place un chevalier de Clover et un éclaireur de Spade à quelques blocs l’un de l’autre avec leurs œufs du menu créatif. Les deux factions se détectent naturellement.
 
-Pour le duel d’élite, utilise les œufs de **Licht** et de **Julius** dans une arène ouverte. Licht apparaît avec sa lame elfique et utilise le Croissant de l’aube et la Couronne de lames.
+Pour le duel d’élite, utilise les œufs de **Patry** et de **Julius** dans une arène ouverte.
+
+La progression suit l’histoire de Black Clover : touche **J**, onglet **Histoire**. Voir [docs/gameplay/PROGRESSION.md](docs/gameplay/PROGRESSION.md).
 
 ## Développement
 

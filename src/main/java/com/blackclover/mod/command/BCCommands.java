@@ -9,6 +9,7 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.rpg.RpgProgression;
 import com.blackclover.mod.rpg.RpgRank;
+import com.blackclover.mod.rpg.StoryLine;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -36,6 +37,8 @@ import java.util.function.Consumer;
  * /blackclover mana <joueur>                 : remplit le mana et le temps stocke, remet les recharges a zero
  * /blackclover level <joueur> <niveau>
  * /blackclover rank <joueur> <rang>          : fixe le rang sans exploits (test, ex. wizard_king)
+ * /blackclover fame <joueur> <quantite>      : ajoute de la renommee (test)
+ * /blackclover chapter <joueur>             : termine le chapitre d'histoire en cours (test)
  * /blackclover anim <joueur> <slot>          : joue un clip de la bibliotheque physique (test)
  */
 public final class BCCommands {
@@ -48,6 +51,8 @@ public final class BCCommands {
                     .filter(MagicAttribute::offeredToPlayers).map(MagicAttribute::id), b);
     private static final SimpleCommandExceptionType UNKNOWN_RANK = new SimpleCommandExceptionType(
             Component.translatable("command.blackclover.unknown_rank"));
+    private static final SimpleCommandExceptionType NO_CHAPTER = new SimpleCommandExceptionType(
+            Component.translatable("command.blackclover.no_chapter"));
     private static final SuggestionProvider<CommandSourceStack> RANKS = (ctx, b) ->
             SharedSuggestionProvider.suggest(Arrays.stream(RpgRank.values()).map(RpgRank::id), b);
 
@@ -96,6 +101,16 @@ public final class BCCommands {
                                     ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
                                     return edit(ctx, d2 -> RpgProgression.forceRank(p, d2, rank));
                                 }))))
+                .then(Commands.literal("fame").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 100_000))
+                                .executes(ctx -> edit(ctx, d2 -> d2.rpg().grantFame(IntegerArgumentType.getInteger(ctx, "amount")))))))
+                .then(Commands.literal("chapter").then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> {
+                            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+                            ManaData data = ManaCapability.get(p).orElse(null);
+                            if (data == null || !StoryLine.completeCurrent(p, data)) throw NO_CHAPTER.create();
+                            return edit(ctx, d2 -> {});
+                        })))
                 .then(AnimCommand.node()));
     }
 

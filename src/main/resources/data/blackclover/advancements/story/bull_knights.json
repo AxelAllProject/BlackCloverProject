@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:shield"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.bull_knights"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.bull_knights.detail",
+      "with": [
+        "25"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/border_fame"
+}

@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:book"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.exam_magic"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.exam_magic.detail",
+      "with": [
+        "15"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/root"
+}

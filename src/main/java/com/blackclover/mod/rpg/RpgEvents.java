@@ -132,7 +132,7 @@ public final class RpgEvents {
         if (!(event.getEntity() instanceof ServerPlayer player) || !RpgProgression.eligible(player)
                 || event.getAdvancement().getDisplay() == null) return;
         var id = event.getAdvancement().getId();
-        if (id.getNamespace().equals(BlackClover.MODID) && id.getPath().startsWith("rpg/")) return;
+        if (id.getNamespace().equals(BlackClover.MODID) && (id.getPath().startsWith("rpg/") || id.getPath().startsWith("story/"))) return;
         ManaCapability.get(player).ifPresent(data -> {
             if (data.rpg().reward(id.toString())) RpgProgression.grantExperience(player, data, RpgConfig.ADVANCEMENT_XP.get());
         });

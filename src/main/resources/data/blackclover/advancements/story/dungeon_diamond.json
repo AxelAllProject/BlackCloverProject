@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:diamond"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.dungeon_diamond"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.dungeon_diamond.detail",
+      "with": [
+        "8"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/mission_fame"
+}

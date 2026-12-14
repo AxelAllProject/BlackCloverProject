@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:netherite_sword"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.bull_yami"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.bull_yami.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/border_fame"
+}

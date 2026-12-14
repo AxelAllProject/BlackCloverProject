@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:diamond_sword"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.dungeon_captain"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.dungeon_captain.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/mission_fame"
+}

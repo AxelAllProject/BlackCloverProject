@@ -29,6 +29,7 @@ public final class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.CLOVER_KNIGHT, 0x345F4E, 0xF4D277, new Item.Properties()));
     public static final RegistryObject<Item> SPADE_SCOUT_EGG = ITEMS.register("spade_scout_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.SCOUT, 0x322744, 0xBAC9E4, new Item.Properties()));
+    // Licht est retire du jeu (docs/gameplay/PROGRESSION.md) : objets gardes pour les sauvegardes, hors de l'onglet.
     public static final RegistryObject<Item> LICHT_EGG = ITEMS.register("licht_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.LICHT, 0xECE6D2, 0xCB9B47, new Item.Properties()));
     public static final RegistryObject<SwordItem> LICHT_SWORD = ITEMS.register("licht_sword",
@@ -58,7 +59,6 @@ public final class ModItems {
                 output.accept(JULIUS_SPAWN_EGG.get());
                 output.accept(CLOVER_KNIGHT_EGG.get());
                 output.accept(SPADE_SCOUT_EGG.get());
-                output.accept(LICHT_EGG.get());
                 output.accept(PATRY_EGG.get());
                 output.accept(LUCIFERO_EGG.get());
                 output.accept(YAMI_EGG.get());

@@ -49,15 +49,20 @@ public final class RpgNpcSpawns {
             active.merge(npc.definition(), 1, Integer::sum);
         }
         for (RpgNpcDefinition definition : RpgNpcDefinition.values()) {
+            if (definition.retired()) continue;
             if (level.getDifficulty() == Difficulty.PEACEFUL && definition.behavior() == RpgNpcDefinition.Temperament.HOSTILE) continue;
             var rule = definition.spawn();
             if (active.getOrDefault(definition, 0) >= rule.cap().get() || !ledger.available(definition, level.getGameTime())
                     || !rule.dimensions().get().contains(level.dimension().location().toString())) continue;
             List<ServerPlayer> candidates = level.players().stream().filter(RpgProgression::eligible)
-                    .filter(player -> ManaCapability.get(player).map(data -> data.level()).orElse(1) >= rule.minimumLevel().get())
+                    .filter(player -> ManaCapability.get(player).map(data -> data.level() >= rule.minimumLevel().get()
+                            || StoryLine.named(data.rpg(), definition)).orElse(rule.minimumLevel().get() <= 1))
                     .toList();
-            if (candidates.isEmpty() || level.random.nextDouble() >= rule.chance().get()) continue;
+            if (candidates.isEmpty()) continue;
             ServerPlayer player = candidates.get(level.random.nextInt(candidates.size()));
+            double chance = ManaCapability.get(player).map(data -> StoryLine.spawnChance(data.rpg(), definition))
+                    .orElse(rule.chance().get());
+            if (level.random.nextDouble() >= chance) continue;
             for (int attempt = 0; attempt < 6; attempt++) {
                 BlockPos site = nearbySurface(level, player, level.random);
                 if (site != null && spawn(level, site, definition, ledger)) break;

@@ -1,0 +1,192 @@
+# Progression : l'histoire, les exploits, la renommée
+
+Document de référence de la progression. Il dit où va le mod, dans quel ordre, et ce qui est déjà codé. Les faits de l'œuvre viennent de [LORE_histoire_arcs.md](../lore/LORE_histoire_arcs.md) (**spoilers jusqu'à la fin du manga**). Les prompts des lots à venir sont dans [LOTS_PROGRESSION.md](../projet/LOTS_PROGRESSION.md).
+
+## 1. Le principe
+
+Tout passe par les exploits. Le joueur choisit un personnage et un camp, combat les factions ennemies de son chapitre, obtient des exploits, et chaque exploit lui donne des statistiques. Les chapitres suivent les arcs de Black Clover. Au bout de la ligne, il affronte Lucifero puis Lucius **à égalité**.
+
+```
+combattre ─► victoires par faction ─► exploits du chapitre ─► statistiques + renommée
+    ▲                                        │
+    └── nouveaux ennemis, plus forts ◄── chapitre terminé ─► capacités et formes, factions qui changent de camp
+```
+
+Trois règles tiennent l'ensemble :
+
+1. **Un exploit = une part du bonus final.** Chaque camp vaut 1 000 points de poids, répartis sur ses chapitres. Rien n'est donné d'un coup.
+2. **Seul le chapitre en cours paie**, mais les compteurs tournent depuis le début : aucune victoire n'est perdue.
+3. **Un chapitre n'ouvre que quand ses personnages existent.** Avant, il s'affiche « À venir ». Le jeu ne promet jamais un combat impossible.
+
+## 2. Les deux camps
+
+| Camp | Qui | Fil conducteur |
+|---|---|---|
+| **Chevaliers** | Royaumes de Clover, Diamond et Heart | L'histoire du manga, de l'examen au Jugement dernier |
+| **Enfer** | Race démon, personnage de Lucifero, ou royaume de Spade (tenu par la Triade noire) | L'histoire vue d'en face : abattre Clover, puis prendre le trône |
+
+Le camp se déduit de la création du personnage, il n'ajoute aucun écran. La ligne de l'Enfer est une invention pour le mod, bâtie sur les mêmes personnages.
+
+## 3. Les chapitres
+
+Poids sur 1 000. ✅ ouvert aujourd'hui, ⬜ attend ses personnages.
+
+### 3.1 Chevaliers
+
+| # | Chapitre | Arc (ch.) | Adversaires | Poids | À la clé |
+|---|---|---|---|---:|---|
+| 1 ✅ | L'examen des chevaliers | 1 (1–10) | Bandits, puis Revchi | 30 | Première robe |
+| 2 ✅ | Premières missions | 1 (1–10) | Bandits, éclaireurs, puis Heath Grice | 40 | |
+| 3 ✅ | Le donjon | 2 (11–21) | Mages de Diamond, un capitaine, puis Lotus et Mars | 60 | **Peau de mana** |
+| 4 ⬜ | L'attaque de la capitale | 3 (22–37) | Morts-vivants, Rades, Catherine, Valtos, Sally | 60 | |
+| 5 ⬜ | L'Œil du Soleil de minuit | 4 (38–56) | Baro, mages encapuchonnés, Patry sous le nom de « Licht » | 70 | Ki |
+| 6 ⬜ | Le temple sous-marin | 5 (57–74) | Vetto | 70 | |
+| 7 ⬜ | La forêt des sorcières | 6 (75–101) | Généraux de Diamond, Ladros, Fana | 70 | Première forme |
+| 8 ⬜ | Les Chevaliers royaux | 7 (102–149) | Tournoi, Rhya, Patry | 60 | Deuxième forme |
+| 9 ⬜ | La colère des elfes | 8 (150–228) | Elfes réincarnés, Patry elfe noir, **Zagred** | 110 | **Zone de mana**, paix avec les elfes |
+| 10 ⬜ | Le royaume de Heart | 9 (229–260) | Disciples noirs, premier combat contre la Triade | 80 | Magie ultime |
+| 11 ⬜ | L'assaut de Spade | 10 (261–310) | Dante, Vanica, Zenon, Megicula | 110 | Union, Stade saint |
+| 12 ⬜ | L'arbre de Qliphoth | 10 (311–331) | Lilith, Naamah, **Lucifero** | 120 | Forme finale |
+| 13 ⬜ | Le Jour du Jugement | 11 (332–392) | Paladins, clones, **Lucius** | 120 | Fin de l'histoire |
+
+### 3.2 Enfer
+
+| # | Chapitre | Adversaires | Poids | À la clé |
+|---|---|---|---:|---|
+| 1 ✅ | Le pacte | Chevaliers de Clover | 40 | |
+| 2 ✅ | La chasse aux grimoires | Chevaliers, bandits | 60 | |
+| 3 ✅ | La guerre des frontières | Mages de Diamond | 80 | **Peau de mana** |
+| 4 ✅ | La chute du Taureau noir | Vingt-cinq chevaliers, **Yami** | 100 | |
+| 5 ⬜ | La purge des elfes | Vetto, Fana, Rhya, Patry | 110 | **Zone de mana**, première forme |
+| 6 ⬜ | La chute de l'Empereur-Mage | Capitaines, **Julius** | 130 | |
+| 7 ⬜ | La Triade noire | Vanica, Zenon, Dante | 150 | Puissance démoniaque 80 % |
+| 8 ⬜ | Le trône de l'Enfer | Lilith, Naamah, **Lucifero** | 170 | 100 %, forme finale |
+| 9 ⬜ | Le dernier jugement | Paladins, **Lucius** | 160 | Fin de l'histoire |
+
+Une fois Yami vaincu, le joueur du camp de l'Enfer a versé 280 points sur 1 000 ; celui des chevaliers, 130 après le donjon.
+
+### 3.3 Ce que l'histoire change dans le monde
+
+| Faction | Chevaliers | Enfer |
+|---|---|---|
+| Elfes (Œil du Soleil de minuit) | Hostiles, puis **alliés** une fois le chapitre 9 terminé | Toujours hostiles |
+| Elfes, joueur de race elfe | Neutres dès le début | Hostiles |
+| Démons | Hostiles | Neutres : ils laissent passer les leurs |
+| Cible du chapitre en cours | Hostile, sans coût de réputation | Idem |
+| Le reste | Réputation et diplomatie habituelles | Idem |
+
+Dans l'œuvre, les elfes ne sont hostiles que par erreur : **Zagred**, démon de haut rang à la magie du Verbe, a monté leur massacre et fait accuser les humains (ch. 196–212). Le vaincre clôt le chapitre 9. Patry, Vetto, Fana et Rhya passent alors du côté de Clover, et reviennent en alliés au chapitre 13.
+
+L'état est propre à chaque joueur : en multijoueur, Patry peut être l'ennemi de l'un et l'allié de l'autre.
+
+## 4. La renommée
+
+La renommée mesure la réputation de combattant. Elle vient des PNJ vaincus et des exploits d'histoire, et ne baisse jamais.
+
+| Adversaire | Renommée | Titre | Seuil |
+|---|---:|---|---:|
+| Bandit (puissance 1) | 5 | Inconnu | 0 |
+| Chevalier junior (2) | 9 | Remarqué | 40 |
+| Garde de Diamond (4) | 21 | Connu | 150 |
+| Capitaine (7) | 48 | Réputé | 400 |
+| Empereur-Mage (8) | 59 | Célèbre | 900 |
+| Démon suprême (9) | 70 | Légendaire | 2 000 |
+| | | Mythique | 4 000 |
+
+- Un adversaire plus faible de trois paliers ne rapporte que le quart.
+- Chaque titre ajoute 25 % d'apparitions des royaumes ennemis : un nom connu attire du monde.
+- Les PNJ demandés par le chapitre viennent 2,5 fois plus souvent, avec une chance minimale de 8 % par contrôle.
+- Un exploit de faction appelle ses mages sans nom. Un personnage unique ne vient que pour l’exploit qui porte son nom : Julius n’attend pas un débutant.
+- Les PNJ créés par œuf ou commande ne rapportent rien, comme pour l'XP.
+
+## 5. Les déblocages
+
+| Capacité | Type | Ouverte par | Effet prévu | État |
+|---|---|---|---|---|
+| **Peau de mana** | Passif | Chapitre 3 | Une part des dégâts est absorbée en mana ; plus rien à sec | ⬜ lot B |
+| **Ki** | Passif | Chapitre 5 | Prévenir d'une attaque dans le dos, esquive améliorée | ⬜ |
+| **Zone de mana** | Actif | Chapitre 9 (Enfer : 5) | Touche dédiée, coût par seconde. Les sorts compatibles partent de n'importe où dans la zone, avec plus de portée et de puissance | ⬜ lot B |
+| **Magie ultime** | Actif | Chapitre 10 | Variante ultime d'un sort du personnage | ⬜ |
+| **Formes** | Actif | Chapitres 7 à 12 | Propres à chaque personnage (section 6) | ⬜ |
+
+Dans le manga, la peau de mana n'est nommée qu'avant le tournoi (~ch. 108) et la zone de mana au ch. 137. La peau de mana arrive plus tôt ici parce que presque tous les chevaliers en ont une sans le savoir, et que le joueur a besoin d'un premier déblocage tôt.
+
+Un sort compatible avec la zone de mana le déclare lui-même (`Spell.manaZone`). Les autres se lancent normalement.
+
+## 6. Un personnage se code jusqu'au bout
+
+Un personnage est « fait » quand il a **tout** : modèle Blockbench dédié, animations, sorts, PNJ, ultime, **toutes ses formes**, et ses exploits. On n'en commence pas un nouveau avant d'avoir fini le précédent. C'est ce qui a manqué à Licht, retiré du jeu pour cette raison (section 9).
+
+| Personnage | En jeu | Formes à ajouter, dans l'ordre |
+|---|---|---|
+| Julius | Adulte, 10 sorts | Zone de mana (ch. 143) → magie du temps ultime (ch. 389) |
+| Patry | Lumière, 6 sorts, ultime | **Elfe noir**, lumière démoniaque (ch. 197) → protecteur d'Elysia (ch. 265) |
+| Yami | Ténèbres, 6 sorts, ultime | Zone de mana et Equinox (ch. 211) → **hôte d'Adramelech** (ch. 385) |
+| Lucifero | 50 %, 7 sorts, ultime | Puissance entière du corps partiel : épines, cornes épaissies (ch. 324) |
+| Nacht | Modèles prêts | Canis → Equus → Felis → Gallus → quatre démons (ch. 270–376) |
+| Zenon | Modèles prêts | 55 % → 100 % → cœur de démon (ch. 238–307) |
+| Zagred | Rien | Caché dans Ronne → corps retrouvé (ch. 196) |
+| Lucius | Rien | Base → clones → Wizard Emperor → noyau exposé (ch. 331–389) |
+
+## 7. Le monde vivant : les mages de base
+
+Entre deux personnages connus, le joueur croise des mages sans nom. Ils font l'XP du début et peuplent toute l'aventure.
+
+| Mage | Faction | Rang | Magie | Chapitres |
+|---|---|---|---|---|
+| Bandit ✅ | `road_bandits` | Apprenti | aucune → feu ou terre simple | 1–2 |
+| Chevalier de Clover ✅ | `clover_magic_knights` | Junior | aucune → eau, vent, feu | tous |
+| Éclaireur, capitaine de Spade ✅ | `spade_patrol` | Junior, Capitaine | aucune → glace, brume | 2+ |
+| Garde de Diamond ✅ | `diamond_mages` | Supérieur | aucune → cristal, roche | 3, 7 |
+| Chevalier intermédiaire et supérieur de Clover | `clover_magic_knights` | Intermédiaire, Supérieur | eau, vent, feu, foudre | 2+ |
+| Disciple de glace de Heath | `eye_of_the_midnight_sun` | Junior | glace, brume | 2 |
+| Mage encapuchonné de l'Œil | `eye_of_the_midnight_sun` | Intermédiaire | vent, barrière | 4–8 |
+| Mort-vivant de Rades | `eye_of_the_midnight_sun` | Apprenti | aucune | 4 |
+| Elfe réincarné | `elf_apostles` | Grand | variable | 9 |
+| Disciple noir | `dark_disciples` | Vice-capitaine | démoniaque, 40 % | 10–11 |
+| Démon inférieur, démon moyen | `underworld_devils` | Démon inf., moyen | griffes, souffle | 11–12 |
+
+✅ : le PNJ existe, mais avec une apparence vanilla et sans magie. Le lot A leur donne une tenue et des sorts.
+
+## 8. L'équilibre final
+
+But : une fois tous les exploits obtenus, le duel contre Lucifero, puis Lucius, se joue à **50-50**.
+
+Chaque exploit verse sa part d'un bonus final réglable (`[rpg.story.finalBonus]`), au-delà des plafonds de `[rpg.stats]` :
+
+| Statistique | Plafond sans histoire | Bonus de toute l'histoire | Joueur en fin de ligne |
+|---|---:|---:|---:|
+| Force, Magie | +65 % | +35 % | +100 % |
+| Vitalité | +24 PV | +76 PV | 120 PV |
+| Résistance | 32 % | +18 % | 50 % |
+| Agilité | +20 % | +8 % | +28 % |
+| Mana | +150 | +250 | +400 |
+
+**Ces valeurs sont un point de départ calculé, pas un équilibre mesuré.** Repère : le coup de poing de Lucifero (24, +65 % de Force) retire alors environ 20 PV avant armure, soit six coups francs. La mesure se fera en vrais duels au lot « Équilibre final », quand la ligne sera complète, en visant 45 à 55 % de victoires.
+
+Deux réglages attendent ce lot :
+
+- un grade **« Au-delà des limites »** (puissance 9) donné en fin d'histoire à tout personnage, pour que Yami ou Patry puissent tenir tête à Lucifero ;
+- un **grade maximal par chapitre**, pour qu'on ne devienne pas Empereur-Mage en chassant des zombies. Activé aujourd'hui, il bloquerait tout le monde au chapitre 3.
+
+## 9. Licht est retiré
+
+Licht n'avait ni modèle dédié en jeu ni vraies attaques. Il n'apparaît plus, n'a plus d'œuf en mode créatif et ne s'invoque plus. Son identifiant, ses objets et ses sources Blockbench restent : les anciennes sauvegardes s'ouvrent, et plusieurs GameTests de combat s'en servent comme adversaire. Son retour a une place dans l'histoire : le **vrai** Licht se réveille au chapitre 9.
+
+## 10. Dans le code
+
+| Fichier (`rpg/`) | Rôle |
+|---|---|
+| `StoryCamp` | Camp déduit de la race, du personnage et du royaume |
+| `StoryChapter` | Chapitres, ordre, poids, ouverture, capacités |
+| `StoryQuest` | Exploits d'histoire |
+| `StoryObjective` | Ce qu'un exploit compte |
+| `StoryUnlock` | Capacités ; tester avec `StoryLine.unlocked(profil, capacité)` |
+| `StoryLine` | Avancée, bonus, hostilités, apparitions |
+| `StoryFame` | Renommée et titres |
+
+**Ouvrir un chapitre** : coder ses PNJ, ajouter ses lignes dans `StoryQuest`, les textes `rpg.blackclover.quest.<id>` et `.detail` dans les deux langues, un progrès par exploit dans `data/blackclover/advancements/story/`, puis passer `open` à vrai. `StoryTests.storyLineDataIsConsistent` refuse un oubli : poids faux, cible inconnue, progrès manquant, chapitre ouvert derrière un chapitre fermé.
+
+**Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover fame <joueur> <quantité>` ajoute de la renommée. En jeu, `J` puis l'onglet **Histoire**.
+
+Les sauvegardes d'avant s'ouvrent sans conversion : renommée et victoires par faction partent de zéro, le niveau, le rang et les biomes déjà obtenus comptent.

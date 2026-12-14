@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_sword"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.exam_bandits"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.exam_bandits.detail",
+      "with": [
+        "3"
+      ]
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/root"
+}

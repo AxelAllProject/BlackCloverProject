@@ -5,12 +5,12 @@ Point d'entrée unique. Les règles pour les agents restent à la racine
 
 | Dossier | Pour quoi | À lire en premier |
 | --- | --- | --- |
-| [projet/](projet/) | Où en est le mod, ce qui vient ensuite, ce qui reste ouvert | [PROJECT_CONTEXT.md](projet/PROJECT_CONTEXT.md) |
+| [projet/](projet/) | Où en est le mod, ce qui vient ensuite, ce qui reste ouvert | [PROJECT_CONTEXT.md](projet/PROJECT_CONTEXT.md), [LOTS_PROGRESSION.md](projet/LOTS_PROGRESSION.md) |
 | [technique/](technique/) | Code, tests, compilation, bibliothèques d'animation | [ARCHITECTURE.md](technique/ARCHITECTURE.md), [TESTING.md](technique/TESTING.md) |
-| [gameplay/](gameplay/) | Règles et contenu en jeu : RPG, combat, sorts, ultimes | [RPG.md](gameplay/RPG.md) |
+| [gameplay/](gameplay/) | Règles et contenu en jeu : RPG, combat, sorts, ultimes | [PROGRESSION.md](gameplay/PROGRESSION.md), puis [RPG.md](gameplay/RPG.md) |
 | [guides/](guides/) | Guides pas à pas, chacun avec un prompt modèle | [guides/README.md](guides/README.md) |
 | [maestro/](maestro/) | Workflows d'agents et fiches de lancement | [maestro/README.md](maestro/README.md) |
-| [lore/](lore/) | Recherche sur l'œuvre et listes de sorts validées | — |
+| [lore/](lore/) | Recherche sur l'œuvre et listes de sorts validées | [LORE_histoire_arcs.md](lore/LORE_histoire_arcs.md) |
 | [archives/](archives/) | Anciens prompts, historiques : ils n'autorisent rien | — |
 
 ## Où ranger un nouveau document

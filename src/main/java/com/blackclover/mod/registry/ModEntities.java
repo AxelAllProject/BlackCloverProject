@@ -59,6 +59,7 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<RpgNpcEntity>> CAPTAIN = npc(RpgNpcDefinition.CAPTAIN);
     public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_KNIGHT = npc(RpgNpcDefinition.CLOVER_KNIGHT);
     public static final RegistryObject<EntityType<RpgNpcEntity>> BANDIT = npc(RpgNpcDefinition.BANDIT);
+    /** Licht est retire du jeu ({@link RpgNpcDefinition#retired}) : type garde pour les sauvegardes et les GameTests. */
     public static final RegistryObject<EntityType<RpgNpcEntity>> LICHT = npc(RpgNpcDefinition.LICHT);
     public static final RegistryObject<EntityType<PatryEntity>> PATRY = ENTITIES.register("patry",
             () -> EntityType.Builder.of(PatryEntity::new, MobCategory.CREATURE)
@@ -74,9 +75,13 @@ public final class ModEntities {
                     .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":yami_sukehiro"));
 
     private static RegistryObject<EntityType<RpgNpcEntity>> npc(RpgNpcDefinition definition) {
-        return ENTITIES.register(definition.id(), () -> EntityType.Builder.<RpgNpcEntity>of(
-                (type, level) -> new RpgNpcEntity(type, level, definition), MobCategory.CREATURE)
-                .sized(.6f, 1.8f).clientTrackingRange(10).build(BlackClover.MODID + ":" + definition.id()));
+        return ENTITIES.register(definition.id(), () -> {
+            var builder = EntityType.Builder.<RpgNpcEntity>of(
+                    (type, level) -> new RpgNpcEntity(type, level, definition), MobCategory.CREATURE)
+                    .sized(.6f, 1.8f).clientTrackingRange(10);
+            if (definition.retired()) builder.noSummon();
+            return builder.build(BlackClover.MODID + ":" + definition.id());
+        });
     }
 
     private ModEntities() {}

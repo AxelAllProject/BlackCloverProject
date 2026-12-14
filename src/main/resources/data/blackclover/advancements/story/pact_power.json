@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:black_wool"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.pact_power"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.pact_power.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/root"
+}
