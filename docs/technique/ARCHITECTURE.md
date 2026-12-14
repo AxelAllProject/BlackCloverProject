@@ -28,7 +28,7 @@ ClientEvents / BCKeys
 
 `CommonEvents` gère attachement, clone, connexion, tick et renforcement de mêlée. `SyncManaPacket` fournit un snapshot à `ClientManaData`, utilisé par `ManaHud`. Le client avance localement les compteurs entre synchronisations ; il ne décide pas du lancement.
 
-`BCNetwork` utilise le protocole `21`. La version 21 ajoute la Peau et la Zone de mana : `ManaZonePacket` (intention du client), `ManaFxPacket` (effets) et leurs états dans `SyncManaPacket`. La version 20 ajoute à `SyncRpgPacket` la renommée, le chapitre d’histoire et l’avancée de ses exploits. La version 16 ajoute l’apparence de Yami (`AppearancePacket`), les effets de ténèbres (`DarkFxPacket`) et la perception du ki (`KiSensePacket`) ; la version 17 ajoute `DimensionPacket`, qui déclenche la cinématique de la Taillade dimensionnelle ; la version 18 ajoute Lucifero : `GravityFxPacket` (formes de gravité et poses du joueur), `DevilKingPacket` (cinématique de la Gravité du Roi démon), et `AppearancePacket` passe d’un booléen à une apparence (`NONE`, `YAMI`, `LUCIFERO`). Client et serveur doivent être du même build. Le paquet de dash transporte deux axes entiers entre -1 et 1. Les entrées physiques envoient une intention et le serveur détermine la technique ; l’attaque y joint les deux mêmes axes, qui ouvrent la variante de combo. `TempoPacket` publie le palier de Tempo du joueur local. `SyncRpgPacket` publie la progression et `RpgActionPacket` transporte la création et l’investissement d’un point. `LightFxPacket` décrit les formes de lumière aux clients, qui placent les particules selon leurs réglages. `JudgmentPacket` déclenche chez les clients proches toute la cinématique des Flèches du jugement, à partir d'une graine partagée avec le serveur. `FlashStepPacket` masque un corps et trace les traits de vitesse d’une téléportation ; `EvasionPacket` publie la réserve d’esquive ; `PosturePacket` publie la posture, le brise-garde et la série de parades d’une entité ; `CombatImpactPacket` marque les coups décisifs qui déclenchent l’éclat d’impact.
+`BCNetwork` utilise le protocole `22`. La version 22 ajoute les formes de personnage (`FormPacket`). La version 21 ajoute la Peau et la Zone de mana : `ManaZonePacket` (intention du client), `ManaFxPacket` (effets) et leurs états dans `SyncManaPacket`. La version 20 ajoute à `SyncRpgPacket` la renommée, le chapitre d’histoire et l’avancée de ses exploits. La version 16 ajoute l’apparence de Yami (`AppearancePacket`), les effets de ténèbres (`DarkFxPacket`) et la perception du ki (`KiSensePacket`) ; la version 17 ajoute `DimensionPacket`, qui déclenche la cinématique de la Taillade dimensionnelle ; la version 18 ajoute Lucifero : `GravityFxPacket` (formes de gravité et poses du joueur), `DevilKingPacket` (cinématique de la Gravité du Roi démon), et `AppearancePacket` passe d’un booléen à une apparence (`NONE`, `YAMI`, `LUCIFERO`). Client et serveur doivent être du même build. Le paquet de dash transporte deux axes entiers entre -1 et 1. Les entrées physiques envoient une intention et le serveur détermine la technique ; l’attaque y joint les deux mêmes axes, qui ouvrent la variante de combo. `TempoPacket` publie le palier de Tempo du joueur local. `SyncRpgPacket` publie la progression et `RpgActionPacket` transporte la création et l’investissement d’un point. `LightFxPacket` décrit les formes de lumière aux clients, qui placent les particules selon leurs réglages. `JudgmentPacket` déclenche chez les clients proches toute la cinématique des Flèches du jugement, à partir d'une graine partagée avec le serveur. `FlashStepPacket` masque un corps et trace les traits de vitesse d’une téléportation ; `EvasionPacket` publie la réserve d’esquive ; `PosturePacket` publie la posture, le brise-garde et la série de parades d’une entité ; `CombatImpactPacket` marque les coups décisifs qui déclenchent l’éclat d’impact.
 
 ## Peau et Zone de mana
 
@@ -37,6 +37,28 @@ ClientEvents / BCKeys
 Pour rendre un sort compatible : déclarer `manaZone()` sur le sort, puis passer son point de départ par `ManaZone.origin(lanceur, sort, main, point visé, recul)`. Hors zone, la méthode rend la main reçue, la même instance. L'état de la zone est transitoire ; celui de la Peau tombée est sauvegardé (`ManaSkinBroken`), comme les capacités accordées par commande (`Rpg.GrantedUnlocks`).
 
 Côté client, `ManaFx` dessine l'anneau et les départs de sort, `ManaFilm` la pellicule (couche vanilla pour les joueurs et PNJ humanoïdes, couche GeckoLib pour les autres). Sur le serveur de GameTests, un PNJ n'a ces capacités que si son test appelle `NpcEndurance.enableForTest`.
+
+## Formes
+
+Une **forme** (`form/Form`) est une apparence, des modificateurs, une durée et la capacité de l'histoire (`StoryUnlock`) qui l'ouvre. `form/Forms` tient les formes déclarées et les formes prises, une par être, joueur ou PNJ :
+
+```java
+public static final Form DARK_ELF = Forms.register(Form.builder("dark_elf")   // texte : form.blackclover.dark_elf
+        .model("patry_dark_elf")            // geo, animations et textures/entity du même nom ; sans lui, le corps reste
+        .color(0x2B1238).duration(1200).cooldown(1800)              // en ticks ; durée 0 : sans limite
+        .power(1.3f).damageTaken(.8f)                               // sorts et mêlée ; part des dégâts reçus
+        .modifier(Attributes.MOVEMENT_SPEED, .2, Operation.MULTIPLY_TOTAL)
+        .unlock(StoryUnlock.DARK_ELF).magic(LightMagic.ID)          // changer de magie retire la forme
+        .behavior(new Form.Behavior() { /* enter, tick, end */ })
+        .build());
+```
+
+- `Forms.enter(être, forme)` vérifie le déblocage et la recharge, prévient le joueur en cas de refus, et remplace la forme en cours. `exit`, `active`, `is`, `remaining`, `cooldown` et `refusal` complètent l'interface. Un PNJ ignore le déblocage.
+- Une forme finit à son terme, à la mort, au changement de dimension, à la déconnexion et au changement de magie. `Behavior.end` part dans tous les cas, avec sa raison. Rien n'est sauvegardé ; la recharge, elle, survit à une reconnexion.
+- Une forme propre à un personnage nomme sa magie dans `StoryUnlock` (`DARK_ELF("light")`) : la capacité n'est alors annoncée et affichée qu'à lui.
+- `SpellUtil.powerFactor` compte déjà la forme. Ne pas multiplier une seconde fois.
+
+Côté client, `ClientForms.model(id, base)` donne le modèle à dessiner ; un PNJ le passe à son `BCGeoModel`. Pour un joueur, `CharacterPlayerRenderer` dessine le modèle de la forme, avant les rendus propres à Yami et à Lucifero. Le rig, l'échelle et le masque émissif d'un modèle se déclarent dans `CharacterStyles.register`. `CharacterClips.play` joue un clip du modèle. Le HUD affiche le nom de la forme et son temps restant.
 
 ## Combat de mêlée
 
