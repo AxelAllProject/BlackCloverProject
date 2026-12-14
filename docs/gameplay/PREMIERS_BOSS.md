@@ -4,12 +4,14 @@ Quatre adversaires nommés, un par étape des chapitres 1 à 3 des chevaliers (l
 
 ## Qui, quand, et contre quel joueur
 
-| Boss | Chapitre · exploit | Vient dès le niveau | Grade | PV | Mesuré contre |
-|---|---|---|---|---|---|
-| Revchi | 1 · `EXAM_REVCHI` | 3 | Junior (8) | 92 | niveau 4, poings nus |
-| Heath Grice | 2 · `MISSION_HEATH` | 8 | Intermédiaire (19) | 126 | niveau 9, poings et cuir |
-| Lotus Whomalt | 3 · `DUNGEON_LOTUS` | 12 | Senior (24) | 164 | niveau 15, épée et armure de fer |
-| Mars | 3 · `DUNGEON_MARS` | 14 | Senior (26) | 176 | niveau 15, épée et armure de fer |
+| Boss | Chapitre · exploit | Vient dès le niveau | Grade | PV | Mesuré contre | Victoires du joueur |
+|---|---|---|---|---|---|---|
+| Revchi | 1 · `EXAM_REVCHI` | 3 | Junior (8) | 92 | niveau 4, poings nus | 11 sur 14 |
+| Heath Grice | 2 · `MISSION_HEATH` | 8 | Intermédiaire (19) | 126 | niveau 9, poings et cuir | 12 sur 14 |
+| Lotus Whomalt | 3 · `DUNGEON_LOTUS` | 12 | Senior (24) | 164 | niveau 15, épée et armure de fer | 14 sur 14 |
+| Mars | 3 · `DUNGEON_MARS` | 14 | Senior (26) | 176 | niveau 15, épée et armure de fer | 10 sur 14 |
+
+Les duels sont joués par un joueur **simulé** (`test/BossDuel`) : il sort des zones annoncées et frappe, mais n'esquive pas (touche dédiée), ne garde pas et ne lance aucun sort. Détail et autres niveaux dans [TESTING.md](../technique/TESTING.md).
 
 Un boss est unique et ne vient que pour un joueur dont l'histoire le demande : sa chance d'apparition ordinaire est nulle. À son arrivée, le joueur reçoit un message avec la direction. S'il reste dix minutes loin de tout joueur, sa place se libère et il revient près de qui le cherche. La voie des démons (Spade) ne le rencontre pas : ses chapitres ne le demandent pas. Œuf d'apparition dans l'onglet créatif.
 

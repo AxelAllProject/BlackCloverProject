@@ -35,9 +35,9 @@ Poids sur 1 000. ✅ ouvert aujourd'hui, ⬜ attend ses personnages.
 
 | # | Chapitre | Arc (ch.) | Adversaires | Poids | À la clé |
 |---|---|---|---|---:|---|
-| 1 ✅ | L'examen des chevaliers | 1 (1–10) | Bandits, puis Revchi | 30 | Première robe |
-| 2 ✅ | Premières missions | 1 (1–10) | Bandits, éclaireurs, puis Heath Grice | 40 | |
-| 3 ✅ | Le donjon | 2 (11–21) | Mages de Diamond, un capitaine, puis Lotus et Mars | 60 | **Peau de mana** |
+| 1 ✅ | L'examen des chevaliers | 1 (1–10) | Bandits, puis **Revchi** ✅ | 30 | Première robe |
+| 2 ✅ | Premières missions | 1 (1–10) | Bandits, éclaireurs, puis **Heath Grice** ✅ | 40 | |
+| 3 ✅ | Le donjon | 2 (11–21) | Mages de Diamond, un capitaine, puis **Lotus** et **Mars** ✅ | 60 | **Peau de mana** |
 | 4 ⬜ | L'attaque de la capitale | 3 (22–37) | Morts-vivants, Rades, Catherine, Valtos, Sally | 60 | |
 | 5 ⬜ | L'Œil du Soleil de minuit | 4 (38–56) | Baro, mages encapuchonnés, Patry sous le nom de « Licht » | 70 | Ki |
 | 6 ⬜ | Le temple sous-marin | 5 (57–74) | Vetto | 70 | |
@@ -48,6 +48,8 @@ Poids sur 1 000. ✅ ouvert aujourd'hui, ⬜ attend ses personnages.
 | 11 ⬜ | L'assaut de Spade | 10 (261–310) | Dante, Vanica, Zenon, Megicula | 110 | Union, Stade saint |
 | 12 ⬜ | L'arbre de Qliphoth | 10 (311–331) | Lilith, Naamah, **Lucifero** | 120 | Forme finale |
 | 13 ⬜ | Le Jour du Jugement | 11 (332–392) | Paladins, clones, **Lucius** | 120 | Fin de l'histoire |
+
+Les quatre boss des chapitres 1 à 3 sont décrits dans [PREMIERS_BOSS.md](PREMIERS_BOSS.md) : quand ils viennent, leurs sorts, et le joueur contre lequel ils ont été mesurés.
 
 ### 3.2 Enfer
 
@@ -196,7 +198,7 @@ Six éléments, un seul code (`magic/element/ElementMagic`, réglé par `Element
 - Près d'un joueur de niveau 1 à 3, un mage vient **seul**, à plus de 40 blocs d'un camarade déjà présent. Du niveau 4 au niveau 7, ils viennent par **deux**. Ensuite, le groupe normal.
 - Le bandit est réglé pour ce débutant : 20 PV, −55 % de Force et −40 % de Magie. Mesure en difficulté normale, joueur de niveau 1 aux poings, sans armure, ni esquive, ni sort, ni régénération : 42 victoires sur 42 contre un bandit, 1 sur 13 contre deux, 0 sur 16 contre trois. Esquive, épée et sorts sont faits pour renverser le deux contre un.
 - Un groupe sur trois environ (`skirmishChance`, 0,35) arrive avec un groupe ennemi à portée de vue : la bataille commence sans le joueur.
-- Les personnages uniques restent seuls et ne rejoignent jamais un groupe.
+- Les personnages uniques restent seuls et ne rejoignent jamais un groupe. Un boss demandé par un chapitre ne vient que pour ce joueur, qui reçoit un message avec sa direction ; deux boss ne viennent jamais ensemble.
 
 ### 7.3 Leurs tenues
 
@@ -240,6 +242,8 @@ Licht n'avait ni modèle dédié en jeu ni vraies attaques. Il n'apparaît plus,
 | `StoryFame` | Renommée et titres |
 
 **Ouvrir un chapitre** : coder ses PNJ, ajouter ses lignes dans `StoryQuest`, les textes `rpg.blackclover.quest.<id>` et `.detail` dans les deux langues, un progrès par exploit dans `data/blackclover/advancements/story/`, puis passer `open` à vrai. `StoryTests.storyLineDataIsConsistent` refuse un oubli : poids faux, cible inconnue, progrès manquant, chapitre ouvert derrière un chapitre fermé.
+
+**Ajouter un exploit à un chapitre déjà ouvert** : marquer la ligne `addedLater`. Un chapitre terminé le reste, garde ses capacités et n'en bloque aucun autre ; l'exploit se rattrape. Détail dans [PREMIERS_BOSS.md](PREMIERS_BOSS.md#ajouter-un-exploit-à-un-chapitre-déjà-ouvert).
 
 **Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover fame <joueur> <quantité>` ajoute de la renommée, `/blackclover unlock <joueur> <mana_skin|mana_zone>` accorde une capacité sans l'histoire (`/blackclover reset` la retire). En jeu, `J` puis l'onglet **Histoire**.
 
