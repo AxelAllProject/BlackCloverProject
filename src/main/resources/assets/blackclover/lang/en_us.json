@@ -400,5 +400,6 @@
   "rpg.blackclover.chapter.throne_of_hell": "The throne of Hell",
   "rpg.blackclover.chapter.throne_of_hell.detail": "Lucifero reigns. Not for long.",
   "rpg.blackclover.chapter.last_judgment": "The last judgment",
-  "rpg.blackclover.chapter.last_judgment.detail": "Lucius wants to purify the world. You disagree on the methods."
+  "rpg.blackclover.chapter.last_judgment.detail": "Lucius wants to purify the world. You disagree on the methods.",
+  "message.blackclover.form_locked": "%s: still to be unlocked by the story"
 }

@@ -92,6 +92,7 @@ public class ManaHud implements IGuiOverlay {
         g.fill(x, y, x + 2, y + height, color);
 
         arts(g, font, x, y - ICON - 3, color);
+        form(g, font, x, y - ICON - 3 - 16, mc.player.getId(), partialTick);
 
         int tx = x + 6;
         int ty = y + 4;
@@ -142,6 +143,21 @@ public class ManaHud implements IGuiOverlay {
             g.drawString(font, Component.translatable("hud.blackclover.stored_time"), tx, ty + BAR_H + 1, 0xFFF5DC8C, false);
             g.drawString(font, t, x + WIDTH - 5 - font.width(t), ty + BAR_H + 1, 0xFFF5DC8C, false);
         }
+    }
+
+    /** Forme en cours, au-dessus des icones : son nom, les secondes restantes et une barre qui se vide. */
+    private static void form(GuiGraphics g, Font font, int x, int y, int entityId, float partialTick) {
+        var form = ClientForms.active(entityId);
+        if (form == null) return;
+        int color = 0xFF000000 | form.color();
+        int ticks = ClientForms.remaining(entityId);
+        g.drawString(font, trim(font, form.displayName(), WIDTH - 30), x, y, color, true);
+        if (ticks >= 0) {
+            String seconds = (ticks + 19) / 20 + "s";
+            g.drawString(font, seconds, x + WIDTH - font.width(seconds), y, ticks < 100 ? 0xFFFF6B6B : 0xFFFFFFFF, true);
+        }
+        g.fill(x, y + 9, x + WIDTH, y + 12, 0xFF000000);
+        g.fill(x, y + 10, x + Math.round(WIDTH * ClientForms.left(entityId, partialTick)), y + 11, color);
     }
 
     /** Paliers de Tempo : points discrets a droite du panneau, masques quand la jauge est vide. */

@@ -226,7 +226,9 @@ public final class RpgScreen extends RpgPanel {
             if (mouseY >= y - 3 && mouseY < y + rowHeight - 6 && mouseX >= x && mouseX < right) tooltip = questTooltip(quest.type());
             y += rowHeight;
         }
+        var magic = com.blackclover.mod.client.ClientManaData.attribute();
         for (var unlock : chapter.unlocks()) {
+            if (!unlock.concerns(magic == null ? null : magic.id())) continue;
             text(g, t("chapter_unlocks", t("unlock." + unlock.id())), x, y, panelWidth - 92, BLUE);
             y += 11;
         }
