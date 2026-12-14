@@ -24,6 +24,9 @@ PALETTE = {
 GLOWING = ("gold", "core", "halo")
 TILE = 8
 ATLAS = 64
+# Motifs et symboles remplaces par les formes de Patry (create_patry_forms.py) ; vides pour la base.
+DESIGNS = {}
+SYMBOLS = {}
 
 
 def uid(name):
@@ -71,6 +74,9 @@ def texture():
     )]
     symbols = dict(h="hair_mid", s="skin", m="rune", i="ink", g="gold", n="nose",
                    v="shade", t="trim", b="black", c="cream", w="white")
+    for name, design in DESIGNS.items():
+        designs[name] = [list(row) for row in design]
+    symbols.update(SYMBOLS)
     for index, (name, design) in enumerate(designs.items()):
         x, y = index % (ATLAS // TILE) * TILE, index // (ATLAS // TILE) * TILE
         tiles[name] = [x, y]
