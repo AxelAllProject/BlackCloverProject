@@ -33,6 +33,7 @@ public final class RpgCreationScreen extends RpgPanel {
         var existingMagic = MagicAttributes.get(ResourceLocation.tryParse(state.magic()));
         List<RpgCharacters.Character> options = RpgCharacters.all().stream()
                 .filter(entry -> existingMagic == null || entry.magic() == existingMagic).toList();
+        if (options.isEmpty() && existingMagic != null) options = List.of(RpgCharacters.get(existingMagic.id()));
         if (style == null) style = state.style();
         if (character == null && !options.isEmpty()) character = options.get(0);
 

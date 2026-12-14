@@ -15,7 +15,8 @@ public final class RpgIdentity {
                                  RpgRace race, RpgKingdom kingdom, CombatStyle style) {
         if (data.rpg().created() || race == null || kingdom == null || style == null || !player.isAlive()) return false;
         RpgCharacters.Character character = RpgCharacters.get(characterId);
-        if (character == null || data.attribute() != null && character.magic() != data.attribute()) return false;
+        if (character == null || (data.attribute() == null ? !character.magic().offeredToPlayers()
+                : character.magic() != data.attribute())) return false;
         boolean newMage = data.attribute() == null;
         data.rpg().create(character.id(), race, kingdom);
         if (newMage) {

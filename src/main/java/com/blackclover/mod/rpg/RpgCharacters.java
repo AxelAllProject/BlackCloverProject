@@ -29,11 +29,12 @@ public final class RpgCharacters {
         return value;
     }
 
+    /** Personnages proposes a la creation. Une magie reservee aux PNJ ({@link MagicAttribute#offeredToPlayers}) n'y est pas. */
     public static List<Character> all() {
         Map<ResourceLocation, Character> options = new LinkedHashMap<>(REGISTERED);
         for (MagicAttribute magic : MagicAttributes.all()) {
             boolean represented = REGISTERED.values().stream().anyMatch(character -> character.magic() == magic);
-            if (!represented) options.putIfAbsent(magic.id(), new Character(magic.id(), magic, magic.displayName()));
+            if (!represented && magic.offeredToPlayers()) options.putIfAbsent(magic.id(), new Character(magic.id(), magic, magic.displayName()));
         }
         return List.copyOf(options.values());
     }
@@ -51,6 +52,8 @@ public final class RpgCharacters {
     public static Character get(ResourceLocation id) {
         if (id == null) return null;
         for (Character character : all()) if (character.id().equals(id)) return character;
-        return null;
+        // Anciennes sauvegardes liees a une magie qui n'est plus proposee : leur nom se lit encore.
+        MagicAttribute legacy = MagicAttributes.get(id);
+        return legacy == null ? null : new Character(id, legacy, legacy.displayName());
     }
 }

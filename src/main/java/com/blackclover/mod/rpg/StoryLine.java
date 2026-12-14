@@ -16,11 +16,16 @@ import java.util.Set;
 public final class StoryLine {
     static final ResourceLocation ROOT = ResourceLocation.fromNamespaceAndPath("blackclover", "story/root");
     public static final String DEVILS = "underworld_devils";
-    private static final Set<String> ELVES = Set.of("eye_of_the_midnight_sun", "elf_apostles");
+    /** Factions nees de la colere des elfes. Des humains les servent aussi : voir {@link #elf}. */
+    private static final Set<String> ELVEN_CAUSE = Set.of("eye_of_the_midnight_sun", "elf_apostles");
 
     private StoryLine() {}
 
-    public static boolean elf(RpgNpcDefinition npc) { return ELVES.contains(npc.faction()); }
+    /** Sert la cause des elfes, elfe ou humain : il vit a Clover sans en defendre le royaume. */
+    public static boolean elvenCause(RpgNpcDefinition npc) { return ELVEN_CAUSE.contains(npc.faction()); }
+
+    /** Un vrai elfe. Les mages humains de l'Oeil n'ont pas ete trompes par Zagred : eux ne deviennent pas des allies. */
+    public static boolean elf(RpgNpcDefinition npc) { return elvenCause(npc) && npc.race() == RpgRace.ELF; }
 
     /** Chapitre ouvert dont tous les exploits sont obtenus. */
     public static boolean completed(RpgProfile profile, StoryChapter chapter) {
@@ -115,20 +120,24 @@ public final class StoryLine {
 
     /**
      * Relation imposee par l'histoire, avant la reputation et la diplomatie ; null quand elle n'a rien a dire.
-     * Les elfes sont hostiles aux chevaliers jusqu'a la chute du demon qui les a trompes, puis allies. Les demons sont
+     * Les elfes sont hostiles aux chevaliers jusqu'a la chute du demon qui les a trompes, puis allies ; les humains qui
+     * les servaient restent hostiles. Un joueur elfe n'est attaque ni par les uns ni par les autres. Les demons sont
      * hostiles aux chevaliers et laissent passer les leurs. La cible d'un chapitre se defend toujours.
      */
     public static Relation relation(RpgProfile profile, RpgNpcDefinition npc) {
         StoryCamp camp = StoryCamp.of(profile);
         if (camp == null) return null;
         if (hunted(profile, npc)) return Relation.HOSTILE;
-        if (elf(npc)) {
-            if (camp == StoryCamp.ABYSS) return Relation.HOSTILE;
-            if (completed(profile, StoryChapter.ELVES)) return Relation.ALLIED;
-            return profile.race() == RpgRace.ELF ? Relation.NEUTRAL : Relation.HOSTILE;
-        }
+        if (elvenCause(npc)) return elvenRelation(npc, camp, profile.race(), completed(profile, StoryChapter.ELVES));
         if (npc.faction().equals(DEVILS)) return camp == StoryCamp.ABYSS ? Relation.NEUTRAL : Relation.HOSTILE;
         return null;
+    }
+
+    /** @param deceiverSlain le demon qui a trompe les elfes est tombe (chapitre 9 termine) */
+    public static Relation elvenRelation(RpgNpcDefinition npc, StoryCamp camp, RpgRace race, boolean deceiverSlain) {
+        if (camp == StoryCamp.ABYSS) return Relation.HOSTILE;
+        if (elf(npc) && deceiverSlain) return Relation.ALLIED;
+        return race == RpgRace.ELF ? Relation.NEUTRAL : Relation.HOSTILE;
     }
 
     /** Chance d'apparition pres de ce joueur : plus forte pour les cibles du chapitre, et avec la renommee pour les ennemis. */

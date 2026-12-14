@@ -5,7 +5,6 @@ import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatTempo;
 import com.blackclover.mod.entity.RpgNpcEntity;
-import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.time.TimeOffense;
@@ -142,8 +141,7 @@ public final class NpcCombatGoal extends Goal {
             return;
         }
         boolean inReach = sees && close;
-        boolean caster = profile == CombatProfile.RANGED && definition.magic() != null && npc.hasManaReserve()
-                && (!definition.spells().isEmpty() || !definition.tacticalSpells().isEmpty());
+        boolean caster = profile == CombatProfile.RANGED && npc.hasManaReserve() && npc.knowsMagic();
         // Riposte ouverte par sa propre esquive, une parade, ou une cible qu'il vient de figer.
         boolean counter = now < counterUntil || CombatEngine.hasCounterOn(npc, target);
         boolean ranged = caster && !counter && (now >= nextSpell || distance > reach + 1.5);
@@ -307,14 +305,13 @@ public final class NpcCombatGoal extends Goal {
 
     private boolean trySpell(LivingEntity target, CombatProfile profile, int rank, double distance,
                              boolean sees, boolean retreat, boolean pressure, boolean inReach, boolean counter) {
-        var definition = npc.definition();
-        var magic = MagicAttributes.get(definition.magic());
+        var magic = npc.magic();
         if (magic == null) return false;
         var choices = new ArrayList<Choice>();
         // Finisher : une cible figee ou bien entamee appelle le gros sort, comme l'enchainement d'un joueur.
         boolean finisher = TimeStop.isFrozen(target) || target.getHealth() < target.getMaxHealth() * .4f;
         for (Spell spell : magic.spells()) {
-            if (!definition.knowsSpell(spell.id()) || !npc.canPay(spell)) continue;
+            if (!npc.knowsSpell(spell.id()) || !npc.canPay(spell)) continue;
             Spell.NpcUse use = spell.npcUse();
             if (use == null) use = DEFAULT_SPELL_USE;
             if (distance < use.minRange() || distance > use.maxRange() || !sees && use.role() != Spell.NpcRole.HEAL) continue;

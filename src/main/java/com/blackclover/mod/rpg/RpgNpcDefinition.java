@@ -1,6 +1,7 @@
 package com.blackclover.mod.rpg;
 
 import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.magic.element.Element;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -15,19 +16,20 @@ public enum RpgNpcDefinition {
             RpgRace.HUMAN, "blackclover:time", 250, 0, .012, 1, 18, 72000, true,
             List.of("minecraft:plains", "minecraft:flower_forest", "minecraft:meadow")),
     GUARD("diamond_guard", RpgKingdom.DIAMOND, "diamond_mages", 22, RpgRank.SENIOR, CombatStyle.SWORD,
-            RpgRace.DWARF, "", 12, 2, .28, 5, 1, 3600, false, List.of("#forge:is_mountain", "minecraft:stony_shore")),
+            RpgRace.DWARF, "", 12, 2, .28, 8, 1, 3600, false,
+            List.of("#forge:is_mountain", "#minecraft:is_hill", "#minecraft:is_badlands", "minecraft:stony_shore", "minecraft:desert")),
     SCOUT("spade_scout", RpgKingdom.SPADE, "spade_patrol", 10, RpgRank.JUNIOR, CombatStyle.FISTS,
-            RpgRace.HUMAN, "", 7, 1, .36, 6, 1, 2400, false,
-            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:birch_forest", "minecraft:forest")),
+            RpgRace.HUMAN, "", 7, 1, .36, 8, 1, 2400, false,
+            List.of("minecraft:snowy_plains", "#minecraft:is_taiga", "#minecraft:is_forest", "minecraft:plains")),
     CAPTAIN("spade_captain", RpgKingdom.SPADE, "spade_patrol", 34, RpgRank.CAPTAIN, CombatStyle.SWORD,
             RpgRace.HUMAN, "", 34, 4, .08, 2, 15, 7200, false,
-            List.of("minecraft:snowy_plains", "minecraft:taiga", "minecraft:grove", "minecraft:snowy_taiga")),
+            List.of("minecraft:snowy_plains", "#minecraft:is_taiga", "minecraft:grove")),
     CLOVER_KNIGHT("clover_knight", RpgKingdom.CLOVER, "clover_magic_knights", 11, RpgRank.JUNIOR, CombatStyle.SWORD,
-            RpgRace.HUMAN, "", 9, 1, .26, 5, 1, 2400, false,
-            List.of("minecraft:plains", "minecraft:meadow", "minecraft:forest")),
+            RpgRace.HUMAN, "", 9, 1, .26, 8, 1, 2400, false, Lands.CLOVER),
     BANDIT("road_bandit", RpgKingdom.SPADE, "road_bandits", 4, RpgRank.APPRENTICE, CombatStyle.FISTS,
-            RpgRace.HUMAN, "", 5, 1, .24, 4, 1, 1800, false,
-            List.of("minecraft:forest", "minecraft:birch_forest", "minecraft:windswept_hills")),
+            RpgRace.HUMAN, "", 5, 1, .24, 8, 1, 1800, false,
+            List.of("minecraft:plains", "minecraft:sunflower_plains", "#minecraft:is_forest", "#minecraft:is_savanna",
+                    "#minecraft:is_taiga", "#minecraft:is_hill", "#minecraft:is_badlands", "minecraft:desert")),
     LICHT("licht", RpgKingdom.CLOVER, "elf_apostles", 49, RpgRank.LEGEND, CombatStyle.SWORD,
             RpgRace.ELF, "blackclover:sword", 180, 0, 0, 1, 45, 72000, true, List.of("minecraft:flower_forest")),
     PATRY("patry", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 50, RpgRank.LEGEND, CombatStyle.SWORD,
@@ -46,7 +48,26 @@ public enum RpgNpcDefinition {
      */
     YAMI("yami_sukehiro", RpgKingdom.CLOVER, "clover_magic_knights", 44, RpgRank.CAPTAIN, CombatStyle.SWORD,
             RpgRace.HUMAN, "blackclover:dark", 160, 0, .006, 1, 30, 72000, true,
-            List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:forest", "minecraft:birch_forest"));
+            List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:forest", "minecraft:birch_forest")),
+    CLOVER_INTERMEDIATE("clover_knight_intermediate", RpgKingdom.CLOVER, "clover_magic_knights", 17, RpgRank.INTERMEDIATE,
+            CombatStyle.SWORD, RpgRace.HUMAN, "", 12, 1, .14, 4, 8, 3600, false, Lands.CLOVER),
+    CLOVER_SENIOR("clover_knight_senior", RpgKingdom.CLOVER, "clover_magic_knights", 25, RpgRank.SENIOR,
+            CombatStyle.SWORD, RpgRace.HUMAN, "", 18, 2, .08, 2, 14, 5400, false, Lands.CLOVER),
+    /** Disciple de Heath Grice, humain au service de l'Oeil : il n'est pas un elfe ({@link StoryLine#elf}). */
+    ICE_DISCIPLE("ice_disciple", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 10, RpgRank.JUNIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "", 8, 1, .12, 4, 5, 3000, false,
+            List.of("minecraft:snowy_plains", "minecraft:ice_spikes", "minecraft:grove", "minecraft:snowy_slopes",
+                    "#minecraft:is_taiga", "#minecraft:is_forest", "minecraft:plains")),
+    /** Mage encapuchonne de l'Oeil du Soleil de minuit, humain lui aussi. */
+    HOODED_MAGE("eye_hooded_mage", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 18, RpgRank.INTERMEDIATE, CombatStyle.FISTS,
+            RpgRace.HUMAN, "", 13, 1, .10, 4, 12, 3600, false,
+            List.of("#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill", "minecraft:swamp", "minecraft:meadow"));
+
+    /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
+    private static final class Lands {
+        static final List<String> CLOVER = List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow",
+                "minecraft:cherry_grove", "#minecraft:is_forest", "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach");
+    }
 
     public enum Temperament { DIPLOMATIC, DEFENSIVE, HOSTILE }
 
@@ -100,6 +121,7 @@ public enum RpgNpcDefinition {
     private final Map<RpgStat, ForgeConfigSpec.DoubleValue> stats = new EnumMap<>(RpgStat.class);
     private ForgeConfigSpec.ConfigValue<List<? extends String>> spells;
     private ForgeConfigSpec.ConfigValue<List<? extends String>> tacticalSpells;
+    private ForgeConfigSpec.ConfigValue<List<? extends String>> elements;
     private Spawn spawn;
 
     RpgNpcDefinition(String id, RpgKingdom kingdom, String faction, int level, RpgRank rank, CombatStyle style,
@@ -126,6 +148,12 @@ public enum RpgNpcDefinition {
     public String id() { return id; }
     /** Retire du jeu pour l'instant : ni apparition, ni oeuf, ni /summon. L'identifiant reste lisible en sauvegarde. */
     public boolean retired() { return this == LICHT; }
+    /** Mage sans nom : il apparait en groupe et tire son element au sort. Les personnages uniques restent seuls. */
+    public boolean nameless() { return !unique && !retired(); }
+    /** Elements possibles de ce mage ; vide pour un personnage qui a sa propre magie. */
+    public List<Element> elements() {
+        return magic() != null ? List.of() : elements.get().stream().map(Element::fromId).filter(java.util.Objects::nonNull).toList();
+    }
     public ResourceLocation character() { return ResourceLocation.fromNamespaceAndPath("blackclover", id); }
     public ResourceLocation magic() { return magic.get().isBlank() ? null : ResourceLocation.tryParse(magic.get()); }
     public int level() { return level.get(); }
@@ -163,7 +191,7 @@ public enum RpgNpcDefinition {
     public Spawn spawn() { return spawn; }
 
     public double bonus(RpgStat stat) {
-        return Mth.clamp(rank().bonus(stat) + personalBonus(stat), -stat.cap / 4, RpgConfig.cap(stat));
+        return Mth.clamp(rank().bonus(stat) + personalBonus(stat), -stat.cap, RpgConfig.cap(stat));
     }
 
     /** Statistique et race du PNJ, sans le bonus de grade. */
@@ -175,6 +203,21 @@ public enum RpgNpcDefinition {
                         ForgeConfigSpec.IntValue minimumLevel, ForgeConfigSpec.IntValue respawnDelay,
                         ForgeConfigSpec.BooleanValue unique, ForgeConfigSpec.ConfigValue<List<? extends String>> biomes,
                         ForgeConfigSpec.ConfigValue<List<? extends String>> dimensions) {}
+
+    private List<String> defaultElements() {
+        List<Element> known = switch (this) {
+            case BANDIT -> List.of(Element.FIRE, Element.EARTH);
+            case CLOVER_KNIGHT -> List.of(Element.WATER, Element.WIND, Element.FIRE);
+            case CLOVER_INTERMEDIATE, CLOVER_SENIOR -> List.of(Element.WATER, Element.WIND, Element.FIRE, Element.LIGHTNING);
+            case SCOUT -> List.of(Element.ICE, Element.WATER);
+            case CAPTAIN -> List.of(Element.ICE, Element.LIGHTNING);
+            case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
+            case ICE_DISCIPLE -> List.of(Element.ICE);
+            case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI -> List.of();
+        };
+        return known.stream().map(Element::id).toList();
+    }
 
     private double defaultStat(RpgStat stat) {
         return switch (this) {
@@ -190,6 +233,12 @@ public enum RpgNpcDefinition {
             case GUARD -> stat == RpgStat.RESISTANCE ? .04 : 0;
             // Le capitaine du Taureau noir frappe plus fort qu'un capitaine ordinaire.
             case YAMI -> stat == RpgStat.STRENGTH ? .1 : 0;
+            // Premier adversaire du jeu : aux poings et sans esquive, un joueur niveau 1 bat un bandit, pas trois.
+            case BANDIT -> switch (stat) {
+                case STRENGTH -> -.55;
+                case MAGIC -> -.4;
+                default -> 0;
+            };
             // Souverain de l'Enfer : sa magie et ses poings depassent ceux de l'Empereur-Mage, et il encaisse mieux.
             case LUCIFERO -> switch (stat) {
                 case MAGIC -> .39;
@@ -209,7 +258,7 @@ public enum RpgNpcDefinition {
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
             def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
-                    () -> def == LICHT || def == PATRY ? List.of(JULIUS.defaultFaction)
+                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE ? List.of(JULIUS.defaultFaction)
                             : def == LUCIFERO ? List.of("clover_magic_knights", "diamond_mages", "spade_patrol",
                             "road_bandits", "elf_apostles", "eye_of_the_midnight_sun") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -242,6 +291,9 @@ public enum RpgNpcDefinition {
                     () -> def == JULIUS ? List.of("chrono_stasis", "chrono_stasis_grigora", "time_acceleration",
                             "accelerated_aging", "time_reversal", "chrono_anastasis") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
+            def.elements = builder.comment("Elements possibles d'un mage sans nom, un par individu. Ignore si magic est rempli.")
+                    .defineListAllowEmpty(List.of("elements"), def::defaultElements,
+                            value -> value instanceof String id && Element.fromId(id) != null);
             def.behavior = builder.defineEnum("behavior",
                     def == BANDIT || def == LUCIFERO ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
             def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
@@ -255,6 +307,10 @@ public enum RpgNpcDefinition {
                 // Lucifero se bat surtout a la gravite, a distance, comme Julius au temps ; ses poings au contact.
                 case LUCIFERO -> CombatProfile.RANGED;
                 case YAMI -> CombatProfile.MELEE;
+                case CLOVER_INTERMEDIATE -> CombatProfile.BALANCED;
+                case CLOVER_SENIOR -> CombatProfile.MELEE;
+                // Les mages de l'Oeil restent a distance et laissent parler leur magie.
+                case ICE_DISCIPLE, HOODED_MAGE -> CombatProfile.RANGED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
                     def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
@@ -269,7 +325,7 @@ public enum RpgNpcDefinition {
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);
             builder.push("stats");
             for (RpgStat stat : RpgStat.values()) {
-                def.stats.put(stat, builder.defineInRange(stat.id(), def.defaultStat(stat), -stat.cap / 4, stat.cap));
+                def.stats.put(stat, builder.defineInRange(stat.id(), def.defaultStat(stat), -stat.cap, stat.cap));
             }
             builder.pop();
             def.spawn = new Spawn(builder.defineInRange("chancePerCheck", def.defaultChance, 0, 1),

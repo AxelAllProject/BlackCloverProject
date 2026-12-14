@@ -2,6 +2,8 @@ package com.blackclover.mod.registry;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.entity.DarkEffectEntity;
+import com.blackclover.mod.entity.ElementBoltEntity;
+import com.blackclover.mod.entity.ElementFieldEntity;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
@@ -41,6 +43,18 @@ public final class ModEntities {
                     .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(1).noSave().fireImmune()
                     .build(BlackClover.MODID + ":dark_effect"));
 
+    /** Projectile elementaire des mages sans nom. */
+    public static final RegistryObject<EntityType<ElementBoltEntity>> ELEMENT_BOLT = ENTITIES.register("element_bolt",
+            () -> EntityType.Builder.<ElementBoltEntity>of(ElementBoltEntity::new, MobCategory.MISC)
+                    .sized(.45f, .45f).clientTrackingRange(6).updateInterval(5).noSave().fireImmune()
+                    .build(BlackClover.MODID + ":element_bolt"));
+
+    /** Zone elementaire annoncee au sol des mages sans nom. */
+    public static final RegistryObject<EntityType<ElementFieldEntity>> ELEMENT_FIELD = ENTITIES.register("element_field",
+            () -> EntityType.Builder.<ElementFieldEntity>of(ElementFieldEntity::new, MobCategory.MISC)
+                    .sized(.5f, .5f).clientTrackingRange(6).updateInterval(20).noSave().fireImmune()
+                    .build(BlackClover.MODID + ":element_field"));
+
     /** Grimoire qui flotte a cote de son porteur (modele Blockbench). */
     public static final RegistryObject<EntityType<FloatingGrimoireEntity>> FLOATING_GRIMOIRE = ENTITIES.register("floating_grimoire",
             () -> EntityType.Builder.<FloatingGrimoireEntity>of(FloatingGrimoireEntity::new, MobCategory.MISC)
@@ -59,6 +73,10 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<RpgNpcEntity>> CAPTAIN = npc(RpgNpcDefinition.CAPTAIN);
     public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_KNIGHT = npc(RpgNpcDefinition.CLOVER_KNIGHT);
     public static final RegistryObject<EntityType<RpgNpcEntity>> BANDIT = npc(RpgNpcDefinition.BANDIT);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_INTERMEDIATE = npc(RpgNpcDefinition.CLOVER_INTERMEDIATE);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> CLOVER_SENIOR = npc(RpgNpcDefinition.CLOVER_SENIOR);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> ICE_DISCIPLE = npc(RpgNpcDefinition.ICE_DISCIPLE);
+    public static final RegistryObject<EntityType<RpgNpcEntity>> HOODED_MAGE = npc(RpgNpcDefinition.HOODED_MAGE);
     /** Licht est retire du jeu ({@link RpgNpcDefinition#retired}) : type garde pour les sauvegardes et les GameTests. */
     public static final RegistryObject<EntityType<RpgNpcEntity>> LICHT = npc(RpgNpcDefinition.LICHT);
     public static final RegistryObject<EntityType<PatryEntity>> PATRY = ENTITIES.register("patry",
@@ -97,8 +115,12 @@ public final class ModEntities {
         event.put(SCOUT.get(), RpgNpcEntity.createAttributes().build());
         event.put(CAPTAIN.get(), RpgNpcEntity.createAttributes().build());
         event.put(CLOVER_KNIGHT.get(), RpgNpcEntity.createAttributes().build());
+        event.put(CLOVER_INTERMEDIATE.get(), RpgNpcEntity.createAttributes().build());
+        event.put(CLOVER_SENIOR.get(), RpgNpcEntity.createAttributes().build());
+        event.put(ICE_DISCIPLE.get(), RpgNpcEntity.createAttributes().add(Attributes.ARMOR, 2).build());
+        event.put(HOODED_MAGE.get(), RpgNpcEntity.createAttributes().add(Attributes.ARMOR, 2).build());
         event.put(BANDIT.get(), RpgNpcEntity.createAttributes()
-                .add(Attributes.MAX_HEALTH, 25).add(Attributes.ARMOR, 1).add(Attributes.ATTACK_DAMAGE, 2.6).build());
+                .add(Attributes.MAX_HEALTH, 9).add(Attributes.ARMOR, 1).add(Attributes.ATTACK_DAMAGE, 2.6).build());
         event.put(LICHT.get(), RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)

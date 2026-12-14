@@ -24,10 +24,13 @@ public final class RpgDiplomacy {
     }
 
     public static Relation between(RpgNpcEntity a, RpgNpcEntity b) {
-        if (a.definition().faction().equals(b.definition().faction())) return Relation.ALLIED;
-        if (a.definition().hostileToFaction(b.definition().faction())
-                || b.definition().hostileToFaction(a.definition().faction())) return Relation.HOSTILE;
-        return a.definition().kingdom().relationTo(b.definition().kingdom());
+        return between(a.definition(), b.definition());
+    }
+
+    public static Relation between(RpgNpcDefinition a, RpgNpcDefinition b) {
+        if (a.faction().equals(b.faction())) return Relation.ALLIED;
+        if (a.hostileToFaction(b.faction()) || b.hostileToFaction(a.faction())) return Relation.HOSTILE;
+        return a.kingdom().relationTo(b.kingdom());
     }
 
     static void onProvoked(RpgNpcEntity npc, ServerPlayer player, RpgProfile profile) {
@@ -38,8 +41,8 @@ public final class RpgDiplomacy {
 
     static void onVictory(RpgNpcEntity npc, RpgProfile profile) {
         RpgKingdom kingdom = npc.definition().kingdom();
-        // Les elfes vivent a Clover sans le servir : les combattre ne trahit pas le royaume, au contraire.
-        if (StoryLine.elf(npc.definition())) {
+        // L'Oeil et les elfes vivent a Clover sans le servir : les combattre ne trahit pas le royaume, au contraire.
+        if (StoryLine.elvenCause(npc.definition())) {
             if (StoryLine.relation(profile, npc.definition()) == Relation.HOSTILE) {
                 profile.adjustReputation(profile.kingdom(), RpgConfig.REPUTATION_VICTORY.get());
             }

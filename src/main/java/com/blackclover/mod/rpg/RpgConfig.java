@@ -26,6 +26,7 @@ public final class RpgConfig {
     public static ForgeConfigSpec.BooleanValue MANUAL_NPC_REWARDS;
     public static ForgeConfigSpec.IntValue ADVANCEMENT_XP;
     public static ForgeConfigSpec.IntValue SPAWN_INTERVAL;
+    public static ForgeConfigSpec.DoubleValue SKIRMISH_CHANCE;
     public static ForgeConfigSpec.DoubleValue NPC_COMBAT_SPEED_PER_RANK;
     public static ForgeConfigSpec.DoubleValue NPC_HEALTH_MULTIPLIER;
     public static ForgeConfigSpec.IntValue REPUTATION_HOSTILE;
@@ -77,6 +78,8 @@ public final class RpgConfig {
         RpgRace.define(builder);
         RpgKingdom.define(builder);
         SPAWN_INTERVAL = builder.defineInRange("npcSpawnCheckTicks", 600, 100, 72_000);
+        SKIRMISH_CHANCE = builder.comment("Chance qu'un groupe ennemi apparaisse en face d'un groupe de mages sans nom")
+                .defineInRange("skirmishChance", .35, 0, 1);
         NPC_COMBAT_SPEED_PER_RANK = builder.comment("Movement and dash speed multiplier step per NPC rank during combat")
                 .defineInRange("npcCombatSpeedPerRank", .065, 0, .125);
         NPC_HEALTH_MULTIPLIER = builder.comment("Multiplies every RPG NPC's maximum health, after its Vitality")

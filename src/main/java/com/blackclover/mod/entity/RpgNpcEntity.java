@@ -5,7 +5,12 @@ import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.ai.NpcCombatGoal;
 import com.blackclover.mod.entity.ai.NpcEndurance;
+import com.blackclover.mod.entity.ai.NpcSquadGoal;
+import com.blackclover.mod.magic.MagicAttribute;
+import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
+import com.blackclover.mod.magic.element.Element;
+import com.blackclover.mod.magic.element.ElementMagic;
 import com.blackclover.mod.rpg.RpgStat;
 import com.blackclover.mod.rpg.RpgDiplomacy;
 import com.blackclover.mod.rpg.RpgKingdom.Relation;
@@ -13,11 +18,15 @@ import com.blackclover.mod.rpg.RpgNpcDefinition;
 import com.blackclover.mod.rpg.RpgRank;
 import com.blackclover.mod.rpg.RpgStats;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -41,7 +50,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -49,7 +60,13 @@ public class RpgNpcEntity extends PathfinderMob {
     private final RpgNpcDefinition definition;
     private final Map<UUID, Long> grudges = new HashMap<>();
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private static final EntityDataAccessor<Byte> ELEMENT = SynchedEntityData.defineId(RpgNpcEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> OUTFIT = SynchedEntityData.defineId(RpgNpcEntity.class, EntityDataSerializers.BYTE);
+    /** Variantes de visage et de cheveux par tenue ({@code tools/make_mage_outfits.py}). */
+    public static final int OUTFITS = 3;
     private float mana = Float.NaN;
+    /** Groupe de ce mage sans nom, ou null s'il est seul. Le plus grade le mene ({@link #squadLeader}). */
+    private UUID squad;
     private boolean natural;
     private boolean manualSpawn;
     private long nextTargetSearch;
@@ -61,6 +78,64 @@ public class RpgNpcEntity extends PathfinderMob {
     public RpgNpcEntity(EntityType<? extends RpgNpcEntity> type, Level level, RpgNpcDefinition definition) {
         super(type, level);
         this.definition = definition;
+        // Tire des la creation : oeuf, commande, apparition naturelle et PNJ d'une ancienne sauvegarde en ont tous un.
+        // Une sauvegarde qui connait deja l'element le remplace aussitot.
+        if (!level.isClientSide) {
+            List<Element> known = definition.elements();
+            if (!known.isEmpty()) setElement(known.get(random.nextInt(known.size())));
+            entityData.set(OUTFIT, (byte) random.nextInt(OUTFITS));
+        }
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(ELEMENT, (byte) -1);
+        entityData.define(OUTFIT, (byte) 0);
+    }
+
+    /** Element de ce mage sans nom, connu du client ; null pour un personnage qui a sa propre magie. */
+    @Nullable
+    public Element element() {
+        int index = entityData.get(ELEMENT);
+        return index < 0 || index >= Element.values().length ? null : Element.values()[index];
+    }
+
+    public void setElement(@Nullable Element element) {
+        entityData.set(ELEMENT, (byte) (element == null ? -1 : element.ordinal()));
+    }
+
+    /** Variante de visage et de cheveux, de 0 a {@link #OUTFITS} exclu. */
+    public int outfit() { return Math.floorMod(entityData.get(OUTFIT), OUTFITS); }
+
+    /** Magie de ce PNJ : celle de sa fiche, sinon celle de son element, sinon aucune. */
+    @Nullable
+    public MagicAttribute magic() {
+        MagicAttribute own = MagicAttributes.get(definition.magic());
+        return own != null || element() == null ? own : MagicAttributes.of(element());
+    }
+
+    public boolean knowsSpell(String id) {
+        return definition.knowsSpell(id) || magic() instanceof ElementMagic magic && magic.knows(this, id);
+    }
+
+    /** A-t-il au moins un sort a lancer ? */
+    public boolean knowsMagic() {
+        MagicAttribute magic = magic();
+        return magic != null && magic.spells().stream().anyMatch(spell -> knowsSpell(spell.id()));
+    }
+
+    public void joinSquad(@Nullable UUID id) { squad = id; }
+    @Nullable public UUID squad() { return squad; }
+
+    /** Le plus grade du groupe a portee, lui-meme compris ; a grade egal, toujours le meme. Null sans groupe. */
+    @Nullable
+    public RpgNpcEntity squadLeader() {
+        if (squad == null) return null;
+        return level().getEntitiesOfClass(RpgNpcEntity.class, getBoundingBox().inflate(40, 16, 40),
+                        npc -> npc.isAlive() && squad.equals(npc.squad)).stream()
+                .max(Comparator.<RpgNpcEntity>comparingDouble(npc -> npc.definition.rank().power()).thenComparing(Entity::getUUID))
+                .orElse(this);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -76,6 +151,7 @@ public class RpgNpcEntity extends PathfinderMob {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new NpcCombatGoal(this));
+        goalSelector.addGoal(5, new NpcSquadGoal(this));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, .8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
@@ -198,6 +274,13 @@ public class RpgNpcEntity extends PathfinderMob {
         for (LivingEntity candidate : level().getEntitiesOfClass(LivingEntity.class,
                 getBoundingBox().inflate(range, Math.min(range, 12), range),
                 e -> e instanceof RpgNpcEntity || e instanceof ServerPlayer)) {
+            // Un groupe se bat ensemble : il prend pour cible celle d'un camarade.
+            if (squad != null && candidate instanceof RpgNpcEntity mate && mate != this && squad.equals(mate.squad)
+                    && mate.getTarget() != null && mate.getTarget().isAlive()
+                    && distanceToSqr(mate.getTarget()) < range * range && mayFight(mate.getTarget())) {
+                setTarget(mate.getTarget());
+                return;
+            }
             if (candidate instanceof RpgNpcEntity ally && ally != this && distanceToSqr(ally) < 100
                     && RpgDiplomacy.between(this, ally) == Relation.ALLIED) {
                 LivingEntity attacker = ally.getLastHurtByMob();
@@ -331,6 +414,9 @@ public class RpgNpcEntity extends PathfinderMob {
         if (manualSpawn) tag.putBoolean("BlackCloverManualNpc", true);
         if (Float.isFinite(mana)) tag.putFloat("BlackCloverNpcMana", mana);
         if (ultimateSpent) tag.putBoolean("BlackCloverUltimateSpent", true);
+        if (element() != null) tag.putString("BlackCloverElement", element().id());
+        if (definition.nameless()) tag.putByte("BlackCloverOutfit", (byte) outfit());
+        if (squad != null) tag.putUUID("BlackCloverSquad", squad);
     }
 
     @Override
@@ -340,6 +426,10 @@ public class RpgNpcEntity extends PathfinderMob {
         manualSpawn = tag.getBoolean("BlackCloverManualNpc");
         ultimateSpent = tag.getBoolean("BlackCloverUltimateSpent") || tag.getBoolean("LuciferoUnleashed");
         mana = tag.contains("BlackCloverNpcMana") ? Math.max(0, tag.getFloat("BlackCloverNpcMana")) : Float.NaN;
+        Element saved = Element.fromId(tag.getString("BlackCloverElement"));
+        if (saved != null && !definition.elements().isEmpty()) setElement(saved);
+        if (tag.contains("BlackCloverOutfit")) entityData.set(OUTFIT, tag.getByte("BlackCloverOutfit"));
+        squad = tag.hasUUID("BlackCloverSquad") ? tag.getUUID("BlackCloverSquad") : null;
         if (!level().isClientSide) RpgStats.applyAttributesOnLoad(this);
     }
 }

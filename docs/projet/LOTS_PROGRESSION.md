@@ -6,7 +6,7 @@ Suite de [PROGRESSION.md](../gameplay/PROGRESSION.md). Chaque lot est un prompt 
 
 | Lot | Contenu | Dépend de | Ouvre |
 |---|---|---|---|
-| **A** | Mages de base : tenues et magies élémentaires | — | rend les chapitres 1 à 3 vivants |
+| **A** ✅ | Mages de base : tenues et magies élémentaires | — | rend les chapitres 1 à 3 vivants |
 | **B** | Peau de mana et Zone de mana | — (en parallèle de A) | premiers déblocages |
 | **C** | Revchi et Heath Grice, puis Lotus et Mars | A | boss des chapitres 1 à 3 |
 | **D** | Rades, Valtos, Sally, Catherine, morts-vivants | A | chapitre 4 |
@@ -38,7 +38,7 @@ Pour tout **personnage nommé**, ajoute :
 
 ## Prompts
 
-### Lot A : mages de base
+### Lot A : mages de base ✅
 
 > Donne vie aux mages sans nom (PROGRESSION.md, section 7). Aujourd'hui, bandit, chevalier de Clover, éclaireur, capitaine et garde portent des apparences vanilla et n'ont aucune magie.
 >

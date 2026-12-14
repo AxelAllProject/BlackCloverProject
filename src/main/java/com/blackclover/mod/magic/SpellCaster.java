@@ -201,8 +201,8 @@ public final class SpellCaster {
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
         if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || npc.isCommittedToSpell() || TimeStop.isFrozen(npc)
                 || com.blackclover.mod.magic.gravity.DevilPresence.pinned(npc)
-                || !target.isAlive() || !npc.mayFight(target) || !npc.definition().knowsSpell(spellId)) return false;
-        MagicAttribute magic = MagicAttributes.get(npc.definition().magic());
+                || !target.isAlive() || !npc.mayFight(target) || !npc.knowsSpell(spellId)) return false;
+        MagicAttribute magic = npc.magic();
         if (magic == null) return false;
         Spell spell = magic.spells().stream().filter(candidate -> candidate.id().equals(spellId)).findFirst().orElse(null);
         if (spell == null || !npc.canPay(spell) || com.blackclover.mod.combat.CombatEngine.isGuardHeld(npc)

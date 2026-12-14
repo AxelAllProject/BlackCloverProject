@@ -59,6 +59,11 @@ public final class TimeClientEvents {
             event.registerEntityRenderer(ModEntities.CAPTAIN.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.CLOVER_KNIGHT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.BANDIT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            for (var mage : java.util.List.of(ModEntities.CLOVER_INTERMEDIATE, ModEntities.CLOVER_SENIOR, ModEntities.ICE_DISCIPLE, ModEntities.HOODED_MAGE)) {
+                event.registerEntityRenderer(mage.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
+            }
+            event.registerEntityRenderer(ModEntities.ELEMENT_BOLT.get(), com.blackclover.mod.client.render.ElementRenderer::new);
+            event.registerEntityRenderer(ModEntities.ELEMENT_FIELD.get(), com.blackclover.mod.client.render.ElementRenderer::new);
             event.registerEntityRenderer(ModEntities.LICHT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.PATRY.get(), com.blackclover.mod.client.render.ClientRenderers::patry);
             event.registerEntityRenderer(ModEntities.JULIUS.get(), com.blackclover.mod.client.render.ClientRenderers::julius);

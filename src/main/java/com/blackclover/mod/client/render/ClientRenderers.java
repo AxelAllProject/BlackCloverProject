@@ -71,27 +71,20 @@ public final class ClientRenderers {
 
     public static HumanoidMobRenderer<RpgNpcEntity, CombatPlayerModel<RpgNpcEntity>> npc(EntityRendererProvider.Context ctx) {
         return new HumanoidMobRenderer<>(ctx, new CombatPlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), .48f) {
-            private static final ResourceLocation GUARD = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
-            private static final ResourceLocation SCOUT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/alex.png");
-            private static final ResourceLocation CAPTAIN = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/noor.png");
-            private static final ResourceLocation CLOVER_KNIGHT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/sunny.png");
-            private static final ResourceLocation BANDIT = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png");
             private static final ResourceLocation LICHT = ResourceLocation.fromNamespaceAndPath("blackclover", "textures/entity/licht.png");
+            /** Une texture par tenue et par variante ({@code tools/make_mage_outfits.py}). */
+            private final HashMap<String, ResourceLocation> outfits = new HashMap<>();
 
             {
                 addLayer(new ScabbardLayer<>(this));
+                addLayer(new MageGearLayer(this));
             }
 
             @Override
             public ResourceLocation getTextureLocation(RpgNpcEntity entity) {
-                return switch (entity.definition()) {
-                    case GUARD -> GUARD;
-                    case CAPTAIN -> CAPTAIN;
-                    case CLOVER_KNIGHT -> CLOVER_KNIGHT;
-                    case BANDIT -> BANDIT;
-                    case LICHT -> LICHT;
-                    default -> SCOUT;
-                };
+                if (!MageGearLayer.dresses(entity.definition())) return LICHT;
+                return outfits.computeIfAbsent("textures/entity/mage/" + entity.definition().id() + "_" + entity.outfit() + ".png",
+                        path -> ResourceLocation.fromNamespaceAndPath("blackclover", path));
             }
         };
     }

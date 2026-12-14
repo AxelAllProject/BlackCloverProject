@@ -28,6 +28,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,9 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = BlackClover.MODID)
 public final class RpgNpcSpawns {
+    /** Sous ce niveau, un groupe se limite a deux mages. */
+    public static final int BEGINNER_LEVEL = 4;
+
     private RpgNpcSpawns() {}
 
     @SubscribeEvent
@@ -60,12 +64,21 @@ public final class RpgNpcSpawns {
                     .toList();
             if (candidates.isEmpty()) continue;
             ServerPlayer player = candidates.get(level.random.nextInt(candidates.size()));
+            int playerLevel = ManaCapability.get(player).map(data -> data.level()).orElse(1);
             double chance = ManaCapability.get(player).map(data -> StoryLine.spawnChance(data.rpg(), definition))
                     .orElse(rule.chance().get());
             if (level.random.nextDouble() >= chance) continue;
             for (int attempt = 0; attempt < 6; attempt++) {
                 BlockPos site = nearbySurface(level, player, level.random);
-                if (site != null && spawn(level, site, definition, ledger)) break;
+                if (site == null || !biomeAllowed(level, site, rule.biomes().get())) continue;
+                if (!definition.nameless()) {
+                    if (spawn(level, site, definition, ledger) != null) break;
+                    continue;
+                }
+                List<RpgNpcEntity> squad = spawnSquad(level, site, definition, squadSize(level.random, playerLevel), playerLevel, active);
+                if (squad.isEmpty()) continue;
+                if (level.random.nextDouble() < RpgConfig.SKIRMISH_CHANCE.get()) spawnRivals(level, site, definition, playerLevel, active);
+                break;
             }
         }
     }
@@ -78,19 +91,98 @@ public final class RpgNpcSpawns {
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
     }
 
-    private static boolean spawn(ServerLevel level, BlockPos pos, RpgNpcDefinition definition, Ledger ledger) {
+    /** Deux a quatre mages. Pres d'un debutant, deux au plus : trois bandits ensemble le tuent. */
+    public static int squadSize(RandomSource random, int playerLevel) {
+        return playerLevel < BEGINNER_LEVEL ? 2 : 2 + random.nextInt(3);
+    }
+
+    /**
+     * Groupe de mages sans nom : {@code leader} le mene, les autres sont de sa faction et jamais plus grades que lui.
+     * Les plafonds de chaque fiche comptent tous les membres ; le biome est a verifier avant l'appel. Liste vide si le lieu ne permet pas au moins deux mages.
+     */
+    public static List<RpgNpcEntity> spawnSquad(ServerLevel level, BlockPos site, RpgNpcDefinition leader, int size,
+                                                int playerLevel, Map<RpgNpcDefinition, Integer> active) {
+        List<RpgNpcEntity> squad = new ArrayList<>();
+        RpgNpcEntity chief = spawn(level, site, leader, ledger(level));
+        if (chief == null) return squad;
+        UUID id = UUID.randomUUID();
+        chief.joinSquad(id);
+        squad.add(chief);
+        active.merge(leader, 1, Integer::sum);
+        for (int attempt = 0; attempt < 24 && squad.size() < size; attempt++) {
+            RpgNpcDefinition recruit = recruit(level, leader, playerLevel, active);
+            if (recruit == null) break;
+            double angle = level.random.nextDouble() * Math.PI * 2, radius = 1.8 + level.random.nextDouble() * 2.4;
+            BlockPos column = site.offset((int) Math.round(Math.cos(angle) * radius), 0, (int) Math.round(Math.sin(angle) * radius));
+            // Sol praticable a la hauteur du chef : ni cime au-dessus de lui, ni fond de ravin.
+            RpgNpcEntity member = null;
+            for (int y = 3; y >= -3 && member == null; y--) member = place(level, column.above(y), recruit);
+            if (member == null) continue;
+            member.joinSquad(id);
+            squad.add(member);
+            active.merge(recruit, 1, Integer::sum);
+        }
+        if (squad.size() > 1 || size < 2) return squad;
+        active.merge(leader, -1, Integer::sum);
+        chief.discard();
+        return new ArrayList<>();
+    }
+
+    /** Un camarade au hasard : meme faction, grade egal ou inferieur, plafond et niveau minimal respectes. */
+    private static RpgNpcDefinition recruit(ServerLevel level, RpgNpcDefinition leader, int playerLevel, Map<RpgNpcDefinition, Integer> active) {
+        List<RpgNpcDefinition> choices = new ArrayList<>();
+        for (RpgNpcDefinition other : RpgNpcDefinition.values()) {
+            if (!other.nameless() || !other.faction().equals(leader.faction()) || other.rank().power() > leader.rank().power()
+                    || other.spawn().minimumLevel().get() > playerLevel || full(other, active)) continue;
+            choices.add(other);
+        }
+        // Un chef a surtout des subordonnes : il ne recrute un egal que faute de moins grade.
+        List<RpgNpcDefinition> below = choices.stream().filter(other -> other.rank().power() < leader.rank().power()).toList();
+        if (!below.isEmpty()) choices = below;
+        return choices.isEmpty() ? null : choices.get(level.random.nextInt(choices.size()));
+    }
+
+    /** Un groupe ennemi a portee de vue du premier : le monde se bat sans attendre le joueur. */
+    private static void spawnRivals(ServerLevel level, BlockPos site, RpgNpcDefinition first, int playerLevel,
+                                    Map<RpgNpcDefinition, Integer> active) {
+        List<RpgNpcDefinition> rivals = new ArrayList<>();
+        for (RpgNpcDefinition other : RpgNpcDefinition.values()) {
+            if (other.nameless() && RpgDiplomacy.between(first, other) == RpgKingdom.Relation.HOSTILE && !full(other, active)
+                    && other.spawn().chance().get() > 0 && other.spawn().minimumLevel().get() <= playerLevel
+                    && other.spawn().dimensions().get().contains(level.dimension().location().toString())
+                    && (level.getDifficulty() != Difficulty.PEACEFUL || other.behavior() != RpgNpcDefinition.Temperament.HOSTILE)) rivals.add(other);
+        }
+        for (int attempt = 0; attempt < 8 && !rivals.isEmpty(); attempt++) {
+            RpgNpcDefinition rival = rivals.get(level.random.nextInt(rivals.size()));
+            double angle = level.random.nextDouble() * Math.PI * 2, radius = 13 + level.random.nextInt(6);
+            BlockPos column = site.offset((int) (Math.cos(angle) * radius), 0, (int) (Math.sin(angle) * radius));
+            if (!level.hasChunkAt(column) || !level.isPositionEntityTicking(column)) continue;
+            BlockPos spot = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            if (biomeAllowed(level, spot, rival.spawn().biomes().get())
+                    && !spawnSquad(level, spot, rival, squadSize(level.random, playerLevel), playerLevel, active).isEmpty()) return;
+        }
+    }
+
+    private static boolean full(RpgNpcDefinition definition, Map<RpgNpcDefinition, Integer> active) {
+        return active.getOrDefault(definition, 0) >= definition.spawn().cap().get();
+    }
+
+    private static RpgNpcEntity spawn(ServerLevel level, BlockPos pos, RpgNpcDefinition definition, Ledger ledger) {
+        RpgNpcEntity npc = place(level, pos, definition);
+        if (npc != null && definition.spawn().unique().get()) ledger.reserve(definition, npc.getUUID());
+        return npc;
+    }
+
+    private static RpgNpcEntity place(ServerLevel level, BlockPos pos, RpgNpcDefinition definition) {
         if (!level.getWorldBorder().isWithinBounds(pos) || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
                 || !level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()
-                || level.hasNearbyAlivePlayer(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 22)
-                || !biomeAllowed(level, pos, definition.spawn().biomes().get())) return false;
+                || level.hasNearbyAlivePlayer(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 22)) return null;
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(definition.character());
-        if (type == null || !(type.create(level) instanceof RpgNpcEntity npc)) return false;
+        if (type == null || !(type.create(level) instanceof RpgNpcEntity npc)) return null;
         npc.moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, level.random.nextFloat() * 360, 0);
-        if (!level.noCollision(npc) || !ForgeEventFactory.checkSpawnPosition(npc, level, MobSpawnType.NATURAL)) return false;
+        if (!level.noCollision(npc) || !ForgeEventFactory.checkSpawnPosition(npc, level, MobSpawnType.NATURAL)) return null;
         ForgeEventFactory.onFinalizeSpawn(npc, level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null, null);
-        if (npc.isSpawnCancelled() || !level.addFreshEntity(npc)) return false;
-        if (definition.spawn().unique().get()) ledger.reserve(definition, npc.getUUID());
-        return true;
+        return npc.isSpawnCancelled() || !level.addFreshEntity(npc) ? null : npc;
     }
 
     private static boolean biomeAllowed(ServerLevel level, BlockPos pos, List<? extends String> biomes) {

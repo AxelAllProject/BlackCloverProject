@@ -69,8 +69,9 @@ Une fois Yami vaincu, le joueur du camp de l'Enfer a versé 280 points sur 1 000
 
 | Faction | Chevaliers | Enfer |
 |---|---|---|
-| Elfes (Œil du Soleil de minuit) | Hostiles, puis **alliés** une fois le chapitre 9 terminé | Toujours hostiles |
-| Elfes, joueur de race elfe | Neutres dès le début | Hostiles |
+| Elfes (Patry, apôtres) | Hostiles, puis **alliés** une fois le chapitre 9 terminé | Toujours hostiles |
+| Humains de l'Œil du Soleil de minuit | **Toujours hostiles** : le démon vaincu, eux n'ont été trompés par personne | Toujours hostiles |
+| Elfes et humains de l'Œil, joueur de race elfe | Neutres dès le début | Hostiles |
 | Démons | Hostiles | Neutres : ils laissent passer les leurs |
 | Cible du chapitre en cours | Hostile, sans coût de réputation | Idem |
 | Le reste | Réputation et diplomatie habituelles | Idem |
@@ -132,21 +133,50 @@ Un personnage est « fait » quand il a **tout** : modèle Blockbench dédié, a
 
 Entre deux personnages connus, le joueur croise des mages sans nom. Ils font l'XP du début et peuplent toute l'aventure.
 
-| Mage | Faction | Rang | Magie | Chapitres |
-|---|---|---|---|---|
-| Bandit ✅ | `road_bandits` | Apprenti | aucune → feu ou terre simple | 1–2 |
-| Chevalier de Clover ✅ | `clover_magic_knights` | Junior | aucune → eau, vent, feu | tous |
-| Éclaireur, capitaine de Spade ✅ | `spade_patrol` | Junior, Capitaine | aucune → glace, brume | 2+ |
-| Garde de Diamond ✅ | `diamond_mages` | Supérieur | aucune → cristal, roche | 3, 7 |
-| Chevalier intermédiaire et supérieur de Clover | `clover_magic_knights` | Intermédiaire, Supérieur | eau, vent, feu, foudre | 2+ |
-| Disciple de glace de Heath | `eye_of_the_midnight_sun` | Junior | glace, brume | 2 |
-| Mage encapuchonné de l'Œil | `eye_of_the_midnight_sun` | Intermédiaire | vent, barrière | 4–8 |
-| Mort-vivant de Rades | `eye_of_the_midnight_sun` | Apprenti | aucune | 4 |
-| Elfe réincarné | `elf_apostles` | Grand | variable | 9 |
-| Disciple noir | `dark_disciples` | Vice-capitaine | démoniaque, 40 % | 10–11 |
-| Démon inférieur, démon moyen | `underworld_devils` | Démon inf., moyen | griffes, souffle | 11–12 |
+| Mage | Faction | Rang | Éléments | Joueur | Chapitres |
+|---|---|---|---|---|---|
+| Bandit ✅ | `road_bandits` | Apprenti | feu, terre (projectile seul) | 1+ | 1–2 |
+| Chevalier de Clover ✅ | `clover_magic_knights` | Junior | eau, vent, feu | 1+ | tous |
+| Chevalier intermédiaire ✅, supérieur ✅ | `clover_magic_knights` | Intermédiaire, Supérieur | eau, vent, feu, foudre | 8+, 14+ | 2+ |
+| Éclaireur ✅, capitaine ✅ de Spade | `spade_patrol` | Junior, Capitaine | glace ou eau ; glace ou foudre | 1+, 15+ | 2+ |
+| Garde de Diamond ✅ | `diamond_mages` | Supérieur | terre, foudre | 1+ | 3, 7 |
+| Disciple de glace de Heath ✅ | `eye_of_the_midnight_sun` | Junior | glace | 5+ | 2 |
+| Mage encapuchonné de l'Œil ✅ | `eye_of_the_midnight_sun` | Intermédiaire | vent, terre, foudre | 12+ | 4–8 |
+| Mort-vivant de Rades | `eye_of_the_midnight_sun` | Apprenti | aucune | | 4 |
+| Elfe réincarné | `elf_apostles` | Grand | variable | | 9 |
+| Disciple noir | `dark_disciples` | Vice-capitaine | démoniaque, 40 % | | 10–11 |
+| Démon inférieur, démon moyen | `underworld_devils` | Démon inf., moyen | griffes, souffle | | 11–12 |
 
-✅ : le PNJ existe, mais avec une apparence vanilla et sans magie. Le lot A leur donne une tenue et des sorts.
+✅ : en jeu, avec sa tenue, sa magie et son œuf. « Joueur » : niveau minimal du joueur pour une apparition naturelle.
+
+### 7.1 Leur magie
+
+Six éléments, un seul code (`magic/element/ElementMagic`, réglé par `Element`). Chaque mage en tire **un** à sa création, parmi ceux de sa fiche ; il le garde dans la sauvegarde, et son grimoire en a la couleur. Aucun joueur ne peut choisir ces magies.
+
+| Élément | Projectile | Zone | Marque |
+|---|---|---|---|
+| Feu | Boule de feu | Brasier | Brûle |
+| Eau | Orbe | Geyser | Repousse, éteint |
+| Vent | Lames tournantes | Tourbillon | Soulève |
+| Terre | Rocher, lent et lourd | Pics de pierre | Ralentit |
+| Glace | Lance de glace | Cristaux | Ralentit nettement, givre l'écran |
+| Foudre | Éclair, le plus rapide | Foudroiement | Fige un instant |
+
+- La **zone** s'annonce par un anneau au sol qui se remplit pendant 14 à 22 ticks, puis frappe une seule fois : un pas de côté suffit. Un Apprenti ne la connaît pas.
+- Les dégâts viennent du rang : `(2,2 + 0,55 × puissance) × force de l'élément`, la moitié en plus pour la zone. Les entraves suivent l'écart de rang, comme tous les contrôles.
+- Ces sorts ne cassent aucun bloc et épargnent les alliés du lanceur.
+
+### 7.2 Leurs groupes
+
+- Ils apparaissent par **deux à quatre**, d'une même faction, menés par le plus gradé. Hors combat, les autres le suivent ; s'il tombe, le suivant en grade mène. En combat, ils prennent la même cible.
+- Près d'un joueur de niveau 1 à 3, un groupe compte **deux** mages : trois bandits tuent un débutant.
+- Le bandit est réglé pour ce débutant : 20 PV, −55 % de Force et −40 % de Magie. Mesure en difficulté normale, joueur de niveau 1 aux poings, sans armure, ni esquive, ni sort, ni régénération : 42 victoires sur 42 contre un bandit, 1 sur 13 contre deux, 0 sur 16 contre trois. Esquive, épée et sorts sont faits pour renverser le deux contre un.
+- Un groupe sur trois environ (`skirmishChance`, 0,35) arrive avec un groupe ennemi à portée de vue : la bataille commence sans le joueur.
+- Les personnages uniques restent seuls et ne rejoignent jamais un groupe.
+
+### 7.3 Leurs tenues
+
+`tools/make_mage_outfits.py` dessine tout, sans image source : une peau par variante (trois par mage : visage, cheveux, teinte) et les pièces en volume de `MageGearLayer` (cape, col, épaulières, pans, capuche, grimoire). La cape s'allonge avec le grade. Pour ajouter un mage : une fiche dans `RpgNpcDefinition`, une fonction dans ce script, ses pièces dans `MageGearLayer`.
 
 ## 8. L'équilibre final
 
