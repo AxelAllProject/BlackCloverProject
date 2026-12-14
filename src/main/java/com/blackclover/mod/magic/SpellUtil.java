@@ -34,10 +34,11 @@ public final class SpellUtil {
         return d == null ? null : MagicAttributes.get(d.attributeId());
     }
 
-    /** Multiplicateur de degats : celui de l'attribut pour un joueur, et la Zone de mana pour tous, PNJ compris. */
+    /** Multiplicateur de degats : celui de l'attribut pour un joueur ; Zone de mana et forme pour tous, PNJ compris. */
     public static float powerFactor(LivingEntity caster) {
         MagicAttribute a = caster instanceof ServerPlayer player ? attributeOf(player) : null;
-        return (a == null ? 1f : a.powerFactor((ServerPlayer) caster)) * ManaZone.power(caster);
+        return (a == null ? 1f : a.powerFactor((ServerPlayer) caster)) * ManaZone.power(caster)
+                * com.blackclover.mod.form.Forms.power(caster);
     }
 
     /** Multiplicateur de portee : celui de l'attribut pour un joueur, et la Zone de mana pour tous, PNJ compris. */

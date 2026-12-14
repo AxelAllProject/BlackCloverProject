@@ -442,5 +442,6 @@
   "rpg.blackclover.chapter.throne_of_hell": "Le trône de l’Enfer",
   "rpg.blackclover.chapter.throne_of_hell.detail": "Lucifero règne. Plus pour longtemps.",
   "rpg.blackclover.chapter.last_judgment": "Le dernier jugement",
-  "rpg.blackclover.chapter.last_judgment.detail": "Lucius veut purifier le monde. Tu n’es pas d’accord sur les méthodes."
+  "rpg.blackclover.chapter.last_judgment.detail": "Lucius veut purifier le monde. Tu n’es pas d’accord sur les méthodes.",
+  "message.blackclover.form_locked": "%s : encore à débloquer par l’histoire"
 }

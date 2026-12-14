@@ -120,7 +120,9 @@ public final class StoryLine {
     private static void announce(ServerPlayer player, StoryChapter chapter) {
         player.displayClientMessage(Component.translatable("rpg.blackclover.chapter_done", chapter.number(), chapter.title())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
+        var magic = SpellUtil.attributeOf(player);
         for (StoryUnlock unlock : chapter.unlocks()) {
+            if (!unlock.concerns(magic == null ? null : magic.id())) continue;
             player.displayClientMessage(Component.translatable("rpg.blackclover.unlocked",
                     Component.translatable("rpg.blackclover.unlock." + unlock.id())).withStyle(ChatFormatting.AQUA), false);
         }

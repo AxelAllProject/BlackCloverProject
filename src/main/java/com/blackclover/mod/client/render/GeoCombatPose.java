@@ -21,8 +21,6 @@ import software.bernie.geckolib.core.animation.AnimationProcessor;
  * </ul>
  */
 final class GeoCombatPose {
-    private static final String[] ARMS = {"arm_right", "arm_left"};
-
     /**
      * Rig GeckoLib qui joue les clips.
      *
@@ -30,8 +28,13 @@ final class GeoCombatPose {
      * @param weapon   os de la lame, enfant du bras droit
      * @param legRight os de la jambe droite du personnage (celui de Yami s'appelle leg_left)
      * @param waist    hauteur du pivot du buste sous le cou, en pixels
+     * @param armRight os du bras droit du personnage (celui de Nacht s'appelle arm_left)
      */
-    record Rig(Vector3f legacy, String weapon, String legRight, String legLeft, float waist) {}
+    record Rig(Vector3f legacy, String weapon, String legRight, String legLeft, float waist, String armRight, String armLeft) {
+        Rig(Vector3f legacy, String weapon, String legRight, String legLeft, float waist) {
+            this(legacy, weapon, legRight, legLeft, waist, "arm_right", "arm_left");
+        }
+    }
 
     static final Rig YAMI = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_left", "leg_right", 11);
     static final Rig PATRY = new Rig(new Vector3f(-1, -1, 1), "sword", "leg_right", "leg_left", 11);
@@ -50,9 +53,9 @@ final class GeoCombatPose {
         float progress = frame.progress();
         if (!clip.baked()) {
             Vector3f s = rig.legacy();
-            for (String name : new String[]{"body", "arm_left", "arm_right"}) {
-                blend(processor.getBone(name), clip.sample(name, progress), weight, s);
-            }
+            blend(processor.getBone("body"), clip.sample("body", progress), weight, s);
+            blend(processor.getBone(rig.armRight()), clip.sample("arm_right", progress), weight, s);
+            blend(processor.getBone(rig.armLeft()), clip.sample("arm_left", progress), weight, s);
             blend(processor.getBone(rig.legRight()), clip.sample("leg_right", progress), weight, s);
             blend(processor.getBone(rig.legLeft()), clip.sample("leg_left", progress), weight, s);
             blend(processor.getBone(rig.weapon()), clip.sample("weapon", progress), weight, s);
@@ -71,13 +74,8 @@ final class GeoCombatPose {
             move(body, offset, weight);
         }
         Quaternionf toTorso = new Quaternionf(torso).conjugate();
-        for (String name : ARMS) {
-            CoreGeoBone bone = processor.getBone(name);
-            if (bone == null) continue;
-            Quaternionf current = new Quaternionf(before).mul(rotation(bone));
-            Quaternionf world = current.slerp(geo(CombatPlayerModel.rotation(clip.sample(name, progress))), weight);
-            set(bone, new Quaternionf(toTorso).mul(world));
-        }
+        arm(processor.getBone(rig.armRight()), clip, "arm_right", progress, weight, before, toTorso);
+        arm(processor.getBone(rig.armLeft()), clip, "arm_left", progress, weight, before, toTorso);
         if (head != null) {
             // Comme le modele vanilla : regard compose avec la tete du clip.
             Quaternionf look = rotation(head);
@@ -93,6 +91,15 @@ final class GeoCombatPose {
             Quaternionf current = rotation(weapon);
             set(weapon, current.slerp(geo(CombatPlayerModel.rotation(clip.sample("weapon", progress))), weight));
         }
+    }
+
+    /** Les bras sont enfants du buste : la rotation du clip, donnee a la racine, est ramenee dans son repere. */
+    private static void arm(CoreGeoBone bone, CombatAnimations.Clip clip, String name, float progress, float weight,
+                            Quaternionf before, Quaternionf toTorso) {
+        if (bone == null) return;
+        Quaternionf current = new Quaternionf(before).mul(rotation(bone));
+        Quaternionf world = current.slerp(geo(CombatPlayerModel.rotation(clip.sample(name, progress))), weight);
+        set(bone, new Quaternionf(toTorso).mul(world));
     }
 
     private static void leg(CoreGeoBone bone, CombatAnimations.Clip clip, String name, float progress, float weight) {
