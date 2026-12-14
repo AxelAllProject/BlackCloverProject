@@ -775,6 +775,27 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Client.** Onglet « Histoire » affiché depuis l'écran titre avec des données factices, par un harnais temporaire retiré ensuite : quatre chapitres regardés en français (en cours, avec capacité, à venir, camp de l'Enfer), texte lisible et sans débordement.
 - **Non vérifié.** Aucune partie jouée : rythme des apparitions, durée d'un chapitre, infobulles, progrès à l'écran, multijoueur. L'équilibre final contre Lucifero est calculé, pas mesuré. La Peau de mana s'annonce au chapitre 3 mais n'a pas encore d'effet (lot B).
 
+### Mages de base (lot A) du 14 décembre 2026
+
+- **Contenu.** Magie élémentaire des PNJ sans nom (six éléments, un projectile et une zone annoncée), tenues par faction, quatre nouveaux PNJ, apparition en groupes. Règles : [PROGRESSION.md](../gameplay/PROGRESSION.md) §7. Aucun paquet réseau ajouté.
+- **Tests ajoutés** (`ElementMageTests`, 11) : les six projectiles touchent et marquent ; les six zones préviennent puis frappent une fois ; sortir de la zone ou se mettre à couvert suffit ; un élément seulement pour les mages sans nom, tiré une fois et conservé en NBT ; les humains de l'Œil ne sont pas des elfes ; groupe mené par le plus gradé, niveaux et plafonds respectés ; deux factions se battent sans joueur ; un débutant bat un bandit et perd contre trois.
+- **Référence avant le lot** (80fab98). 185 tests, 2 échecs : `lightshafttrenchandcraterarerestorable` et `twoshaftsthesameticklosenocrater`.
+- **Débutant contre bandits**, difficulté normale, joueur de niveau 1 aux poings, sans armure, esquive, sort ni régénération :
+
+  | Réglage du bandit | Contre un | Contre deux | Contre trois |
+  |---|---|---|---|
+  | 22 PV, Force −45 %, Magie −30 % | 18 victoires sur 21 | 1 sur 6 | 0 sur 8 |
+  | **Retenu** : 20 PV, Force −55 %, Magie −40 % | 42 sur 42 | 1 sur 13 | 0 sur 16 |
+
+  Le test joue en deux manches gagnantes. Avec une configuration écrite avant ce lot, le bandit garde son ancienne Force et le test `beginnerbeatsonebandit` échoue : c'est arrivé une fois, la passe a été arrêtée et le fichier mis de côté.
+- **Défaut trouvé par les tests.** Les recrues prenaient la hauteur de la carte et non celle du chef : sous un toit ou un surplomb, aucun groupe ne se formait. Corrigé dans `RpgNpcSpawns`.
+- **Commande.** `./gradlew runGameTestServer`, machine très chargée par d'autres programmes (charge de 60 à 170).
+  - Avant fusion du lot B, 196 tests : une passe complète, 1 échec, `twoshaftsthesameticklosenocrater`. Deux autres passes ont été arrêtées avant la fin (ancienne configuration ; passe enlisée à plus de 30 minutes).
+  - Après fusion, 213 tests, cinq passes. Première, en 22 minutes sous forte charge : 4 échecs, `twoshaftsthesameticklosenocrater` (22,5 ms), `kingsfistpullsstrikesandlaunches` (quatre pertes de 0,86 PV après l'atterrissage), puis `chronocataclysmrespectsgameruleandanastasisrestores` et `flashdamageignoresthedestructionrule`, lancés juste après lui. **Les quatre suivantes, machine libérée (charge de 13 à 38), sont entièrement vertes : 213 sur 213.**
+  - Cause probable des trois échecs nouveaux, **non prouvée** : la casse du décor a un budget en temps réel, donc le mur du Poing céderait en retard et la cible y suffoquerait ; ce test en échec ne retire pas son Lucifero, qui perturberait les deux suivants.
+- **Client.** Harnais temporaire gardé hors du dépôt, captures regardées : les neuf tenues en trois variantes (face, dos, profil), les six projectiles, les six zones (annonce, frappe, fin), un combat à trois contre trois. Correction qui en a découlé : le tourbillon de vent virait au blanc. Monde plat laissé à lui-même 3 000 ticks : des groupes de deux apparaissent et Spade attaque Clover sans joueur, constaté dans le journal ; la capture prévue de ce combat spontané l'a manqué.
+- **Non vérifié.** Aucune partie jouée, sons non écoutés, pas de serveur dédié ni de multijoueur réel, apparitions non observées dans un monde à relief.
+
 ### Peau et Zone de mana (lot B) du 14 décembre 2026
 
 - **Contenu.** Peau de mana (passive) et Zone de mana (touche N), deux sorts compatibles par personnage jouable, même règle pour les PNJ de puissance Capitaine ou plus, `/blackclover unlock`, protocole 21. Règles : [PROGRESSION.md](../gameplay/PROGRESSION.md) §5.
