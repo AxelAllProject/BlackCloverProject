@@ -193,17 +193,17 @@ public final class ElementFx {
     // ---------------------------------------------------------------- primitives
 
     /** Halo tourne vers la camera. */
-    private static void glow(DarkShapes s, Vec3 at, float radius, int color, float alpha) {
+    static void glow(DarkShapes s, Vec3 at, float radius, int color, float alpha) {
         s.disc(Pass.GLOW, at, s.right, s.up, radius, color, alpha, 0);
     }
 
     /** Boule translucide, plus dense au bord qu'au centre : un liquide, pas une lumiere. */
-    private static void volume(DarkShapes s, Vec3 at, float radius, int color, float alpha) {
+    static void volume(DarkShapes s, Vec3 at, float radius, int color, float alpha) {
         s.disc(Pass.VOID, at, s.right, s.up, radius, color, alpha * .7f, alpha);
     }
 
     /** Trainee effilee derriere le projectile, courbee par `bend`. */
-    private static void tail(DarkShapes s, Vec3 at, Vec3 heading, Vec3 bend, double length, float width, int color, float alpha) {
+    static void tail(DarkShapes s, Vec3 at, Vec3 heading, Vec3 bend, double length, float width, int color, float alpha) {
         Vec3[] points = new Vec3[6];
         for (int i = 0; i < points.length; i++) {
             double t = i / 5d;
@@ -212,7 +212,7 @@ public final class ElementFx {
         s.strip(Pass.GLOW, points, width, color, alpha);
     }
 
-    private static void crescent(DarkShapes s, Vec3 at, Vec3 u, Vec3 v, float spin, float radius, int color, float alpha) {
+    static void crescent(DarkShapes s, Vec3 at, Vec3 u, Vec3 v, float spin, float radius, int color, float alpha) {
         Vec3[] points = new Vec3[9];
         for (int i = 0; i < points.length; i++) points[i] = at.add(DarkShapes.direction(u, v, spin + i * .3f).scale(radius));
         // Largeur bornee : sur un grand rayon, les croissants superposes du tourbillon tournaient au blanc uni.
@@ -236,7 +236,7 @@ public final class ElementFx {
     }
 
     /** Troncon droit de largeur constante : une ligne brisee garde ses angles. */
-    private static void segment(DarkShapes s, Vec3 a, Vec3 b, float width, int color, float alpha) {
+    static void segment(DarkShapes s, Vec3 a, Vec3 b, float width, int color, float alpha) {
         Vec3 side = b.subtract(a).cross(s.camera().subtract(a));
         if (side.lengthSqr() < 1e-9) return;
         side = side.normalize().scale(width / 2);

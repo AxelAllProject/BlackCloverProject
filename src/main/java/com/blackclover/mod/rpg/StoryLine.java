@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /** Avancee d'un joueur dans l'histoire, et ce qu'elle change : statistiques, capacites, hostilites, apparitions. */
@@ -27,9 +29,34 @@ public final class StoryLine {
     /** Un vrai elfe. Les mages humains de l'Oeil n'ont pas ete trompes par Zagred : eux ne deviennent pas des allies. */
     public static boolean elf(RpgNpcDefinition npc) { return elvenCause(npc) && npc.race() == RpgRace.ELF; }
 
-    /** Chapitre ouvert dont tous les exploits sont obtenus. */
+    /**
+     * Chapitre termine. Il le reste pour toujours : un exploit qu'une mise a jour y ajoute se rattrape ({@link #asked})
+     * sans rouvrir le chapitre, sinon le joueur perdrait son chapitre en cours, la Peau de mana et la paix des elfes.
+     */
     public static boolean completed(RpgProfile profile, StoryChapter chapter) {
-        return chapter.open() && chapter.quests().stream().allMatch(quest -> profile.rewarded(quest.rewardId()));
+        return chapter.open() && (profile.finished(chapter) || earned(profile, chapter));
+    }
+
+    private static boolean earned(RpgProfile profile, StoryChapter chapter) {
+        return chapter.quests().stream().allMatch(quest -> profile.rewarded(quest.rewardId()));
+    }
+
+    /** Termine avant que les chapitres finis soient enregistres : sans compter les exploits arrives depuis. */
+    static boolean finishedBefore(RpgProfile profile, StoryChapter chapter) {
+        return chapter.open() && chapter.quests().stream().allMatch(quest -> quest.addedLater() || profile.rewarded(quest.rewardId()));
+    }
+
+    /** Exploits a obtenir maintenant : ceux du chapitre en cours, et ceux ajoutes depuis a un chapitre deja termine. */
+    public static List<StoryQuest> asked(RpgProfile profile) {
+        StoryCamp camp = StoryCamp.of(profile);
+        if (camp == null) return List.of();
+        List<StoryQuest> asked = new ArrayList<>();
+        for (StoryChapter chapter : StoryChapter.of(camp)) {
+            boolean done = completed(profile, chapter);
+            if (chapter.open()) chapter.quests().stream().filter(quest -> !profile.rewarded(quest.rewardId())).forEach(asked::add);
+            if (!done) break;
+        }
+        return asked;
     }
 
     /** Premier chapitre non termine du camp, ferme compris ; null sans personnage ou une fois l'histoire finie. */
@@ -65,17 +92,19 @@ public final class StoryLine {
 
     static double bonus(RpgProfile profile, RpgStat stat) { return profile.storyShare() * RpgConfig.storyBonus(stat); }
 
-    /** Accorde les exploits atteints du chapitre en cours. Renvoie vrai si quelque chose a change. */
+    /** Accorde les exploits atteints parmi ceux demandes. Renvoie vrai si quelque chose a change. */
     static boolean refresh(ServerPlayer player, ManaData data) {
         RpgProfile profile = data.rpg();
         StoryChapter chapter = current(profile);
-        if (chapter == null || !chapter.open()) return false;
         boolean changed = false;
-        for (StoryQuest quest : chapter.quests()) {
+        for (StoryQuest quest : asked(profile)) {
             if (quest.objective().progress(profile, data.level()) < quest.objective().goal()) continue;
             changed |= grant(player, data, quest);
         }
-        if (changed && completed(profile, chapter)) announce(player, chapter);
+        if (chapter != null && chapter.open() && earned(profile, chapter)) {
+            profile.finish(chapter);
+            if (changed) announce(player, chapter);
+        }
         return changed;
     }
 
@@ -106,20 +135,23 @@ public final class StoryLine {
         StoryChapter chapter = current(data.rpg());
         if (chapter == null || !chapter.open()) return false;
         for (StoryQuest quest : chapter.quests()) grant(player, data, quest);
+        data.rpg().finish(chapter);
         announce(player, chapter);
         return true;
     }
 
-    /** Le chapitre en cours demande-t-il encore de vaincre ce PNJ ? */
+    /** L'histoire demande-t-elle encore de vaincre ce PNJ ? */
     public static boolean hunted(RpgProfile profile, RpgNpcDefinition npc) {
-        StoryChapter chapter = current(profile);
-        return chapter != null && chapter.open() && chapter.quests().stream()
-                .anyMatch(quest -> quest.objective().hunts(npc) && !profile.rewarded(quest.rewardId()));
+        return asked(profile).stream().anyMatch(quest -> quest.objective().hunts(npc));
     }
 
-    /** Le chapitre en cours demande-t-il ce PNJ par son nom ? Lui seul vient sans attendre son niveau minimal. */
-    static boolean named(RpgProfile profile, RpgNpcDefinition npc) {
-        return npc.spawn().unique().get() && hunted(profile, npc);
+    /**
+     * L'histoire demande-t-elle ce PNJ par son nom, a ce niveau ? Lui seul vient sans attendre le niveau minimal de sa
+     * fiche ; l'exploit peut fixer le sien ({@link StoryObjective#boss}), pour qu'un debutant ait le temps de s'equiper.
+     */
+    public static boolean named(RpgProfile profile, int level, RpgNpcDefinition npc) {
+        return npc.spawn().unique().get() && asked(profile).stream()
+                .anyMatch(quest -> quest.objective().hunts(npc) && level >= quest.objective().fromLevel());
     }
 
     /**

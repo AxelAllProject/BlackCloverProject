@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:chain"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.exam_revchi"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.exam_revchi.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/root"
+}

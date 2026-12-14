@@ -4,13 +4,16 @@ import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.entity.NamedMageEntity;
 import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.entity.YamiEntity;
 import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.LightTechniqueFx;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.item.ModItems;
+import com.blackclover.mod.magic.MagicAttribute;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -26,6 +29,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import java.util.HashMap;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.GeoItemRenderer;
@@ -46,11 +50,59 @@ public final class ClientRenderers {
                                      MultiBufferSource buffers, int lightLevel, int overlay) {
                 var attribute = GrimoireItem.attributeOf(stack);
                 var model = attribute == null ? "julius_grimoire" : attribute.grimoireModel();
-                var renderer = renderers.computeIfAbsent(model,
-                        name -> new GeoItemRenderer<>(new BCGeoModel<>(name, "item", false)));
+                var renderer = renderers.computeIfAbsent(model, name -> new TintedBookItem(new BCGeoModel<>(name, "item", false)));
                 renderer.renderByItem(stack, context, pose, buffers, lightLevel, overlay);
             }
         };
+    }
+
+    private static final float[] PLAIN = {1, 1, 1};
+
+    /**
+     * Le grimoire classique est dessine une fois, en cuir clair : ses os {@code cover_*} prennent la couleur de la magie.
+     * Les autres grimoires n'ont pas ces os et gardent leur texture.
+     */
+    private static float[] coverTint(GeoBone bone, MagicAttribute attribute) {
+        if (attribute == null || !bone.getName().startsWith("cover_")) return PLAIN;
+        int color = attribute.color();
+        return new float[]{(color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f};
+    }
+
+    private static final class TintedBookItem extends GeoItemRenderer<GrimoireItem> {
+        TintedBookItem(BCGeoModel<GrimoireItem> model) { super(model); }
+
+        @Override
+        public void renderRecursively(PoseStack pose, GrimoireItem item, GeoBone bone, RenderType type, MultiBufferSource buffers,
+                                      VertexConsumer buffer, boolean again, float partialTick, int light, int overlay,
+                                      float red, float green, float blue, float alpha) {
+            float[] tint = coverTint(bone, GrimoireItem.attributeOf(getCurrentItemStack()));
+            super.renderRecursively(pose, item, bone, type, buffers, buffer, again, partialTick, light, overlay,
+                    tint[0], tint[1], tint[2], alpha);
+        }
+    }
+
+    private static final String[] CRYSTAL_ARMOR = {"crystal_body", "crystal_right", "crystal_left", "crystal_leg_right", "crystal_leg_left"};
+
+    /** PNJ nomme non jouable : le modele porte le nom de sa fiche. {@code glowing} : la texture a un masque lumineux. */
+    public static GeoEntityRenderer<NamedMageEntity> named(EntityRendererProvider.Context ctx, boolean glowing) {
+        var model = new BCGeoModel<NamedMageEntity>(mage -> mage.definition().id(), "entity", true) {
+            @Override
+            public void setCustomAnimations(NamedMageEntity mage, long instanceId, AnimationState<NamedMageEntity> state) {
+                super.setCustomAnimations(mage, instanceId, state);
+                // Armure de cristal de Mars : ses os n'apparaissent que tant qu'elle tient.
+                for (String part : CRYSTAL_ARMOR) {
+                    var bone = getAnimationProcessor().getBone(part);
+                    if (bone != null) bone.setHidden(mage.ward() != NamedMageEntity.Ward.CRYSTAL);
+                }
+                var frame = CombatClient.frame(mage, Minecraft.getInstance().getFrameTime());
+                if (frame == null) return;
+                var clip = CombatAnimations.clip(frame.style(), frame.step());
+                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.NAMED);
+            }
+        };
+        var renderer = new GeoEntityRenderer<>(ctx, model);
+        if (glowing) renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
+        return renderer;
     }
 
     public static GeoEntityRenderer<FloatingGrimoireEntity> floatingGrimoire(EntityRendererProvider.Context ctx) {
@@ -63,6 +115,15 @@ public final class ClientRenderers {
                 if (mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() != null
                         && grimoire.ownerId() == mc.getCameraEntity().getId()) return;
                 super.render(grimoire, yaw, partialTick, pose, buffers, light);
+            }
+
+            @Override
+            public void renderRecursively(PoseStack pose, FloatingGrimoireEntity grimoire, GeoBone bone, RenderType type, MultiBufferSource buffers,
+                                          VertexConsumer buffer, boolean again, float partialTick, int light, int overlay,
+                                          float red, float green, float blue, float alpha) {
+                float[] tint = coverTint(bone, grimoire.attribute());
+                super.renderRecursively(pose, grimoire, bone, type, buffers, buffer, again, partialTick, light, overlay,
+                        tint[0], tint[1], tint[2], alpha);
             }
         };
         r.withScale(0.7f);

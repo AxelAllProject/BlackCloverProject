@@ -252,8 +252,12 @@ public final class ElementMageTests {
     public static void squadsAreLedByTheHighestRank(GameTestHelper h) {
         RandomSource random = RandomSource.create(7);
         for (int i = 0; i < 200; i++) {
-            int size = RpgNpcSpawns.squadSize(random, 20), beginner = RpgNpcSpawns.squadSize(random, 1);
-            h.assertTrue(size >= 2 && size <= 4 && beginner == 2, "Squad of " + size + ", near a beginner " + beginner);
+            int size = RpgNpcSpawns.squadSize(random, 20);
+            h.assertTrue(size >= 2 && size <= 4, "Squad of " + size);
+            for (int level = 1; level < RpgNpcSpawns.NOVICE_LEVEL; level++) {
+                int small = RpgNpcSpawns.squadSize(random, level);
+                h.assertTrue(small == (level < RpgNpcSpawns.BEGINNER_LEVEL ? 1 : 2), "Near a level " + level + " player: " + small);
+            }
         }
         clearArena(h);
         // Un joueur d'un test voisin peut interdire une apparition : on reessaie jusqu'a reussir.
@@ -300,6 +304,26 @@ public final class ElementMageTests {
             none.forEach(RpgNpcEntity::discard);
             h.assertTrue(none.isEmpty() && full.get(RpgNpcDefinition.BANDIT) == RpgNpcDefinition.BANDIT.spawn().cap().get() - 1,
                     "A lone survivor of the cap is not a squad");
+        });
+    }
+
+    /** Pres d'un debutant, un bandit apparait seul, et un deuxieme ne vient pas se poser a cote de lui. */
+    @GameTest(template = "platform", batch = "element_squads", timeoutTicks = 200)
+    public static void aBeginnerMeetsOneBanditAtATime(GameTestHelper h) {
+        clearArena(h);
+        h.succeedWhen(() -> {
+            BlockPos site = h.absolutePos(new BlockPos(4, 2, 4));
+            var active = new EnumMap<RpgNpcDefinition, Integer>(RpgNpcDefinition.class);
+            List<RpgNpcEntity> alone = RpgNpcSpawns.spawnSquad(h.getLevel(), site, RpgNpcDefinition.BANDIT,
+                    RpgNpcSpawns.squadSize(h.getLevel().random, 1), 1, active);
+            try {
+                h.assertTrue(alone.size() == 1 && active.get(RpgNpcDefinition.BANDIT) == 1, "One bandit, not " + alone.size());
+                h.assertTrue(alone.get(0).squadLeader() == alone.get(0), "He leads himself");
+                h.assertTrue(RpgNpcSpawns.accompanied(h.getLevel(), site.offset(12, 0, 0), RpgNpcDefinition.BANDIT),
+                        "A second lone bandit must look for another place");
+            } finally {
+                alone.forEach(RpgNpcEntity::discard);
+            }
         });
     }
 

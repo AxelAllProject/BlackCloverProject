@@ -39,6 +39,8 @@ public final class RpgProfile {
     private final Map<String, Integer> npcVictories = new HashMap<>();
     private final Map<String, Integer> factionVictories = new HashMap<>();
     private int fame;
+    /** Chapitres termines. Un exploit ajoute ensuite a l'un d'eux reste a prendre, sans le refermer. */
+    private final Set<String> finished = new HashSet<>();
     /** Capacites accordees par la commande d'essai, en plus de celles des chapitres ; effacees par /blackclover reset. */
     private final Set<String> granted = new HashSet<>();
     /** Part de l'histoire parcourue, recalculee quand une recompense ou l'identite change. */
@@ -48,6 +50,9 @@ public final class RpgProfile {
     boolean granted(StoryUnlock unlock) { return granted.contains(unlock.id()); }
     public void grant(StoryUnlock unlock) { if (granted.add(unlock.id())) dirty = true; }
     public void clearGrants() { if (!granted.isEmpty()) { granted.clear(); dirty = true; } }
+
+    boolean finished(StoryChapter chapter) { return finished.contains(chapter.id()); }
+    void finish(StoryChapter chapter) { if (finished.add(chapter.id())) dirty = true; }
 
     public RpgRank rank() { return rank; }
     void promote(RpgRank next) { rank = next; dirty = true; }
@@ -239,6 +244,7 @@ public final class RpgProfile {
         tag.putInt("Fame", fame);
         tag.put("NpcVictories", saveCounts(npcVictories));
         if (!granted.isEmpty()) tag.put("GrantedUnlocks", saveSet(granted));
+        tag.put("FinishedChapters", saveSet(finished));
         tag.put("FactionVictories", saveCounts(factionVictories));
         for (RpgStat stat : RpgStat.values()) {
             CompoundTag values = new CompoundTag();
@@ -296,6 +302,11 @@ public final class RpgProfile {
         nextEffective = tag.contains("NextEffective") ? tag.getLong("NextEffective") : Long.MIN_VALUE;
         loadSet(tag.getList("Rewarded", Tag.TAG_STRING), rewarded, Integer.MAX_VALUE);
         loadSet(tag.getList("Explored", Tag.TAG_STRING), exploration, 1024);
+        loadSet(tag.getList("FinishedChapters", Tag.TAG_STRING), finished, 64);
+        // Sauvegarde d'avant cette liste : un chapitre est termine si tous ses exploits d'alors sont obtenus.
+        if (!tag.contains("FinishedChapters")) {
+            for (StoryChapter chapter : StoryChapter.values()) if (StoryLine.finishedBefore(this, chapter)) finished.add(chapter.id());
+        }
         CompoundTag kills = tag.getCompound("RankedVictories");
         rankedVictories.clear();
         for (RpgRank tier : RpgRank.values()) rankedVictories.put(tier, Mth.clamp(kills.getInt(tier.id()), 0, 1_000_000));

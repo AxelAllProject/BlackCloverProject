@@ -8,6 +8,9 @@ import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.LuciferoEntity;
+import com.blackclover.mod.entity.NamedBoltEntity;
+import com.blackclover.mod.entity.NamedFieldEntity;
+import com.blackclover.mod.entity.NamedMageEntity;
 import com.blackclover.mod.entity.ShadowCloneEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
@@ -57,6 +60,18 @@ public final class ModEntities {
                     .sized(.5f, .5f).clientTrackingRange(6).updateInterval(20).noSave().fireImmune()
                     .build(BlackClover.MODID + ":element_field"));
 
+    /** Projectile des PNJ nommes non jouables. */
+    public static final RegistryObject<EntityType<NamedBoltEntity>> NAMED_BOLT = ENTITIES.register("named_bolt",
+            () -> EntityType.Builder.<NamedBoltEntity>of(NamedBoltEntity::new, MobCategory.MISC)
+                    .sized(.45f, .45f).clientTrackingRange(6).updateInterval(1).noSave().fireImmune()
+                    .build(BlackClover.MODID + ":named_bolt"));
+
+    /** Sort pose des PNJ nommes non jouables. */
+    public static final RegistryObject<EntityType<NamedFieldEntity>> NAMED_FIELD = ENTITIES.register("named_field",
+            () -> EntityType.Builder.<NamedFieldEntity>of(NamedFieldEntity::new, MobCategory.MISC)
+                    .sized(.5f, .5f).clientTrackingRange(6).updateInterval(20).noSave().fireImmune()
+                    .build(BlackClover.MODID + ":named_field"));
+
     /** Grimoire qui flotte a cote de son porteur (modele Blockbench). */
     public static final RegistryObject<EntityType<FloatingGrimoireEntity>> FLOATING_GRIMOIRE = ENTITIES.register("floating_grimoire",
             () -> EntityType.Builder.<FloatingGrimoireEntity>of(FloatingGrimoireEntity::new, MobCategory.MISC)
@@ -93,6 +108,18 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<YamiEntity>> YAMI = ENTITIES.register("yami_sukehiro",
             () -> EntityType.Builder.of(YamiEntity::new, MobCategory.CREATURE)
                     .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":yami_sukehiro"));
+
+    /** Premiers boss de l'histoire, jamais jouables (docs/gameplay/PREMIERS_BOSS.md). */
+    public static final RegistryObject<EntityType<NamedMageEntity>> REVCHI = named(RpgNpcDefinition.REVCHI);
+    public static final RegistryObject<EntityType<NamedMageEntity>> HEATH = named(RpgNpcDefinition.HEATH);
+    public static final RegistryObject<EntityType<NamedMageEntity>> LOTUS = named(RpgNpcDefinition.LOTUS);
+    public static final RegistryObject<EntityType<NamedMageEntity>> MARS = named(RpgNpcDefinition.MARS);
+
+    private static RegistryObject<EntityType<NamedMageEntity>> named(RpgNpcDefinition definition) {
+        return ENTITIES.register(definition.id(), () -> EntityType.Builder.<NamedMageEntity>of(
+                        (type, level) -> new NamedMageEntity(type, level, definition), MobCategory.CREATURE)
+                .sized(.6f, 1.95f).clientTrackingRange(10).build(BlackClover.MODID + ":" + definition.id()));
+    }
 
     /** Nacht Faust, vice-capitaine du Taureau noir : modele GeckoLib de l'apparence de joueur et de ses formes. */
     public static final RegistryObject<EntityType<NachtEntity>> NACHT = ENTITIES.register("nacht_faust",
@@ -132,6 +159,10 @@ public final class ModEntities {
         event.put(HOODED_MAGE.get(), RpgNpcEntity.createAttributes().add(Attributes.ARMOR, 2).build());
         event.put(BANDIT.get(), RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 9).add(Attributes.ARMOR, 1).add(Attributes.ATTACK_DAMAGE, 2.6).build());
+        event.put(REVCHI.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 44).add(Attributes.ARMOR, 2).build());
+        event.put(HEATH.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.ARMOR, 4).build());
+        event.put(LOTUS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 78).add(Attributes.ARMOR, 6).build());
+        event.put(MARS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 8).build());
         event.put(LICHT.get(), RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)
