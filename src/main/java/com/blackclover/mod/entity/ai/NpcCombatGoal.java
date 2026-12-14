@@ -318,7 +318,7 @@ public final class NpcCombatGoal extends Goal {
             float reserve = .08f + rank * .012f;
             boolean lowMana = npc.manaAfter(spell) < reserve;
             int score = switch (use.role()) {
-                case HEAL -> npc.getHealth() < npc.getMaxHealth() * .5f ? 90 : 0;
+                case HEAL -> npc.getHealth() < npc.getMaxHealth() * .5f || spell.npcAssists(npc) ? 90 : 0;
                 case CONTROL -> TimeStop.isFrozen(target) ? 0 : (pressure || retreat || counter ? 75 : 38 + rank * 3);
                 // Un contre ne sert que sous la menace : sans elle, l'Anneau de Lucifero vidait sa reserve.
                 case COUNTER -> pressure || inReach || counter ? 98 : 0;

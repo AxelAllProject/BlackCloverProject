@@ -113,6 +113,14 @@ public final class LightMagic extends MagicAttribute {
                     instanceof LivingEntity target ? target.getBoundingBox().getCenter() : SpellUtil.aimPoint(caster, range);
         }
 
+        /** Le protecteur d'Elysia soigne un allie proche tombe sous 60 % de ses PV. */
+        @Override
+        public boolean npcAssists(RpgNpcEntity caster) {
+            return technique == Technique.HEAL && LightForm.of(caster) == LightForm.GUARDIAN
+                    && LightAllies.near(caster, LightCombat.HEAL_ALLY_RANGE).stream()
+                    .anyMatch(ally -> ally.getHealth() < ally.getMaxHealth() * .6f);
+        }
+
         @Override
         public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
             double distance = caster.distanceTo(target);

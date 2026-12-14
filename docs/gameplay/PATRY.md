@@ -12,6 +12,10 @@ Trois états, un seul personnage et une seule liste de sorts :
 
 Les six sorts gardent leur ordre, leur nom et leur identifiant. Une forme change leur comportement au moment du lancer.
 
+**Commande.** Y prend la première forme, accroupi + Y la seconde ; Y en forme la quitte. Les formes passent par le socle commun du lot H (`form/Form`, `form/Forms`) ; les réglages de Patry sont dans `magic/light/LightForms` et `LightForm`.
+
+**Apparence du joueur.** Avec la magie de lumière, le joueur prend le modèle de Patry, réglable par `patryModel` dans la configuration du client. Comme pour Lucifero, ce modèle ne montre pas les objets tenus, sauf l'épée de lumière.
+
 ## 1. Base
 
 Déjà en jeu, inchangée.
@@ -81,7 +85,7 @@ La vérité connue, Patry garde les elfes survivants à Elysia et combat aux cô
 
 | Sort | Ce qui change |
 |---|---|
-| Épées | Les lames se plantent en **cercle autour de Patry** pendant 5 s : les alliés à l'intérieur encaissent 30 % de moins, les ennemis qui entrent sont entaillés |
+| Épées | Seize lames se plantent en **cercle autour de Patry** pendant 5 s : les alliés à l'intérieur encaissent 30 % de moins, les ennemis qui entrent sont entaillés. Huit lames seulement partent vers la cible ; pas de rafale tenue |
 | Fouet | Repousse fort les ennemis ; touche aussi les alliés, qu'il soigne un peu et purifie d'un effet négatif |
 | Éclair | Marque les ennemis : Surbrillance et Faiblesse |
 | Rayon | Blesse les ennemis, soigne les alliés traversés |
@@ -96,6 +100,7 @@ Règle **commune** à tous les PNJ qui ont une forme, comme la règle des ultime
 
 - Hostile, il passe en **elfe noir**.
 - S'il combat avec un joueur allié à moins de 24 blocs, il passe en **protecteur**.
+- Le protecteur hors de danger soigne un allié proche tombé sous 60 % de ses PV.
 - Julius bat toujours Patry ; la forme ne déplace aucun résultat de duel.
 
 ## 5. Déblocages

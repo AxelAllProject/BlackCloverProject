@@ -193,7 +193,8 @@ public final class Forms {
         for (State state : List.copyOf(ACTIVE.values())) {
             if (state.level != level) continue;
             LivingEntity entity = state.entity;
-            if (entity.isRemoved() || entity.level() != level || !keepsMagic(entity, state.form)) end(state, End.LOST);
+            if (entity.isRemoved() || entity.level() != level || !keepsMagic(entity, state.form)
+                    || now % 20 == 0 && !unlocked(entity, state.form)) end(state, End.LOST);
             else if (!entity.isAlive()) end(state, End.DEATH);
             else if (state.until >= 0 && now >= state.until) end(state, End.EXPIRED);
             else if (!upkeep(state, now)) end(state, End.EXPIRED);

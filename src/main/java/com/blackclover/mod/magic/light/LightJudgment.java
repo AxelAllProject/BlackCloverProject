@@ -188,14 +188,15 @@ public final class LightJudgment {
         double reach = JudgmentTimeline.blast(radius) * 1.3;
         for (LivingEntity target : targets(level, caster)) {
             double distance = horizontal(target.position());
-            if (distance > reach || distance < 2) continue;
+            if (distance > reach) continue;
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    com.blackclover.mod.rpg.RpgStats.controlTicks(caster, target, 60), 1, false, false, true), caster);
+            if (distance < 2) continue;
             double keep = 1 - target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
             Vec3 pull = new Vec3(center.x - target.getX(), 0, center.z - target.getZ()).normalize()
                     .scale(Math.min(2.4, .4 + distance * .09) * Math.max(0, keep));
             target.setDeltaMovement(pull.x, .3 * keep, pull.z);
             target.hurtMarked = true;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-                    com.blackclover.mod.rpg.RpgStats.controlTicks(caster, target, 60), 1, false, false, true), caster);
         }
         LightCombat.fx(caster, com.blackclover.mod.network.LightFxPacket.Shape.RING, center, center, 18);
         SpellUtil.sound(level, center, com.blackclover.mod.registry.ModSounds.LIGHT_SHAFT_IMPACT.get(), 3f, .5f);
