@@ -66,7 +66,13 @@ public enum RpgNpcDefinition {
     REVCHI("revchi", RpgKingdom.SPADE, "road_bandits", 8, RpgRank.JUNIOR, CombatStyle.FISTS,
             RpgRace.HUMAN, "blackclover:chain", 20, 5, 0, 1, 3, 6000, true,
             List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "#minecraft:is_forest", "#minecraft:is_savanna",
-                    "#minecraft:is_taiga", "#minecraft:is_hill", "#minecraft:is_badlands", "minecraft:desert", "#minecraft:is_river", "#minecraft:is_beach"));
+                    "#minecraft:is_taiga", "#minecraft:is_hill", "#minecraft:is_badlands", "minecraft:desert", "#minecraft:is_river", "#minecraft:is_beach")),
+    /** Heath Grice, mage de glace humain de l'Oeil du Soleil de minuit, ponctuel et froid. */
+    HEATH("heath_grice", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 19, RpgRank.INTERMEDIATE, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:ice", 40, 1, 0, 1, 8, 6000, true,
+            List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:snowy_plains", "minecraft:ice_spikes",
+                    "minecraft:grove", "minecraft:snowy_slopes", "#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill",
+                    "#minecraft:is_savanna", "#minecraft:is_river", "#minecraft:is_beach"));
 
     /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
     private static final class Lands {
@@ -219,7 +225,7 @@ public enum RpgNpcDefinition {
             case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
             case ICE_DISCIPLE -> List.of(Element.ICE);
             case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
-            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, REVCHI -> List.of();
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, REVCHI, HEATH -> List.of();
         };
         return known.stream().map(Element::id).toList();
     }
@@ -263,7 +269,7 @@ public enum RpgNpcDefinition {
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
             def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
-                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE ? List.of(JULIUS.defaultFaction)
+                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE || def == HEATH ? List.of(JULIUS.defaultFaction)
                             : def == LUCIFERO ? List.of("clover_magic_knights", "diamond_mages", "spade_patrol",
                             "road_bandits", "elf_apostles", "eye_of_the_midnight_sun") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -290,6 +296,7 @@ public enum RpgNpcDefinition {
                         case YAMI -> List.of("dark_cloaked_slash", "death_thrust", "ki_perception", "black_hole",
                                 "black_moon", "dimension_slash");
                         case REVCHI -> List.of("chain_grab", "chain_sweep", "chain_snare");
+                        case HEATH -> List.of("ice_fang", "ice_shield", "ice_burial");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -316,7 +323,7 @@ public enum RpgNpcDefinition {
                 case CLOVER_INTERMEDIATE -> CombatProfile.BALANCED;
                 case CLOVER_SENIOR -> CombatProfile.MELEE;
                 // Les mages de l'Oeil restent a distance et laissent parler leur magie.
-                case ICE_DISCIPLE, HOODED_MAGE -> CombatProfile.RANGED;
+                case ICE_DISCIPLE, HOODED_MAGE, HEATH -> CombatProfile.RANGED;
                 case REVCHI -> CombatProfile.BALANCED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
@@ -328,7 +335,11 @@ public enum RpgNpcDefinition {
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
-            def.loot = builder.define("lootItem", def == REVCHI ? "minecraft:chain" : "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+            def.loot = builder.define("lootItem", switch (def) {
+                        case REVCHI -> "minecraft:chain";
+                        case HEATH -> "minecraft:clock";
+                        default -> "minecraft:emerald";
+                    }, value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);
             builder.push("stats");
             for (RpgStat stat : RpgStat.values()) {

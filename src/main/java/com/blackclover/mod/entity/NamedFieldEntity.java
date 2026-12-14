@@ -3,6 +3,8 @@ package com.blackclover.mod.entity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.named.ChainSpells;
 import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.magic.named.IceSpells;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -34,7 +37,11 @@ public final class NamedFieldEntity extends Entity {
         /** Chaines qui jaillissent du sol sous la cible. */
         CHAIN_SNARE(20, 28, 2.4f, 2.6f),
         /** Chaine qui rase le sol devant Revchi : un saut passe au-dessus. */
-        CHAIN_SWEEP(10, 8, 4.3f, .9f);
+        CHAIN_SWEEP(10, 8, 4.3f, .9f),
+        /** Grande zone de Heath, longuement annoncee, d'ou la glace jaillit. */
+        ICE_BURIAL(28, 36, 3.7f, 2.8f),
+        /** Rempart qui suit Heath sans tourner avec lui ; il tombe avec sa protection. */
+        ICE_SHIELD(4, 70, 1.5f, 0);
 
         private final int delay, after;
         private final float radius, height;
@@ -82,14 +89,14 @@ public final class NamedFieldEntity extends Entity {
         Vec3 ground = ground(target);
         if (ground == null) return false;
         create(caster, kind, ground, damage);
-        SpellUtil.sound((ServerLevel) caster.level(), ground, SoundEvents.CHAIN_STEP, 1.2f, .55f);
+        SpellUtil.sound((ServerLevel) caster.level(), ground, kind == Kind.CHAIN_SNARE ? SoundEvents.CHAIN_STEP : SoundEvents.POWDER_SNOW_STEP, 1.2f, .55f);
         return true;
     }
 
     /** Autour du lanceur, tourne vers son adversaire. */
     public static boolean around(RpgNpcEntity caster, Kind kind, float damage) {
         create(caster, kind, caster.position(), damage);
-        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), SoundEvents.CHAIN_STEP, 1.1f, .9f);
+        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), kind == Kind.ICE_SHIELD ? SoundEvents.GLASS_PLACE : SoundEvents.CHAIN_STEP, 1.1f, .9f);
         return true;
     }
 
@@ -116,8 +123,13 @@ public final class NamedFieldEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel level)) return;
         Kind kind = kind();
+        if (kind == Kind.ICE_SHIELD && caster() != null) setPos(caster().position());
+        if (!(level() instanceof ServerLevel level)) return;
+        if (kind == Kind.ICE_SHIELD && !(caster() instanceof NamedMageEntity mage && mage.isAlive() && mage.ward() == NamedMageEntity.Ward.ICE)) {
+            shatter(level);
+            return;
+        }
         // Un lanceur tombe pendant l'annonce laisse le sort s'eteindre sans frapper.
         if (tickCount <= kind.delay && !(caster() instanceof RpgNpcEntity caster && caster.isAlive())) discard();
         else if (tickCount == kind.delay) strike(level, (RpgNpcEntity) caster());
@@ -138,7 +150,26 @@ public final class NamedFieldEntity extends Entity {
                 for (LivingEntity target : reached(caster)) if (hurt(caster, target)) ChainSpells.sweep(caster, target);
                 effects(level, SoundEvents.PLAYER_ATTACK_SWEEP, .6f);
             }
+            case ICE_BURIAL -> {
+                for (LivingEntity target : reached(caster)) {
+                    if (!hurt(caster, target)) continue;
+                    IceSpells.bury(caster, target);
+                    entityData.set(HELD, target.getId());
+                }
+                effects(level, SoundEvents.GLASS_BREAK, .55f);
+                level.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY() + .8, getZ(), 70, kind().radius * .5, .7, kind().radius * .5, .06);
+            }
+            case ICE_SHIELD -> {}
         }
+    }
+
+    /** Le rempart cede : ses eclats tombent du cote ou il etait leve. */
+    private void shatter(ServerLevel level) {
+        float yaw = facing() * Mth.DEG_TO_RAD;
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()),
+                getX() - Mth.sin(yaw) * 1.4, getY() + 1.1, getZ() + Mth.cos(yaw) * 1.4, 60, .7, .7, .7, .1);
+        SpellUtil.sound(level, position(), SoundEvents.GLASS_BREAK, 1.2f, .7f);
+        discard();
     }
 
     private boolean hurt(RpgNpcEntity caster, LivingEntity target) {
@@ -163,7 +194,7 @@ public final class NamedFieldEntity extends Entity {
     private void effects(ServerLevel level, SoundEvent sound, float pitch) {
         SpellUtil.sound(level, position(), sound, 1.1f, pitch);
         level.sendParticles(ParticleTypes.CRIT, getX(), getY() + .4, getZ(), 14, kind().radius * .4, .2, kind().radius * .4, .25);
-        SpellUtil.screenFx(level, position(), 8, .4f, 4, 0, 0, 0x8FA3B8);
+        SpellUtil.screenFx(level, position(), 8, .4f, 4, 0, 0, kind() == Kind.ICE_BURIAL ? 0xA8DCFF : 0x8FA3B8);
     }
 
     @Override public boolean isPushable() { return false; }

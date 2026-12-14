@@ -5,7 +5,14 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.named.NamedSpell;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -27,9 +34,27 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.walk");
     private static final RawAnimation AIR = RawAnimation.begin().thenLoop("animation.air");
 
+    /** Protection passagere dressee par un sort : part des degats arretee, points absorbes avant de ceder, et demi-angle couvert. */
+    public enum Ward {
+        NONE(0, 0, 0),
+        /** Rempart de Heath : fixe dans la direction ou il est leve, donc contournable. */
+        ICE(.75f, 14, 80);
+
+        private final float cut, strength, angle;
+
+        Ward(float cut, float strength, float angle) {
+            this.cut = cut;
+            this.strength = strength;
+            this.angle = angle;
+        }
+    }
+
+    private static final EntityDataAccessor<Byte> WARD = SynchedEntityData.defineId(NamedMageEntity.class, EntityDataSerializers.BYTE);
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private FloatingGrimoireEntity grimoire;
-    private long castingUntil;
+    private long castingUntil, wardUntil;
+    private float wardLeft, wardYaw;
 
     public NamedMageEntity(EntityType<? extends NamedMageEntity> type, Level level, RpgNpcDefinition definition) {
         super(type, level, definition);
@@ -38,11 +63,55 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (ward() != Ward.NONE && level().getGameTime() >= wardUntil) entityData.set(WARD, (byte) 0);
         if (getTarget() == null && grimoire != null) {
             grimoire.discard();
             grimoire = null;
         }
     }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(WARD, (byte) 0);
+    }
+
+    // ---------------------------------------------------------------- protection
+
+    public Ward ward() { return Ward.values()[Math.floorMod(entityData.get(WARD), Ward.values().length)]; }
+
+    /** Dresse une protection, tournee vers ou il regarde. Faux si une autre tient encore. */
+    public boolean raiseWard(Ward ward, int ticks) {
+        if (ward() != Ward.NONE) return false;
+        entityData.set(WARD, (byte) ward.ordinal());
+        wardUntil = level().getGameTime() + ticks;
+        wardLeft = ward.strength;
+        wardYaw = getYRot();
+        return true;
+    }
+
+    /** La protection encaisse sa part du coup et cede quand elle en a trop pris. Un coup dans le dos passe entier. */
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        Ward ward = ward();
+        if (level().isClientSide || ward == Ward.NONE || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
+        Vec3 from = source.getEntity() != null ? source.getEntity().position() : source.getSourcePosition();
+        if (from != null && ward.angle < 180) {
+            Vec3 to = from.subtract(position());
+            float bearing = (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90;
+            if (Math.abs(Mth.wrapDegrees(bearing - wardYaw)) > ward.angle) return super.hurt(source, amount);
+        }
+        float stopped = amount * ward.cut;
+        boolean hurt = super.hurt(source, amount - stopped);
+        if (hurt) {
+            wardLeft -= stopped;
+            level().playSound(null, blockPosition(), SoundEvents.GLASS_HIT, SoundSource.HOSTILE, 1, .8f);
+            if (wardLeft <= 0) entityData.set(WARD, (byte) 0);
+        }
+        return hurt;
+    }
+
+    // ---------------------------------------------------------------- sorts
 
     @Override
     public void onSpellCast(Spell spell) {

@@ -20,6 +20,7 @@ public enum StoryQuest {
     MISSION_PATROLS(StoryChapter.FIRST_MISSIONS, StoryObjective.faction("spade_patrol", 5)),
     MISSION_TRAVEL(StoryChapter.FIRST_MISSIONS, StoryObjective.biomes(6)),
     MISSION_FAME(StoryChapter.FIRST_MISSIONS, StoryObjective.fame(150)),
+    MISSION_HEATH(StoryChapter.FIRST_MISSIONS, StoryObjective.boss("heath_grice", 8), true),
 
     DUNGEON_DIAMOND(StoryChapter.DUNGEON, StoryObjective.faction("diamond_mages", 8)),
     DUNGEON_CAPTAIN(StoryChapter.DUNGEON, StoryObjective.rank(RpgRank.CAPTAIN, 1)),

@@ -45,11 +45,14 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
         if (entity instanceof NamedBoltEntity bolt) {
             switch (bolt.kind()) {
                 case CHAIN -> thrownChain(bolt, age, partialTick, brush);
+                case ICE_FANG -> fang(bolt, age, partialTick, brush);
             }
         } else if (entity instanceof NamedFieldEntity field) {
             switch (field.kind()) {
                 case CHAIN_SNARE -> snare(field, age, partialTick, brush);
                 case CHAIN_SWEEP -> sweep(field, age, partialTick, brush);
+                case ICE_BURIAL -> burial(field, age, partialTick, brush);
+                case ICE_SHIELD -> shield(field, age, brush);
             }
         }
     }
@@ -152,7 +155,70 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
         hook(brush, before, NamedFx.direction(yaw + NamedFx.sweepAngle(time)));
     }
 
+    // ---------------------------------------------------------------- glace
+
+    private static final int ICE = 0xCDEBFF, DEEP_ICE = 0x93C6F2;
+
+    private static void fang(NamedBoltEntity bolt, float age, float partialTick, Brush brush) {
+        Vec3 here = new Vec3(0, bolt.getBbHeight() / 2, 0), heading;
+        float grown = 1;
+        var caster = bolt.caster();
+        if (bolt.winding()) {
+            // Il pousse, puis s'incline vers sa cible juste avant de partir.
+            grown = Mth.clamp((age - bolt.slot() * 2) / 7, .05f, 1);
+            Vec3 ahead = caster == null ? new Vec3(0, 0, 1) : NamedFx.direction(Mth.lerp(partialTick, caster.yBodyRotO, caster.yBodyRot) * Mth.DEG_TO_RAD);
+            float aim = Mth.clamp((age - bolt.windup() + 7) / 6, 0, 1);
+            heading = new Vec3(0, 1, 0).lerp(ahead.add(0, -.35, 0).normalize(), aim * .999).normalize();
+        } else heading = bolt.getDeltaMovement().lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : bolt.getDeltaMovement().normalize();
+        brush.crystal(here.add(heading.scale(-.35 * grown)), heading, 1.15f * grown, .17f * grown, .35f, age * .12f, ICE, FULL);
+        brush.crystal(here.add(heading.scale(-.2 * grown)), heading.scale(-1), .4f * grown, .15f * grown, .2f, age * .12f, DEEP_ICE, FULL);
+    }
+
+    /** Foret de cristaux : le plus grand au centre, les autres couches vers l'exterieur. */
+    private static void burial(NamedFieldEntity field, float age, float partialTick, Brush brush) {
+        var kind = field.kind();
+        float time = age - kind.delay(), radius = kind.radius();
+        int seed = field.getId();
+        float out = time < 0 ? .1f * Mth.clamp(age / kind.delay(), 0, 1)
+                : 1 - (float) Math.pow(1 - Mth.clamp(time / 3.5f, 0, 1), 3);
+        out *= Mth.clamp((kind.after() - time) / 7, 0, 1);
+        if (out < .01f) return;
+        Entity held = field.held();
+        for (int i = 0; i < 22; i++) {
+            float angle = i * 2.39996f + seed, away = radius * Mth.sqrt((i + (held == null ? .1f : 2.2f)) / 24f);
+            float chance = DarkShapes.noise(seed, i), tall = (2.9f - 1.9f * away / radius) * (.7f + .6f * chance);
+            Vec3 way = new Vec3(Mth.cos(angle), 0, Mth.sin(angle));
+            Vec3 axis = new Vec3(0, 1, 0).add(way.scale(.15 + .55 * away / radius * chance + .15)).normalize();
+            brush.crystal(way.scale(away).add(0, -.15, 0), axis, tall * out, (.16f + .16f * chance) * Math.min(1, out * 2), .6f, angle, i % 3 == 0 ? DEEP_ICE : ICE, FULL);
+        }
+        if (held != null && time > 0 && time < com.blackclover.mod.magic.named.IceSpells.ROOT_TICKS) {
+            Vec3 base = held.getPosition(partialTick).subtract(field.getPosition(partialTick));
+            for (int i = 0; i < 6; i++) {
+                float angle = i * Mth.TWO_PI / 6 + .4f;
+                Vec3 way = new Vec3(Mth.cos(angle), 0, Mth.sin(angle));
+                brush.crystal(base.add(way.scale(.55)).add(0, -.1, 0), new Vec3(0, 1, 0).subtract(way.scale(.28)).normalize(),
+                        (.9f + .35f * (i % 2)) * out, .16f, .55f, angle, ICE, FULL);
+            }
+        }
+    }
+
+    /** Neuf lames de glace serrees, en arc devant lui. */
+    private static void shield(NamedFieldEntity field, float age, Brush brush) {
+        float yaw = field.facing() * Mth.DEG_TO_RAD;
+        for (int i = -4; i <= 4; i++) {
+            float up = Mth.clamp((age - Math.abs(i) * .6f) / 3.5f, 0, 1);
+            if (up <= 0) continue;
+            float angle = yaw + i * 18 * Mth.DEG_TO_RAD, chance = DarkShapes.noise(field.getId(), i + 9);
+            Vec3 way = NamedFx.direction(angle);
+            float tall = (2.35f - .16f * Math.abs(i) + .35f * chance) * up;
+            brush.crystal(way.scale(field.kind().radius()).add(0, -.1, 0), new Vec3(0, 1, 0).add(way.scale(.10 + .06 * chance)).normalize(),
+                    tall, .27f, .7f, angle, i % 2 == 0 ? ICE : DEEP_ICE, FULL);
+        }
+    }
+
     // ---------------------------------------------------------------- pose des blocs
+
+    private static final int FULL = 0xF000F0;
 
     private record Brush(PoseStack pose, MultiBufferSource buffers, int light) {
         /** Chaine de `from` a `to`, qui pend de `sag` blocs en son milieu. */
@@ -169,6 +235,45 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
                 block(LINK, before.lerp(point, .5), aim, size, (float) along.length() * 1.02f, size);
                 before = point;
             }
+        }
+
+        /**
+         * Cristal a six pans qui part de `foot` le long de `axis` (unitaire) : il s'evase jusqu'a `shoulder` (part de sa
+         * longueur) puis finit en pointe. Facettes plates, texture de neige teintee.
+         */
+        void crystal(Vec3 foot, Vec3 axis, float length, float radius, float shoulder, float spin, int rgb, int glow) {
+            if (length < .02f) return;
+            var sprite = Minecraft.getInstance().getModelManager().getBlockModelShaper().getParticleIcon(Blocks.SNOW_BLOCK.defaultBlockState());
+            var vertices = buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+            Vec3 side = axis.cross(Math.abs(axis.y) > .9 ? NamedFx.AXIS_X : NamedFx.AXIS_Y).normalize(), other = axis.cross(side);
+            Vec3 waist = foot.add(axis.scale(length * shoulder)), tip = foot.add(axis.scale(length));
+            for (int i = 0; i < 6; i++) {
+                float a = spin + i * Mth.PI / 3, b = spin + (i + 1) * Mth.PI / 3;
+                Vec3 from = side.scale(Mth.cos(a)).add(other.scale(Mth.sin(a))), to = side.scale(Mth.cos(b)).add(other.scale(Mth.sin(b)));
+                // Une facette sur deux plus sombre : la forme se lit meme en pleine lumiere.
+                float shade = i % 3 == 0 ? 1 : i % 3 == 1 ? .86f : .72f;
+                Vec3 normal = from.add(to).normalize();
+                quad(vertices, sprite, foot.add(from.scale(radius * .78)), foot.add(to.scale(radius * .78)), waist.add(to.scale(radius)), waist.add(from.scale(radius)),
+                        normal, rgb, shade * .92f, i, glow);
+                quad(vertices, sprite, waist.add(from.scale(radius)), waist.add(to.scale(radius)), tip, tip, normal.add(axis).normalize(), rgb, Math.min(1, shade * 1.12f), i + 3, glow);
+            }
+        }
+
+        private void quad(com.mojang.blaze3d.vertex.VertexConsumer vertices, net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
+                          Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 normal, int rgb, float shade, int strip, int glow) {
+            float u0 = sprite.getU(strip * 5 % 12), u1 = sprite.getU(strip * 5 % 12 + 4), v0 = sprite.getV(16), v1 = sprite.getV(0);
+            corner(vertices, a, normal, rgb, shade, u0, v0, glow);
+            corner(vertices, b, normal, rgb, shade, u1, v0, glow);
+            corner(vertices, c, normal, rgb, shade, u1, v1, glow);
+            corner(vertices, d, normal, rgb, shade, u0, v1, glow);
+        }
+
+        private void corner(com.mojang.blaze3d.vertex.VertexConsumer vertices, Vec3 at, Vec3 normal, int rgb, float shade, float u, float v, int glow) {
+            var last = pose.last();
+            vertices.vertex(last.pose(), (float) at.x, (float) at.y, (float) at.z)
+                    .color((int) ((rgb >> 16 & 255) * shade), (int) ((rgb >> 8 & 255) * shade), (int) ((rgb & 255) * shade), 255)
+                    .uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(glow)
+                    .normal(last.normal(), (float) normal.x, (float) normal.y, (float) normal.z).endVertex();
         }
 
         void block(BlockState state, Vec3 at, Quaternionf turn, float x, float y, float z) {

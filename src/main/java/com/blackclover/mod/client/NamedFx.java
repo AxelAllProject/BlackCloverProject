@@ -25,8 +25,8 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
 public final class NamedFx {
-    static final Vec3 X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0), Z = new Vec3(0, 0, 1);
-    private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA;
+    public static final Vec3 AXIS_X = new Vec3(1, 0, 0), AXIS_Y = new Vec3(0, 1, 0), AXIS_Z = new Vec3(0, 0, 1);
+    private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA, FROST = 0x4FA8E8, FROST_PALE = 0xD8F4FF;
     private static final List<Entity> ACTIVE = new ArrayList<>();
 
     private NamedFx() {}
@@ -59,9 +59,14 @@ public final class NamedFx {
 
     private static void bolt(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age) {
         switch (bolt.kind()) {
+            case ICE_FANG -> {
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+                if (bolt.winding()) ElementFx.glow(s, at, .3f + .35f * ready, FROST, .15f + .35f * ready * ready);
+                else ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 2.2, .3f, FROST, .6f);
+            }
             case CHAIN -> {
                 // Eclat bref au moment du depart : c'est lui qui dit "maintenant".
-                float ready = Mth.clamp(age / bolt.kind().windup(), 0, 1);
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
                 if (bolt.winding()) ElementFx.glow(s, at, .25f + .45f * ready, STEEL, .25f + .45f * ready);
                 else if (bolt.held() == null && bolt.getDeltaMovement().lengthSqr() > 1e-4) {
                     ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 1.6, .22f, STEEL_PALE, .5f);
@@ -74,11 +79,35 @@ public final class NamedFx {
         var kind = field.kind();
         float radius = kind.radius(), ready = Mth.clamp(age / kind.delay(), 0, 1), time = age - kind.delay();
         switch (kind) {
+            case ICE_BURIAL -> {
+                if (time < 0) {
+                    warn(s, at, radius, ready, age, FROST, FROST_PALE);
+                    // Givre : six branches qui poussent du centre, comme un flocon pose au sol.
+                    for (int i = 0; i < 6; i++) {
+                        Vec3 way = direction(i * Mth.PI / 3), side = new Vec3(-way.z, 0, way.x);
+                        double reach = radius * .92 * ready;
+                        ElementFx.segment(s, at, at.add(way.scale(reach)), .1f, FROST_PALE, .75f);
+                        for (int j = 1; j <= 3; j++) {
+                            Vec3 knot = at.add(way.scale(reach * j / 3.6));
+                            for (int k = -1; k <= 1; k += 2) {
+                                ElementFx.segment(s, knot, knot.add(way.add(side.scale(k)).scale(reach * .16)), .07f, FROST_PALE, .6f);
+                            }
+                        }
+                    }
+                } else {
+                    s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * (1 + .25f * Mth.clamp(time / 8, 0, 1)), .7f, FROST_PALE, .8f * Mth.clamp(1 - time / 9, 0, 1));
+                    s.disc(Pass.GLOW, at, AXIS_X, AXIS_Z, radius, FROST, .25f * Mth.clamp(1 - time / kind.after(), 0, 1), 0);
+                }
+            }
+            case ICE_SHIELD -> {
+                float yaw = field.facing() * Mth.DEG_TO_RAD;
+                arc(s, at, yaw, 80 * Mth.DEG_TO_RAD, radius, .1f, FROST_PALE, .6f);
+            }
             case CHAIN_SNARE -> {
                 if (time < 0) warn(s, at, radius, ready, age, STEEL, STEEL_PALE);
                 else {
-                    s.ring(Pass.GLOW, at, X, Z, radius * (1 - .5f * Mth.clamp(time / 6, 0, 1)), .5f, STEEL_PALE, .8f * Mth.clamp(1 - time / 8, 0, 1));
-                    s.ring(Pass.GLOW, at, X, Z, radius * .8f, .12f, STEEL, .7f * Mth.clamp(1 - time / kind.after(), 0, 1));
+                    s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * (1 - .5f * Mth.clamp(time / 6, 0, 1)), .5f, STEEL_PALE, .8f * Mth.clamp(1 - time / 8, 0, 1));
+                    s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * .8f, .12f, STEEL, .7f * Mth.clamp(1 - time / kind.after(), 0, 1));
                 }
             }
             case CHAIN_SWEEP -> {
@@ -115,9 +144,9 @@ public final class NamedFx {
     /** Anneau qui s'ouvre puis se remplit ; le coup tombe quand le disque touche le bord. */
     static void warn(DarkShapes s, Vec3 at, float radius, float ready, float age, int color, int pale) {
         float open = Mth.clamp(age / 4, 0, 1);
-        s.ring(Pass.GLOW, at, X, Z, radius * open, .24f, color, .9f);
-        s.ring(Pass.GLOW, at, X, Z, radius * open, .07f, pale, .95f);
-        s.disc(Pass.GLOW, at, X, Z, radius * ready, color, .08f, .12f + .4f * ready);
+        s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * open, .24f, color, .9f);
+        s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * open, .07f, pale, .95f);
+        s.disc(Pass.GLOW, at, AXIS_X, AXIS_Z, radius * ready, color, .08f, .12f + .4f * ready);
     }
 
     private static void fan(DarkShapes s, Vec3 at, float yaw, float half, float radius, float filled, int color, float alpha) {

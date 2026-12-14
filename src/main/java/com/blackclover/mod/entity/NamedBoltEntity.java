@@ -3,18 +3,23 @@ package com.blackclover.mod.entity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.magic.named.ChainSpells;
 import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.magic.named.IceSpells;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -28,7 +33,9 @@ public final class NamedBoltEntity extends Projectile {
     /** Forme du projectile : annonce et duree de vol en ticks, vitesse en blocs par tick. */
     public enum Kind {
         /** Chaine de Revchi : elle reste accrochee un instant a ce qu'elle touche. */
-        CHAIN(11, 11, 1.2);
+        CHAIN(11, 11, 1.2),
+        /** Croc de glace de Heath, suspendu au-dessus de lui. */
+        ICE_FANG(13, 24, 1.15);
 
         private final int windup, flight;
         private final double speed;
@@ -42,9 +49,12 @@ public final class NamedBoltEntity extends Projectile {
         public int windup() { return windup; }
     }
 
+    /** Ticks entre deux projectiles d'une meme salve. */
+    private static final int SALVO = 5;
     /** Ticks pendant lesquels le projectile reste visible une fois arrive. */
     private static final int HOLD = 9;
     private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> SLOT = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> CASTER = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> LOOSE = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.BOOLEAN);
@@ -59,19 +69,32 @@ public final class NamedBoltEntity extends Projectile {
     }
 
     public static boolean launch(RpgNpcEntity caster, LivingEntity target, Kind kind, float damage) {
+        return launch(caster, target, kind, damage, 0);
+    }
+
+    /** {@code slot} : place dans une salve ; chacun part a son tour. */
+    public static boolean launch(RpgNpcEntity caster, LivingEntity target, Kind kind, float damage, int slot) {
         NamedBoltEntity bolt = new NamedBoltEntity(ModEntities.NAMED_BOLT.get(), caster.level());
         bolt.setOwner(caster);
         bolt.target = target;
         bolt.damage = damage;
         bolt.entityData.set(KIND, (byte) kind.ordinal());
+        bolt.entityData.set(SLOT, (byte) slot);
         bolt.entityData.set(CASTER, caster.getId());
         bolt.toHand(caster);
         caster.level().addFreshEntity(bolt);
-        SpellUtil.sound((ServerLevel) caster.level(), bolt.position(), SoundEvents.CHAIN_STEP, 1, .7f);
+        switch (kind) {
+            case CHAIN -> bolt.sound(SoundEvents.CHAIN_STEP, 1, .7f);
+            case ICE_FANG -> bolt.sound(SoundEvents.GLASS_PLACE, .8f, 1.3f + slot * .15f);
+        }
         return true;
     }
 
     public Kind kind() { return Kind.values()[Math.floorMod(entityData.get(KIND), Kind.values().length)]; }
+    public int slot() { return entityData.get(SLOT); }
+    /** Ticks passes dans la main, son tour dans la salve compris. */
+    public int windup() { return kind().windup + slot() * SALVO; }
+    private void sound(SoundEvent sound, float volume, float pitch) { SpellUtil.sound((ServerLevel) level(), position(), sound, volume, pitch); }
     /** Lanceur, cote client compris ; null s'il n'est plus la. */
     public LivingEntity caster() { return level().getEntity(entityData.get(CASTER)) instanceof LivingEntity living ? living : null; }
     /** Encore dans la main du lanceur. */
@@ -82,14 +105,23 @@ public final class NamedBoltEntity extends Projectile {
     @Override
     protected void defineSynchedData() {
         entityData.define(KIND, (byte) 0);
+        entityData.define(SLOT, (byte) 0);
         entityData.define(CASTER, -1);
         entityData.define(HELD, -1);
         entityData.define(LOOSE, false);
     }
 
     private void toHand(LivingEntity caster) {
-        Vec3 hand = NamedMageEntity.hand(caster, 1);
+        Vec3 hand = rest(caster, 1);
         setPos(hand.x, hand.y - getBbHeight() / 2, hand.z);
+    }
+
+    /** Ou il attend avant de partir : la main, ou en eventail au-dessus des epaules pour un croc. */
+    private Vec3 rest(LivingEntity caster, float partialTick) {
+        if (kind() != Kind.ICE_FANG) return NamedMageEntity.hand(caster, partialTick);
+        float yaw = Mth.lerp(partialTick, caster.yBodyRotO, caster.yBodyRot) * Mth.DEG_TO_RAD;
+        double side = slot() == 0 ? 0 : slot() == 1 ? 1.15 : -1.15;
+        return caster.getPosition(partialTick).add(-Mth.cos(yaw) * side, slot() == 0 ? 2.95 : 2.4, -Mth.sin(yaw) * side);
     }
 
     @Override
@@ -100,7 +132,7 @@ public final class NamedBoltEntity extends Projectile {
             if (caster != null) toHand(caster);
             if (!(level() instanceof ServerLevel level)) return;
             if (caster == null || !caster.isAlive() || target == null || !target.isAlive()) discard();
-            else if (tickCount >= kind().windup()) loose(level);
+            else if (tickCount >= windup()) loose(level);
             return;
         }
         if (held > 0) {
@@ -131,7 +163,7 @@ public final class NamedBoltEntity extends Projectile {
         setDeltaMovement(heading.scale(kind().speed));
         entityData.set(LOOSE, true);
         hasImpulse = true;
-        SpellUtil.sound(level, from, SoundEvents.TRIDENT_THROW, .8f, .8f);
+        sound(SoundEvents.TRIDENT_THROW, .8f, kind() == Kind.CHAIN ? .8f : 1.35f);
     }
 
     @Override
@@ -145,8 +177,13 @@ public final class NamedBoltEntity extends Projectile {
         super.onHitEntity(hit);
         if (!(hit.getEntity() instanceof LivingEntity living)
                 || !living.hurt(damageSources().indirectMagic(this, getOwner()), damage)) return;
-        entityData.set(HELD, living.getId());
-        if (getOwner() instanceof RpgNpcEntity npc) ChainSpells.grab(npc, living);
+        switch (kind()) {
+            case CHAIN -> {
+                entityData.set(HELD, living.getId());
+                if (getOwner() instanceof RpgNpcEntity npc) ChainSpells.grab(npc, living);
+            }
+            case ICE_FANG -> IceSpells.chill(living);
+        }
     }
 
     @Override
@@ -154,9 +191,19 @@ public final class NamedBoltEntity extends Projectile {
         super.onHit(hit);
         if (!(level() instanceof ServerLevel level)) return;
         Vec3 at = hit.getLocation();
-        level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 10, .15, .15, .15, .3);
-        SpellUtil.sound(level, at, SoundEvents.CHAIN_HIT, 1.2f, .75f);
-        setDeltaMovement(Vec3.ZERO);
-        held = 1;
+        switch (kind()) {
+            case CHAIN -> {
+                level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 10, .15, .15, .15, .3);
+                sound(SoundEvents.CHAIN_HIT, 1.2f, .75f);
+                setDeltaMovement(Vec3.ZERO);
+                held = 1;
+            }
+            case ICE_FANG -> {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState()), at.x, at.y, at.z, 16, .15, .15, .15, .12);
+                level.sendParticles(ParticleTypes.SNOWFLAKE, at.x, at.y, at.z, 8, .2, .2, .2, .05);
+                sound(SoundEvents.GLASS_BREAK, .8f, 1.2f);
+                discard();
+            }
+        }
     }
 }

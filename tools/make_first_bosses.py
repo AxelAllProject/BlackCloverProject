@@ -187,7 +187,125 @@ def clip_grab():
                 cape=[(0, [4, 0, 0]), (.28, [10, 0, -8]), (.46, [42, 0, 8]), (.95, [12, 0, 0]), (1.2, [4, 0, 0])])
 
 
-BOSSES = dict(revchi=revchi)
+# ------------------------------------------------------------------ Heath Grice
+
+def heath():
+    skin = ("skin", (226, 200, 182))
+    hair = ("hair", (150, 178, 204))
+    robe = ("cloth", (226, 222, 208))
+    inner = ("cloth", (66, 82, 108))
+    trim_ = ("flat", (96, 138, 176))
+    sash = ("cloth", (74, 104, 142))
+    glove = ("cloth", (48, 56, 74))
+    boot = ("leather", (62, 66, 80))
+    gold = ("metal", (204, 166, 84))
+    dial = ("flat", (238, 236, 224))
+
+    colours = dict(b=(120, 146, 172), w=(236, 238, 240), i=(84, 136, 184), p=(28, 40, 60), l=(96, 88, 104), s=(196, 166, 152),
+                   m=(156, 112, 106), k=(86, 116, 156), g=(206, 176, 160))
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..bbbb....bbbb..",
+        "................",
+        "..llll....llll..",
+        "..wipw....wipw..",
+        "...k........k...",
+        "...k...ss...k...",
+        "................",
+        "................",
+        ".....mmmmm......",
+        "......ggg.......",
+    ], colours)
+
+    def eye(art):
+        """Embleme de l'Oeil du Soleil de minuit, dans un soleil de huit rayons."""
+        cx, cy = art.w // 2 - 1, 9
+        ray, rim, dark = (176, 138, 62), (62, 92, 132), (34, 46, 70)
+        for x, y in ((0, -7), (0, 7), (-7, 0), (7, 0), (-5, -5), (5, -5), (-5, 5), (5, 5)):
+            art.line(cx + x * .62, cy + y * .62, cx + x, cy + y, ray)
+        for x in range(-4, 5):
+            h = round((1 - (x / 4.6) ** 2) * 3)
+            art.put(cx + x, cy - h, rim)
+            art.put(cx + x, cy + h, rim)
+        art.rect(cx - 1, cy - 1, 3, 3, (96, 150, 204))
+        art.rect(cx, cy - 1, 1, 3, dark)
+
+    def hem(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, (96, 138, 176))
+            if x % 4 == 1:
+                art.put(x, art.h - 4, (150, 180, 206))
+
+    def seam(art):
+        for y in range(art.h):
+            art.put(art.w - 1, y, (96, 138, 176))
+
+    edge = {"north": hem, "south": hem, "east": hem, "west": hem}
+    body = [
+        box("torse", [-4.1, 12.6, -2.2], [8.2, 11.2, 4.4], robe, art={"south": eye}),
+        box("plastron", [-1.7, 13.2, -2.5], [3.4, 10.0, .5], inner),
+        box("lisere droit", [-2.2, 13.2, -2.62], [.6, 10.2, .5], trim_),
+        box("lisere gauche", [1.6, 13.2, -2.62], [.6, 10.2, .5], trim_),
+        box("ceinture", [-4.45, 11.8, -2.7], [8.9, 2.1, 5.4], sash),
+        box("noeud", [2.2, 7.6, -2.75], [1.5, 4.6, .6], sash, turn=[0, 0, -6], pivot=[3, 12, -2]),
+        box("cou", [-1.7, 22.8, -1.6], [3.4, 1.7, 3.2], skin),
+        # Col montant fendu devant : la silhouette de Heath.
+        box("col dos", [-4.2, 22.6, 1.5], [8.4, 4.0, 1.1], robe, turn=[-8, 0, 0], pivot=[0, 22.6, 2]),
+        box("col droit", [-4.4, 22.6, -2.1], [1.2, 3.6, 4.4], robe, turn=[0, 0, 8], pivot=[-4, 22.6, 0]),
+        box("col gauche", [3.2, 22.6, -2.1], [1.2, 3.6, 4.4], robe, turn=[0, 0, -8], pivot=[4, 22.6, 0]),
+        box("col lisere", [-4.3, 26.3, 1.15], [8.6, .6, 1.1], trim_, turn=[-8, 0, 0], pivot=[0, 22.6, 2]),
+        box("epaule droite", [-6.0, 21.2, -2.5], [3.4, 2.5, 5.0], robe, turn=[0, 0, 10], pivot=[-4, 22, 0]),
+        box("epaule gauche", [2.6, 21.2, -2.5], [3.4, 2.5, 5.0], robe, turn=[0, 0, -10], pivot=[4, 22, 0]),
+        # Il consulte sa montre avant chaque combat : elle pend a la ceinture, chaine comprise.
+        *links("chaine de montre", [-1.4, 16.2, -2.85], [-.34, -.62, 0], 6, (.35, .7, .3), gold, [0, 0, -28]),
+        box("montre", [-4.5, 10.4, -3.1], [1.9, 1.9, .7], gold),
+        box("cadran", [-4.2, 10.7, -3.2], [1.3, 1.3, .3], dial),
+        box("couronne", [-3.75, 12.2, -3.0], [.5, .6, .5], gold),
+    ]
+    cape = [box("pelerine", [-5.0, 12.4, 2.3], [10.0, 10.6, .8], robe, art={"south": eye, }, faces={"north": inner}),
+            box("pelerine bas", [-5.2, 4.2, 2.35], [10.4, 8.4, .7], robe, art={"south": hem}, faces={"north": inner})]
+    head = [
+        box("tete", [-3.95, 24, -3.75], [7.9, 8.0, 7.5], skin, art=visage),
+        box("nez", [-.5, 26.6, -4.25], [1.0, 1.8, .7], skin),
+        box("oreille droite", [-4.35, 26.8, -.6], [.6, 1.9, 1.4], skin),
+        box("oreille gauche", [3.75, 26.8, -.6], [.6, 1.9, 1.4], skin),
+        # Cheveux plaques vers l'arriere, front degage, une seule meche rebelle.
+        box("calotte", [-4.2, 30.4, -3.95], [8.4, 2.1, 8.2], hair),
+        box("vague 1", [-4.3, 31.0, -4.2], [3.0, 2.2, 8.4], hair, turn=[6, 0, 8], pivot=[-3, 31, 4]),
+        box("vague 2", [-1.4, 31.4, -4.4], [3.0, 2.2, 8.6], hair, turn=[7, 0, 0], pivot=[0, 31, 4]),
+        box("vague 3", [1.5, 31.0, -4.1], [2.8, 2.1, 8.3], hair, turn=[6, 0, -8], pivot=[3, 31, 4]),
+        box("nuque", [-4.1, 24.2, 2.45], [8.2, 7.0, 1.7], hair),
+        box("pointe nuque 1", [-3.8, 22.4, 2.6], [2.4, 2.6, 1.6], hair, turn=[-14, 0, 6], pivot=[-2.6, 25, 3]),
+        box("pointe nuque 2", [-1.0, 21.8, 2.7], [2.2, 3.0, 1.6], hair, turn=[-16, 0, 0], pivot=[0, 25, 3]),
+        box("pointe nuque 3", [1.5, 22.5, 2.6], [2.4, 2.5, 1.6], hair, turn=[-14, 0, -6], pivot=[2.6, 25, 3]),
+        box("tempe droite", [-4.25, 27.4, -3.0], [.7, 4.0, 5.4], hair),
+        box("tempe gauche", [3.55, 27.4, -3.0], [.7, 4.0, 5.4], hair),
+        box("meche", [1.0, 28.6, -4.5], [.8, 3.2, .7], hair, turn=[0, 0, -20], pivot=[1.4, 32, -4]),
+    ]
+    cuffs = [box("manche large", [-7.6, 10.8, -2.3], [4.1, 4.4, 4.6], robe, art=edge),
+             box("manche haut", [-7.4, 14.8, -2.0], [3.7, 4.4, 4.0], robe)]
+    skirt = [box("pan de robe", [-4.35, 2.4, -2.55], [4.4, 9.8, 5.1], robe, art={**edge, "north": lambda a: (hem(a), seam(a))})]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 23, 2.3], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(robe, inner, glove, cuffs, flip(cuffs), spread=4), *legs(inner, boot, 4.2, width=3.5, extra=skirt)]
+    clips = locomotion(["cape"], stride=20, swing=12, lean=2) + [
+        # D'une main, sans hate : les trois crocs partent au claquement de doigts.
+        cast("ice_fang", 1.35, .6, arm_right=([-150, 0, 26], [-92, 6, 4]), arm_left=([-8, 0, -6], [-14, 0, -10]),
+             body=([-4, 12, 0], [4, -10, 0]), head=([-4, -8, 0], [2, 8, 0]), cape=([5, 0, 0], [16, 0, 0])),
+        cast("ice_shield", .8, .22, arm_right=([-40, 0, 10], [-90, -14, 0]), arm_left=([-40, 0, -10], [-90, 14, 0]),
+             body=([-3, 0, 0], [5, 0, 0]), head=([0, 0, 0], [6, 0, 0]), cape=([4, 0, 0], [20, 0, 0])),
+        cast("ice_burial", 1.7, .95, arm_right=([-172, 0, 18], [-28, 0, 22]), arm_left=([-172, 0, -18], [-28, 0, -22]),
+             body=([-9, 0, 0], [16, 0, 0]), head=([-16, 0, 0], [8, 0, 0]), cape=([2, 0, 0], [34, 0, 0])),
+    ]
+    build("heath_grice", bones, clips)
+
+
+BOSSES = dict(revchi=revchi, heath_grice=heath)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or BOSSES:

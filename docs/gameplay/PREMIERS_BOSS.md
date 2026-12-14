@@ -7,6 +7,7 @@ Quatre adversaires nommés, un par étape des chapitres 1 à 3 des chevaliers (l
 | Boss | Chapitre · exploit | Vient dès le niveau | Grade | PV | Mesuré contre |
 |---|---|---|---|---|---|
 | Revchi | 1 · `EXAM_REVCHI` | 3 | Junior (8) | 92 | niveau 4, poings nus |
+| Heath Grice | 2 · `MISSION_HEATH` | 8 | Intermédiaire (19) | 126 | niveau 9, poings et cuir |
 
 Un boss est unique et ne vient que pour un joueur dont l'histoire le demande : sa chance d'apparition ordinaire est nulle. À son arrivée, le joueur reçoit un message avec la direction. S'il reste dix minutes loin de tout joueur, sa place se libère et il revient près de qui le cherche. La voie des démons (Spade) ne le rencontre pas : ses chapitres ne le demandent pas. Œuf d'apparition dans l'onglet créatif.
 
@@ -18,6 +19,13 @@ Chaque sort s'annonce, puis frappe. Pendant son geste, le boss ne bouge plus : c
 - *Chaîne crochet* : tourne 0,55 s dans sa main, part en ligne droite, ramène la cible devant lui. Un mur ou un pas de côté l'évite.
 - *Chaîne fauchante* : 0,5 s d'annonce, 4,3 blocs, devant et sur les côtés. Un saut passe au-dessus ; son dos est découvert.
 - *Chaînes du sol* : cercle de 2,4 blocs, 1 s d'annonce. Immobilise 1,2 s et **scelle le mana** 2,5 s : aucun sort, mais les poings, l'épée et l'esquive restent. Durées réduites si la cible est plus gradée.
+
+**Heath Grice, magie de la glace**
+- *Crocs de glace* : trois crocs flottent au-dessus de lui puis partent l'un après l'autre. Son disciple, lui, n'en lance qu'un.
+- *Rempart de glace* : arrête 75 % des coups venus de face pendant 3,5 s au plus. Il garde la direction où il a été levé : en faire le tour suffit, et il cède après 14 points absorbés.
+- *Ensevelissement* : cercle de 3,7 blocs, 1,4 s d'annonce. Immobilise 1,3 s sans sceller le mana.
+
+Il est vaincu, rien de plus : sa fin dans le manga n'est pas montrée.
 
 ## Où se trouve quoi
 

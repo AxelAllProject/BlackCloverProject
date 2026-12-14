@@ -11,6 +11,7 @@ import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.named.ChainSpells;
+import com.blackclover.mod.magic.named.IceSpells;
 import com.blackclover.mod.magic.named.ManaSealEffect;
 import com.blackclover.mod.magic.named.NamedMagic;
 import com.blackclover.mod.magic.named.NamedSpell;
@@ -45,6 +46,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
@@ -65,7 +68,8 @@ public final class NamedBossTests {
 
     /** Les PNJ de ce lot et l'exploit qui les demande. */
     private static final Map<RpgNpcDefinition, StoryQuest> BOSSES = Map.of(
-            RpgNpcDefinition.REVCHI, StoryQuest.EXAM_REVCHI);
+            RpgNpcDefinition.REVCHI, StoryQuest.EXAM_REVCHI,
+            RpgNpcDefinition.HEATH, StoryQuest.MISSION_HEATH);
 
     // ---------------------------------------------------------------- donnees
 
@@ -176,6 +180,84 @@ public final class NamedBossTests {
         com.blackclover.mod.combat.CombatEngine.press(player);
         h.assertTrue(com.blackclover.mod.combat.CombatEngine.hasActiveStrike(player), "His fists still work");
         h.succeed();
+    }
+
+    // ---------------------------------------------------------------- Heath Grice
+
+    /** Trois crocs, l'un apres l'autre, chacun peu dangereux ; la cible reste engourdie. */
+    @GameTest(template = "platform", batch = "boss_heath", timeoutTicks = 80)
+    public static void iceFangsLeaveOneByOne(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity heath = boss(h, ModEntities.HEATH.get(), 4, 1);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 7);
+        int[] hits = {0, 0};
+        float[] last = {target.getMaxHealth()};
+        h.runAtTickTime(2, () -> cast(h, heath, target, IceSpells.FANG));
+        h.runAtTickTime(12, () -> h.assertTrue(hurt(target) == 0, "The fangs hang above him first"));
+        for (int t = 3; t < 60; t++) h.runAtTickTime(t, () -> {
+            if (target.getHealth() < last[0]) hits[0]++;
+            last[0] = target.getHealth();
+            target.invulnerableTime = 0;
+            if (target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN)) hits[1]++;
+        });
+        h.runAtTickTime(60, () -> {
+            h.assertTrue(hits[0] == IceSpells.FANGS && hits[1] > 10, "Three separate hits that numb: " + hits[0] + " / " + hits[1]);
+            h.assertTrue(hurt(target) < 14, "Modest damage: " + hurt(target));
+            finish(h, heath, target);
+        });
+    }
+
+    /** Le rempart arrete l'essentiel des coups de face, pas ceux qui le contournent, et cede quand on insiste. */
+    @GameTest(template = "platform", batch = "boss_heath", timeoutTicks = 140)
+    public static void iceRampartCoversOneSideAndBreaks(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity heath = boss(h, ModEntities.HEATH.get(), 4, 4);
+        RpgNpcEntity front = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 7), behind = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 1);
+        h.runAtTickTime(2, () -> {
+            heath.setYRot(0);
+            cast(h, heath, front, IceSpells.SHIELD);
+        });
+        h.runAtTickTime(8, () -> {
+            float facing = blow(heath, front, 8), back = blow(heath, behind, 8);
+            h.assertTrue(heath.ward() == NamedMageEntity.Ward.ICE && facing < back * .4, "Front " + facing + ", back " + back);
+            for (int i = 0; i < 3; i++) blow(heath, front, 8);
+            h.assertTrue(heath.ward() == NamedMageEntity.Ward.NONE, "Repeated blows break the ice");
+        });
+        h.runAtTickTime(12, () -> {
+            h.assertTrue(h.getLevel().getEntitiesOfClass(NamedFieldEntity.class, heath.getBoundingBox().inflate(3)).isEmpty(), "The rampart falls with it");
+            h.assertTrue(heath.raiseWard(NamedMageEntity.Ward.ICE, 20), "It can be raised again");
+        });
+        h.runAtTickTime(40, () -> {
+            h.assertTrue(heath.ward() == NamedMageEntity.Ward.NONE, "It melts by itself");
+            finish(h, heath, front, behind);
+        });
+    }
+
+    private static float blow(RpgNpcEntity target, RpgNpcEntity from, float amount) {
+        target.invulnerableTime = 0;
+        float before = target.getHealth();
+        target.hurt(target.damageSources().mobAttack(from), amount);
+        return before - target.getHealth();
+    }
+
+    /** La grande zone prend son temps : qui sort a temps n'a rien, qui reste est pris dans la glace, sans perdre sa magie. */
+    @GameTest(template = "platform", batch = "boss_heath", timeoutTicks = 80)
+    public static void iceBurialWarnsForLong(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity heath = boss(h, ModEntities.HEATH.get(), 1, 1);
+        RpgNpcEntity slow = foe(h, ModEntities.CLOVER_SENIOR.get(), 6, 6), quick = foe(h, ModEntities.CLOVER_SENIOR.get(), 5, 6);
+        int delay = NamedFieldEntity.Kind.ICE_BURIAL.delay();
+        h.assertTrue(delay >= 24, "More than a second of warning");
+        h.runAtTickTime(2, () -> cast(h, heath, slow, IceSpells.BURIAL));
+        h.runAtTickTime(delay - 4, () -> {
+            h.assertTrue(hurt(slow) == 0, "Nothing yet");
+            quick.setPos(h.absoluteVec(new Vec3(1.5, 2, 6.5)));
+        });
+        h.runAtTickTime(delay + 5, () -> {
+            h.assertTrue(hurt(slow) > 2 && hurt(slow) < 14 && slow.getEffect(MobEffects.MOVEMENT_SLOWDOWN) != null, "Buried: " + hurt(slow));
+            h.assertTrue(hurt(quick) == 0 && !ManaSealEffect.sealed(slow), "The quick one is safe and the ice seals no mana");
+            finish(h, heath, slow, quick);
+        });
     }
 
     // ---------------------------------------------------------------- histoire
@@ -297,6 +379,22 @@ public final class NamedBossTests {
     public static void revchiPunishesABeginner(GameTestHelper h) {
         BossDuel.series(h, ModEntities.REVCHI.get(), new BossDuel.Challenger(1, RpgRank.CIVIL, 0, List.of(), null, false), 7,
                 wins -> h.assertTrue(wins <= 5, "A careless beginner must fear Revchi: " + wins + " of 7"));
+    }
+
+    private static final List<Item> LEATHER = List.of(Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS);
+
+    /** Poings nus et cuir, premier chapitre termine : un joueur attentif de niveau 9 bat Heath. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void heathFallsToALevelNinePlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.HEATH.get(), new BossDuel.Challenger(9, RpgRank.JUNIOR, 1, LEATHER, null, true), 7,
+                wins -> h.assertTrue(wins >= 3, "Level 9 must be able to beat Heath: " + wins + " of 7"));
+    }
+
+    /** Celui qui vient de battre Revchi n'est pas encore pret. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void heathIsTooMuchForALevelFourPlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.HEATH.get(), new BossDuel.Challenger(4, RpgRank.APPRENTICE, 0, List.of(), null, true), 7,
+                wins -> h.assertTrue(wins <= 5, "Level 4 must struggle against Heath: " + wins + " of 7"));
     }
 
     // ---------------------------------------------------------------- aides
