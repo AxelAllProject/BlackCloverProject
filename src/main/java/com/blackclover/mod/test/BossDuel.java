@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -160,6 +161,12 @@ final class BossDuel {
                 NamedFieldEntity danger = challenger.careful ? danger() : null;
                 if (danger != null) {
                     Vec3 out = position().subtract(danger.position()).multiply(1, 0, 1);
+                    if (danger.kind().half() > 0) {
+                        // Couloir : il sort par le cote le plus proche, pas par le bout.
+                        float yaw = danger.facing() * Mth.DEG_TO_RAD;
+                        Vec3 side = new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
+                        out = side.scale(out.dot(side) < 0 ? -1 : 1);
+                    }
                     step = (out.lengthSqr() < .01 ? way.scale(-1) : out).normalize().scale(speed);
                 } else {
                     if (way.length() > 2) step = way.normalize().scale(speed);
@@ -173,9 +180,13 @@ final class BossDuel {
 
         /** Zone annoncee dans laquelle il se trouve, une fois vue. */
         private NamedFieldEntity danger() {
-            for (NamedFieldEntity field : level().getEntitiesOfClass(NamedFieldEntity.class, getBoundingBox().inflate(6))) {
+            for (NamedFieldEntity field : level().getEntitiesOfClass(NamedFieldEntity.class, getBoundingBox().inflate(10))) {
                 if (field.tickCount < REACTION || field.tickCount >= field.kind().delay()) continue;
-                if (field.position().subtract(position()).horizontalDistance() < field.kind().radius() + .6) return field;
+                if (field.kind().half() > 0) {
+                    float yaw = field.facing() * Mth.DEG_TO_RAD;
+                    Vec3 to = position().subtract(field.position());
+                    if (Math.abs(to.x * Mth.cos(yaw) + to.z * Mth.sin(yaw)) < field.kind().half() + .6) return field;
+                } else if (field.position().subtract(position()).horizontalDistance() < field.kind().radius() + .6) return field;
             }
             return null;
         }

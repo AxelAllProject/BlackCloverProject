@@ -30,6 +30,7 @@ public final class MagicAttributes {
     public static final MagicAttribute CHAIN = register(NamedMagic.chain());
     public static final MagicAttribute ICE = register(NamedMagic.ice());
     public static final MagicAttribute SMOKE = register(NamedMagic.smoke());
+    public static final MagicAttribute CRYSTAL = register(NamedMagic.crystal());
 
     /** Magies des mages sans nom : une par element, reservees aux PNJ. */
     private static final Map<Element, ElementMagic> ELEMENTS = new EnumMap<>(Element.class);

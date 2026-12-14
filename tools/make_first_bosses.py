@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boss_kit import box, bone, build, cast, flip, locomotion, mix, tone  # noqa: E402
+from boss_kit import box, bone, build, cast, clip, flip, locomotion, mix, tone  # noqa: E402
 
 BLACK, WHITE = (24, 22, 28), (240, 240, 244)
 
@@ -437,7 +437,180 @@ def lotus():
     build("lotus_whomalt", bones, clips)
 
 
-BOSSES = dict(revchi=revchi, heath_grice=heath, lotus_whomalt=lotus)
+# ------------------------------------------------------------------ Mars
+
+def mars():
+    skin = ("skin", (222, 204, 192))
+    hair = ("hair", (214, 218, 226))
+    suit = ("cloth", (40, 42, 54))
+    coat = ("cloth", (222, 222, 226))
+    navy = ("cloth", (46, 62, 104))
+    silver = ("metal", (168, 176, 190))
+    boot = ("leather", (54, 56, 70))
+    glove = ("leather", (48, 50, 64))
+    gem = ("crystal", (92, 222, 210), "glow")
+    ore = ("crystal", (128, 214, 216), "glow")
+    pale = ("crystal", (196, 240, 242), "glow")
+
+    colours = dict(b=(176, 180, 192), l=(92, 84, 96), e=(126, 238, 228), w=(214, 252, 248), s=(190, 166, 156), m=(150, 116, 112),
+                   c=(150, 92, 88), k=(70, 52, 56))
+    # Regard vide et lumineux ; une couture descend du front a la machoire, a gauche.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "..........kck...",
+        "...........c....",
+        "..bbbb....kck...",
+        "...........c....",
+        "..llll....llll..",
+        "..eewe....ewee..",
+        "...ss.....kck...",
+        "...........c....",
+        ".......ss.kck...",
+        "...........c....",
+        ".....mmmmm.c....",
+        "................",
+    ], colours, "ew")
+
+    def seams(art):
+        """Coutures d'argent de la combinaison, autour de la pierre."""
+        line = (150, 158, 176)
+        cx = art.w // 2
+        for y in range(art.h):
+            art.put(cx - 1 - max(0, 5 - abs(y - 9)), y, line)
+            art.put(cx + max(0, 5 - abs(y - 9)), y, line)
+        for x in range(2, art.w - 2):
+            if x % 3:
+                art.put(x, art.h - 5, (104, 110, 130))
+
+    def border(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, (46, 62, 104))
+            art.put(x, art.h - 3, (150, 158, 176))
+
+    def back(art):
+        """Losange de Diamond, en bleu sur le blanc."""
+        cx, cy = art.w // 2, 11
+        for r, colour in ((7, (46, 62, 104)), (5, (222, 222, 226)), (3, (92, 200, 196))):
+            for y in range(-r, r + 1):
+                half = round((r - abs(y)) * .72)
+                for x in range(-half, half + 1):
+                    art.put(cx + x, cy + y, colour)
+
+    edge = {"north": border, "south": border, "east": border, "west": border}
+    body = [
+        box("torse", [-3.9, 12.6, -2.0], [7.8, 11.2, 4.0], suit, art={"north": seams}),
+        # La pierre greffee : c'est elle qui lui donne sa seconde magie.
+        box("pierre torse", [-1.2, 17.8, -2.75], [2.4, 2.4, 1.1], gem, turn=[0, 0, 45], pivot=[0, 19, -2.2]),
+        box("griffe haute", [-.5, 20.6, -2.5], [1.0, 1.3, .7], silver),
+        box("griffe basse", [-.5, 16.1, -2.5], [1.0, 1.3, .7], silver),
+        box("manteau droit", [-4.4, 12.2, -2.45], [2.0, 11.3, 4.7], coat),
+        box("manteau gauche", [2.4, 12.2, -2.45], [2.0, 11.3, 4.7], coat),
+        box("bord droit", [-2.6, 12.2, -2.65], [.6, 11.2, .6], navy),
+        box("bord gauche", [2.0, 12.2, -2.65], [.6, 11.2, .6], navy),
+        box("ceinture", [-4.15, 11.5, -2.35], [8.3, 1.8, 4.7], navy),
+        box("boucle", [-.9, 11.5, -2.75], [1.8, 1.8, .6], silver),
+        box("cou", [-1.6, 22.8, -1.5], [3.2, 1.8, 3.0], suit),
+        box("col dos", [-3.6, 23.0, 1.3], [7.2, 2.6, 1.0], coat, turn=[-10, 0, 0], pivot=[0, 23, 2]),
+        box("col droit", [-4.1, 23.0, -2.2], [1.1, 2.4, 4.1], coat, turn=[0, 0, 12], pivot=[-3.6, 23, 0]),
+        box("col gauche", [3.0, 23.0, -2.2], [1.1, 2.4, 4.1], coat, turn=[0, 0, -12], pivot=[3.6, 23, 0]),
+    ]
+    cape = [box("manteau dos", [-4.7, 11.8, 2.0], [9.4, 11.0, .9], coat, art={"south": back}, faces={"north": navy}),
+            box("pan dos droit", [-5.0, 2.6, 2.05], [4.8, 9.4, .8], coat, art={"south": border}, faces={"north": navy}, turn=[0, 0, -3], pivot=[-2, 12, 2]),
+            box("pan dos gauche", [.2, 2.6, 2.05], [4.8, 9.4, .8], coat, art={"south": border}, faces={"north": navy}, turn=[0, 0, 3], pivot=[2, 12, 2])]
+    head = [
+        box("tete", [-3.9, 24, -3.75], [7.8, 8.0, 7.5], skin, art=visage),
+        box("nez", [-.45, 26.6, -4.2], [.9, 1.7, .7], skin),
+        box("oreille droite", [-4.3, 26.7, -.6], [.6, 1.8, 1.4], skin),
+        box("oreille gauche", [3.7, 26.7, -.6], [.6, 1.8, 1.4], skin),
+        box("pierre front", [-.85, 29.6, -4.35], [1.7, 1.7, .9], gem, turn=[0, 0, 45], pivot=[0, 30.4, -4]),
+        # Cheveux blancs en bataille : des meches courtes qui partent dans tous les sens.
+        box("calotte", [-4.2, 30.6, -3.8], [8.4, 2.2, 8.0], hair),
+        box("meche front 1", [-4.5, 28.6, -4.6], [1.8, 3.8, 1.6], hair, turn=[-8, 0, 12], pivot=[-3.4, 32, -4]),
+        box("meche front 2", [-2.7, 30.0, -4.9], [1.7, 2.8, 1.6], hair, turn=[-12, 0, -14], pivot=[-1.8, 32, -4]),
+        box("meche front 3", [1.0, 29.8, -4.9], [1.7, 3.0, 1.6], hair, turn=[-12, 0, 16], pivot=[1.8, 32, -4]),
+        box("meche front 4", [2.7, 28.4, -4.6], [1.8, 4.0, 1.6], hair, turn=[-8, 0, -12], pivot=[3.4, 32, -4]),
+        box("epi 1", [-4.0, 31.6, -3.0], [2.4, 3.4, 2.4], hair, turn=[14, 0, 26], pivot=[-2.8, 32, -2]),
+        box("epi 2", [-1.0, 32.0, -3.4], [2.2, 3.4, 2.2], hair, turn=[-16, 0, -6], pivot=[0, 32, -2]),
+        box("epi 3", [1.8, 31.6, -2.6], [2.4, 3.2, 2.4], hair, turn=[8, 0, -28], pivot=[3, 32, -2]),
+        box("epi 4", [-2.8, 31.4, .6], [2.4, 3.6, 2.6], hair, turn=[-34, 0, 14], pivot=[-1.6, 32, 2]),
+        box("epi 5", [.6, 31.4, .4], [2.4, 3.8, 2.6], hair, turn=[-30, 0, -16], pivot=[1.8, 32, 2]),
+        box("epi 6", [-1.2, 30.6, 2.4], [2.4, 3.4, 2.4], hair, turn=[-62, 0, 0], pivot=[0, 31, 3]),
+        box("tempe droite", [-4.6, 26.8, -2.8], [.9, 4.8, 5.0], hair),
+        box("tempe gauche", [3.7, 26.8, -2.8], [.9, 4.8, 5.0], hair),
+        box("nuque", [-4.1, 25.6, 2.85], [8.2, 5.4, 1.6], hair),
+        box("pointe nuque 1", [-4.0, 23.6, 2.8], [2.3, 2.8, 1.6], hair, turn=[-16, 0, 14], pivot=[-2.8, 26, 3]),
+        box("pointe nuque 2", [-1.2, 23.0, 2.9], [2.3, 3.2, 1.6], hair, turn=[-20, 0, 0], pivot=[0, 26, 3]),
+        box("pointe nuque 3", [1.7, 23.6, 2.8], [2.3, 2.8, 1.6], hair, turn=[-16, 0, -14], pivot=[2.8, 26, 3]),
+    ]
+    sleeve = [box("manche", [-7.45, 17.2, -2.0], [3.8, 5.6, 4.0], coat, art=edge),
+              box("brassard", [-7.35, 11.4, -1.95], [3.6, 2.8, 3.9], silver)]
+    left = flip(sleeve) + [
+        box("spaliere", [3.6, 21.2, -2.5], [4.6, 2.2, 5.0], silver, turn=[0, 0, -10], pivot=[5, 22, 0]),
+        box("spaliere basse", [5.6, 19.0, -2.4], [2.6, 2.6, 4.8], silver, turn=[0, 0, -6], pivot=[6, 21, 0]),
+        box("pierre epaule", [6.6, 22.0, -.8], [1.5, 1.5, 1.6], gem, turn=[0, 0, 35], pivot=[7.3, 22.7, 0])]
+    # Epee de cristal, tenue pointe en avant dans l'axe du poing.
+    sword = [
+        box("poignee", [-6.0, 9.75, -2.7], [.9, .9, 3.8], glove),
+        box("pommeau", [-6.2, 9.55, 1.0], [1.3, 1.3, .9], gem),
+        box("garde", [-7.5, 9.6, -3.4], [3.9, 1.2, .8], silver),
+        box("garde droite", [-8.1, 9.7, -4.4], [1.0, 1.0, 1.7], ore, turn=[0, 24, 0], pivot=[-7.4, 10.2, -3.2]),
+        box("garde gauche", [-3.8, 9.7, -4.4], [1.0, 1.0, 1.7], ore, turn=[0, -24, 0], pivot=[-3.7, 10.2, -3.2]),
+        box("lame", [-6.7, 9.85, -15.4], [2.3, .7, 12.2], ore),
+        box("arete", [-5.95, 9.6, -16.2], [.8, 1.2, 12.8], pale),
+        box("lame pointe", [-6.3, 9.88, -18.0], [1.5, .64, 2.7], pale),
+        box("eclat 1", [-7.2, 9.9, -10.4], [1.1, .6, 3.4], ore, turn=[0, 13, 0], pivot=[-6.6, 10.2, -7]),
+        box("eclat 2", [-5.0, 9.9, -13.2], [1.1, .6, 3.0], ore, turn=[0, -13, 0], pivot=[-5, 10.2, -10])]
+    skirt = [box("pan avant", [-4.5, 4.0, -2.2], [1.7, 8.2, 4.3], coat, art=edge, turn=[0, 0, -2], pivot=[-4, 12, 0]),
+             box("genouillere", [-3.6, 5.4, -2.5], [3.2, 2.0, .9], silver)]
+    # Armure de cristal : ces os ne sont dessines que pendant le sort.
+    plate = [
+        box("cuirasse droite", [-4.9, 13.6, -3.3], [3.5, 9.0, 1.2], ore, turn=[0, 12, -5], pivot=[-3, 18, -3]),
+        box("cuirasse gauche", [1.4, 13.6, -3.3], [3.5, 9.0, 1.2], ore, turn=[0, -12, 5], pivot=[3, 18, -3]),
+        box("pointe droite", [-5.0, 12.2, -3.7], [1.6, 5.4, 1.2], pale, turn=[6, 0, 16], pivot=[-4, 14, -3]),
+        box("pointe gauche", [3.4, 12.2, -3.7], [1.6, 5.4, 1.2], pale, turn=[6, 0, -16], pivot=[4, 14, -3]),
+        box("dos", [-4.4, 14.0, 2.9], [8.8, 8.8, 1.1], ore),
+        box("gorgerin", [-3.4, 22.4, -3.3], [6.8, 1.6, 1.3], pale),
+        box("crete dos 1", [-3.4, 18.0, 3.6], [1.8, 6.6, 1.6], pale, turn=[-34, 0, 16], pivot=[-2.4, 19, 4]),
+        box("crete dos 2", [1.6, 18.0, 3.6], [1.8, 6.6, 1.6], pale, turn=[-34, 0, -16], pivot=[2.4, 19, 4]),
+    ]
+    guard = [
+        box("epauliere", [-8.2, 20.2, -2.9], [4.6, 3.6, 5.8], ore, turn=[0, 0, 14], pivot=[-5.6, 22, 0]),
+        box("pic epaule 1", [-8.4, 22.4, -1.9], [1.7, 4.6, 1.7], pale, turn=[0, 0, 34], pivot=[-7, 23, -1]),
+        box("pic epaule 2", [-7.6, 22.6, .4], [1.5, 3.8, 1.5], pale, turn=[-14, 0, 20], pivot=[-7, 23, 1]),
+        box("gantelet", [-7.9, 10.8, -2.6], [4.7, 4.8, 5.2], ore),
+        box("pic coude", [-8.6, 14.0, .2], [1.5, 3.6, 1.5], pale, turn=[-18, 0, 26], pivot=[-7.4, 14.6, 1]),
+    ]
+    greave = [box("jambiere", [-4.3, 1.6, -3.0], [4.4, 5.6, 5.4], ore),
+              box("pic genou", [-2.9, 6.4, -3.7], [1.6, 3.4, 1.4], pale, turn=[12, 0, 0], pivot=[-2, 7, -3])]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 22.4, 2.2], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(coat, suit, glove, sleeve, left, spread=5), *legs(suit, boot, 5.8, extra=skirt),
+             bone("weapon", "arm_right", [-5.55, 10.2, -.6], sword),
+             bone("crystal_body", "body", [0, 18, 0], plate),
+             bone("crystal_right", "arm_right", [-5.1, 21.6, 0], guard), bone("crystal_left", "arm_left", [5.1, 21.6, 0], flip(guard)),
+             bone("crystal_leg_right", "leg_right", [-1.9, 12.6, 0], greave), bone("crystal_leg_left", "leg_left", [1.9, 12.6, 0], flip(greave))]
+    clips = locomotion(["cape"], stride=25, swing=15, lean=3) + [
+        # Il plante la lame dans le sol, les pics filent devant lui.
+        cast("crystal_spikes", 1.15, .7, arm_right=([-150, 0, 14], [-34, 0, -6]), arm_left=([-28, 0, -20], [16, 0, -22]),
+             body=([-10, 12, 0], [22, -8, 0]), head=([-6, 0, 0], [-14, 6, 0]), weapon=([0, 0, 0], [62, 0, 0]), cape=([4, 0, 0], [30, 0, 0])),
+        # La lame geante : levee a deux mains, puis abattue.
+        cast("crystal_harpe", 1.5, 1.0, arm_right=([-176, 0, 10], [-52, 0, 8]), arm_left=([-172, 0, -22], [-54, 24, -4]),
+             body=([-14, 0, 0], [20, 0, 0]), head=([-12, 0, 0], [-10, 0, 0]), weapon=([-12, 0, 0], [0, 0, 0]), cape=([0, 0, 0], [40, 0, 0])),
+        cast("crystal_armor", .95, .45, arm_right=([-46, 34, 10], [-6, 0, 48]), arm_left=([-46, -34, -10], [-6, 0, -48]),
+             body=([14, 0, 0], [-8, 0, 0]), head=([20, 0, 0], [-10, 0, 0]), cape=([6, 0, 0], [22, 0, 0])),
+        # Main sur la pierre : il s'accorde un instant, c'est le moment de le frapper.
+        clip("phoenix_flame", 1.9, arm_left=[(0, [0, 0, 0]), (.3, [-64, 42, 0]), (1.45, [-64, 42, 0]), (1.6, [-20, 0, -60]), (1.9, [0, 0, 0])],
+             arm_right=[(0, [0, 0, 0]), (.3, [10, 0, 16]), (1.45, [10, 0, 20]), (1.6, [0, 0, 56]), (1.9, [0, 0, 0])],
+             body=[(0, [0, 0, 0]), (.3, [12, 0, 0]), (1.45, [10, 0, 0]), (1.6, [-10, 0, 0]), (1.9, [0, 0, 0])],
+             head=[(0, [0, 0, 0]), (.3, [18, 0, 0]), (1.45, [14, 0, 0]), (1.6, [-14, 0, 0]), (1.9, [0, 0, 0])]),
+    ]
+    build("mars", bones, clips, glowmask=True, bounds=(4, 3.5, (0, 1.25, 0)))
+
+
+BOSSES = dict(revchi=revchi, heath_grice=heath, lotus_whomalt=lotus, mars=mars)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or BOSSES:

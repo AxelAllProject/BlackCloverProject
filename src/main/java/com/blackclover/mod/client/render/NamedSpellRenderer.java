@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Matiere des sorts des PNJ nommes, en vrais blocs ou en cristaux : chaines de Revchi, glace de Heath. Les lueurs sont dans {@link NamedFx}. */
+/** Matiere des sorts des PNJ nommes, en vrais blocs ou en cristaux : chaines de Revchi, glace de Heath, cristal de Mars. Les lueurs sont dans {@link NamedFx}. */
 public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T> {
     private static final BlockState LINK = Blocks.CHAIN.defaultBlockState(), IRON = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
     /** Longueur d'un troncon de chaine, en blocs. */
@@ -54,7 +54,9 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
                 case CHAIN_SWEEP -> sweep(field, age, partialTick, brush);
                 case ICE_BURIAL -> burial(field, age, partialTick, brush);
                 case ICE_SHIELD -> shield(field, age, brush);
-                case SMOKE_CLOUD, SMOKE_PUFF -> {}
+                case CRYSTAL_SPIKES -> spikes(field, age, brush);
+                case CRYSTAL_HARPE -> harpe(field, age, brush);
+                case SMOKE_CLOUD, SMOKE_PUFF, PHOENIX_FLAME -> {}
             }
         }
     }
@@ -218,6 +220,47 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
         }
     }
 
+    // ---------------------------------------------------------------- cristal
+
+    private static final int GEM = 0xB2FFF9, DEEP_GEM = 0x62DCE2;
+
+    /** Les pics filent devant Mars, de plus en plus hauts. */
+    private static void spikes(NamedFieldEntity field, float age, Brush brush) {
+        var kind = field.kind();
+        float time = age - kind.delay();
+        if (time < -1) return;
+        float yaw = field.facing() * Mth.DEG_TO_RAD;
+        Vec3 way = NamedFx.direction(yaw), side = new Vec3(way.z, 0, -way.x);
+        for (int i = 0; i < 26; i++) {
+            float far = (i + 1) / 26f, chance = DarkShapes.noise(field.getId(), i), aside = (DarkShapes.noise(field.getId(), i + 60) - .5f) * 2 * kind.half() * .85f;
+            float out = Mth.clamp((time + 1 - far * 3.5f) / 2, 0, 1) * Mth.clamp((kind.after() - time - 1 + far * 2) / 6, 0, 1);
+            if (out <= 0) continue;
+            Vec3 axis = new Vec3(0, 1, 0).add(way.scale(.28 + .25 * chance)).add(side.scale(aside * .30)).normalize();
+            float tall = (.8f + 1.35f * far) * (.65f + .6f * chance) * (1.15f - .35f * Math.abs(aside) / kind.half());
+            brush.crystal(way.scale(.5 + far * (kind.radius() - .5)).add(side.scale(aside)).add(0, -.15, 0), axis, tall * out, .17f + .14f * chance,
+                    .55f, chance * 6, i % 3 == 0 ? DEEP_GEM : GEM, FULL);
+        }
+    }
+
+    /** La lame grandit au-dessus de lui, puis s'abat. */
+    private static void harpe(NamedFieldEntity field, float age, Brush brush) {
+        var kind = field.kind();
+        float time = age - kind.delay(), grown = Mth.clamp(age / (kind.delay() * .7f), 0, 1) * Mth.clamp((kind.after() - time) / 5, 0, 1);
+        if (grown <= .02f) return;
+        // Elle part trois ticks avant l'impact et touche le sol a l'instant du coup.
+        float fall = Mth.clamp((time + 3) / 3, 0, 1), angle = Mth.lerp(fall * fall, 1.92f, -.16f);
+        Vec3 way = NamedFx.direction(field.facing() * Mth.DEG_TO_RAD), side = new Vec3(way.z, 0, -way.x);
+        Vec3 axis = way.scale(Mth.cos(angle)).add(0, Mth.sin(angle), 0), edge = side.cross(axis);
+        Vec3 hilt = way.scale(.55).add(0, Mth.lerp(fall, 1.95f, .95f), 0);
+        float length = 4.7f * grown;
+        brush.blade(hilt, axis, edge, length, .52f * grown, .13f * grown, .72f, GEM, FULL);
+        brush.blade(hilt, axis, edge, length * .93f, .24f * grown, .19f * grown, .8f, 0xE6FFFC, FULL);
+        for (int i = -1; i <= 1; i += 2) {
+            brush.crystal(hilt.add(axis.scale(.25)), edge.scale(i).add(axis.scale(.45)).normalize(), 1.05f * grown, .15f * grown, .4f, 0, DEEP_GEM, FULL);
+            brush.crystal(hilt.add(axis.scale(length * .45)), edge.scale(i).add(axis.scale(1.3)).normalize(), .95f * grown, .13f * grown, .4f, 0, DEEP_GEM, FULL);
+        }
+    }
+
     // ---------------------------------------------------------------- pose des blocs
 
     private static final int FULL = 0xF000F0;
@@ -244,20 +287,29 @@ public final class NamedSpellRenderer<T extends Entity> extends EntityRenderer<T
          * longueur) puis finit en pointe. Facettes plates, texture de neige teintee.
          */
         void crystal(Vec3 foot, Vec3 axis, float length, float radius, float shoulder, float spin, int rgb, int glow) {
+            Vec3 side = axis.cross(Math.abs(axis.y) > .9 ? NamedFx.AXIS_X : NamedFx.AXIS_Y).normalize();
+            prism(foot, axis, side, axis.cross(side), length, radius, radius, shoulder, spin, rgb, glow);
+        }
+
+        /** Lame plate : large de `wide` dans le sens du tranchant `edge`, epaisse de `thin`. */
+        void blade(Vec3 foot, Vec3 axis, Vec3 edge, float length, float wide, float thin, float shoulder, int rgb, int glow) {
+            prism(foot, axis, edge, axis.cross(edge), length, wide, thin, shoulder, 0, rgb, glow);
+        }
+
+        private void prism(Vec3 foot, Vec3 axis, Vec3 side, Vec3 other, float length, float wide, float thin, float shoulder, float spin, int rgb, int glow) {
             if (length < .02f) return;
             var sprite = Minecraft.getInstance().getModelManager().getBlockModelShaper().getParticleIcon(Blocks.SNOW_BLOCK.defaultBlockState());
             var vertices = buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
-            Vec3 side = axis.cross(Math.abs(axis.y) > .9 ? NamedFx.AXIS_X : NamedFx.AXIS_Y).normalize(), other = axis.cross(side);
             Vec3 waist = foot.add(axis.scale(length * shoulder)), tip = foot.add(axis.scale(length));
             for (int i = 0; i < 6; i++) {
                 float a = spin + i * Mth.PI / 3, b = spin + (i + 1) * Mth.PI / 3;
-                Vec3 from = side.scale(Mth.cos(a)).add(other.scale(Mth.sin(a))), to = side.scale(Mth.cos(b)).add(other.scale(Mth.sin(b)));
+                Vec3 from = side.scale(Mth.cos(a) * wide).add(other.scale(Mth.sin(a) * thin)), to = side.scale(Mth.cos(b) * wide).add(other.scale(Mth.sin(b) * thin));
                 // Une facette sur deux plus sombre : la forme se lit meme en pleine lumiere.
                 float shade = i % 3 == 0 ? 1 : i % 3 == 1 ? .86f : .72f;
                 Vec3 normal = from.add(to).normalize();
-                quad(vertices, sprite, foot.add(from.scale(radius * .78)), foot.add(to.scale(radius * .78)), waist.add(to.scale(radius)), waist.add(from.scale(radius)),
+                quad(vertices, sprite, foot.add(from.scale(.78)), foot.add(to.scale(.78)), waist.add(to), waist.add(from),
                         normal, rgb, shade * .92f, i, glow);
-                quad(vertices, sprite, waist.add(from.scale(radius)), waist.add(to.scale(radius)), tip, tip, normal.add(axis).normalize(), rgb, Math.min(1, shade * 1.12f), i + 3, glow);
+                quad(vertices, sprite, waist.add(from), waist.add(to), tip, tip, normal.add(axis).normalize(), rgb, Math.min(1, shade * 1.12f), i + 3, glow);
             }
         }
 

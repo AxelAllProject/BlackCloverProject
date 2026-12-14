@@ -28,6 +28,9 @@ public final class NamedMagic extends MagicAttribute {
     /** Magie de la fumee de Lotus Whomalt. */
     public static NamedMagic smoke() { return new NamedMagic("smoke", 0x9A8FB0, SmokeSpells.all()); }
 
+    /** Magie du cristal de Mars, flamme du phenix comprise. */
+    public static NamedMagic crystal() { return new NamedMagic("crystal", 0x6FD8D4, CrystalSpells.all()); }
+
     @Override public boolean offeredToPlayers() { return false; }
     @Override public String grimoireModel() { return GRIMOIRE; }
 

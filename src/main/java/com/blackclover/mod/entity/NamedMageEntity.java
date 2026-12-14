@@ -5,7 +5,11 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.named.NamedSpell;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvents;
@@ -39,7 +43,9 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
     public enum Ward {
         NONE(0, 0, 0),
         /** Rempart de Heath : fixe dans la direction ou il est leve, donc contournable. */
-        ICE(.75f, 14, 80);
+        ICE(.75f, 14, 80),
+        /** Armure de Mars : elle couvre tout, arrete moins, tient plus longtemps. */
+        CRYSTAL(.45f, 24, 180);
 
         private final float cut, strength, angle;
 
@@ -107,7 +113,14 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
         if (hurt) {
             wardLeft -= stopped;
             level().playSound(null, blockPosition(), SoundEvents.GLASS_HIT, SoundSource.HOSTILE, 1, .8f);
-            if (wardLeft <= 0) entityData.set(WARD, (byte) 0);
+            if (wardLeft <= 0) {
+                entityData.set(WARD, (byte) 0);
+                // Le rempart de glace tombe avec sa propre entite ; l'armure, elle, vole en eclats sur lui.
+                if (ward == Ward.CRYSTAL && level() instanceof ServerLevel level) {
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIAMOND_BLOCK.defaultBlockState()), getX(), getY() + 1.1, getZ(), 50, .45, .6, .45, .1);
+                    level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5f, .6f);
+                }
+            }
         }
         return hurt;
     }

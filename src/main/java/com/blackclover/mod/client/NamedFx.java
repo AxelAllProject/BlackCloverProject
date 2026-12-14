@@ -27,7 +27,8 @@ import java.util.List;
 public final class NamedFx {
     public static final Vec3 AXIS_X = new Vec3(1, 0, 0), AXIS_Y = new Vec3(0, 1, 0), AXIS_Z = new Vec3(0, 0, 1);
     private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA, FROST = 0x4FA8E8, FROST_PALE = 0xD8F4FF,
-            SMOKE = 0x8F8B98, SMOKE_PALE = 0xADAAB6, SMOKE_DARK = 0x4A4752;
+            SMOKE = 0x8F8B98, SMOKE_PALE = 0xADAAB6, SMOKE_DARK = 0x4A4752,
+            GEM = 0x46C8C8, GEM_PALE = 0xD2FFFA, FLAME = 0xFF7A1E, FLAME_PALE = 0xFFD98A;
     private static final List<Entity> ACTIVE = new ArrayList<>();
 
     private NamedFx() {}
@@ -81,6 +82,22 @@ public final class NamedFx {
         var kind = field.kind();
         float radius = kind.radius(), ready = Mth.clamp(age / kind.delay(), 0, 1), time = age - kind.delay();
         switch (kind) {
+            case CRYSTAL_SPIKES, CRYSTAL_HARPE -> {
+                Vec3 way = direction(field.facing() * Mth.DEG_TO_RAD), side = new Vec3(way.z, 0, -way.x).scale(kind.half());
+                if (time < 0) {
+                    // Couloir qui se remplit depuis Mars : le coup tombe quand il est plein.
+                    Vec3 end = at.add(way.scale(radius)), filled = at.add(way.scale(radius * ready));
+                    s.quad(Pass.GLOW, at.add(side), at.subtract(side), filled.subtract(side), filled.add(side), GEM, .10f, .10f, .16f + .4f * ready, .16f + .4f * ready);
+                    ElementFx.segment(s, at.add(side), end.add(side), .14f, GEM_PALE, .85f);
+                    ElementFx.segment(s, at.subtract(side), end.subtract(side), .14f, GEM_PALE, .85f);
+                    ElementFx.segment(s, end.add(side), end.subtract(side), .14f, GEM_PALE, .85f);
+                } else {
+                    float flash = Mth.clamp(1 - time / 8, 0, 1);
+                    Vec3 end = at.add(way.scale(radius));
+                    s.quad(Pass.GLOW, at.add(side), at.subtract(side), end.subtract(side), end.add(side), GEM_PALE, .5f * flash, .5f * flash, .5f * flash, .5f * flash);
+                }
+            }
+            case PHOENIX_FLAME -> phoenix(s, field, at, age, time, ready);
             case SMOKE_CLOUD -> {
                 if (time < 0) warn(s, at, radius, ready, age, SMOKE, SMOKE_PALE);
                 cloud(s, at, radius, field.getId(), age, ready, time < 0 ? 0 : Mth.clamp(time / 8, 0, 1), Mth.clamp((kind.after() - time) / 24, 0, 1));
@@ -143,6 +160,37 @@ public final class NamedFx {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- flamme du phenix
+
+    /** Deux ailes de feu se deploient dans son dos pendant qu'il se soigne, et s'ouvrent d'un coup s'il y parvient. */
+    private static void phoenix(DarkShapes s, NamedFieldEntity field, Vec3 at, float age, float time, float ready) {
+        float fade = Mth.clamp(1 - time / field.kind().after(), 0, 1), open = time < 0 ? .35f + .45f * ready : .8f + .5f * Mth.clamp(time / 5, 0, 1);
+        Vec3 ahead = direction(field.facing() * Mth.DEG_TO_RAD), side = new Vec3(ahead.z, 0, -ahead.x);
+        for (int wing = -1; wing <= 1; wing += 2) {
+            for (int feather = 0; feather < 7; feather++) {
+                float lift = (1.25f - feather * .27f) + .10f * Mth.sin(age * .35f + feather * .5f), length = (2.3f - feather * .18f) * open;
+                Vec3 root = at.add(ahead.scale(-.25)).add(side.scale(wing * .18)).add(0, 1.45 - feather * .07, 0);
+                Vec3 out = side.scale(wing * Mth.cos(lift)).add(0, Mth.sin(lift), 0).add(ahead.scale(-.25));
+                Vec3[] points = new Vec3[8];
+                for (int i = 0; i < points.length; i++) {
+                    double t = i / 7d;
+                    // Chaque plume retombe vers sa pointe.
+                    points[i] = root.add(out.scale(length * t)).add(0, -.55 * t * t * length * .5 + .04 * Math.sin(age * .6 + i + feather), 0);
+                }
+                // La couche opaque garde l'orange en plein jour : additive seule, la plume devient blanche sur le ciel.
+                s.strip(Pass.VOID, points, .46f, FLAME, .9f * fade * Math.min(1, age / 5));
+                s.strip(Pass.GLOW, points, .16f, FLAME_PALE, .55f * fade * Math.min(1, age / 5));
+            }
+        }
+        // Langues de feu qui montent le long du corps.
+        for (int i = 0; i < 14; i++) {
+            float climb = (age * .045f + DarkShapes.noise(field.getId(), i)) % 1;
+            Vec3 point = at.add(direction(i * 2.39996f + age * .08f).scale(.62 - .25 * climb)).add(0, climb * 2.1, 0);
+            ElementFx.glow(s, point, .26f * (1 - climb * .6f), i % 3 == 0 ? FLAME_PALE : FLAME, .7f * (1 - climb) * fade);
+        }
+        s.ring(Pass.GLOW, at, AXIS_X, AXIS_Z, time < 0 ? 1.3f * (1 - ready) + .35f : .4f + time * .28f, .22f, FLAME, .8f * fade);
     }
 
     // ---------------------------------------------------------------- fumee

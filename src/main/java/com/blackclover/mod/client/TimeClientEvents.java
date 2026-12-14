@@ -69,6 +69,7 @@ public final class TimeClientEvents {
             event.registerEntityRenderer(ModEntities.REVCHI.get(), context -> com.blackclover.mod.client.render.ClientRenderers.named(context, false));
             event.registerEntityRenderer(ModEntities.HEATH.get(), context -> com.blackclover.mod.client.render.ClientRenderers.named(context, false));
             event.registerEntityRenderer(ModEntities.LOTUS.get(), context -> com.blackclover.mod.client.render.ClientRenderers.named(context, false));
+            event.registerEntityRenderer(ModEntities.MARS.get(), context -> com.blackclover.mod.client.render.ClientRenderers.named(context, true));
             event.registerEntityRenderer(ModEntities.LICHT.get(), com.blackclover.mod.client.render.ClientRenderers::npc);
             event.registerEntityRenderer(ModEntities.PATRY.get(), com.blackclover.mod.client.render.ClientRenderers::patry);
             event.registerEntityRenderer(ModEntities.JULIUS.get(), com.blackclover.mod.client.render.ClientRenderers::julius);

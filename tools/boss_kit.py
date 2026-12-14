@@ -89,6 +89,7 @@ def surface(material, face, w, h, seed):
     side = face not in ("up", "down")
     columns = [rnd.uniform(-1, 1) for _ in range(w)]
     phase = rnd.uniform(0, 6.28)
+    facets = [(rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(-.24, .16)) for _ in range(max(1, round(w * h / 26)))] if kind == "crystal" else []
     for y in range(h):
         low = y / max(1, h - 1)
         for x in range(w):
@@ -121,10 +122,13 @@ def surface(material, face, w, h, seed):
             elif kind == "fur":
                 f += grain * .17 + (.06 - .16 * low if side else 0)
             elif kind == "crystal":
-                facet = (x * 2 + y + seed % 7) % 9
-                f += .34 if facet == 0 else .14 if facet in (1, 5) else -.10 if facet in (3, 7) else 0
+                # Eclats plats aux aretes claires : chaque pixel prend la valeur de la facette la plus proche.
+                near = sorted(((x - fx) ** 2 + ((y - fy) * .6) ** 2, shade) for fx, fy, shade in facets)
+                f += near[0][1]
+                if len(near) > 1 and near[1][0] ** .5 - near[0][0] ** .5 < .75:
+                    f += .26
                 if min(x, w - 1 - x) == 0:
-                    f += .22
+                    f += .12
             elif kind == "pages":
                 f += grain * .02
                 if side and y % 2:

@@ -11,6 +11,7 @@ import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.SpellCaster;
 import com.blackclover.mod.magic.named.ChainSpells;
+import com.blackclover.mod.magic.named.CrystalSpells;
 import com.blackclover.mod.magic.named.IceSpells;
 import com.blackclover.mod.magic.named.ManaSealEffect;
 import com.blackclover.mod.magic.named.SmokeSpells;
@@ -71,7 +72,8 @@ public final class NamedBossTests {
     private static final Map<RpgNpcDefinition, StoryQuest> BOSSES = Map.of(
             RpgNpcDefinition.REVCHI, StoryQuest.EXAM_REVCHI,
             RpgNpcDefinition.HEATH, StoryQuest.MISSION_HEATH,
-            RpgNpcDefinition.LOTUS, StoryQuest.DUNGEON_LOTUS);
+            RpgNpcDefinition.LOTUS, StoryQuest.DUNGEON_LOTUS,
+            RpgNpcDefinition.MARS, StoryQuest.DUNGEON_MARS);
 
     // ---------------------------------------------------------------- donnees
 
@@ -341,6 +343,86 @@ public final class NamedBossTests {
         finish(h, lotus);
     }
 
+    // ---------------------------------------------------------------- Mars
+
+    /** Les pics suivent une ligne : qui s'ecarte d'un pas n'a rien, meme plus pres. */
+    @GameTest(template = "platform", batch = "boss_mars", timeoutTicks = 60)
+    public static void crystalSpikesRunInALine(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity mars = boss(h, ModEntities.MARS.get(), 2, 1);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 2, 7), aside = foe(h, ModEntities.CLOVER_SENIOR.get(), 5, 4);
+        int delay = NamedFieldEntity.Kind.CRYSTAL_SPIKES.delay();
+        h.runAtTickTime(2, () -> cast(h, mars, target, CrystalSpells.SPIKES));
+        h.runAtTickTime(delay - 1, () -> h.assertTrue(hurt(target) == 0, "Announced first"));
+        h.runAtTickTime(delay + 5, () -> {
+            h.assertTrue(hurt(target) > 1 && hurt(target) < 12, "The line reaches six blocks away: " + hurt(target));
+            h.assertTrue(hurt(aside) == 0, "One step aside is enough");
+            finish(h, mars, target, aside);
+        });
+    }
+
+    /** La lame geante frappe fort, mais court et droit devant, apres une seconde d'annonce. */
+    @GameTest(template = "platform", batch = "boss_mars", timeoutTicks = 60)
+    public static void crystalBladeFallsStraightAhead(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity mars = boss(h, ModEntities.MARS.get(), 4, 3);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 6), behind = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 1);
+        int delay = NamedFieldEntity.Kind.CRYSTAL_HARPE.delay();
+        h.assertTrue(delay >= 20, "A full second of warning");
+        h.runAtTickTime(2, () -> cast(h, mars, target, CrystalSpells.HARPE));
+        h.runAtTickTime(delay - 1, () -> h.assertTrue(hurt(target) == 0 && mars.isCommittedToSpell(), "Raised, he cannot move"));
+        h.runAtTickTime(delay + 5, () -> {
+            h.assertTrue(hurt(target) > 4 && hurt(target) < 18, "A heavy blow: " + hurt(target));
+            h.assertTrue(hurt(behind) == 0, "His back is safe");
+            finish(h, mars, target, behind);
+        });
+    }
+
+    /** L'armure amortit de tous les cotes, cede sous les coups, et ne dure pas. */
+    @GameTest(template = "platform", batch = "boss_mars", timeoutTicks = 240)
+    public static void crystalArmorSoftensThenBreaks(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity mars = boss(h, ModEntities.MARS.get(), 4, 4);
+        RpgNpcEntity front = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 7), behind = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 1);
+        h.runAtTickTime(2, () -> {
+            float bare = blow(mars, front, 10);
+            cast(h, mars, front, CrystalSpells.ARMOR);
+            float facing = blow(mars, front, 10), back = blow(mars, behind, 10);
+            h.assertTrue(mars.ward() == NamedMageEntity.Ward.CRYSTAL && facing < bare * .7 && Math.abs(facing - back) < .1, bare + " bare, " + facing + " / " + back);
+            for (int i = 0; i < 5; i++) blow(mars, front, 10);
+            h.assertTrue(mars.ward() == NamedMageEntity.Ward.NONE, "Insisting breaks it");
+            h.assertTrue(mars.raiseWard(NamedMageEntity.Ward.CRYSTAL, CrystalSpells.ARMOR_TICKS), "Again");
+        });
+        h.runAtTickTime(8 + CrystalSpells.ARMOR_TICKS, () -> {
+            h.assertTrue(mars.ward() == NamedMageEntity.Ward.NONE, "It falls by itself");
+            finish(h, mars, front, behind);
+        });
+    }
+
+    /** La flamme rend un cinquieme des PV si on le laisse faire ; un seul coup l'interrompt. */
+    @GameTest(template = "platform", batch = "boss_mars", timeoutTicks = 160)
+    public static void phoenixFlameIsInterruptedByOneBlow(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity mars = boss(h, ModEntities.MARS.get(), 4, 4);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_SENIOR.get(), 4, 7);
+        int delay = NamedFieldEntity.Kind.PHOENIX_FLAME.delay();
+        float low = mars.getMaxHealth() * .4f;
+        mars.setHealth(low);
+        h.runAtTickTime(2, () -> cast(h, mars, target, CrystalSpells.FLAME));
+        h.runAtTickTime(delay - 2, () -> h.assertTrue(mars.getHealth() < low + 3, "Nothing before the end"));
+        h.runAtTickTime(delay + 6, () -> {
+            float gained = (mars.getHealth() - low) / mars.getMaxHealth();
+            h.assertTrue(gained > .18 && gained < .26, "Healed: " + gained);
+            mars.setHealth(low);
+            NamedFieldEntity.around(mars, NamedFieldEntity.Kind.PHOENIX_FLAME, 0);
+        });
+        h.runAtTickTime(delay + 20, () -> h.assertTrue(blow(mars, target, 4) > 0, "Struck"));
+        h.runAtTickTime(delay * 2 + 14, () -> {
+            h.assertTrue(mars.getHealth() < low + 3, "Interrupted, nothing gained");
+            finish(h, mars, target);
+        });
+    }
+
     // ---------------------------------------------------------------- histoire
 
     /** Le boss ne vient que pour son chapitre, a son niveau, et sa defaite donne l'exploit une seule fois. */
@@ -492,6 +574,20 @@ public final class NamedBossTests {
     public static void lotusIsTooMuchForALevelNinePlayer(GameTestHelper h) {
         BossDuel.series(h, ModEntities.LOTUS.get(), new BossDuel.Challenger(9, RpgRank.JUNIOR, 1, LEATHER, null, true), 7,
                 score -> h.assertTrue(score.left() <= .65f, "Level 9 must struggle against Lotus: " + score));
+    }
+
+    /** Meme equipement que pour Lotus ; Mars est le plus dur des deux : une manche sur deux, sans esquive ni sort ni garde. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void marsFallsToALevelFifteenPlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.MARS.get(), new BossDuel.Challenger(15, RpgRank.INTERMEDIATE, 2, IRON, Items.IRON_SWORD, true), 7,
+                score -> h.assertTrue(score.wins() >= 1, "Level 15 must be able to beat Mars: " + score));
+    }
+
+    /** Au niveau de Heath, il ne laisse aucune chance. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
+    public static void marsIsTooMuchForALevelNinePlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.MARS.get(), new BossDuel.Challenger(9, RpgRank.JUNIOR, 1, LEATHER, null, true), 7,
+                score -> h.assertTrue(score.left() <= .65f, "Level 9 must struggle against Mars: " + score));
     }
 
     // ---------------------------------------------------------------- aides

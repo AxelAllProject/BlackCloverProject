@@ -81,12 +81,19 @@ public final class ClientRenderers {
         }
     }
 
+    private static final String[] CRYSTAL_ARMOR = {"crystal_body", "crystal_right", "crystal_left", "crystal_leg_right", "crystal_leg_left"};
+
     /** PNJ nomme non jouable : le modele porte le nom de sa fiche. {@code glowing} : la texture a un masque lumineux. */
     public static GeoEntityRenderer<NamedMageEntity> named(EntityRendererProvider.Context ctx, boolean glowing) {
         var model = new BCGeoModel<NamedMageEntity>(mage -> mage.definition().id(), "entity", true) {
             @Override
             public void setCustomAnimations(NamedMageEntity mage, long instanceId, AnimationState<NamedMageEntity> state) {
                 super.setCustomAnimations(mage, instanceId, state);
+                // Armure de cristal de Mars : ses os n'apparaissent que tant qu'elle tient.
+                for (String part : CRYSTAL_ARMOR) {
+                    var bone = getAnimationProcessor().getBone(part);
+                    if (bone != null) bone.setHidden(mage.ward() != NamedMageEntity.Ward.CRYSTAL);
+                }
                 var frame = CombatClient.frame(mage, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());

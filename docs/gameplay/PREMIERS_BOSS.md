@@ -9,6 +9,7 @@ Quatre adversaires nommés, un par étape des chapitres 1 à 3 des chevaliers (l
 | Revchi | 1 · `EXAM_REVCHI` | 3 | Junior (8) | 92 | niveau 4, poings nus |
 | Heath Grice | 2 · `MISSION_HEATH` | 8 | Intermédiaire (19) | 126 | niveau 9, poings et cuir |
 | Lotus Whomalt | 3 · `DUNGEON_LOTUS` | 12 | Senior (24) | 164 | niveau 15, épée et armure de fer |
+| Mars | 3 · `DUNGEON_MARS` | 14 | Senior (26) | 176 | niveau 15, épée et armure de fer |
 
 Un boss est unique et ne vient que pour un joueur dont l'histoire le demande : sa chance d'apparition ordinaire est nulle. À son arrivée, le joueur reçoit un message avec la direction. S'il reste dix minutes loin de tout joueur, sa place se libère et il revient près de qui le cherche. La voie des démons (Spade) ne le rencontre pas : ses chapitres ne le demandent pas. Œuf d'apparition dans l'onglet créatif.
 
@@ -32,6 +33,14 @@ Il est vaincu, rien de plus : sa fin dans le manga n'est pas montrée.
 - *Volutes entravantes* : lentes, elles suivent leur cible ; un pas de côté brusque ou un mur les déborde. Ralentissent et affaiblissent 2,2 s.
 - *Nuage de fumée* : 1,1 s d'annonce, puis 6,5 s de fumée sur 4,4 blocs. Il ne frappe qu'en se refermant ; ensuite il cache la vue tant qu'on reste dedans.
 - *Retraite en fumée* : seulement sous la moitié de ses PV. Il disparaît 1,5 s et reparaît 5 à 10 blocs plus loin, sans traverser les murs.
+
+**Mars, magie du cristal et flamme du phénix**
+- *Pics de cristal* : couloir de 9,5 blocs, large de 2,2, 0,8 s d'annonce. Un pas de côté suffit.
+- *Lame de cristal* : couloir de 5,2 blocs, large de 3, 1 s d'annonce. Son coup le plus fort.
+- *Armure de cristal* : arrête 45 % des coups de tous les côtés pendant 8 s, et vole en éclats après 24 points absorbés.
+- *Flamme du phénix* : seulement sous la moitié de ses PV. Il se fige 1,5 s puis reprend 20 % de ses PV. **Un seul coup l'interrompt.**
+
+Ses coups d'épée sont volontairement adoucis (`STRENGTH` −0,6) : à pleine force, ses enchaînements tuaient un joueur de niveau 15 en cinq secondes.
 
 Lotus et Mars appartiennent au même chapitre : ils ne viennent jamais ensemble (`RpgNpcSpawns.bossNearby`).
 
