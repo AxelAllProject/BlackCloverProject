@@ -9,12 +9,12 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Serveur -> client : apparence de personnage donnee a ce joueur par sa magie (Yami, Lucifero, ou aucune). Le reglage
+ * Serveur -> client : apparence de personnage donnee a ce joueur par sa magie (Yami, Lucifero, Patry, ou aucune). Le reglage
  * client ne change que l'affichage.
  */
 public record AppearancePacket(int entityId, Look look) {
     /** L'ordinal est transmis : ajouter en fin de liste. */
-    public enum Look { NONE, YAMI, LUCIFERO }
+    public enum Look { NONE, YAMI, LUCIFERO, PATRY }
 
     public AppearancePacket(int entityId, boolean yami) { this(entityId, yami ? Look.YAMI : Look.NONE); }
 

@@ -1,7 +1,9 @@
 package com.blackclover.mod.form;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.ManaArts;
 import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.FormPacket;
@@ -107,7 +109,28 @@ public final class Forms {
         if (cooldown > 0) {
             return Component.translatable("message.blackclover.cooldown", form.displayName(), String.format("%.1f", cooldown / 20f));
         }
+        if (form.manaEntry() > 0 && entity instanceof ServerPlayer player && !player.isCreative()) {
+            float cost = ManaArts.maxMana(player) * form.manaEntry();
+            if (ManaArts.mana(player) < cost) return Component.translatable("message.blackclover.no_mana", Math.round(cost));
+        }
         return null;
+    }
+
+    /**
+     * Touche commune : prend la premiere forme a touche de la magie du joueur, ou la seconde s'il est accroupi ;
+     * en forme, elle en sort, sauf pour passer directement a la seconde.
+     */
+    public static void toggle(ServerPlayer player, boolean second) {
+        var magic = ManaCapability.get(player).map(data -> data.attributeId()).orElse(null);
+        if (magic == null) return;
+        List<Form> forms = REGISTERED.values().stream().filter(form -> form.keyed() && magic.equals(form.magic())).toList();
+        Form current = active(player);
+        if (forms.isEmpty() || current != null && !current.keyed()) return;
+        Form wanted = forms.get(second ? forms.size() - 1 : 0);
+        if (current != null && (!second || current == wanted)) exit(player);
+        else if (!GrimoireItem.hasOwnGrimoire(player, magic)) {
+            player.displayClientMessage(Component.translatable("message.blackclover.no_grimoire").withStyle(ChatFormatting.RED), true);
+        } else enter(player, wanted);
     }
 
     /** Prend la forme, ou previent le joueur et renvoie faux sans rien changer. */
@@ -119,6 +142,7 @@ public final class Forms {
             if (entity instanceof ServerPlayer player) player.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
             return false;
         }
+        if (entity instanceof ServerPlayer && form.manaEntry() > 0) ManaArts.spend(entity, ManaArts.maxMana(entity) * form.manaEntry());
         end(ACTIVE.get(entity.getUUID()), End.REPLACED);
         ACTIVE.put(entity.getUUID(), new State(entity, level, form,
                 form.duration() <= 0 ? -1 : level.getGameTime() + form.duration()));
@@ -172,8 +196,17 @@ public final class Forms {
             if (entity.isRemoved() || entity.level() != level || !keepsMagic(entity, state.form)) end(state, End.LOST);
             else if (!entity.isAlive()) end(state, End.DEATH);
             else if (state.until >= 0 && now >= state.until) end(state, End.EXPIRED);
+            else if (!upkeep(state, now)) end(state, End.EXPIRED);
             else state.form.behavior().tick(entity);
         }
+    }
+
+    /** Entretien en mana d'un joueur, chaque seconde ; faux s'il ne peut plus payer. */
+    private static boolean upkeep(State state, long now) {
+        if (state.form.manaUpkeep() <= 0 || !(state.entity instanceof ServerPlayer player) || player.isCreative()
+                || Math.floorMod(now - state.until, 20) != 10) return true;
+        float cost = ManaArts.maxMana(player) * state.form.manaUpkeep();
+        return ManaArts.spend(player, cost) >= cost - 1.0e-3f;
     }
 
     private static boolean keepsMagic(LivingEntity entity, Form form) {

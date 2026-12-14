@@ -20,8 +20,8 @@ public enum StoryChapter {
     CAPITAL_ATTACK(StoryCamp.KNIGHTS, false, 60),
     MIDNIGHT_SUN(StoryCamp.KNIGHTS, false, 70),
     UNDERWATER_TEMPLE(StoryCamp.KNIGHTS, false, 70),
-    WITCHES_FOREST(StoryCamp.KNIGHTS, false, 70),
-    ROYAL_KNIGHTS(StoryCamp.KNIGHTS, false, 60),
+    WITCHES_FOREST(StoryCamp.KNIGHTS, false, 70, StoryUnlock.PATRY_DARK_ELF),
+    ROYAL_KNIGHTS(StoryCamp.KNIGHTS, false, 60, StoryUnlock.PATRY_PROTECTOR),
     /** Les elfes reincarnes, puis le demon qui les a trompes : une fois termine, les elfes font la paix. */
     ELVES(StoryCamp.KNIGHTS, false, 110, StoryUnlock.MANA_ZONE),
     HEART_KINGDOM(StoryCamp.KNIGHTS, false, 80),
@@ -33,9 +33,9 @@ public enum StoryChapter {
     GRIMOIRE_HUNT(StoryCamp.ABYSS, true, 60),
     BORDER_WAR(StoryCamp.ABYSS, true, 80, StoryUnlock.MANA_SKIN),
     BLACK_BULL(StoryCamp.ABYSS, true, 100),
-    ELF_PURGE(StoryCamp.ABYSS, false, 110, StoryUnlock.MANA_ZONE),
+    ELF_PURGE(StoryCamp.ABYSS, false, 110, StoryUnlock.MANA_ZONE, StoryUnlock.PATRY_DARK_ELF),
     FALL_OF_THE_KING(StoryCamp.ABYSS, false, 130),
-    DARK_TRIAD(StoryCamp.ABYSS, false, 150),
+    DARK_TRIAD(StoryCamp.ABYSS, false, 150, StoryUnlock.PATRY_PROTECTOR),
     THRONE_OF_HELL(StoryCamp.ABYSS, false, 170),
     LAST_JUDGMENT(StoryCamp.ABYSS, false, 160);
 

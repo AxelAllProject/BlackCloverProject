@@ -12,7 +12,10 @@ public enum StoryUnlock {
     /** Passif : une couche de mana absorbe une part des degats. */
     MANA_SKIN,
     /** Actif : le mana ambiant renforce et deplace les competences compatibles. */
-    MANA_ZONE;
+    MANA_ZONE,
+    /** Patry : l'elfe noir, puis le protecteur d'Elysia. */
+    PATRY_DARK_ELF("light"),
+    PATRY_PROTECTOR("light");
 
     private final String magic;
 

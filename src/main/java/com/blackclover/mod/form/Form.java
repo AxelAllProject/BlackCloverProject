@@ -28,7 +28,9 @@ public final class Form {
     record Modifier(Attribute attribute, AttributeModifier value) {}
 
     private final ResourceLocation id;
-    private final String model;
+    private final String model, grimoire;
+    private final boolean keyed;
+    private final float manaEntry, manaUpkeep;
     private final int color, duration, cooldown;
     private final float power, damageTaken;
     private final StoryUnlock unlock;
@@ -39,6 +41,10 @@ public final class Form {
     private Form(Builder builder) {
         id = builder.id;
         model = builder.model;
+        grimoire = builder.grimoire;
+        keyed = builder.keyed;
+        manaEntry = builder.manaEntry;
+        manaUpkeep = builder.manaUpkeep;
         color = builder.color;
         duration = builder.duration;
         cooldown = builder.cooldown;
@@ -53,6 +59,14 @@ public final class Form {
     public ResourceLocation id() { return id; }
     /** Nom du modele Blockbench (geo, animations et textures/entity), ou null : le corps de base reste. */
     public String model() { return model; }
+    /** Modele du grimoire flottant de cette forme, ou null : celui de la magie reste. */
+    public String grimoire() { return grimoire; }
+    /** La touche commune de forme la prend-elle ({@link Forms#toggle}) ? Non si un sort la donne. */
+    public boolean keyed() { return keyed; }
+    /** Part de la reserve de mana payee a l'entree par un joueur. */
+    public float manaEntry() { return manaEntry; }
+    /** Part de la reserve de mana payee chaque seconde par un joueur ; a sec, la forme tombe. */
+    public float manaUpkeep() { return manaUpkeep; }
     public int color() { return color; }
     /** Duree en ticks ; 0 : sans limite, jusqu'a {@link Forms#exit}. */
     public int duration() { return duration; }
@@ -77,7 +91,9 @@ public final class Form {
 
     public static final class Builder {
         private final ResourceLocation id;
-        private String model;
+        private String model, grimoire;
+        private boolean keyed;
+        private float manaEntry, manaUpkeep;
         private int color = 0xFFFFFF, duration, cooldown;
         private float power = 1, damageTaken = 1;
         private StoryUnlock unlock;
@@ -88,6 +104,10 @@ public final class Form {
         private Builder(ResourceLocation id) { this.id = id; }
 
         public Builder model(String value) { model = value; return this; }
+        public Builder grimoire(String value) { grimoire = value; return this; }
+        public Builder keyed() { keyed = true; return this; }
+        /** Cout d'un joueur, en parts de sa reserve : a l'entree, puis par seconde. Un PNJ ne paie pas. */
+        public Builder mana(float entry, float perSecond) { manaEntry = entry; manaUpkeep = perSecond; return this; }
         public Builder color(int value) { color = value; return this; }
         public Builder duration(int ticks) { duration = ticks; return this; }
         public Builder cooldown(int ticks) { cooldown = ticks; return this; }

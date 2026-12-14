@@ -5,6 +5,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CastSpellPacket;
 import com.blackclover.mod.network.CycleSpellPacket;
 import com.blackclover.mod.network.DashPacket;
+import com.blackclover.mod.network.FormKeyPacket;
 import com.blackclover.mod.network.ManaZonePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -31,6 +32,7 @@ public final class ClientEvents {
             event.register(BCKeys.PROJECTION);
             event.register(BCKeys.DARK_AURA);
             event.register(BCKeys.MANA_ZONE);
+            event.register(BCKeys.FORM);
             event.register(BCKeys.NEXT);
             event.register(BCKeys.PREVIOUS);
         }
@@ -74,6 +76,9 @@ public final class ClientEvents {
             }
             while (BCKeys.MANA_ZONE.consumeClick()) {
                 if (mc.screen == null) BCNetwork.sendToServer(new ManaZonePacket());
+            }
+            while (BCKeys.FORM.consumeClick()) {
+                if (mc.screen == null) BCNetwork.sendToServer(new FormKeyPacket(mc.options.keyShift.isDown()));
             }
             while (BCKeys.CAST.consumeClick()) { /* l'etat isDown suffit */ }
         }

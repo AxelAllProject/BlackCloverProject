@@ -401,5 +401,10 @@
   "rpg.blackclover.chapter.throne_of_hell.detail": "Lucifero règne. Plus pour longtemps.",
   "rpg.blackclover.chapter.last_judgment": "Le dernier jugement",
   "rpg.blackclover.chapter.last_judgment.detail": "Lucius veut purifier le monde. Tu n’es pas d’accord sur les méthodes.",
-  "message.blackclover.form_locked": "%s : encore à débloquer par l’histoire"
+  "message.blackclover.form_locked": "%s : encore à débloquer par l’histoire",
+  "key.blackclover.form": "Forme du personnage (accroupi : la seconde)",
+  "form.blackclover.dark_elf": "Elfe noir",
+  "form.blackclover.elysia_protector": "Protecteur d’Elysia",
+  "rpg.blackclover.unlock.patry_dark_elf": "Forme : Elfe noir",
+  "rpg.blackclover.unlock.patry_protector": "Forme : Protecteur d’Elysia"
 }

@@ -6,6 +6,8 @@ import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.ai.NpcCombatGoal;
 import com.blackclover.mod.entity.ai.NpcEndurance;
 import com.blackclover.mod.entity.ai.NpcSquadGoal;
+import com.blackclover.mod.form.Form;
+import com.blackclover.mod.form.Forms;
 import com.blackclover.mod.magic.MagicAttribute;
 import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
@@ -72,6 +74,8 @@ public class RpgNpcEntity extends PathfinderMob {
     private long nextTargetSearch;
     /** Ultime deja lance dans ce combat : chaque PNJ ne joue sa carte maitresse qu'une fois par combat. */
     private boolean ultimateSpent;
+    /** Forme deja prise dans ce combat ({@link #combatForm}). */
+    private boolean formSpent;
     /** Menace recente par adversaire : degats subis de lui, qui s'estompent a chaque nouveau choix de cible. */
     private final Map<LivingEntity, Float> threat = new java.util.WeakHashMap<>();
 
@@ -193,7 +197,10 @@ public class RpgNpcEntity extends PathfinderMob {
         }
         if (getTarget() != null && !mayFight(getTarget())) setTarget(null);
         if (getTarget() != null && tickCount % 40 == 7) refocus();
-        if (ultimateSpent && getTarget() == null && tickCount - getLastHurtByMobTimestamp() > 600) ultimateSpent = false;
+        if ((ultimateSpent || formSpent) && getTarget() == null && tickCount - getLastHurtByMobTimestamp() > 600) {
+            ultimateSpent = formSpent = false;
+        }
+        transform();
         long now = level().getGameTime();
         if (nextTargetSearch == 0) nextTargetSearch = now + Math.floorMod(getId(), 12);
         if (getTarget() == null && now >= nextTargetSearch) {
@@ -338,6 +345,26 @@ public class RpgNpcEntity extends PathfinderMob {
         return !ultimateSpent && (getHealth() < getMaxHealth() * ULTIMATE_HEALTH || outnumbered());
     }
 
+    /** Part des PV sous laquelle un PNJ qui a une forme de combat la prend. */
+    public static final float FORM_HEALTH = .5f;
+
+    /**
+     * Forme que ce PNJ prend quand le combat tourne mal, ou null s'il n'en a pas. Relue a chaque tentative : un
+     * personnage peut choisir selon ses allies.
+     */
+    @Nullable
+    protected Form combatForm() { return null; }
+
+    /**
+     * Regle commune des formes de PNJ, a cote de celle des ultimes : une fois par combat, sous {@link #FORM_HEALTH} de
+     * ses PV. Un PNJ ne paie pas de mana ; la forme tient toute sa duree et garde sa recharge.
+     */
+    private void transform() {
+        if (formSpent || getTarget() == null || getHealth() >= getMaxHealth() * FORM_HEALTH || isCommittedToSpell()) return;
+        Form form = combatForm();
+        if (form != null && Forms.enter(this, form)) formSpent = true;
+    }
+
     /** Deux adversaires ou plus, a 32 blocs, qui le visent (PNJ ou monstre) ou peuvent le combattre (joueur). */
     public boolean outnumbered() {
         int foes = 0;
@@ -417,6 +444,7 @@ public class RpgNpcEntity extends PathfinderMob {
         if (manualSpawn) tag.putBoolean("BlackCloverManualNpc", true);
         if (Float.isFinite(mana)) tag.putFloat("BlackCloverNpcMana", mana);
         if (ultimateSpent) tag.putBoolean("BlackCloverUltimateSpent", true);
+        if (formSpent) tag.putBoolean("BlackCloverFormSpent", true);
         if (element() != null) tag.putString("BlackCloverElement", element().id());
         if (definition.nameless()) tag.putByte("BlackCloverOutfit", (byte) outfit());
         if (squad != null) tag.putUUID("BlackCloverSquad", squad);
@@ -428,6 +456,7 @@ public class RpgNpcEntity extends PathfinderMob {
         natural = tag.getBoolean("BlackCloverNaturalNpc");
         manualSpawn = tag.getBoolean("BlackCloverManualNpc");
         ultimateSpent = tag.getBoolean("BlackCloverUltimateSpent") || tag.getBoolean("LuciferoUnleashed");
+        formSpent = tag.getBoolean("BlackCloverFormSpent");
         mana = tag.contains("BlackCloverNpcMana") ? Math.max(0, tag.getFloat("BlackCloverNpcMana")) : Float.NaN;
         Element saved = Element.fromId(tag.getString("BlackCloverElement"));
         if (saved != null && !definition.elements().isEmpty()) setElement(saved);

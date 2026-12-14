@@ -15,6 +15,7 @@ import com.blackclover.mod.magic.light.LightMagic.Technique;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.network.CharacterClipPacket;
 import com.blackclover.mod.network.LightFxPacket;
 import com.blackclover.mod.network.LightFxPacket.Shape;
 import com.blackclover.mod.registry.ModSounds;
@@ -163,10 +164,32 @@ public final class LightCombat {
         Vec3 source = ManaZone.origin(caster, technique.id, hand, aim, ZONE_STANDOFF);
         if (source != hand) cast.source = source;
         casts.put(caster.getUUID(), cast);
-        if (caster instanceof ServerPlayer player) clip(player, cast);
+        pose(caster, cast);
         // L'ultime garde son carillon d'origine ; les autres techniques jouent leur propre son au tick 0.
         if (technique == Technique.RAIN) SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f, .7f);
         return true;
+    }
+
+    /** Tick du clip du Rayon ou les mains s'ouvrent. */
+    static final int SHAFT_CLIP_RELEASE = 23;
+
+    /** Geste du sort d'un joueur dessine avec le modele de Patry ; un PNJ joue le sien ({@code PatryEntity}). */
+    private static void pose(LivingEntity caster, Cast cast) {
+        String id = cast.technique.id;
+        float speed = cast.form.clipSpeed(id);
+        switch (cast.technique) {
+            case SWORDS -> pose(caster, id, Math.round(30 / speed), speed, false);
+            case WHIP -> pose(caster, id, Math.round(48 / speed), speed, false);
+            case FLASH -> pose(caster, id, Math.round(30 / speed), speed, false);
+            // Le clip a deja joue la charge : il finit ici, vite si le rayon part avant la pleine charge.
+            case SHAFT -> pose(caster, id, SHAFT_END, 1.6f, true);
+            case HEAL -> pose(caster, id, HEAL_EFFECT_LIFETIME, 1, false);
+            case RAIN -> pose(caster, id, JudgmentTimeline.RELEASE, 1, false);
+        }
+    }
+
+    static void pose(LivingEntity caster, String clip, int ticks, float speed, boolean resume) {
+        if (caster instanceof ServerPlayer) BCNetwork.sendNear(caster, new CharacterClipPacket(caster.getId(), clip, ticks, speed, resume));
     }
 
     /**
@@ -227,6 +250,7 @@ public final class LightCombat {
      * coupe avant son terme retire ses perles, qui ne doivent pas continuer a converger.
      */
     private static void stop(Map<UUID, Cast> casts, LivingEntity caster, Cast cast, boolean completed) {
+        if (cast != null && !completed) pose(caster, "", 0, 1, false);
         if (cast == null || !casts.remove(caster.getUUID(), cast)) return;
         if (cast.judgment != null) cast.judgment.finish(caster, cast.age < JudgmentTimeline.RELEASE);
         if (!completed && cast.healEffect != null) cast.healEffect.discard();

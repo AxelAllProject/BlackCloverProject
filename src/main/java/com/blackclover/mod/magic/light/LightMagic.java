@@ -15,6 +15,7 @@ import java.util.Arrays;
 public final class LightMagic extends MagicAttribute {
     public LightMagic() {
         super(ResourceLocation.fromNamespaceAndPath("blackclover", "light"), 0xffd65a, 4);
+        LightForms.init();
         setSpells(Arrays.stream(Technique.values()).<Spell>map(LightSpell::new).toList());
     }
 
@@ -126,7 +127,12 @@ public final class LightMagic extends MagicAttribute {
         @Override
         public void chargeTick(ServerPlayer caster, SpellContext context) {
             // Une seule montee sonore par charge : le premier tick tenu, quel que soit le temps de charge.
-            if (Math.round(context.charge() * maxChargeTicks()) == 1) LightCombat.chargeSound(caster);
+            if (Math.round(context.charge() * maxChargeTicks()) == 1) {
+                LightCombat.chargeSound(caster);
+                // Le geste du clip arrive au lacher a pleine charge : 23 ticks de clip pour la charge de cette forme.
+                float full = LightForm.of(caster) == LightForm.DARK ? maxChargeTicks() / 1.5f : maxChargeTicks();
+                LightCombat.pose(caster, id(), 200, LightCombat.SHAFT_CLIP_RELEASE / full, false);
+            }
             if (caster.tickCount % 3 == 0) LightCombat.charge(caster, context.charge());
         }
     }

@@ -27,6 +27,7 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
@@ -311,12 +312,33 @@ public final class LightTechniqueFx {
         double intensity = BCConfig.COMBAT_EFFECTS.get() * particleFactor();
         if (intensity <= 0) return;
         for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof LivingEntity living) aura(mc, living, intensity);
             if (!(entity instanceof LightEffectEntity effect) || effect.form() != Form.SHAFT) continue;
             float u = LightVfxPhases.shaftTime(effect.tickCount, effect.lifetime());
             // La tranchee est creusee du tick 4 au tick 6 de la frise : la poussiere monte le long du sillon.
             if (u < LightVfxPhases.SHAFT_SWELL_END || u >= LightVfxPhases.SHAFT_SWELL_END + 3) continue;
             trenchDust(mc.level, effect, intensity);
         }
+    }
+
+    /**
+     * Aura d'une forme de Patry : des eclats noirs cernes montent de l'elfe noir, des perles claires derivent autour du
+     * protecteur. Rare et bas a la premiere personne, pour ne pas gener la visee.
+     */
+    private static void aura(Minecraft mc, LivingEntity entity, double intensity) {
+        LightForm form = LightForm.of(ClientForms.active(entity.getId()));
+        if (form == LightForm.BASE || entity.isInvisible()) return;
+        boolean own = entity == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+        RandomSource random = mc.level.random;
+        if (random.nextDouble() > intensity * (form == LightForm.DARK ? .55 : .35) * (own ? .25 : 1)) return;
+        double angle = random.nextDouble() * Mth.TWO_PI, distance = (own ? 1.1 : .45) + random.nextDouble() * .5;
+        Vec3 at = entity.position().add(Math.cos(angle) * distance, random.nextDouble() * (own ? .4 : 1.7), Math.sin(angle) * distance);
+        look = form;
+        Vec3 drift = form == LightForm.DARK ? new Vec3(0, .05 + random.nextDouble() * .05, 0)
+                : new Vec3(-Math.sin(angle) * .03, .012, Math.cos(angle) * .03);
+        add(new Burst(form == LightForm.DARK ? Kind.SHARD : Kind.MOTE, at, at, (float) (.7 + random.nextDouble() * .6),
+                mc.level.getGameTime(), random.nextLong(), drift));
+        look = LightForm.BASE;
     }
 
     private static void trenchDust(ClientLevel level, LightEffectEntity shaft, double intensity) {
@@ -576,6 +598,19 @@ public final class LightTechniqueFx {
                         (float) Math.pow(1 - dt / life, 1.5), 0, white + .25f);
             }
             case WHIP -> whip(buffer, pose, camera, burst, dt, white);
+            case SHARD -> {
+                // Eclat d'aura de l'elfe noir : une pointe verticale qui monte et s'amincit.
+                float k = dt / life;
+                double length = .42 * burst.size * Mth.sin(Mth.PI * Math.min(1, k * 1.15f));
+                axial(buffer, pose, camera, drop, burst.start.add(burst.extra.scale(dt)), burst.extra, length, length * .34,
+                        burst.seed & 7, GOLD, Math.min(1, (1 - k) * 2), 0, white);
+            }
+            case MOTE -> {
+                float k = dt / life;
+                double diameter = .09 * burst.size;
+                axial(buffer, pose, camera, pearl, burst.start.add(burst.extra.scale(dt)), new Vec3(0, 1, 0), diameter, diameter,
+                        dt * .2f, GOLD, .8f * Mth.sin(Mth.PI * k), 0, white + .2f);
+            }
             case BLADE -> {
                 Vec3 axis = burst.start.subtract(burst.end);
                 double length = Math.max(.5, axis.length() * 1.15);
@@ -715,7 +750,8 @@ public final class LightTechniqueFx {
     }
 
     private enum Kind {
-        ORB(4), SOFT(6), STREAK(4), WHIP(7), BLADE(3), BAND(4), RING(12), STAR(6), FAN(10), RUBBLE(24);
+        ORB(4), SOFT(6), STREAK(4), WHIP(7), BLADE(3), BAND(4), RING(12), STAR(6), FAN(10), RUBBLE(24),
+        SHARD(16), MOTE(40);
 
         final float life;
 
