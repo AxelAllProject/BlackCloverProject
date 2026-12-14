@@ -173,6 +173,14 @@
       ]
     },
     {
+      "name": "Style",
+      "type": "float",
+      "count": 1,
+      "values": [
+        0
+      ]
+    },
+    {
       "name": "Flash",
       "type": "float",
       "count": 3,

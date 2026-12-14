@@ -1,6 +1,7 @@
 package com.blackclover.mod.network;
 
 import com.blackclover.mod.client.LightFx;
+import com.blackclover.mod.magic.light.LightForm;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -9,11 +10,13 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-public record LightFxPacket(Shape shape, Vec3 start, Vec3 end, float size) {
+/** @param look forme du lanceur : couleurs de l'effet */
+public record LightFxPacket(Shape shape, Vec3 start, Vec3 end, float size, LightForm look) {
     public enum Shape { ORB, BLADE, TRAIL, RAY, RING, IMPACT }
 
     public LightFxPacket(FriendlyByteBuf buffer) {
-        this(buffer.readEnum(Shape.class), readPoint(buffer), readPoint(buffer), buffer.readFloat());
+        this(buffer.readEnum(Shape.class), readPoint(buffer), readPoint(buffer), buffer.readFloat(),
+                LightForm.byOrdinal(buffer.readByte()));
     }
 
     public void encode(FriendlyByteBuf buffer) {
@@ -21,6 +24,7 @@ public record LightFxPacket(Shape shape, Vec3 start, Vec3 end, float size) {
         writePoint(buffer, start);
         writePoint(buffer, end);
         buffer.writeFloat(size);
+        buffer.writeByte(look.ordinal());
     }
 
     public void handle(Supplier<NetworkEvent.Context> context) {

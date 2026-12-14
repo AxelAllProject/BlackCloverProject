@@ -33,6 +33,10 @@ import java.util.UUID;
 public final class LightJudgment {
     /** Les joueurs a cette distance du centre ou du lanceur recoivent la cinematique. */
     private static final double AUDIENCE = 192;
+    /** Elfe noir : ticks entre le choc et l'onde qui ramene les survivants au cratere. */
+    static final int UNDERTOW = 10;
+    /** Protecteur : part de la vie rendue par une fleche, et plafond par allie pour toute la pluie. */
+    private static final float MERCY = .01f, MERCY_CAP = .4f;
 
     private final long seed;
     private final Vec3 start;
@@ -41,11 +45,14 @@ public final class LightJudgment {
     private final double radius;
     private final double hover;
     private final float damage;
+    private final LightForm form;
     private final List<Strike> strikes;
     private final Map<UUID, Float> dealt = new HashMap<>();
+    private final Map<UUID, Float> healed = new HashMap<>();
     private int cratersLeft;
 
-    private LightJudgment(long seed, Vec3 start, Vec3 center, double ceiling, double radius, double hover, float damage) {
+    private LightJudgment(long seed, Vec3 start, Vec3 center, double ceiling, double radius, double hover, float damage, LightForm form) {
+        this.form = form;
         this.seed = seed;
         this.start = start;
         this.center = center;
@@ -57,7 +64,7 @@ public final class LightJudgment {
         this.cratersLeft = BCConfig.LIGHT_JUDGMENT_ARROW_CRATERS.get();
     }
 
-    static LightJudgment start(ServerLevel level, LivingEntity caster, Vec3 aim, float damage) {
+    static LightJudgment start(ServerLevel level, LivingEntity caster, Vec3 aim, float damage, LightForm form) {
         double radius = BCConfig.LIGHT_JUDGMENT_RADIUS.get();
         Vec3 center = ground(level, caster, aim);
         // Le lanceur s'arrete sous un plafond : il ne traverse pas une voute.
@@ -72,7 +79,7 @@ public final class LightJudgment {
         double above = feet.y + hover + 12;
         double ceiling = Math.max(center.y + JudgmentTimeline.ceiling(radius), above);
         ceiling = Math.min(ceiling, level.getMaxBuildHeight() + 24);
-        var judgment = new LightJudgment(level.random.nextLong(), feet, center, ceiling, radius, hover, damage);
+        var judgment = new LightJudgment(level.random.nextLong(), feet, center, ceiling, radius, hover, damage, form);
         judgment.broadcast(level, caster, false);
         return judgment;
     }
@@ -85,7 +92,7 @@ public final class LightJudgment {
     }
 
     private void broadcast(ServerLevel level, LivingEntity caster, boolean cancel) {
-        var packet = new JudgmentPacket(caster.getId(), start, center, ceiling, (float) radius, (float) hover, seed, cancel);
+        var packet = new JudgmentPacket(caster.getId(), start, center, ceiling, (float) radius, (float) hover, seed, cancel, form);
         double audience = audience();
         for (ServerPlayer player : level.players()) {
             if (player == caster || player.distanceToSqr(center) < audience * audience
@@ -99,6 +106,7 @@ public final class LightJudgment {
         hold(caster, tick);
         if (tick > JudgmentTimeline.RAIN && tick <= JudgmentTimeline.COLOSSUS + 4 + JudgmentTimeline.FALL_TICKS) rain(level, caster, tick);
         if (tick == JudgmentTimeline.IMPACT) colossus(level, caster);
+        if (form == LightForm.DARK && tick == JudgmentTimeline.IMPACT + UNDERTOW) undertow(level, caster);
         return tick < JudgmentTimeline.RELEASE;
     }
 
@@ -129,9 +137,11 @@ public final class LightJudgment {
      */
     private void rain(ServerLevel level, LivingEntity caster, int tick) {
         List<LivingEntity> targets = null;
+        List<LivingEntity> allies = form == LightForm.GUARDIAN ? allies(level, caster) : List.of();
+        java.util.Set<LivingEntity> soothed = new java.util.HashSet<>();
         Map<LivingEntity, Float> hits = new HashMap<>();
         boolean dig = Destruction.allowed(level, caster);
-        double pitRadius = BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.get() * BCConfig.DESTRUCTION_SCALE.get();
+        double pitRadius = BCConfig.LIGHT_JUDGMENT_ARROW_CRATER.get() * BCConfig.DESTRUCTION_SCALE.get() * form.terrain;
         double resistance = BCConfig.LIGHT_BLOCK_RESISTANCE.get();
         for (Strike strike : strikes) {
             if (strike.landing() != tick) continue;
@@ -151,6 +161,10 @@ public final class LightJudgment {
                 // Une cible ne prend qu'une fleche par tick : la plus forte.
                 hits.merge(target, hit, Math::max);
             }
+            for (LivingEntity ally : allies) {
+                double dx = ally.getX() - impact.x, dz = ally.getZ() - impact.z;
+                if (dx * dx + dz * dz <= reach * reach) soothed.add(ally);
+            }
             if (dig && pitRadius > 0 && cratersLeft > 0) {
                 cratersLeft--;
                 double radius = pitRadius * (strike.heavy() ? 1.9 : 1);
@@ -160,6 +174,31 @@ public final class LightJudgment {
         }
         float cap = BCConfig.LIGHT_JUDGMENT_DAMAGE_CAP.get().floatValue();
         hits.forEach((target, amount) -> LightCombat.cappedHurt(caster, target, dealt, cap, amount));
+        for (LivingEntity ally : soothed) {
+            float left = ally.getMaxHealth() * MERCY_CAP - healed.getOrDefault(ally.getUUID(), 0f);
+            float amount = Math.min(left, ally.getMaxHealth() * MERCY);
+            if (amount <= 0 || ally.getHealth() >= ally.getMaxHealth()) continue;
+            healed.merge(ally.getUUID(), amount, Float::sum);
+            LightCombat.healAlly(caster, ally, amount);
+        }
+    }
+
+    /** L'onde revient : les survivants sont happes vers le cratere et englues quelques secondes. */
+    private void undertow(ServerLevel level, LivingEntity caster) {
+        double reach = JudgmentTimeline.blast(radius) * 1.3;
+        for (LivingEntity target : targets(level, caster)) {
+            double distance = horizontal(target.position());
+            if (distance > reach || distance < 2) continue;
+            double keep = 1 - target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+            Vec3 pull = new Vec3(center.x - target.getX(), 0, center.z - target.getZ()).normalize()
+                    .scale(Math.min(2.4, .4 + distance * .09) * Math.max(0, keep));
+            target.setDeltaMovement(pull.x, .3 * keep, pull.z);
+            target.hurtMarked = true;
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    com.blackclover.mod.rpg.RpgStats.controlTicks(caster, target, 60), 1, false, false, true), caster);
+        }
+        LightCombat.fx(caster, com.blackclover.mod.network.LightFxPacket.Shape.RING, center, center, 18);
+        SpellUtil.sound(level, center, com.blackclover.mod.registry.ModSounds.LIGHT_SHAFT_IMPACT.get(), 3f, .5f);
     }
 
     private void colossus(ServerLevel level, LivingEntity caster) {
@@ -183,7 +222,10 @@ public final class LightJudgment {
             target.hurtMarked = true;
         }
         SpellUtil.screenFx(level, center, Math.max(radius * 1.5, blast * 4), 2.6f, 26, .9f, 4, 0xFFF1C9);
-        double scale = BCConfig.DESTRUCTION_SCALE.get();
+        for (LivingEntity ally : form == LightForm.GUARDIAN ? allies(level, caster) : List.<LivingEntity>of()) {
+            ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 3, false, false, true), caster);
+        }
+        double scale = BCConfig.DESTRUCTION_SCALE.get() * form.terrain;
         double craterRadius = BCConfig.LIGHT_JUDGMENT_CRATER_RADIUS.get();
         if (craterRadius > 0 && Destruction.allowed(level, caster)) {
             // Le sol cede en une vague d'un bloc par tick environ (un peu plus d'une seconde pour 30 blocs) :
@@ -202,6 +244,11 @@ public final class LightJudgment {
                 && horizontal(entity.position()) <= radius + .5);
     }
 
+    private List<LivingEntity> allies(ServerLevel level, LivingEntity caster) {
+        AABB area = new AABB(center.x - radius, center.y - 10, center.z - radius, center.x + radius, ceiling, center.z + radius);
+        return LightAllies.in(level, caster, area).stream().filter(ally -> horizontal(ally.position()) <= radius).toList();
+    }
+
     private double horizontal(Vec3 point) {
         double dx = point.x - center.x;
         double dz = point.z - center.z;
@@ -218,7 +265,7 @@ public final class LightJudgment {
 
     /** Le lanceur a quitte le monde : seuls les clients restent a prevenir. */
     void abandon(ServerLevel level) {
-        var packet = new JudgmentPacket(-1, start, center, ceiling, (float) radius, (float) hover, seed, true);
+        var packet = new JudgmentPacket(-1, start, center, ceiling, (float) radius, (float) hover, seed, true, form);
         double audience = audience();
         for (ServerPlayer player : level.players()) {
             if (player.distanceToSqr(center) < audience * audience) BCNetwork.sendTo(player, packet);
@@ -229,6 +276,8 @@ public final class LightJudgment {
     private double audience() {
         return Math.max(AUDIENCE, radius * 2.5);
     }
+
+    public LightForm form() { return form; }
 
     public Vec3 center() { return center; }
 

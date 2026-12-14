@@ -2,6 +2,7 @@ package com.blackclover.mod.test;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.LightVfxPhases;
+import com.blackclover.mod.magic.light.LightForm;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -18,17 +19,19 @@ public final class LightVfxTests {
 
     @GameTest(template = "platform", batch = "light_vfx", timeoutTicks = 5)
     public static void lightVfxTimelineFollowsTheServerTicks(GameTestHelper h) {
-        // Eclair : orbe k nee a 7 + k avec une vie de 23 - k, goutte a 12 + 3k, faisceau a 14 + 3k.
-        int[] beams = {14, 17, 20, 23, 26};
-        for (int k = 0; k < LightVfxPhases.FLASH_ORBS; k++) {
-            int lifetime = 23 - k;
-            h.assertTrue(LightVfxPhases.flashIndex(lifetime) == k, "Flash orb index must come from its lifetime");
-            int spawn = LightVfxPhases.flashSpawnTick(k);
-            h.assertTrue(spawn + LightVfxPhases.flashBeamAge(k) == beams[k], "Flash beam must match the server tick");
-            h.assertTrue(spawn + LightVfxPhases.flashDropAge(k) == 12 + 3 * k, "Flash drop must precede the beam by 2 ticks");
-            h.assertTrue(spawn + lifetime == 30, "Every flash orb must vanish at the end of the technique");
+        // Eclair : chaque orbe s'etire deux ticks avant son faisceau, et toutes s'eteignent avec le sort.
+        int[][] beams = {{14, 17, 20, 23, 26}, {8, 10, 12, 14, 16}, {14, 17, 20, 23, 26}};
+        for (LightForm form : LightForm.values()) {
+            for (int k = 0; k < LightVfxPhases.FLASH_ORBS; k++) {
+                int lifetime = form.pace.flashLife(k), spawn = form.pace.flashSpawnTick(k), beam = beams[form.ordinal()][k];
+                h.assertTrue(LightVfxPhases.flashIndex(form, lifetime) == k, "Flash orb index must come from its lifetime");
+                h.assertTrue(spawn + LightVfxPhases.flashBeamAge(form, k) == beam, form + ": flash beam must match the server tick");
+                h.assertTrue(LightVfxPhases.flashDropAge(form, k) > 0 && spawn + LightVfxPhases.flashDropAge(form, k) == beam - 2,
+                        form + ": flash drop must precede the beam by 2 ticks");
+                h.assertTrue(spawn + lifetime == form.pace.flashEnd(), "Every flash orb must vanish at the end of the technique");
+            }
         }
-        h.assertTrue(LightVfxPhases.flashIndex(16) == -1 && LightVfxPhases.flashIndex(24) == -1,
+        h.assertTrue(LightVfxPhases.flashIndex(LightForm.BASE, 16) == -1 && LightVfxPhases.flashIndex(LightForm.BASE, 24) == -1,
                 "An orb outside the timeline must not stretch into a drop");
 
         // Rayon : filet, plein au toucher (t - R = 4), filament a 12, rien apres 22.
