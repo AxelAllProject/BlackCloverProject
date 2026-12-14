@@ -3,10 +3,12 @@ package com.blackclover.mod.rpg;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.entity.RpgNpcEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,16 +58,21 @@ public final class RpgNpcSpawns {
         for (RpgNpcEntity npc : level.getEntities(EntityTypeTest.forClass(RpgNpcEntity.class),
                 entity -> entity.naturallySpawned() && entity.isAlive())) {
             active.merge(npc.definition(), 1, Integer::sum);
+            if (npc.definition().spawn().unique().get()) ledger.seen(npc.definition(), level.getGameTime());
         }
         for (RpgNpcDefinition definition : RpgNpcDefinition.values()) {
             if (definition.retired()) continue;
             if (level.getDifficulty() == Difficulty.PEACEFUL && definition.behavior() == RpgNpcDefinition.Temperament.HOSTILE) continue;
             var rule = definition.spawn();
+            // Un adversaire que l'histoire demande ne se perd pas : laisse trop loin, il revient pres de qui le cherche.
+            if (rule.unique().get() && level.players().stream().anyMatch(player -> awaits(player, definition))) {
+                ledger.releaseLost(definition, level.getGameTime());
+            }
             if (active.getOrDefault(definition, 0) >= rule.cap().get() || !ledger.available(definition, level.getGameTime())
                     || !rule.dimensions().get().contains(level.dimension().location().toString())) continue;
             List<ServerPlayer> candidates = level.players().stream().filter(RpgProgression::eligible)
                     .filter(player -> ManaCapability.get(player).map(data -> data.level() >= rule.minimumLevel().get()
-                            || StoryLine.named(data.rpg(), definition)).orElse(rule.minimumLevel().get() <= 1))
+                            || StoryLine.named(data.rpg(), data.level(), definition)).orElse(rule.minimumLevel().get() <= 1))
                     .toList();
             if (candidates.isEmpty()) continue;
             ServerPlayer player = candidates.get(level.random.nextInt(candidates.size()));
@@ -77,8 +84,11 @@ public final class RpgNpcSpawns {
                 BlockPos site = nearbySurface(level, player, level.random);
                 if (site == null || !biomeAllowed(level, site, rule.biomes().get())) continue;
                 if (!definition.nameless()) {
-                    if (spawn(level, site, definition, ledger) != null) break;
-                    continue;
+                    if (spawn(level, site, definition, ledger) == null) continue;
+                    for (ServerPlayer near : level.players()) {
+                        if (near.blockPosition().closerThan(site, 96) && awaits(near, definition)) announce(near, site, definition);
+                    }
+                    break;
                 }
                 int size = squadSize(level.random, playerLevel);
                 if (size == 1 && accompanied(level, site, definition)) continue;
@@ -88,6 +98,21 @@ public final class RpgNpcSpawns {
                 break;
             }
         }
+    }
+
+    /** L'histoire de ce joueur demande-t-elle cet adversaire par son nom ? */
+    private static boolean awaits(ServerPlayer player, RpgNpcDefinition definition) {
+        return RpgProgression.eligible(player) && ManaCapability.get(player)
+                .map(data -> StoryLine.named(data.rpg(), data.level(), definition)).orElse(false);
+    }
+
+    /** Un adversaire unique peut apparaitre derriere une colline : le joueur apprend sa venue et sa direction. */
+    private static void announce(ServerPlayer player, BlockPos site, RpgNpcDefinition definition) {
+        var offset = site.getCenter().subtract(player.position());
+        Direction side = Direction.getNearest(offset.x, 0, offset.z);
+        player.displayClientMessage(Component.translatable("rpg.blackclover.boss_near",
+                Component.translatable("entity.blackclover." + definition.id()),
+                Component.translatable("rpg.blackclover.direction." + side.getName())).withStyle(ChatFormatting.GOLD), false);
     }
 
     private static BlockPos nearbySurface(ServerLevel level, ServerPlayer player, RandomSource random) {
@@ -233,6 +258,25 @@ public final class RpgNpcSpawns {
     public static final class Ledger extends SavedData {
         private final Map<RpgNpcDefinition, UUID> residents = new EnumMap<>(RpgNpcDefinition.class);
         private final Map<RpgNpcDefinition, Long> nextSpawn = new EnumMap<>(RpgNpcDefinition.class);
+        private final Map<RpgNpcDefinition, Long> lastSeen = new EnumMap<>(RpgNpcDefinition.class);
+        /** Un personnage unique qu'aucun joueur n'approche pendant dix minutes est considere comme parti. */
+        public static final long LOST_AFTER = 12_000;
+
+        public void seen(RpgNpcDefinition definition, long now) {
+            lastSeen.put(definition, now);
+            setDirty();
+        }
+
+        /** Libere la place d'un personnage reste dans une region dechargee ; s'il la rouvre, {@code onJoin} l'ecarte. */
+        public boolean releaseLost(RpgNpcDefinition definition, long now) {
+            if (!residents.containsKey(definition)) return false;
+            Long seen = lastSeen.putIfAbsent(definition, now);
+            if (seen == null || now - seen < LOST_AFTER) return false;
+            residents.remove(definition);
+            lastSeen.remove(definition);
+            setDirty();
+            return true;
+        }
 
         public boolean available(RpgNpcDefinition definition, long now) {
             return (!definition.spawn().unique().get() || !residents.containsKey(definition))
@@ -241,7 +285,10 @@ public final class RpgNpcSpawns {
 
         public boolean reserve(RpgNpcDefinition definition, UUID id) {
             UUID previous = residents.putIfAbsent(definition, id);
-            if (previous == null) setDirty();
+            if (previous == null) {
+                lastSeen.remove(definition);
+                setDirty();
+            }
             return previous == null || previous.equals(id);
         }
 
@@ -257,6 +304,7 @@ public final class RpgNpcSpawns {
                 CompoundTag entry = tag.getCompound(definition.id());
                 if (entry.hasUUID("Resident")) ledger.residents.put(definition, entry.getUUID("Resident"));
                 ledger.nextSpawn.put(definition, Math.max(0, entry.getLong("NextSpawn")));
+                if (entry.contains("LastSeen")) ledger.lastSeen.put(definition, entry.getLong("LastSeen"));
             }
             return ledger;
         }
@@ -268,6 +316,7 @@ public final class RpgNpcSpawns {
                 UUID id = residents.get(definition);
                 if (id != null) entry.putUUID("Resident", id);
                 entry.putLong("NextSpawn", nextSpawn.getOrDefault(definition, 0L));
+                if (lastSeen.containsKey(definition)) entry.putLong("LastSeen", lastSeen.get(definition));
                 tag.put(definition.id(), entry);
             }
             return tag;

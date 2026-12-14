@@ -1,0 +1,138 @@
+package com.blackclover.mod.client;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.client.render.DarkShapes;
+import com.blackclover.mod.client.render.DarkShapes.Pass;
+import com.blackclover.mod.entity.NamedBoltEntity;
+import com.blackclover.mod.entity.NamedFieldEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Annonces au sol et lueurs des sorts des PNJ nommes, dessinees avec les passes communes de {@link DarkShapes}. La
+ * matiere (chaines) est posee par {@code NamedSpellRenderer}. L'annonce a la meme lecture que celle des mages sans nom :
+ * une forme qui se remplit, et le coup tombe quand elle est pleine.
+ */
+@Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
+public final class NamedFx {
+    static final Vec3 X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0), Z = new Vec3(0, 0, 1);
+    private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA;
+    private static final List<Entity> ACTIVE = new ArrayList<>();
+
+    private NamedFx() {}
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        ACTIVE.clear();
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof NamedBoltEntity || entity instanceof NamedFieldEntity) ACTIVE.add(entity);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) { ACTIVE.clear(); }
+
+    public static boolean visible() { return !ACTIVE.isEmpty(); }
+
+    public static void draw(DarkShapes shapes, float partialTick) {
+        for (Entity entity : ACTIVE) {
+            if (entity.isRemoved()) continue;
+            Vec3 at = entity.getPosition(partialTick);
+            float age = entity.tickCount + partialTick;
+            if (entity instanceof NamedBoltEntity bolt) bolt(shapes, bolt, at.add(0, bolt.getBbHeight() / 2, 0), age);
+            else if (entity instanceof NamedFieldEntity field) field(shapes, field, at.add(0, .06, 0), age);
+        }
+    }
+
+    private static void bolt(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age) {
+        switch (bolt.kind()) {
+            case CHAIN -> {
+                // Eclat bref au moment du depart : c'est lui qui dit "maintenant".
+                float ready = Mth.clamp(age / bolt.kind().windup(), 0, 1);
+                if (bolt.winding()) ElementFx.glow(s, at, .25f + .45f * ready, STEEL, .25f + .45f * ready);
+                else if (bolt.held() == null && bolt.getDeltaMovement().lengthSqr() > 1e-4) {
+                    ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 1.6, .22f, STEEL_PALE, .5f);
+                }
+            }
+        }
+    }
+
+    private static void field(DarkShapes s, NamedFieldEntity field, Vec3 at, float age) {
+        var kind = field.kind();
+        float radius = kind.radius(), ready = Mth.clamp(age / kind.delay(), 0, 1), time = age - kind.delay();
+        switch (kind) {
+            case CHAIN_SNARE -> {
+                if (time < 0) warn(s, at, radius, ready, age, STEEL, STEEL_PALE);
+                else {
+                    s.ring(Pass.GLOW, at, X, Z, radius * (1 - .5f * Mth.clamp(time / 6, 0, 1)), .5f, STEEL_PALE, .8f * Mth.clamp(1 - time / 8, 0, 1));
+                    s.ring(Pass.GLOW, at, X, Z, radius * .8f, .12f, STEEL, .7f * Mth.clamp(1 - time / kind.after(), 0, 1));
+                }
+            }
+            case CHAIN_SWEEP -> {
+                float yaw = field.facing() * Mth.DEG_TO_RAD, half = NamedFieldEntity.SWEEP_ANGLE * Mth.DEG_TO_RAD;
+                if (time < 0) {
+                    fan(s, at, yaw, half, radius, radius * ready, STEEL, .12f + .3f * ready);
+                    arc(s, at, yaw, half, radius, .14f, STEEL_PALE, .9f);
+                } else {
+                    // Trainee derriere la chaine qui passe.
+                    float head = sweepAngle(time), fade = Mth.clamp(1 - (time - 5) / 3, 0, 1);
+                    for (int i = 0; i < 12; i++) {
+                        float a = Math.min(half, head + i * .1f), b = Math.min(half, head + (i + 1) * .1f), alpha = .6f * fade * (1 - i / 12f);
+                        Vec3 from = direction(yaw + a), to = direction(yaw + b);
+                        Vec3 up = at.add(0, .4, 0);
+                        s.quad(Pass.GLOW, up.add(from.scale(radius * .35)), up.add(from.scale(radius)), up.add(to.scale(radius)),
+                                up.add(to.scale(radius * .35)), STEEL_PALE, 0, alpha, alpha, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Angle de la chaine qui balaie, de la droite vers la gauche de Revchi, `time` ticks apres la frappe. */
+    public static float sweepAngle(float time) {
+        float half = NamedFieldEntity.SWEEP_ANGLE * Mth.DEG_TO_RAD, t = Mth.clamp((time + 1) / 6, 0, 1);
+        return half - 2 * half * t * t * (3 - 2 * t);
+    }
+
+    /** Vecteur horizontal pour un lacet en radians. */
+    public static Vec3 direction(float yaw) { return new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw)); }
+
+    // ---------------------------------------------------------------- annonces
+
+    /** Anneau qui s'ouvre puis se remplit ; le coup tombe quand le disque touche le bord. */
+    static void warn(DarkShapes s, Vec3 at, float radius, float ready, float age, int color, int pale) {
+        float open = Mth.clamp(age / 4, 0, 1);
+        s.ring(Pass.GLOW, at, X, Z, radius * open, .24f, color, .9f);
+        s.ring(Pass.GLOW, at, X, Z, radius * open, .07f, pale, .95f);
+        s.disc(Pass.GLOW, at, X, Z, radius * ready, color, .08f, .12f + .4f * ready);
+    }
+
+    private static void fan(DarkShapes s, Vec3 at, float yaw, float half, float radius, float filled, int color, float alpha) {
+        for (int i = 0; i < 24; i++) {
+            Vec3 a = direction(yaw - half + 2 * half * i / 24), b = direction(yaw - half + 2 * half * (i + 1) / 24);
+            s.quad(Pass.GLOW, at, at.add(a.scale(filled)), at.add(b.scale(filled)), at, color, alpha * .4f, alpha, alpha, alpha * .4f);
+            if (i == 0) ElementFx.segment(s, at, at.add(a.scale(radius)), .1f, color, .8f);
+            if (i == 23) ElementFx.segment(s, at, at.add(b.scale(radius)), .1f, color, .8f);
+        }
+    }
+
+    private static void arc(DarkShapes s, Vec3 at, float yaw, float half, float radius, float width, int color, float alpha) {
+        for (int i = 0; i < 24; i++) {
+            ElementFx.segment(s, at.add(direction(yaw - half + 2 * half * i / 24).scale(radius)),
+                    at.add(direction(yaw - half + 2 * half * (i + 1) / 24).scale(radius)), width, color, alpha);
+        }
+    }
+}

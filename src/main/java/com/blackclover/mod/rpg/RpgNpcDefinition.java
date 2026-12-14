@@ -61,7 +61,12 @@ public enum RpgNpcDefinition {
     /** Mage encapuchonne de l'Oeil du Soleil de minuit, humain lui aussi. */
     HOODED_MAGE("eye_hooded_mage", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 18, RpgRank.INTERMEDIATE, CombatStyle.FISTS,
             RpgRace.HUMAN, "", 13, 1, .10, 4, 12, 3600, false,
-            List.of("#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill", "minecraft:swamp", "minecraft:meadow"));
+            List.of("#minecraft:is_forest", "#minecraft:is_taiga", "#minecraft:is_hill", "minecraft:swamp", "minecraft:meadow")),
+    /** Revchi, ancien chevalier-mage devenu voleur de grimoires, magie des chaines (docs/gameplay/PREMIERS_BOSS.md). */
+    REVCHI("revchi", RpgKingdom.SPADE, "road_bandits", 8, RpgRank.JUNIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:chain", 20, 5, 0, 1, 3, 6000, true,
+            List.of("minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "#minecraft:is_forest", "#minecraft:is_savanna",
+                    "#minecraft:is_taiga", "#minecraft:is_hill", "#minecraft:is_badlands", "minecraft:desert", "#minecraft:is_river", "#minecraft:is_beach"));
 
     /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
     private static final class Lands {
@@ -214,7 +219,7 @@ public enum RpgNpcDefinition {
             case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
             case ICE_DISCIPLE -> List.of(Element.ICE);
             case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
-            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI -> List.of();
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, REVCHI -> List.of();
         };
         return known.stream().map(Element::id).toList();
     }
@@ -284,6 +289,7 @@ public enum RpgNpcDefinition {
                                 "gravity_ring", "kings_fist", "devil_king_gravity");
                         case YAMI -> List.of("dark_cloaked_slash", "death_thrust", "ki_perception", "black_hole",
                                 "black_moon", "dimension_slash");
+                        case REVCHI -> List.of("chain_grab", "chain_sweep", "chain_snare");
                         default -> List.of();
                     },
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -295,7 +301,7 @@ public enum RpgNpcDefinition {
                     .defineListAllowEmpty(List.of("elements"), def::defaultElements,
                             value -> value instanceof String id && Element.fromId(id) != null);
             def.behavior = builder.defineEnum("behavior",
-                    def == BANDIT || def == LUCIFERO ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
+                    def == BANDIT || def == REVCHI || def == LUCIFERO ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
             def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
                 case JULIUS -> CombatProfile.RANGED;
                 case GUARD -> CombatProfile.DEFENSIVE;
@@ -311,6 +317,7 @@ public enum RpgNpcDefinition {
                 case CLOVER_SENIOR -> CombatProfile.MELEE;
                 // Les mages de l'Oeil restent a distance et laissent parler leur magie.
                 case ICE_DISCIPLE, HOODED_MAGE -> CombatProfile.RANGED;
+                case REVCHI -> CombatProfile.BALANCED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
                     def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == YAMI ? 5.6
@@ -321,7 +328,7 @@ public enum RpgNpcDefinition {
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
-            def.loot = builder.define("lootItem", "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+            def.loot = builder.define("lootItem", def == REVCHI ? "minecraft:chain" : "minecraft:emerald", value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);
             builder.push("stats");
             for (RpgStat stat : RpgStat.values()) {

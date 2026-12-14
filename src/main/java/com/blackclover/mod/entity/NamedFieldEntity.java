@@ -1,0 +1,172 @@
+package com.blackclover.mod.entity;
+
+import com.blackclover.mod.magic.SpellUtil;
+import com.blackclover.mod.magic.named.ChainSpells;
+import com.blackclover.mod.registry.ModEntities;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/**
+ * Sort pose des PNJ nommes : une forme s'annonce au sol, puis agit. Le serveur decide qui est touche ; le client dessine
+ * l'annonce et l'effet a partir de l'age de l'entite ({@code NamedFx}, {@code NamedSpellRenderer}). Aucun bloc n'est casse.
+ */
+public final class NamedFieldEntity extends Entity {
+    /** Annonce avant l'effet, duree visible ensuite (ticks), rayon et hauteur atteinte (blocs). */
+    public enum Kind {
+        /** Chaines qui jaillissent du sol sous la cible. */
+        CHAIN_SNARE(20, 28, 2.4f, 2.6f),
+        /** Chaine qui rase le sol devant Revchi : un saut passe au-dessus. */
+        CHAIN_SWEEP(10, 8, 4.3f, .9f);
+
+        private final int delay, after;
+        private final float radius, height;
+
+        Kind(int delay, int after, float radius, float height) {
+            this.delay = delay;
+            this.after = after;
+            this.radius = radius;
+            this.height = height;
+        }
+
+        public int delay() { return delay; }
+        public int after() { return after; }
+        public float radius() { return radius; }
+    }
+
+    /** Demi-angle du balayage, en degres : il laisse le dos de Revchi decouvert. */
+    public static final float SWEEP_ANGLE = 105;
+
+    private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(NamedFieldEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Integer> CASTER = SynchedEntityData.defineId(NamedFieldEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(NamedFieldEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> FACING = SynchedEntityData.defineId(NamedFieldEntity.class, EntityDataSerializers.FLOAT);
+
+    private float damage;
+
+    public NamedFieldEntity(EntityType<? extends NamedFieldEntity> type, Level level) {
+        super(type, level);
+        noPhysics = true;
+    }
+
+    private static NamedFieldEntity create(RpgNpcEntity caster, Kind kind, Vec3 at, float damage) {
+        NamedFieldEntity field = new NamedFieldEntity(ModEntities.NAMED_FIELD.get(), caster.level());
+        field.damage = damage;
+        field.entityData.set(KIND, (byte) kind.ordinal());
+        field.entityData.set(CASTER, caster.getId());
+        field.entityData.set(FACING, caster.getYRot());
+        field.setPos(at);
+        caster.level().addFreshEntity(field);
+        return field;
+    }
+
+    /** Sous la cible. Faux si elle est trop haut au-dessus du sol. */
+    public static boolean under(RpgNpcEntity caster, LivingEntity target, Kind kind, float damage) {
+        Vec3 ground = ground(target);
+        if (ground == null) return false;
+        create(caster, kind, ground, damage);
+        SpellUtil.sound((ServerLevel) caster.level(), ground, SoundEvents.CHAIN_STEP, 1.2f, .55f);
+        return true;
+    }
+
+    /** Autour du lanceur, tourne vers son adversaire. */
+    public static boolean around(RpgNpcEntity caster, Kind kind, float damage) {
+        create(caster, kind, caster.position(), damage);
+        SpellUtil.sound((ServerLevel) caster.level(), caster.position(), SoundEvents.CHAIN_STEP, 1.1f, .9f);
+        return true;
+    }
+
+    private static Vec3 ground(LivingEntity target) {
+        Vec3 from = target.position().add(0, .4, 0);
+        BlockHitResult hit = target.level().clip(new ClipContext(from, from.add(0, -4, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target));
+        return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
+    }
+
+    public Kind kind() { return Kind.values()[Math.floorMod(entityData.get(KIND), Kind.values().length)]; }
+    public LivingEntity caster() { return level().getEntity(entityData.get(CASTER)) instanceof LivingEntity living ? living : null; }
+    public float facing() { return entityData.get(FACING); }
+    /** Cible prise dans les chaines, ou null. */
+    public Entity held() { return entityData.get(HELD) < 0 ? null : level().getEntity(entityData.get(HELD)); }
+
+    @Override
+    protected void defineSynchedData() {
+        entityData.define(KIND, (byte) 0);
+        entityData.define(CASTER, -1);
+        entityData.define(HELD, -1);
+        entityData.define(FACING, 0f);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!(level() instanceof ServerLevel level)) return;
+        Kind kind = kind();
+        // Un lanceur tombe pendant l'annonce laisse le sort s'eteindre sans frapper.
+        if (tickCount <= kind.delay && !(caster() instanceof RpgNpcEntity caster && caster.isAlive())) discard();
+        else if (tickCount == kind.delay) strike(level, (RpgNpcEntity) caster());
+        else if (tickCount > kind.delay + kind.after) discard();
+    }
+
+    private void strike(ServerLevel level, RpgNpcEntity caster) {
+        switch (kind()) {
+            case CHAIN_SNARE -> {
+                for (LivingEntity target : reached(caster)) {
+                    if (!hurt(caster, target)) continue;
+                    ChainSpells.snare(caster, target);
+                    entityData.set(HELD, target.getId());
+                }
+                effects(level, SoundEvents.CHAIN_BREAK, .6f);
+            }
+            case CHAIN_SWEEP -> {
+                for (LivingEntity target : reached(caster)) if (hurt(caster, target)) ChainSpells.sweep(caster, target);
+                effects(level, SoundEvents.PLAYER_ATTACK_SWEEP, .6f);
+            }
+        }
+    }
+
+    private boolean hurt(RpgNpcEntity caster, LivingEntity target) {
+        return target.hurt(damageSources().indirectMagic(this, caster), damage);
+    }
+
+    /** Adversaires du lanceur dans la forme, pieds compris entre le sol et sa hauteur. */
+    private List<LivingEntity> reached(RpgNpcEntity caster) {
+        Kind kind = kind();
+        float radius = kind.radius;
+        AABB area = new AABB(getX() - radius, getY() - 1, getZ() - radius, getX() + radius, getY() + kind.height, getZ() + radius);
+        return level().getEntitiesOfClass(LivingEntity.class, area, target -> {
+            if (!caster.mayFight(target)) return false;
+            Vec3 to = target.position().subtract(position()).multiply(1, 0, 1);
+            double reach = radius + target.getBbWidth() / 2;
+            if (to.lengthSqr() > reach * reach || kind != Kind.CHAIN_SWEEP) return to.lengthSqr() <= reach * reach;
+            float bearing = (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90;
+            return to.lengthSqr() < 1 || Math.abs(Mth.wrapDegrees(bearing - facing())) <= SWEEP_ANGLE;
+        });
+    }
+
+    private void effects(ServerLevel level, SoundEvent sound, float pitch) {
+        SpellUtil.sound(level, position(), sound, 1.1f, pitch);
+        level.sendParticles(ParticleTypes.CRIT, getX(), getY() + .4, getZ(), 14, kind().radius * .4, .2, kind().radius * .4, .25);
+        SpellUtil.screenFx(level, position(), 8, .4f, 4, 0, 0, 0x8FA3B8);
+    }
+
+    @Override public boolean isPushable() { return false; }
+    @Override protected void readAdditionalSaveData(CompoundTag tag) {}
+    @Override protected void addAdditionalSaveData(CompoundTag tag) {}
+}

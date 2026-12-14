@@ -1,0 +1,343 @@
+package com.blackclover.mod.test;
+
+import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CombatStyle;
+import com.blackclover.mod.data.ManaCapability;
+import com.blackclover.mod.data.ManaData;
+import com.blackclover.mod.entity.NamedFieldEntity;
+import com.blackclover.mod.entity.NamedMageEntity;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.magic.MagicAttribute;
+import com.blackclover.mod.magic.Spell;
+import com.blackclover.mod.magic.SpellCaster;
+import com.blackclover.mod.magic.named.ChainSpells;
+import com.blackclover.mod.magic.named.ManaSealEffect;
+import com.blackclover.mod.magic.named.NamedMagic;
+import com.blackclover.mod.magic.named.NamedSpell;
+import com.blackclover.mod.registry.ModEffects;
+import com.blackclover.mod.registry.ModEntities;
+import com.blackclover.mod.rpg.RpgCharacters;
+import com.blackclover.mod.rpg.RpgDiplomacy;
+import com.blackclover.mod.rpg.RpgIdentity;
+import com.blackclover.mod.rpg.RpgKingdom;
+import com.blackclover.mod.rpg.RpgNpcDefinition;
+import com.blackclover.mod.rpg.RpgNpcSpawns;
+import com.blackclover.mod.rpg.RpgProgression;
+import com.blackclover.mod.rpg.RpgRace;
+import com.blackclover.mod.rpg.RpgRank;
+import com.blackclover.mod.rpg.StoryChapter;
+import com.blackclover.mod.rpg.StoryLine;
+import com.blackclover.mod.rpg.StoryQuest;
+import com.blackclover.mod.rpg.StoryUnlock;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.AfterBatch;
+import net.minecraft.gametest.framework.BeforeBatch;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Premiers boss de l'histoire : sorts, exploits, apparition, vieilles sauvegardes et duels (docs/gameplay/PREMIERS_BOSS.md). */
+@GameTestHolder(BlackClover.MODID)
+@PrefixGameTestTemplate(false)
+public final class NamedBossTests {
+    private NamedBossTests() {}
+
+    /** Les PNJ de ce lot et l'exploit qui les demande. */
+    private static final Map<RpgNpcDefinition, StoryQuest> BOSSES = Map.of(
+            RpgNpcDefinition.REVCHI, StoryQuest.EXAM_REVCHI);
+
+    // ---------------------------------------------------------------- donnees
+
+    /** Trois ou quatre sorts simples, un grimoire classique, et une magie que personne ne peut choisir. */
+    @GameTest(template = "platform", batch = "boss_data", timeoutTicks = 20)
+    public static void bossesStaySimpleAndUnplayable(GameTestHelper h) {
+        for (RpgNpcDefinition boss : BOSSES.keySet()) {
+            RpgNpcEntity npc = create(h, boss);
+            MagicAttribute magic = npc.magic();
+            h.assertTrue(npc instanceof NamedMageEntity && magic instanceof NamedMagic && !magic.offeredToPlayers(), boss + " has an NPC-only magic");
+            h.assertTrue(magic.spells().size() >= 3 && magic.spells().size() <= 4 && magic.leaves() == 3
+                    && magic.grimoireModel().equals(NamedMagic.GRIMOIRE), boss + " keeps a classic grimoire and a few spells");
+            for (Spell spell : magic.spells()) {
+                h.assertTrue(!spell.isUltimate() && npc.knowsSpell(spell.id()) && spell instanceof NamedSpell, boss + " / " + spell.id());
+            }
+            h.assertTrue(RpgCharacters.all().stream().noneMatch(entry -> entry.magic() == magic), boss + " must not be playable");
+            h.assertTrue(boss.spawn().unique().get() && !boss.nameless() && npc.element() == null, boss + " is one person");
+        }
+        h.succeed();
+    }
+
+    // ---------------------------------------------------------------- Revchi
+
+    /** Le crochet ramene la cible devant Revchi ; un mur l'arrete. */
+    @GameTest(template = "platform", batch = "boss_revchi", timeoutTicks = 120)
+    public static void hookedChainPullsItsTarget(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity revchi = boss(h, ModEntities.REVCHI.get(), 4, 1);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_KNIGHT.get(), 4, 7);
+        double far = target.distanceTo(revchi);
+        h.runAtTickTime(2, () -> cast(h, revchi, target, ChainSpells.GRAB));
+        h.runAtTickTime(10, () -> h.assertTrue(target.getHealth() == target.getMaxHealth() && revchi.isCommittedToSpell(), "The chain is still in his hand"));
+        h.runAtTickTime(45, () -> {
+            h.assertTrue(hurt(target) > 1 && hurt(target) < 8, "The hook hurts a little: " + hurt(target));
+            h.assertTrue(target.distanceTo(revchi) < far - 2 && target.distanceTo(revchi) > .8, "Pulled to " + target.distanceTo(revchi));
+            target.setHealth(target.getMaxHealth());
+            target.setPos(h.absoluteVec(new Vec3(4.5, 2, 7.5)));
+            h.assertTrue(com.blackclover.mod.entity.NamedBoltEntity.launch(revchi, target, com.blackclover.mod.entity.NamedBoltEntity.Kind.CHAIN, 4), "Thrown");
+            for (int x = 2; x <= 6; x++) for (int y = 2; y <= 5; y++) h.setBlock(new BlockPos(x, y, 5), net.minecraft.world.level.block.Blocks.STONE);
+        });
+        h.runAtTickTime(85, () -> {
+            h.assertTrue(hurt(target) == 0, "A wall stops the chain");
+            finish(h, revchi, target);
+        });
+    }
+
+    /** Le balayage touche autour de lui, pas dans son dos, et passe sous qui saute. */
+    @GameTest(template = "platform", batch = "boss_revchi", timeoutTicks = 60)
+    public static void sweepingChainPassesUnderAJump(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity revchi = boss(h, ModEntities.REVCHI.get(), 4, 4);
+        RpgNpcEntity front = foe(h, ModEntities.CLOVER_KNIGHT.get(), 4, 7);
+        RpgNpcEntity jumper = foe(h, ModEntities.CLOVER_KNIGHT.get(), 6, 6);
+        RpgNpcEntity behind = foe(h, ModEntities.CLOVER_KNIGHT.get(), 4, 1);
+        h.runAtTickTime(2, () -> {
+            revchi.setYRot(0);
+            cast(h, revchi, front, ChainSpells.SWEEP);
+            jumper.setNoGravity(true);
+            jumper.setDeltaMovement(Vec3.ZERO);
+            jumper.setPos(jumper.position().add(0, 1.1, 0));
+        });
+        h.runAtTickTime(10, () -> h.assertTrue(hurt(front) == 0, "The sweep must warn first"));
+        h.runAtTickTime(20, () -> {
+            h.assertTrue(hurt(front) > 1, "The sweep reaches what stands in front");
+            h.assertTrue(hurt(jumper) == 0, "The sweep passes under a jump: " + hurt(jumper) + " at " + (jumper.getY() - revchi.getY()));
+            h.assertTrue(hurt(behind) == 0, "His back is open");
+            finish(h, revchi, front, jumper, behind);
+        });
+    }
+
+    /** Les chaines du sol retiennent et scellent la magie un instant ; en sortir suffit, et le sceau tombe. */
+    @GameTest(template = "platform", batch = "boss_revchi", timeoutTicks = 130)
+    public static void groundChainsHoldAndSealBriefly(GameTestHelper h) {
+        CombatTempoTests.encloseArena(h);
+        NamedMageEntity revchi = boss(h, ModEntities.REVCHI.get(), 1, 4);
+        RpgNpcEntity target = foe(h, ModEntities.CLOVER_KNIGHT.get(), 6, 4);
+        int delay = NamedFieldEntity.Kind.CHAIN_SNARE.delay();
+        h.runAtTickTime(2, () -> cast(h, revchi, target, ChainSpells.SNARE));
+        h.runAtTickTime(delay, () -> h.assertTrue(hurt(target) == 0 && !ManaSealEffect.sealed(target), "Nothing before the chains rise"));
+        h.runAtTickTime(delay + 4, () -> {
+            h.assertTrue(hurt(target) > .5 && ManaSealEffect.sealed(target) && target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "Held and sealed");
+            String bolt = com.blackclover.mod.magic.element.ElementMagic.boltId(target.element());
+            h.assertTrue(!SpellCaster.castNpc(target, revchi, bolt), "No spell while sealed");
+        });
+        h.runAtTickTime(delay + ChainSpells.SEAL_TICKS + 6, () -> {
+            h.assertTrue(!ManaSealEffect.sealed(target) && !target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), "The seal is short");
+            target.setHealth(target.getMaxHealth());
+            NamedFieldEntity.under(revchi, target, NamedFieldEntity.Kind.CHAIN_SNARE, 3);
+            target.setPos(target.position().add(0, 0, 3));
+        });
+        h.runAtTickTime(delay * 2 + ChainSpells.SEAL_TICKS + 12, () -> {
+            h.assertTrue(hurt(target) == 0 && !ManaSealEffect.sealed(target), "Stepping out avoids the chains");
+            finish(h, revchi, target);
+        });
+    }
+
+    /** Un joueur scelle ne lance rien et garde son mana ; ses coups partent toujours. */
+    @GameTest(template = "platform", batch = "boss_revchi", timeoutTicks = 20)
+    public static void aSealedPlayerCannotCast(GameTestHelper h) {
+        ServerPlayer player = player(h, 5);
+        ManaData data = data(player);
+        player.getInventory().selected = 8; // Mains nues : la creation a pose le grimoire dans la premiere case.
+        data.setMana(data.maxMana());
+        float mana = data.mana();
+        player.addEffect(new MobEffectInstance(ModEffects.MANA_SEAL.get(), 40));
+        SpellCaster.onCastPressed(player);
+        h.assertTrue(data.mana() == mana && !data.isCharging() && !data.isHolding(), "A sealed player casts nothing");
+        com.blackclover.mod.combat.CombatEngine.press(player);
+        h.assertTrue(com.blackclover.mod.combat.CombatEngine.hasActiveStrike(player), "His fists still work");
+        h.succeed();
+    }
+
+    // ---------------------------------------------------------------- histoire
+
+    /** Le boss ne vient que pour son chapitre, a son niveau, et sa defaite donne l'exploit une seule fois. */
+    @GameTest(template = "platform", batch = "boss_story", timeoutTicks = 20)
+    public static void eachBossAnswersItsChapter(GameTestHelper h) {
+        for (var entry : BOSSES.entrySet()) {
+            RpgNpcDefinition boss = entry.getKey();
+            StoryQuest quest = entry.getValue();
+            ServerPlayer player = player(h, 1);
+            ManaData data = data(player);
+            h.assertTrue(quest.objective().key().equals(boss.id()) && boss.spawn().chance().get() == 0, boss + " comes for his quest only");
+            while (StoryLine.current(data.rpg()) != quest.chapter()) {
+                h.assertTrue(!StoryLine.hunted(data.rpg(), boss) && StoryLine.spawnChance(data.rpg(), boss) == 0, boss + " waits for " + quest.chapter());
+                h.assertTrue(StoryLine.completeCurrent(player, data), "Reach " + quest.chapter());
+            }
+            int from = quest.objective().fromLevel();
+            h.assertTrue(from > 1 && StoryLine.hunted(data.rpg(), boss) && !StoryLine.named(data.rpg(), from - 1, boss)
+                    && StoryLine.named(data.rpg(), from, boss) && StoryLine.spawnChance(data.rpg(), boss) > 0, boss + " comes at level " + from);
+            RpgNpcEntity npc = create(h, boss);
+            npc.setPos(h.absoluteVec(new Vec3(4.5, 2, 4.5)));
+            h.assertTrue(RpgDiplomacy.between(npc, player) == RpgKingdom.Relation.HOSTILE, boss + " is an enemy");
+            MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(npc, player.damageSources().playerAttack(player)));
+            npc.discard();
+            h.assertTrue(data.rpg().rewarded(quest.rewardId()) && !StoryLine.hunted(data.rpg(), boss)
+                    && StoryLine.spawnChance(data.rpg(), boss) == 0, boss + " falls once and does not come back");
+        }
+        h.succeed();
+    }
+
+    /** Un boss laisse dans une region dechargee n'est pas perdu : sa place se libere, et l'ancien s'efface s'il reparait. */
+    @GameTest(template = "platform", batch = "boss_story", timeoutTicks = 20)
+    public static void aLostBossComesBack(GameTestHelper h) {
+        var ledger = new RpgNpcSpawns.Ledger();
+        UUID old = UUID.randomUUID();
+        long lost = RpgNpcSpawns.Ledger.LOST_AFTER;
+        h.assertTrue(ledger.reserve(RpgNpcDefinition.REVCHI, old) && !ledger.available(RpgNpcDefinition.REVCHI, 100), "One Revchi at a time");
+        ledger.seen(RpgNpcDefinition.REVCHI, 100);
+        h.assertTrue(!ledger.releaseLost(RpgNpcDefinition.REVCHI, 100 + lost - 1), "He is still around");
+        var reloaded = RpgNpcSpawns.Ledger.load(ledger.save(new CompoundTag()));
+        h.assertTrue(reloaded.releaseLost(RpgNpcDefinition.REVCHI, 100 + lost) && reloaded.available(RpgNpcDefinition.REVCHI, 100 + lost),
+                "Nobody saw him for ten minutes: another may come");
+        h.assertTrue(reloaded.reserve(RpgNpcDefinition.REVCHI, UUID.randomUUID()) && !reloaded.reserve(RpgNpcDefinition.REVCHI, old),
+                "The old one must leave when his region loads again");
+        h.succeed();
+    }
+
+    /**
+     * Sauvegarde d'avant les boss, chapitres termines : rien ne se referme, la Peau de mana reste, et les boss manques
+     * se rattrapent. Une sauvegarde en plein chapitre, elle, doit encore son boss.
+     */
+    @GameTest(template = "platform", batch = "boss_story", timeoutTicks = 20)
+    public static void oldSavesKeepTheirChapters(GameTestHelper h) {
+        ServerPlayer veteran = player(h, 20);
+        ManaData data = data(veteran);
+        while (StoryLine.completeCurrent(veteran, data));
+        StoryChapter reached = StoryLine.current(data.rpg());
+        ManaData loaded = new ManaData();
+        loaded.load(before(data.save(), BOSSES.values().stream().map(StoryQuest::rewardId).toList()));
+        h.assertTrue(StoryLine.current(loaded.rpg()) == reached && StoryLine.unlocked(loaded.rpg(), StoryUnlock.MANA_SKIN),
+                "The veteran stays at " + reached + ", not " + StoryLine.current(loaded.rpg()));
+        for (var entry : BOSSES.entrySet()) {
+            h.assertTrue(!loaded.rpg().rewarded(entry.getValue().rewardId()) && StoryLine.completed(loaded.rpg(), entry.getValue().chapter())
+                    && StoryLine.named(loaded.rpg(), 20, entry.getKey()), entry.getKey() + " can still be fought");
+        }
+        // Enregistree de nouveau, la regle tient sans avoir a deviner.
+        ManaData again = new ManaData();
+        again.load(loaded.save());
+        h.assertTrue(StoryLine.current(again.rpg()) == reached && again.save().getCompound("Rpg").contains("FinishedChapters"), "Saved for good");
+
+        data.load(loaded.save());
+        RpgNpcEntity revchi = h.spawnWithNoFreeWill(ModEntities.REVCHI.get(), new BlockPos(4, 2, 4));
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(revchi, veteran.damageSources().playerAttack(veteran)));
+        revchi.discard();
+        h.assertTrue(data.rpg().rewarded(StoryQuest.EXAM_REVCHI.rewardId()) && StoryLine.current(data.rpg()) == reached, "The missed boss still pays");
+
+        // En plein premier chapitre : un exploit manque en plus du boss, le chapitre n'est pas termine.
+        ServerPlayer rookie = player(h, 4);
+        ManaData fresh = new ManaData();
+        fresh.load(before(data(rookie).save(), List.of(StoryQuest.EXAM_REVCHI.rewardId())));
+        h.assertTrue(StoryLine.current(fresh.rpg()) == StoryChapter.ENTRANCE_EXAM && !StoryLine.completed(fresh.rpg(), StoryChapter.ENTRANCE_EXAM),
+                "A chapter under way stays under way");
+        h.succeed();
+    }
+
+    /** La sauvegarde telle que l'ecrivait le jeu avant ce lot. */
+    private static CompoundTag before(CompoundTag save, List<String> unknown) {
+        CompoundTag rpg = save.getCompound("Rpg");
+        h(rpg.contains("FinishedChapters"), "The new tag is written: " + rpg.getAllKeys());
+        rpg.remove("FinishedChapters");
+        for (String key : rpg.getAllKeys().toArray(String[]::new)) {
+            if (!(rpg.get(key) instanceof ListTag list) || list.getElementType() != Tag.TAG_STRING) continue;
+            list.removeIf(entry -> unknown.contains(entry.getAsString()));
+        }
+        return save;
+    }
+
+    private static void h(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
+
+    // ---------------------------------------------------------------- duels mesures
+
+    /** Le serveur de tests est en facile, ou les coups d'un mob perdent pres de la moitie de leur force. */
+    @BeforeBatch(batch = "boss_duels")
+    public static void normalDifficulty(ServerLevel level) { level.getServer().setDifficulty(Difficulty.NORMAL, true); }
+
+    @AfterBatch(batch = "boss_duels")
+    public static void easyDifficulty(ServerLevel level) { level.getServer().setDifficulty(Difficulty.EASY, true); }
+
+    /** Poings nus, sans armure : un joueur de niveau 4 qui regarde les annonces vient a bout de Revchi. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 6000)
+    public static void revchiFallsToALevelFourPlayer(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.REVCHI.get(), new BossDuel.Challenger(4, RpgRank.APPRENTICE, 0, List.of(), null, true), 7,
+                wins -> h.assertTrue(wins >= 3, "Level 4 must be able to beat Revchi: " + wins + " of 7"));
+    }
+
+    /** Un joueur de niveau 1 qui fonce sans regarder perd. */
+    @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 6000)
+    public static void revchiPunishesABeginner(GameTestHelper h) {
+        BossDuel.series(h, ModEntities.REVCHI.get(), new BossDuel.Challenger(1, RpgRank.CIVIL, 0, List.of(), null, false), 7,
+                wins -> h.assertTrue(wins <= 5, "A careless beginner must fear Revchi: " + wins + " of 7"));
+    }
+
+    // ---------------------------------------------------------------- aides
+
+    private static RpgNpcEntity create(GameTestHelper h, RpgNpcDefinition definition) {
+        return (RpgNpcEntity) ForgeRegistries.ENTITY_TYPES.getValue(definition.character()).create(h.getLevel());
+    }
+
+    private static NamedMageEntity boss(GameTestHelper h, EntityType<NamedMageEntity> type, int x, int z) {
+        return ready(h, h.spawnWithNoFreeWill(type, new BlockPos(x, 2, z)));
+    }
+
+    private static <T extends RpgNpcEntity> T ready(GameTestHelper h, T npc) {
+        npc.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(npc.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
+        return npc;
+    }
+
+    /** Cible en PNJ : elle a un grade, des points de vie et une faction, et ne bouge pas. */
+    private static RpgNpcEntity foe(GameTestHelper h, EntityType<RpgNpcEntity> type, int x, int z) {
+        return ready(h, h.spawnWithNoFreeWill(type, new BlockPos(x, 2, z)));
+    }
+
+    private static float hurt(RpgNpcEntity npc) { return npc.getMaxHealth() - npc.getHealth(); }
+
+    private static void cast(GameTestHelper h, NamedMageEntity boss, RpgNpcEntity target, String spell) {
+        h.assertTrue(SpellCaster.castNpc(boss, target, spell), spell + " must leave");
+        h.assertTrue(!SpellCaster.castNpc(boss, target, spell), spell + " must recharge");
+    }
+
+    private static void finish(GameTestHelper h, RpgNpcEntity... npcs) {
+        for (RpgNpcEntity npc : npcs) npc.discard();
+        h.succeed();
+    }
+
+    private static ManaData data(ServerPlayer player) { return ManaCapability.get(player).orElseThrow(); }
+
+    private static ServerPlayer player(GameTestHelper h, int level) {
+        ServerPlayer player = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "boss_test"));
+        h.assertTrue(RpgIdentity.create(player, data(player), RpgCharacters.JULIUS.id(), RpgRace.HUMAN, RpgKingdom.CLOVER, CombatStyle.FISTS), "Create");
+        data(player).setLevel(level);
+        RpgProgression.refresh(player, data(player));
+        return player;
+    }
+}

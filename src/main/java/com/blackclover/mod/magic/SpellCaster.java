@@ -3,6 +3,7 @@ package com.blackclover.mod.magic;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.item.GrimoireItem;
+import com.blackclover.mod.magic.named.ManaSealEffect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +24,10 @@ public final class SpellCaster {
         Spell spell = data.selectedSpell();
         if (spell == null) {
             fail(player, "message.blackclover.no_attribute");
+            return;
+        }
+        if (ManaSealEffect.sealed(player)) {
+            fail(player, "message.blackclover.mana_sealed");
             return;
         }
         if (!GrimoireItem.hasOwnGrimoire(player, data.attributeId())) {
@@ -70,6 +75,10 @@ public final class SpellCaster {
             fail(player, "message.blackclover.no_grimoire");
             return;
         }
+        if (ManaSealEffect.sealed(player)) {
+            fail(player, "message.blackclover.mana_sealed");
+            return;
+        }
         if (!checkResources(player, data, spell)) return;
         execute(player, data, spell, charge);
     }
@@ -94,7 +103,7 @@ public final class SpellCaster {
         int index = data.barrageSpell();
         if (index < 0) return;
         Spell spell = data.spellAt(index);
-        if (spell == null || data.selected() != index || !player.isAlive() || !player.isShiftKeyDown()
+        if (spell == null || data.selected() != index || !player.isAlive() || !player.isShiftKeyDown() || ManaSealEffect.sealed(player)
                 || !spell.holdActive(player)) {
             endBarrage(player, data);
             return;
@@ -135,7 +144,7 @@ public final class SpellCaster {
         Spell spell = data.selectedSpell();
         long now = player.level().getGameTime();
         if (spell == null || data.selected() != data.holdSpell() || !player.isAlive()
-                || now - data.holdStart() >= spell.holdRepeatTicks()) {
+                || now - data.holdStart() >= spell.holdRepeatTicks() || ManaSealEffect.sealed(player)) {
             data.cancelHold();
             return;
         }
@@ -200,7 +209,7 @@ public final class SpellCaster {
 
     public static boolean castNpc(RpgNpcEntity npc, LivingEntity target, String spellId) {
         if (npc.level().isClientSide || npc.level() != target.level() || !npc.isAlive() || npc.isCommittedToSpell() || TimeStop.isFrozen(npc)
-                || com.blackclover.mod.magic.gravity.DevilPresence.pinned(npc)
+                || com.blackclover.mod.magic.gravity.DevilPresence.pinned(npc) || ManaSealEffect.sealed(npc)
                 || !target.isAlive() || !npc.mayFight(target) || !npc.knowsSpell(spellId)) return false;
         MagicAttribute magic = npc.magic();
         if (magic == null) return false;
