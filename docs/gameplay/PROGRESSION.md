@@ -192,8 +192,8 @@ Six éléments, un seul code (`magic/element/ElementMagic`, réglé par `Element
 
 ### 7.2 Leurs groupes
 
-- Ils apparaissent par **deux à quatre**, d'une même faction, menés par le plus gradé. Hors combat, les autres le suivent ; s'il tombe, le suivant en grade mène. En combat, ils prennent la même cible.
-- Près d'un joueur de niveau 1 à 3, un groupe compte **deux** mages : trois bandits tuent un débutant.
+- Ils apparaissent par **deux à quatre** (moins près d'un débutant), d'une même faction, menés par le plus gradé. Hors combat, les autres le suivent ; s'il tombe, le suivant en grade mène. En combat, ils prennent la même cible.
+- Près d'un joueur de niveau 1 à 3, un mage vient **seul**, à plus de 40 blocs d'un camarade déjà présent. Du niveau 4 au niveau 7, ils viennent par **deux**. Ensuite, le groupe normal.
 - Le bandit est réglé pour ce débutant : 20 PV, −55 % de Force et −40 % de Magie. Mesure en difficulté normale, joueur de niveau 1 aux poings, sans armure, ni esquive, ni sort, ni régénération : 42 victoires sur 42 contre un bandit, 1 sur 13 contre deux, 0 sur 16 contre trois. Esquive, épée et sorts sont faits pour renverser le deux contre un.
 - Un groupe sur trois environ (`skirmishChance`, 0,35) arrive avec un groupe ennemi à portée de vue : la bataille commence sans le joueur.
 - Les personnages uniques restent seuls et ne rejoignent jamais un groupe.

@@ -19,6 +19,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -36,8 +37,12 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = BlackClover.MODID)
 public final class RpgNpcSpawns {
-    /** Sous ce niveau, un groupe se limite a deux mages. */
+    /** Sous ce niveau, un mage sans nom vient seul : deux bandits ensemble tuent un debutant. */
     public static final int BEGINNER_LEVEL = 4;
+    /** Sous ce niveau, un groupe se limite a deux mages. */
+    public static final int NOVICE_LEVEL = 8;
+    /** Distance a laquelle un camarade deja present empeche un mage seul d'apparaitre. */
+    private static final double SOLO_SPACING = 40;
 
     private RpgNpcSpawns() {}
 
@@ -75,7 +80,9 @@ public final class RpgNpcSpawns {
                     if (spawn(level, site, definition, ledger) != null) break;
                     continue;
                 }
-                List<RpgNpcEntity> squad = spawnSquad(level, site, definition, squadSize(level.random, playerLevel), playerLevel, active);
+                int size = squadSize(level.random, playerLevel);
+                if (size == 1 && accompanied(level, site, definition)) continue;
+                List<RpgNpcEntity> squad = spawnSquad(level, site, definition, size, playerLevel, active);
                 if (squad.isEmpty()) continue;
                 if (level.random.nextDouble() < RpgConfig.SKIRMISH_CHANCE.get()) spawnRivals(level, site, definition, playerLevel, active);
                 break;
@@ -91,9 +98,15 @@ public final class RpgNpcSpawns {
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
     }
 
-    /** Deux a quatre mages. Pres d'un debutant, deux au plus : trois bandits ensemble le tuent. */
+    /** Un mage seul pres d'un debutant, puis deux, puis un vrai groupe de deux a quatre. */
     public static int squadSize(RandomSource random, int playerLevel) {
-        return playerLevel < BEGINNER_LEVEL ? 2 : 2 + random.nextInt(3);
+        return playerLevel < BEGINNER_LEVEL ? 1 : playerLevel < NOVICE_LEVEL ? 2 : 2 + random.nextInt(3);
+    }
+
+    /** Un mage seul ne l'est plus si un camarade apparu plus tot attend a cote : les solitaires gardent leurs distances. */
+    public static boolean accompanied(ServerLevel level, BlockPos site, RpgNpcDefinition definition) {
+        return !level.getEntitiesOfClass(RpgNpcEntity.class, new AABB(site).inflate(SOLO_SPACING),
+                npc -> npc.isAlive() && npc.definition().nameless() && npc.definition().faction().equals(definition.faction())).isEmpty();
     }
 
     /**
