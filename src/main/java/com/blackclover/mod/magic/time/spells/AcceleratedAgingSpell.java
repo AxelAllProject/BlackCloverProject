@@ -110,7 +110,7 @@ public class AcceleratedAgingSpell extends Spell {
             target.invulnerableTime = 0;
             com.blackclover.mod.combat.CombatEvasion.unavoidable(() -> {
                 if (t.caster instanceof ServerPlayer player) SpellUtil.hurt(target, player, t.perHit, "Vieillissement accelere");
-                else target.hurt(target.damageSources().indirectMagic(t.caster, t.caster), t.perHit);
+                else target.hurt(target.damageSources().indirectMagic(t.caster, t.caster), t.perHit * SpellUtil.powerFactor(t.caster));
             });
             level.sendParticles(ModParticles.AGE_DUST.get(), target.getX(), target.getY(0.5), target.getZ(), 10,
                     target.getBbWidth() * 0.4, target.getBbHeight() * 0.3, target.getBbWidth() * 0.4, 0.02);

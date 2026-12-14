@@ -310,7 +310,10 @@ public class RpgNpcEntity extends PathfinderMob {
         return mayFight(player);
     }
 
-    private int maxMana() {
+    public float mana() { return Float.isFinite(mana) ? mana : (mana = maxMana()); }
+    public void spendMana(float amount) { mana = Math.max(0, mana() - amount); }
+
+    public int maxMana() {
         return (int) Math.round((BCConfig.BASE_MAX_MANA.get() + BCConfig.MANA_PER_LEVEL.get() * (definition.level() - 1)
                 + definition.bonus(RpgStat.MANA)) * manaScale());
     }

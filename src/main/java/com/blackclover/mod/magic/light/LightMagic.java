@@ -61,6 +61,7 @@ public final class LightMagic extends MagicAttribute {
             var builder = builder(technique.id).mana(technique.mana).cooldown(technique.cooldown);
             if (technique == Technique.SHAFT) builder.charge(28);
             if (technique == Technique.RAIN) builder.ultimate();
+            if (technique == Technique.SWORDS || technique == Technique.FLASH) builder.manaZone();
             return builder;
         }
 

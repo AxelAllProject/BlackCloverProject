@@ -37,5 +37,9 @@ public final class BCKeys {
     public static final KeyMapping PROJECTION = new KeyMapping("key.blackclover.projection",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
 
+    /** Ouvre ou referme la Zone de mana. Meme touche physique sur AZERTY et QWERTY. */
+    public static final KeyMapping MANA_ZONE = new KeyMapping("key.blackclover.mana_zone",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
+
     private BCKeys() {}
 }

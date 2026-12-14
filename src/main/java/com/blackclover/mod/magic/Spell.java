@@ -15,6 +15,7 @@ public abstract class Spell {
     private final int maxChargeTicks;
     private final int storedTimeCost;
     private final boolean ultimate;
+    private final boolean manaZone;
 
     protected Spell(Builder b) {
         this.id = b.id;
@@ -23,6 +24,7 @@ public abstract class Spell {
         this.maxChargeTicks = b.maxChargeTicks;
         this.storedTimeCost = b.storedTimeCost;
         this.ultimate = b.ultimate;
+        this.manaZone = b.manaZone;
     }
 
     public String id() { return id; }
@@ -35,6 +37,9 @@ public abstract class Spell {
     public int holdRepeatTicks() { return 0; }
     public int storedTimeCost() { return storedTimeCost; }
     public boolean isUltimate() { return ultimate; }
+
+    /** Dans la Zone de mana de son lanceur, ce sort part du point vise au lieu de la main ({@code ManaZone.origin}). */
+    public boolean manaZone() { return manaZone; }
 
     public Component displayName() {
         return Component.translatable("spell.blackclover." + id);
@@ -111,6 +116,7 @@ public abstract class Spell {
         int maxChargeTicks = 0;
         int storedTimeCost = 0;
         boolean ultimate = false;
+        boolean manaZone = false;
 
         Builder(String id) { this.id = id; }
 
@@ -119,5 +125,6 @@ public abstract class Spell {
         public Builder charge(int ticks) { maxChargeTicks = ticks; return this; }
         public Builder storedTime(int v) { storedTimeCost = v; return this; }
         public Builder ultimate() { ultimate = true; return this; }
+        public Builder manaZone() { manaZone = true; return this; }
     }
 }

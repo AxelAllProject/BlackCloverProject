@@ -1,5 +1,6 @@
 package com.blackclover.mod.magic;
 
+import com.blackclover.mod.combat.ManaZone;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.ScreenFxPacket;
 import net.minecraft.core.particles.ParticleOptions;
@@ -33,16 +34,16 @@ public final class SpellUtil {
         return d == null ? null : MagicAttributes.get(d.attributeId());
     }
 
-    /** Multiplicateur de degats donne par l'attribut (Mana Zone...). */
-    public static float powerFactor(ServerPlayer caster) {
-        MagicAttribute a = attributeOf(caster);
-        return a == null ? 1f : a.powerFactor(caster);
+    /** Multiplicateur de degats : celui de l'attribut pour un joueur, et la Zone de mana pour tous, PNJ compris. */
+    public static float powerFactor(LivingEntity caster) {
+        MagicAttribute a = caster instanceof ServerPlayer player ? attributeOf(player) : null;
+        return (a == null ? 1f : a.powerFactor((ServerPlayer) caster)) * ManaZone.power(caster);
     }
 
-    /** Multiplicateur de portee donne par l'attribut (Mana Zone...). */
-    public static double rangeFactor(ServerPlayer caster) {
-        MagicAttribute a = attributeOf(caster);
-        return a == null ? 1f : a.rangeFactor(caster);
+    /** Multiplicateur de portee : celui de l'attribut pour un joueur, et la Zone de mana pour tous, PNJ compris. */
+    public static double rangeFactor(LivingEntity caster) {
+        MagicAttribute a = caster instanceof ServerPlayer player ? attributeOf(player) : null;
+        return (a == null ? 1f : a.rangeFactor((ServerPlayer) caster)) * ManaZone.range(caster);
     }
 
     /** Entite visee (vivante ou projectile selon le filtre) jusqu'a `range` blocs, sans traverser les murs. */

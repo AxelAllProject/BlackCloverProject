@@ -3,6 +3,7 @@ package com.blackclover.mod.magic.dark;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.DarkCue;
 import com.blackclover.mod.combat.CombatEngine;
+import com.blackclover.mod.combat.ManaZone;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
@@ -81,6 +82,8 @@ public final class DarkCombat {
 
     private static final int MAX_CASTS = 32;
     private static final double SLASH_RANGE = 48, SLASH_SPEED = 2.8;
+    /** Zone de mana : recul du croissant et de la pointe devant le point vise, et portee de visee de l'estoc. */
+    private static final double SLASH_STANDOFF = 4, THRUST_STANDOFF = 2.2, ZONE_THRUST_RANGE = 20;
     private static final double THRUST_TIP = 3.2, THRUST_BLAST = 14, RUSH_STEP = 1.5;
     private static final int KI_TICKS = 80, KI_CHARGES = 2, KI_PAUSE = 10, KI_RIPOSTE_DELAY = 4, KI_SENSED = 32;
     private static final double KI_RIPOSTE_RANGE = 4.5, KI_SENSE_RANGE = 20, KI_STEP = 1.6;
@@ -117,6 +120,8 @@ public final class DarkCombat {
         Vec3 direction = Vec3.ZERO;
         Vec3 origin = Vec3.ZERO;
         Vec3 end = Vec3.ZERO;
+        /** Estoc dans la Zone de mana : la ou nait la pointe ; null, elle part de Yami. */
+        Vec3 tip;
         boolean wall;
         boolean spent;
         boolean rushing;
@@ -336,8 +341,10 @@ public final class DarkCombat {
             Vec3 hand = hand(caster, look);
             BlockHitResult blocked = clip(level, caster, eyes, hand);
             cast.origin = blocked.getType() == HitResult.Type.MISS ? hand : blocked.getLocation().subtract(look.scale(.1));
-            Vec3 aim = (caster instanceof ServerPlayer player ? SpellUtil.aimPoint(player, SLASH_RANGE) : aim(level, cast))
-                    .subtract(cast.origin);
+            Vec3 aimed = !(caster instanceof ServerPlayer player) ? aim(level, cast) : ManaZone.carries(caster, cast.technique.id)
+                    ? ManaZone.aimed(player, SLASH_RANGE, living -> touchable(caster, living)) : SpellUtil.aimPoint(player, SLASH_RANGE);
+            cast.origin = ManaZone.origin(caster, cast.technique.id, cast.origin, aimed, SLASH_STANDOFF);
+            Vec3 aim = aimed.subtract(cast.origin);
             cast.direction = aim.lengthSqr() < .01 || aim.dot(look) <= 0 ? look : aim.normalize();
             Vec3 far = cast.origin.add(cast.direction.scale(SLASH_RANGE));
             if (!loaded(level, cast.origin, far)) return false;
@@ -385,7 +392,15 @@ public final class DarkCombat {
             if (tick == 5) {
                 cast.direction = look(level, caster, cast);
                 cast.origin = caster.position();
-                cast.rushing = !caster.isPassenger() && !caster.isInWaterOrBubble() && !caster.isInLava();
+                // Zone de mana : la pointe nait devant la cible, Yami n'a plus a se ruer sur elle.
+                if (ManaZone.carries(caster, cast.technique.id)) {
+                    Vec3 aimed = caster instanceof ServerPlayer player
+                            ? ManaZone.aimed(player, ZONE_THRUST_RANGE, living -> touchable(caster, living)) : aim(level, cast);
+                    Vec3 eyes = caster.getEyePosition();
+                    Vec3 tip = ManaZone.origin(caster, cast.technique.id, eyes, aimed, THRUST_STANDOFF);
+                    if (tip != eyes) cast.tip = tip;
+                }
+                cast.rushing = cast.tip == null && !caster.isPassenger() && !caster.isInWaterOrBubble() && !caster.isInLava();
             }
             return true;
         }
@@ -419,7 +434,7 @@ public final class DarkCombat {
     }
 
     private static boolean pierce(ServerLevel level, LivingEntity caster, Cast cast) {
-        Vec3 from = caster.getEyePosition();
+        Vec3 from = cast.tip != null ? cast.tip : caster.getEyePosition();
         Vec3 dir = cast.direction;
         if (!loaded(level, from, from.add(dir.scale(THRUST_BLAST)))) return false;
         LivingEntity first = null;
@@ -817,7 +832,7 @@ public final class DarkCombat {
      */
     static boolean hurt(LivingEntity caster, LivingEntity target, float damage, String spell) {
         if (caster instanceof ServerPlayer player) return SpellUtil.hurt(target, player, damage, spell);
-        float power = moonRisen(caster) ? MOON_POWER : 1f;
+        float power = (moonRisen(caster) ? MOON_POWER : 1f) * SpellUtil.powerFactor(caster);
         return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage * power);
     }
 

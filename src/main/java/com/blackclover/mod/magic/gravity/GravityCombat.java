@@ -2,6 +2,7 @@ package com.blackclover.mod.magic.gravity;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.combat.CombatEvasion;
+import com.blackclover.mod.combat.ManaZone;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.entity.RpgNpcEntity;
@@ -62,6 +63,8 @@ public final class GravityCombat {
     // Doigt du Roi : la pression part au tick 6 et ecrase la cible dans le sol.
     static final int FINGER_HIT = 6, FINGER_END = 12;
     static final double FINGER_RANGE = 40, FINGER_PIT = 2.5;
+    /** Recul devant le point vise, dans la Zone de mana : le Doigt et la sphere se lisent avant de toucher. */
+    private static final double ZONE_STANDOFF = 4;
     // Ecrasement : trois secondes de pression a partir du tick 8, un coup par seconde.
     static final int CRUSH_START = 8, CRUSH_END = 68, CRUSH_PERIOD = 20, CRUSH_HITS = 3;
     /** Rayon de l'Ecrasement : tout le champ de bataille, comme 1:56-2:06 (meme echelle que le champ de 64 blocs). */
@@ -309,7 +312,7 @@ public final class GravityCombat {
     /** Doigt du Roi : une colonne de pression invisible tombe sur la premiere cible de la ligne. */
     private static boolean finger(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick != FINGER_HIT) return tick < FINGER_END;
-        Vec3 origin = hand(caster);
+        Vec3 origin = ManaZone.origin(caster, cast.technique.id, hand(caster), cast.aim, ZONE_STANDOFF);
         Vec3 direction = cast.aim.subtract(origin).normalize();
         if (direction.lengthSqr() == 0) return false;
         BlockHitResult block = clip(level, caster, origin, origin.add(direction.scale(FINGER_RANGE)));
@@ -383,9 +386,12 @@ public final class GravityCombat {
                 && tick - cast.lastSphere >= VOLLEY_GAP
                 : tick == SINGULARITY_LAUNCH;
         if (launch) {
-            Vec3 origin = hand(caster);
-            Vec3 aim = cast.volley && caster instanceof ServerPlayer player
-                    ? SpellUtil.aimPoint(player, SINGULARITY_RANGE) : cast.aim;
+            // Dans la Zone de mana, la salve vise l'etre sous le reticule : sans lui, la sphere naitrait derriere.
+            Vec3 aim = !cast.volley || !(caster instanceof ServerPlayer player) ? cast.aim
+                    : ManaZone.carries(caster, cast.technique.id)
+                    ? ManaZone.aimed(player, SINGULARITY_RANGE, living -> canHit(caster, living))
+                    : SpellUtil.aimPoint(player, SINGULARITY_RANGE);
+            Vec3 origin = ManaZone.origin(caster, cast.technique.id, hand(caster), aim, ZONE_STANDOFF);
             Vec3 direction = aim.subtract(origin).normalize();
             if (direction.lengthSqr() > 0) {
                 Sphere sphere = new Sphere(cast.spheres.size(), origin, direction);
@@ -753,7 +759,7 @@ public final class GravityCombat {
 
     static boolean hurt(LivingEntity caster, LivingEntity target, float damage, Technique technique) {
         if (caster instanceof ServerPlayer player) return SpellUtil.hurt(target, player, damage, technique.id);
-        return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage);
+        return target.hurt(caster.damageSources().indirectMagic(caster, caster), damage * power(caster));
     }
 
     /** Coup d'une technique a coups multiples, plafonne par cible comme dans {@code LightCombat}. */
@@ -771,13 +777,9 @@ public final class GravityCombat {
         }
     }
 
-    private static float power(LivingEntity caster) {
-        return caster instanceof ServerPlayer player ? SpellUtil.powerFactor(player) : 1f;
-    }
+    private static float power(LivingEntity caster) { return SpellUtil.powerFactor(caster); }
 
-    private static double rangeFactor(LivingEntity caster) {
-        return caster instanceof ServerPlayer player ? SpellUtil.rangeFactor(player) : 1;
-    }
+    private static double rangeFactor(LivingEntity caster) { return SpellUtil.rangeFactor(caster); }
 
     private static List<LivingEntity> within(ServerLevel level, LivingEntity caster, Vec3 center, double radius) {
         return level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),

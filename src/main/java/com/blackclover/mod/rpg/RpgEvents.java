@@ -1,6 +1,7 @@
 package com.blackclover.mod.rpg;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.ManaSkin;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.entity.RpgNpcEntity;
@@ -79,6 +80,8 @@ public final class RpgEvents {
         LivingEntity target = event.getEntity();
         if (target.level().isClientSide || event.getAmount() <= 0) return;
         DamageSource source = event.getSource();
+        // Apres l'armure, la resistance et l'endurance des PNJ : la peau de mana paie une part de ce qui reste.
+        event.setAmount(ManaSkin.absorb(target, source, event.getAmount()));
         float damage = Math.min(target.getHealth(), event.getAmount());
         if (source.getEntity() instanceof ServerPlayer player && RpgProgression.eligible(player)
                 && RpgProgression.fighter(target, player)) {

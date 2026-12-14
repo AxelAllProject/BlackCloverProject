@@ -10,6 +10,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.rpg.RpgProgression;
 import com.blackclover.mod.rpg.RpgRank;
 import com.blackclover.mod.rpg.StoryLine;
+import com.blackclover.mod.rpg.StoryUnlock;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -39,6 +40,7 @@ import java.util.function.Consumer;
  * /blackclover rank <joueur> <rang>          : fixe le rang sans exploits (test, ex. wizard_king)
  * /blackclover fame <joueur> <quantite>      : ajoute de la renommee (test)
  * /blackclover chapter <joueur>             : termine le chapitre d'histoire en cours (test)
+ * /blackclover unlock <joueur> <capacite>    : accorde une capacite de l'histoire (test), effacee par reset
  * /blackclover anim <joueur> <slot>          : joue un clip de la bibliotheque physique (test)
  */
 public final class BCCommands {
@@ -55,6 +57,11 @@ public final class BCCommands {
             Component.translatable("command.blackclover.no_chapter"));
     private static final SuggestionProvider<CommandSourceStack> RANKS = (ctx, b) ->
             SharedSuggestionProvider.suggest(Arrays.stream(RpgRank.values()).map(RpgRank::id), b);
+
+    private static final SimpleCommandExceptionType UNKNOWN_UNLOCK = new SimpleCommandExceptionType(
+            Component.translatable("command.blackclover.unknown_unlock"));
+    private static final SuggestionProvider<CommandSourceStack> UNLOCKS = (ctx, b) ->
+            SharedSuggestionProvider.suggest(Arrays.stream(StoryUnlock.values()).map(StoryUnlock::id), b);
 
     private BCCommands() {}
 
@@ -79,7 +86,7 @@ public final class BCCommands {
                         .then(Commands.argument("attribute", ResourceLocationArgument.id()).suggests(ATTRIBUTES)
                                 .executes(BCCommands::rebind))))
                 .then(Commands.literal("reset").then(Commands.argument("player", EntityArgument.player())
-                        .executes(ctx -> edit(ctx, d2 -> d2.setAttribute(null)))))
+                        .executes(ctx -> edit(ctx, d2 -> { d2.setAttribute(null); d2.rpg().clearGrants(); }))))
                 .then(Commands.literal("mana").then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> edit(ctx, d2 -> {
                             d2.setMana(d2.maxMana());
@@ -111,6 +118,14 @@ public final class BCCommands {
                             if (data == null || !StoryLine.completeCurrent(p, data)) throw NO_CHAPTER.create();
                             return edit(ctx, d2 -> {});
                         })))
+                .then(Commands.literal("unlock").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.argument("unlock", StringArgumentType.word()).suggests(UNLOCKS)
+                                .executes(ctx -> {
+                                    String id = StringArgumentType.getString(ctx, "unlock");
+                                    StoryUnlock unlock = Arrays.stream(StoryUnlock.values()).filter(u -> u.id().equals(id))
+                                            .findFirst().orElseThrow(UNKNOWN_UNLOCK::create);
+                                    return edit(ctx, d2 -> d2.rpg().grant(unlock));
+                                }))))
                 .then(AnimCommand.node()));
     }
 

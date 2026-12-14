@@ -524,6 +524,7 @@ public final class CombatEngine {
     }
 
     public static void tickNpc(RpgNpcEntity npc) {
+        ManaZone.tickNpc(npc);
         tick(npc, npc.definition().style());
     }
 

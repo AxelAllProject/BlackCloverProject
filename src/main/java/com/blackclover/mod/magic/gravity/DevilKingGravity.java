@@ -305,7 +305,7 @@ public final class DevilKingGravity {
 
     /** Coup inesquivable, plafonne a {@link DevilKingTimeline#DAMAGE_CAP} par cible sur tout l'ultime. */
     private static void strike(LivingEntity caster, State state, LivingEntity living, float amount) {
-        float power = caster instanceof ServerPlayer player ? SpellUtil.powerFactor(player) : 1f;
+        float power = SpellUtil.powerFactor(caster);
         float remaining = DAMAGE_CAP - state.dealt.getOrDefault(living.getUUID(), 0f);
         if (remaining <= 0) return;
         float capped = Math.min(amount, remaining / power);

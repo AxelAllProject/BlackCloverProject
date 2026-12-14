@@ -52,6 +52,8 @@ Pour tout **personnage nommé**, ajoute :
 
 ### Lot B : Peau de mana et Zone de mana
 
+**Fait le 14 décembre 2026.** Zone sur la touche N. Résultats et limites : [TESTING.md](../technique/TESTING.md).
+
 > Code les deux capacités que l'histoire débloque (PROGRESSION.md, section 5), vérifiées côté serveur par `StoryLine.unlocked`.
 >
 > 1. **Peau de mana**, passive : une part des dégâts reçus (20 % par défaut) est payée en mana. À sec, elle tombe jusqu'à 15 % de mana. Fine pellicule de la couleur de la magie à l'impact, rien en permanence. Icône au HUD.
