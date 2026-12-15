@@ -180,7 +180,7 @@ public final class ModEntities {
         event.put(CATHERINE.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 80).add(Attributes.ARMOR, 5).build());
         event.put(VALTOS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 6).build());
         event.put(SALLY.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 6).build());
-        event.put(RADES.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 88).add(Attributes.ARMOR, 7)
+        event.put(RADES.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 80).add(Attributes.ARMOR, 7)
                 .add(Attributes.FOLLOW_RANGE, 40).build());
         event.put(UNDEAD.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 14).add(Attributes.ARMOR, 2)
                 .add(Attributes.MOVEMENT_SPEED, .23).add(Attributes.ATTACK_DAMAGE, 3).add(Attributes.FOLLOW_RANGE, 48).build());

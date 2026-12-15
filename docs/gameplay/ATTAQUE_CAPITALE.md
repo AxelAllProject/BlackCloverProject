@@ -6,14 +6,14 @@ Chapitre 4 des chevaliers (lot D de [LOTS_PROGRESSION](../projet/LOTS_PROGRESSIO
 
 | PNJ | Exploit | Vient dès le niveau | Grade | PV | Mesuré contre | Victoires du joueur |
 |---|---|---|---|---|---|---|
-| Catherine | `CAPITAL_CATHERINE` | 15 | Supérieur (27) | MESURE | niveau 15, épée et armure de fer | MESURE |
-| Valtos | `CAPITAL_VALTOS` | 16 | Supérieur (28) | MESURE | niveau 16, épée et armure de fer | MESURE |
-| Sally | `CAPITAL_SALLY` | 17 | Supérieur (28) | MESURE | niveau 17, épée et armure de fer | MESURE |
-| Rades Spirito | `CAPITAL_RADES` | 18, avec l'attaque | Supérieur (30) | MESURE | niveau 18, épée et armure de fer | MESURE |
-| Mort-vivant | `CAPITAL_UNDEAD` (20) | 12 | Apprenti (12) | MESURE | | |
-| Mort numéroté | | avec Rades | Intermédiaire (20) | MESURE | | |
+| Catherine | `CAPITAL_CATHERINE` | 15 | Supérieur (27) | 168 | niveau 15, épée et armure de fer | 27 sur 28 |
+| Valtos | `CAPITAL_VALTOS` | 16 | Supérieur (28) | 176 | niveau 16, épée et armure de fer | 28 sur 28 |
+| Sally | `CAPITAL_SALLY` | 17 | Supérieur (28) | 176 | niveau 17, épée et armure de fer | 28 sur 28 |
+| Rades Spirito | `CAPITAL_RADES` | 18, avec l'attaque | Supérieur (30) | 168 | niveau 18, épée et armure de fer | 7 sur 14 |
+| Mort-vivant | `CAPITAL_UNDEAD` (20) | 12 | Apprenti (12) | 14 | | |
+| Mort numéroté | | avec Rades | Intermédiaire (20) | 22 | | |
 
-Le joueur simulé des duels (`test/BossDuel`) a fini les trois premiers chapitres, porte une épée et une armure de fer, sort des zones annoncées et frappe ; il n'esquive pas, ne garde pas et ne lance aucun sort. Détail dans [TESTING.md](../technique/TESTING.md).
+Rades est mesuré avec ses morts numérotés : il les lève pendant le duel. Au niveau 14, juste sorti du donjon, le joueur ne gagne que 2 fois sur 14, de justesse. Catherine, Valtos et Sally, qui viennent un par un avant lui, tombent presque toujours : ils ouvrent le chapitre. Le joueur simulé des duels (`test/BossDuel`) a fini les trois premiers chapitres, porte une épée et une armure de fer, sort des zones annoncées et frappe ; il n'esquive pas, ne garde pas et ne lance aucun sort. Détail dans [TESTING.md](../technique/TESTING.md).
 
 Catherine, Valtos et Sally viennent comme les premiers boss : chacun seul, pour le joueur dont l'histoire le demande, avec un message qui donne sa direction ; jamais deux à la fois. Rades ne vient **jamais** de lui-même (`RpgNpcDefinition.eventOnly`) : seulement avec l'attaque. Œufs d'apparition dans l'onglet créatif pour les quatre et pour le mort-vivant.
 
@@ -43,7 +43,7 @@ Chaque sort s'annonce, puis frappe. Pendant son geste, le mage ne bouge plus. Du
 
 **Les morts numérotés** gardent chacun le sort de leur corps : n° 1 dresse une barrière sur Rades (50 % des coups pendant 4 s, s'il se bat et qu'aucune autre ne tient), n° 2 lance une étincelle rapide qui fige un instant, n° 4 tire une balle maudite qui fait luire la cible et l'affaiblit. Le n° 3 n'a aucun sort. Ils viennent dans l'ordre 1, 2, 4, 3.
 
-**Les morts-vivants de la masse** n'ont ni magie ni grimoire : ils marchent lentement et frappent mollement (−45 % de Force). Ils tombent en trois ou quatre coups d'épée.
+**Les morts-vivants de la masse** n'ont ni magie ni grimoire : ils marchent lentement et frappent mollement (−45 % de Force). Ils tombent en deux ou trois coups d'épée.
 
 ## L'événement
 
@@ -56,7 +56,7 @@ Une fois **Catherine, Valtos et Sally vaincus**, au niveau 18, l'attaque commenc
 
 **Absences.** Déconnexion, mort ou changement de dimension : les morts et Rades disparaissent, l'avancée reste (morts abattus, phase). Au retour, l'attaque reprend 10 s plus tard, d'un lieu neuf ; Rades revient à pleine santé. Un mort rechargé plus tard avec son tronçon, venu d'avant l'absence, disparaît aussitôt. L'attaque en cours est enregistrée avec le monde (`blackclover_capital_attack`).
 
-**Coût.** Une seule passe par seconde et par joueur ; au plus 10 morts debout, plus Rades et deux morts numérotés. Mesure : MESURE.
+**Coût.** Une seule passe par seconde et par joueur ; au plus 10 morts debout, plus Rades et deux morts numérotés. Mesure sur le serveur de tests, vague pleine : 2 à 4 ms par tick en moyenne (détail dans [TESTING.md](../technique/TESTING.md)).
 
 **Réglages** (`[rpg.story.capitalAttack]`) : `waveSize`, `aliveCap`, `batch`, `batchTicks`, `distance`, `resumeTicks`. **Essayer** : `/blackclover capital <joueur> start` lance l'attaque d'un joueur qui l'attend, `stop` l'arrête.
 
