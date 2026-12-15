@@ -43,6 +43,14 @@ public final class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.ICE_DISCIPLE, 0x4E6E8E, 0xE6F5FF, new Item.Properties()));
     public static final RegistryObject<Item> HOODED_MAGE_EGG = ITEMS.register("eye_hooded_mage_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.HOODED_MAGE, 0xE8E2D2, 0xB8862F, new Item.Properties()));
+    public static final RegistryObject<Item> REVCHI_EGG = ITEMS.register("revchi_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.REVCHI, 0x2E4A46, 0x969AA4, new Item.Properties()));
+    public static final RegistryObject<Item> HEATH_EGG = ITEMS.register("heath_grice_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.HEATH, 0xE6E2D4, 0x6090C0, new Item.Properties()));
+    public static final RegistryObject<Item> LOTUS_EGG = ITEMS.register("lotus_whomalt_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.LOTUS, 0x3A3E4A, 0xB0ACA8, new Item.Properties()));
+    public static final RegistryObject<Item> MARS_EGG = ITEMS.register("mars_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.MARS, 0xDEDEE4, 0x6FD8D4, new Item.Properties()));
     // Licht est retire du jeu (docs/gameplay/PROGRESSION.md) : objets gardes pour les sauvegardes, hors de l'onglet.
     public static final RegistryObject<Item> LICHT_EGG = ITEMS.register("licht_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.LICHT, 0xECE6D2, 0xCB9B47, new Item.Properties()));
@@ -80,6 +88,10 @@ public final class ModItems {
                 output.accept(ROAD_BANDIT_EGG.get());
                 output.accept(ICE_DISCIPLE_EGG.get());
                 output.accept(HOODED_MAGE_EGG.get());
+                output.accept(REVCHI_EGG.get());
+                output.accept(HEATH_EGG.get());
+                output.accept(LOTUS_EGG.get());
+                output.accept(MARS_EGG.get());
                 output.accept(PATRY_EGG.get());
                 output.accept(LUCIFERO_EGG.get());
                 output.accept(YAMI_EGG.get());

@@ -14,16 +14,20 @@ public enum StoryQuest {
     EXAM_BANDITS(StoryChapter.ENTRANCE_EXAM, StoryObjective.faction("road_bandits", 3)),
     EXAM_MAGIC(StoryChapter.ENTRANCE_EXAM, StoryObjective.magic(15)),
     EXAM_ROBE(StoryChapter.ENTRANCE_EXAM, StoryObjective.grade(RpgRank.APPRENTICE)),
+    EXAM_REVCHI(StoryChapter.ENTRANCE_EXAM, StoryObjective.boss("revchi", 3), true),
 
     MISSION_BANDITS(StoryChapter.FIRST_MISSIONS, StoryObjective.faction("road_bandits", 10)),
     MISSION_PATROLS(StoryChapter.FIRST_MISSIONS, StoryObjective.faction("spade_patrol", 5)),
     MISSION_TRAVEL(StoryChapter.FIRST_MISSIONS, StoryObjective.biomes(6)),
     MISSION_FAME(StoryChapter.FIRST_MISSIONS, StoryObjective.fame(150)),
+    MISSION_HEATH(StoryChapter.FIRST_MISSIONS, StoryObjective.boss("heath_grice", 8), true),
 
     DUNGEON_DIAMOND(StoryChapter.DUNGEON, StoryObjective.faction("diamond_mages", 8)),
     DUNGEON_CAPTAIN(StoryChapter.DUNGEON, StoryObjective.rank(RpgRank.CAPTAIN, 1)),
     DUNGEON_LEVEL(StoryChapter.DUNGEON, StoryObjective.level(15)),
     DUNGEON_FAME(StoryChapter.DUNGEON, StoryObjective.fame(400)),
+    DUNGEON_LOTUS(StoryChapter.DUNGEON, StoryObjective.boss("lotus_whomalt", 12), true),
+    DUNGEON_MARS(StoryChapter.DUNGEON, StoryObjective.boss("mars", 14), true),
 
     PACT_KNIGHTS(StoryChapter.PACT, StoryObjective.faction("clover_magic_knights", 3)),
     PACT_MAGIC(StoryChapter.PACT, StoryObjective.magic(15)),
@@ -44,15 +48,24 @@ public enum StoryQuest {
 
     private final StoryChapter chapter;
     private final StoryObjective objective;
+    private final boolean addedLater;
 
-    StoryQuest(StoryChapter chapter, StoryObjective objective) {
+    StoryQuest(StoryChapter chapter, StoryObjective objective) { this(chapter, objective, false); }
+
+    StoryQuest(StoryChapter chapter, StoryObjective objective, boolean addedLater) {
         this.chapter = chapter;
         this.objective = objective;
+        this.addedLater = addedLater;
     }
 
     public String id() { return name().toLowerCase(Locale.ROOT); }
     public StoryChapter chapter() { return chapter; }
     public StoryObjective objective() { return objective; }
+    /**
+     * Ajoute au lot C a un chapitre deja ouvert : une sauvegarde plus ancienne a pu finir ce chapitre sans lui. Inutile
+     * pour les exploits suivants, les chapitres termines etant enregistres depuis.
+     */
+    boolean addedLater() { return addedLater; }
     /** Cle dans les recompenses du profil, distincte des exploits d'entrainement. */
     public String rewardId() { return "story/" + id(); }
     public ResourceLocation advancementId() { return ResourceLocation.fromNamespaceAndPath("blackclover", "story/" + id()); }

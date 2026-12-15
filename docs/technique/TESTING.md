@@ -815,3 +815,25 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - Deux passes complètes sur le code final, 202 tests. Première : 1 échec, `cloverandspadeduelwithoutplayertargeting`, instable connu ; Lucifero gagne avec 50 % de ses PV et 7 sorts sur 7. Seconde : 1 échec, `twoshaftsthesameticklosenocrater` (4,78 ms comptées, 239,6 ms au total), instable connu sur machine chargée ; Lucifero gagne avec 42 %. Chacun de ces deux tests passe dans l'autre passe, et le test du fouet réussit dans les deux. **Aucune passe n'a été entièrement verte.**
 - **Client.** `runClient`, trois passages d'un harnais temporaire retiré ensuite, captures regardées : anneau de zone doré et violet, de jour et de nuit, qui suit le relief ; les huit sorts partent devant la cible ; pellicule sur les joueurs, les PNJ vanilla et GeckoLib ; icônes du HUD active, à sec et en recharge. Deux corrections en ont découlé : violet trop gris, pellicule trop vive.
 - **Non vérifié.** Aucune partie jouée, pas de multijoueur réel, pas d'essai de la touche N sur un clavier (le harnais envoie le paquet), équilibre non mesuré pour un joueur.
+
+### Premiers boss (lot C) du 14 décembre 2026
+
+- **Contenu.** Revchi, Heath Grice, Lotus Whomalt et Mars, leurs sorts, le grimoire classique commun, quatre exploits ajoutés à des chapitres déjà ouverts. Règles : [PREMIERS_BOSS.md](../gameplay/PREMIERS_BOSS.md). Aucun paquet ajouté : le protocole 22 vient du système de formes.
+- **Tests ajoutés** (`NamedBossTests`) : sorts de chaque boss, apparition demandée par le chapitre, un seul boss à la fois, exploits, anciennes sauvegardes (chapitre fini conservé, capacités gardées), duels.
+- **Duels**, sept manches par cas, joueur simulé sans esquive, garde ni sort. Le résultat dépend du hasard ; les bornes des tests sont donc larges. Deux passes finales :
+
+  | Boss | Niveau visé | Passe 1 | Passe 2 | Niveau trop bas | Passe 1 | Passe 2 |
+  |---|---|---|---|---|---|---|
+  | Revchi | 4, poings nus | 6 sur 7 | 5 sur 7 | 1, joueur qui reste dans les zones | 5 sur 7 | 4 sur 7 |
+  | Heath Grice | 9, poings et cuir | 5 sur 7 | 7 sur 7 | 4 | 3 sur 7 | 4 sur 7 |
+  | Lotus Whomalt | 15, fer | 7 sur 7 | 7 sur 7 | 9 | 2 sur 7 | 4 sur 7 |
+  | Mars | 15, fer | 4 sur 7 | 6 sur 7 | 9 | 0 sur 7 | 1 sur 7 |
+
+  Mars a été adouci trois fois : d'abord 0 sur 7 au niveau 15, puis 3 sur 7 avec une Force de −45 %. Sont retenus : Senior 26, Force −60 %, Lame de cristal 1,9, profil défensif. Son test n'exige qu'une victoire sur sept, parce que l'écart d'une série à l'autre est grand (3 à 6).
+- **Commande.** `./gradlew --offline runGameTestServer`, configuration neuve, deux passes sur la version finale fusionnée avec `main`, 246 tests :
+  - première : 1 échec, `juliusengagesanenemypatrol`, instable connu ;
+  - seconde : **246 sur 246**.
+  - Pendant le lot, `fieldpinstheweakandonlybruisesthestrong` (gravité de Lucifero) a échoué une fois, sans se reproduire ; cause non cherchée.
+- **Client.** Harnais temporaire gardé hors du dépôt, captures regardées : les quatre modèles, le grimoire teinté de chacun, tous les sorts, la marche et un enchaînement. Corrections qui en ont découlé : glace de Heath trop sombre, nuage de Lotus troué et trop clair, grimoire flottant qui trahissait Lotus invisible, ailes de Mars blanches sur le ciel.
+- **Modèles.** Le serveur MCP de Blockbench ne répondait pas (`ECONNREFUSED`) : modèles et `.bbmodel` générés par `tools/make_first_bosses.py`, non ouverts dans Blockbench.
+- **Non vérifié.** Aucune partie jouée par une personne, sons non écoutés, pas de multijoueur réel, apparition naturelle non observée dans un monde à relief.

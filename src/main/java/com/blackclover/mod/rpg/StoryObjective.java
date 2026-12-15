@@ -1,13 +1,17 @@
 package com.blackclover.mod.rpg;
 
 /** Ce qu'un exploit d'histoire compte. Les compteurs sont dans {@link RpgProfile} et ne reculent jamais. */
-public record StoryObjective(Kind kind, String key, int goal) {
+public record StoryObjective(Kind kind, String key, int goal, int fromLevel) {
     public enum Kind { FACTION, NPC, RANK, VICTORIES, LEVEL, FAME, BIOMES, MAGIC, GRADE }
+
+    StoryObjective(Kind kind, String key, int goal) { this(kind, key, goal, 1); }
 
     /** Victoires contre une faction de PNJ. */
     static StoryObjective faction(String faction, int goal) { return new StoryObjective(Kind.FACTION, faction, goal); }
     /** Victoires contre un PNJ precis. */
     static StoryObjective npc(String id, int goal) { return new StoryObjective(Kind.NPC, id, goal); }
+    /** Un adversaire nomme a vaincre une fois ; il ne vient qu'a partir de ce niveau du joueur. */
+    static StoryObjective boss(String id, int fromLevel) { return new StoryObjective(Kind.NPC, id, 1, fromLevel); }
     /** Victoires contre un adversaire de ce grade ou plus puissant. */
     static StoryObjective rank(RpgRank rank, int goal) { return new StoryObjective(Kind.RANK, rank.id(), goal); }
     static StoryObjective level(int level) { return new StoryObjective(Kind.LEVEL, "", level); }

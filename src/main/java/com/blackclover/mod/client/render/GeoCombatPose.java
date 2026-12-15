@@ -43,6 +43,9 @@ final class GeoCombatPose {
     /** Julius : buste pivote a 12 pixels sous le cou, jambes du bon cote, mains nues. */
     static final Rig JULIUS = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 12);
 
+    /** PNJ nommes non jouables ({@code tools/make_first_bosses.py}) : jambes du bon cote, pivot du buste a 11 pixels. */
+    static final Rig NAMED = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 11);
+
     private GeoCombatPose() {}
 
     static void apply(AnimationProcessor<?> processor, CombatAnimations.Clip clip, CombatClient.Frame frame, Rig rig) {
