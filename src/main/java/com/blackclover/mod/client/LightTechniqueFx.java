@@ -4,6 +4,7 @@ import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.config.BCConfig;
 import com.blackclover.mod.entity.LightEffectEntity;
 import com.blackclover.mod.entity.LightEffectEntity.Form;
+import com.blackclover.mod.magic.light.LightForm;
 import com.blackclover.mod.network.LightFxPacket;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -26,6 +27,7 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
@@ -66,6 +68,27 @@ public final class LightTechniqueFx {
     static final int GOLD = 0xFFD65A;
     static final int SATURATED = 0xE9C23A;
     static final int DUST = 0x9C8B74;
+
+    /** Coeur de la lumiere de l'elfe noir : un noir chaud, cerne de la meme lumiere que Patry (ni violet, ni fumee). */
+    static final int INK = 0x0B0907;
+    /** Part de la section laissee au coeur noir, et elargissement du lisere : d'un trait fin, puis d'un gros volume. */
+    private static final float INK_WIDTH = .72f, RIM_WIDTH = 1.32f, INK_WIDE = .88f, RIM_WIDE = 1.1f;
+
+    /** Forme dont on dessine ou recoit l'effet en cours : {@link #axial} y prend ses couleurs. */
+    private static LightForm look = LightForm.BASE;
+    /** Passe du coeur noir, en melange normal, par-dessus le lisere additif. */
+    private static boolean ink;
+
+    /** Teinte d'une couleur de la palette dans la forme donnee : le protecteur tire vers la seve et l'herbe claire. */
+    static int tint(int color, LightForm form) {
+        if (form != LightForm.GUARDIAN) return color;
+        return switch (color) {
+            case IVORY -> 0xEFFFD8;
+            case GOLD -> 0xC6E884;
+            case SATURATED -> 0x8FCB6E;
+            default -> color;
+        };
+    }
 
     /** Un trait aussi fin est un segment du fouet (taille 0,12) ; au-dessus, le trait d'une lame (0,20). */
     static final float WHIP_TRAIL_MAX = .14f;
@@ -142,6 +165,7 @@ public final class LightTechniqueFx {
         if (mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(start) > RANGE * RANGE) return true;
         long now = mc.level.getGameTime();
         float size = Mth.clamp(packet.size(), .05f, 20f);
+        look = packet.look();
         switch (packet.shape()) {
             case ORB -> add(new Burst(near(mc.level, start, Form.HEAL, 2.5) != null ? Kind.SOFT : Kind.ORB,
                     start, end, size, now, 0, Vec3.ZERO));
@@ -288,12 +312,33 @@ public final class LightTechniqueFx {
         double intensity = BCConfig.COMBAT_EFFECTS.get() * particleFactor();
         if (intensity <= 0) return;
         for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof LivingEntity living) aura(mc, living, intensity);
             if (!(entity instanceof LightEffectEntity effect) || effect.form() != Form.SHAFT) continue;
             float u = LightVfxPhases.shaftTime(effect.tickCount, effect.lifetime());
             // La tranchee est creusee du tick 4 au tick 6 de la frise : la poussiere monte le long du sillon.
             if (u < LightVfxPhases.SHAFT_SWELL_END || u >= LightVfxPhases.SHAFT_SWELL_END + 3) continue;
             trenchDust(mc.level, effect, intensity);
         }
+    }
+
+    /**
+     * Aura d'une forme de Patry : des eclats noirs cernes montent de l'elfe noir, des perles claires derivent autour du
+     * protecteur. Rien autour de soi a la premiere personne : un eclat devant l'oeil couvrirait l'ecran.
+     */
+    private static void aura(Minecraft mc, LivingEntity entity, double intensity) {
+        LightForm form = LightForm.of(ClientForms.active(entity.getId()));
+        if (form == LightForm.BASE || entity.isInvisible()
+                || entity == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) return;
+        RandomSource random = mc.level.random;
+        if (random.nextDouble() > intensity * (form == LightForm.DARK ? .55 : .35)) return;
+        double angle = random.nextDouble() * Mth.TWO_PI, distance = .45 + random.nextDouble() * .5;
+        Vec3 at = entity.position().add(Math.cos(angle) * distance, random.nextDouble() * 1.7, Math.sin(angle) * distance);
+        look = form;
+        Vec3 drift = form == LightForm.DARK ? new Vec3(0, .05 + random.nextDouble() * .05, 0)
+                : new Vec3(-Math.sin(angle) * .03, .012, Math.cos(angle) * .03);
+        add(new Burst(form == LightForm.DARK ? Kind.SHARD : Kind.MOTE, at, at, (float) (.7 + random.nextDouble() * .6),
+                mc.level.getGameTime(), random.nextLong(), drift));
+        look = LightForm.BASE;
     }
 
     private static void trenchDust(ClientLevel level, LightEffectEntity shaft, double intensity) {
@@ -350,9 +395,28 @@ public final class LightTechniqueFx {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
         buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        for (LightEffectEntity effect : effects) entity(buffer, pose, camera, mc.level, effect, partial, time, white);
-        for (Burst burst : BURSTS) glow(buffer, pose, camera, burst, time - burst.time, white);
+        volumes(buffer, pose, camera, mc.level, effects, partial, time, white);
         BufferUploader.drawWithShader(buffer.end());
+
+        // 1 bis. Elfe noir : le meme volume, plus etroit et noir, couvre le milieu ; il ne reste qu'un lisere clair.
+        boolean dark = effects.stream().anyMatch(effect -> effect.look() == LightForm.DARK)
+                || BURSTS.stream().anyMatch(burst -> burst.look == LightForm.DARK);
+        if (dark) {
+            RenderSystem.defaultBlendFunc();
+            ink = true;
+            buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            volumes(buffer, pose, camera, mc.level, effects, partial, time, white);
+            BufferUploader.drawWithShader(buffer.end());
+            RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
+            RenderSystem.setShaderTexture(0, RING_TEXTURE);
+            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
+            for (Burst burst : BURSTS) {
+                if (burst.kind == Kind.RING && burst.look == LightForm.DARK) ring(buffer, pose, camera, burst, time - burst.time);
+            }
+            BufferUploader.drawWithShader(buffer.end());
+            ink = false;
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        }
 
         // 2. Ondes au sol (texture posee a plat, additive).
         RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
@@ -376,6 +440,20 @@ public final class LightTechniqueFx {
         RenderSystem.enableCull();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
+    }
+
+    /** Tous les volumes d'une passe ; la passe du coeur noir ne garde que ceux de l'elfe noir. */
+    private static void volumes(BufferBuilder buffer, Matrix4f pose, Vec3 camera, ClientLevel level,
+                                List<LightEffectEntity> effects, float partial, float time, float white) {
+        for (LightEffectEntity effect : effects) {
+            look = effect.look();
+            if (!ink || look == LightForm.DARK) entity(buffer, pose, camera, level, effect, partial, time, white);
+        }
+        for (Burst burst : BURSTS) {
+            look = burst.look;
+            if (!ink || look == LightForm.DARK) glow(buffer, pose, camera, burst, time - burst.time, white);
+        }
+        look = LightForm.BASE;
     }
 
     private static float daylight(ClientLevel level, float partial) {
@@ -428,9 +506,9 @@ public final class LightTechniqueFx {
     private static void flash(BufferBuilder buffer, Matrix4f pose, Vec3 camera, LightEffectEntity effect, Vec3 at,
                               Vec3 heading, float age, int life, float appear, float vanish, float white) {
         double diameter = .5 * effect.scale() * (1 + .05 * Mth.sin(age * 1.3f));
-        int k = LightVfxPhases.flashIndex(life);
+        int k = LightVfxPhases.flashIndex(look, life);
         if (k >= 0) {
-            int dropAge = LightVfxPhases.flashDropAge(k), beamAge = LightVfxPhases.flashBeamAge(k);
+            int dropAge = LightVfxPhases.flashDropAge(look, k), beamAge = LightVfxPhases.flashBeamAge(look, k);
             if (age >= dropAge && age < beamAge) {
                 double stretch = 1 + 1.4 * LightVfxPhases.smooth((age - dropAge) / (beamAge - dropAge));
                 axial(buffer, pose, camera, drop, at, heading, diameter * stretch, diameter, 0, GOLD, 1, 0, white + .2f);
@@ -520,6 +598,19 @@ public final class LightTechniqueFx {
                         (float) Math.pow(1 - dt / life, 1.5), 0, white + .25f);
             }
             case WHIP -> whip(buffer, pose, camera, burst, dt, white);
+            case SHARD -> {
+                // Eclat d'aura de l'elfe noir : une pointe verticale qui monte et s'amincit.
+                float k = dt / life;
+                double length = .42 * burst.size * Mth.sin(Mth.PI * Math.min(1, k * 1.15f));
+                axial(buffer, pose, camera, drop, burst.start.add(burst.extra.scale(dt)), burst.extra, length, length * .34,
+                        burst.seed & 7, GOLD, Math.min(1, (1 - k) * 2), 0, white);
+            }
+            case MOTE -> {
+                float k = dt / life;
+                double diameter = .09 * burst.size;
+                axial(buffer, pose, camera, pearl, burst.start.add(burst.extra.scale(dt)), new Vec3(0, 1, 0), diameter, diameter,
+                        dt * .2f, GOLD, .8f * Mth.sin(Mth.PI * k), 0, white + .2f);
+            }
             case BLADE -> {
                 Vec3 axis = burst.start.subtract(burst.end);
                 double length = Math.max(.5, axis.length() * 1.15);
@@ -572,7 +663,8 @@ public final class LightTechniqueFx {
         double turn = dt * .05;
         Vec3 a = new Vec3(Math.cos(turn), 0, Math.sin(turn)).scale(radius);
         Vec3 b = new Vec3(-Math.sin(turn), 0, Math.cos(turn)).scale(radius);
-        quad(buffer, pose, camera, burst.start.add(0, .06, 0), a, b, GOLD, alpha);
+        if (ink) quad(buffer, pose, camera, burst.start.add(0, .07, 0), a.scale(.9), b.scale(.9), INK, alpha);
+        else quad(buffer, pose, camera, burst.start.add(0, .06, 0), a, b, tint(GOLD, burst.look), alpha);
     }
 
     /** Eventail de poussiere dresse contre la paroi entaillee par le fouet. */
@@ -627,6 +719,27 @@ public final class LightTechniqueFx {
     private static void axial(BufferBuilder buffer, Matrix4f pose, Vec3 camera, float[] mesh, Vec3 base, Vec3 axis,
                               double length, double width, float roll, int color, float alpha, float minGlow, float white) {
         if (axis.lengthSqr() < 1.0e-8 || length <= .01) return;
+        color = tint(color, look);
+        if (look == LightForm.DARK) {
+            // A la premiere personne, l'orbe tenu en main boucherait la vue : il reste petit.
+            if (mesh == orb && ownHand(camera, base)) {
+                length *= .4;
+                width *= .4;
+            }
+            // Le lisere garde a peu pres la meme epaisseur quelle que soit la taille du volume.
+            float wide = Mth.clamp((float) (width - .4) / 1.6f, 0, 1);
+            float share = ink ? Mth.lerp(wide, INK_WIDTH, INK_WIDE) : Mth.lerp(wide, RIM_WIDTH, RIM_WIDE);
+            width *= share;
+            // Dans la colonne, le lanceur doit voir sa cible : le volume s'eclaircit autour de lui.
+            if (mesh == column && Minecraft.getInstance().options.getCameraType().isFirstPerson()
+                    && inside(camera, base, axis.normalize(), length, width * .6)) alpha *= ink ? .45f : .2f;
+            // Les volumes ronds sont centres sur leur origine : le lisere les entoure de tous les cotes.
+            if (mesh == orb || mesh == pearl || mesh == star) length *= share;
+            if (ink) {
+                color = INK;
+                white = 0;
+            }
+        }
         Vec3 up = axis.normalize();
         Vec3 right = perpendicular(up);
         Vec3 forward = right.cross(up);
@@ -639,6 +752,16 @@ public final class LightTechniqueFx {
                 alpha, minGlow, Math.min(1, white));
     }
 
+    private static boolean ownHand(Vec3 camera, Vec3 at) {
+        return Minecraft.getInstance().options.getCameraType().isFirstPerson() && at.distanceToSqr(camera) < 4;
+    }
+
+    private static boolean inside(Vec3 camera, Vec3 base, Vec3 axis, double length, double radius) {
+        Vec3 offset = camera.subtract(base);
+        double along = offset.dot(axis);
+        return along > -radius && along < length && offset.subtract(axis.scale(along)).lengthSqr() < radius * radius;
+    }
+
     /** Un vecteur unitaire perpendiculaire, horizontal autant que possible. */
     static Vec3 perpendicular(Vec3 axis) {
         Vec3 n = axis.normalize();
@@ -647,7 +770,8 @@ public final class LightTechniqueFx {
     }
 
     private enum Kind {
-        ORB(4), SOFT(6), STREAK(4), WHIP(7), BLADE(3), BAND(4), RING(12), STAR(6), FAN(10), RUBBLE(24);
+        ORB(4), SOFT(6), STREAK(4), WHIP(7), BLADE(3), BAND(4), RING(12), STAR(6), FAN(10), RUBBLE(24),
+        SHARD(16), MOTE(40);
 
         final float life;
 
@@ -655,7 +779,12 @@ public final class LightTechniqueFx {
     }
 
     /** Effet passager : {@code extra} porte la normale (etoile, eventail) ou la vitesse (gravat). */
-    private record Burst(Kind kind, Vec3 start, Vec3 end, float size, long time, long seed, Vec3 extra) {}
+    private record Burst(Kind kind, Vec3 start, Vec3 end, float size, long time, long seed, Vec3 extra,
+                         LightForm look) {
+        Burst(Kind kind, Vec3 start, Vec3 end, float size, long time, long seed, Vec3 extra) {
+            this(kind, start, end, size, time, seed, extra, LightTechniqueFx.look);
+        }
+    }
 
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class Loader {

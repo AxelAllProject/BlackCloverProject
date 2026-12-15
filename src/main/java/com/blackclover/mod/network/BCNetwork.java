@@ -10,7 +10,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class BCNetwork {
-    // 23 : magie d'ombre de Nacht (ShadowFxPacket, FourDevilsPacket).
+    // 24 : formes de Patry (FormKeyPacket, CharacterClipPacket, forme dans LightFxPacket et JudgmentPacket).
+    // 25 : magie d'ombre de Nacht (ShadowFxPacket, FourDevilsPacket).
     // 22 : formes de personnage (FormPacket).
     // 21 : Peau et Zone de mana (ManaZonePacket, ManaFxPacket, etats dans SyncManaPacket).
     // 19 : GravityFxPacket gagne la forme PIN (etre plaque au sol par le champ de Lucifero).
@@ -23,7 +24,7 @@ public final class BCNetwork {
     // 12 : CombatPosePacket porte la pose tenue de fin de coup, CombatImpactPacket marque les coups decisifs
     //      et FlashStepPacket dessine le pas eclair.
     // 11 : JudgmentPacket declenche la cinematique des Fleches du jugement.
-    private static final String PROTOCOL = "23";
+    private static final String PROTOCOL = "25";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(BlackClover.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -109,6 +110,12 @@ public final class BCNetwork {
         CHANNEL.messageBuilder(FormPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(FormPacket::encode).decoder(FormPacket::new)
                 .consumerMainThread(FormPacket::handle).add();
+        CHANNEL.messageBuilder(FormKeyPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(FormKeyPacket::encode).decoder(FormKeyPacket::new)
+                .consumerMainThread(FormKeyPacket::handle).add();
+        CHANNEL.messageBuilder(CharacterClipPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(CharacterClipPacket::encode).decoder(CharacterClipPacket::new)
+                .consumerMainThread(CharacterClipPacket::handle).add();
         CHANNEL.messageBuilder(ShadowFxPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShadowFxPacket::encode).decoder(ShadowFxPacket::new)
                 .consumerMainThread(ShadowFxPacket::handle).add();

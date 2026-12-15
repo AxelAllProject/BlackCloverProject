@@ -1,5 +1,6 @@
 package com.blackclover.mod.client;
 
+import com.blackclover.mod.magic.light.LightForm;
 import net.minecraft.util.Mth;
 
 /**
@@ -12,8 +13,6 @@ import net.minecraft.util.Mth;
  * serveur (tirs, toucher, soins).</p>
  */
 public final class LightVfxPhases {
-    /** Duree de vie de l'orbe d'eclair d'indice 0 : {@code spawn(FLASH, ..., 23 - k)}. */
-    public static final int FLASH_FIRST_LIFETIME = 23;
     public static final int FLASH_ORBS = 5;
     /** Frise de reference du rayon apres la liberation : 22 ticks. */
     public static final float SHAFT_TIMELINE = 22;
@@ -29,22 +28,21 @@ public final class LightVfxPhases {
     private LightVfxPhases() {}
 
     /**
-     * Indice de tir {@code k} d'une orbe d'eclair, retrouve par sa duree de vie (23 - k), ou -1 si la
-     * duree ne suit pas la frise (ancien serveur, autre lanceur) : l'orbe reste alors sans goutte.
+     * Indice de tir {@code k} d'une orbe d'eclair, retrouve par sa duree de vie ({@link LightForm.Pace#flashLife}),
+     * ou -1 si la duree ne suit pas la frise de cette forme : l'orbe reste alors sans goutte.
      */
-    public static int flashIndex(int lifetime) {
-        int k = FLASH_FIRST_LIFETIME - lifetime;
+    public static int flashIndex(LightForm form, int lifetime) {
+        int k = form.pace.flashLife(0) - lifetime;
         return k >= 0 && k < FLASH_ORBS ? k : -1;
     }
 
-    /** Age de l'orbe {@code k} quand elle s'etire en goutte (tick serveur 12 + 3k, nee a 7 + k). */
-    public static int flashDropAge(int k) { return 5 + 2 * k; }
+    /** Age de l'orbe {@code k} quand elle s'etire en goutte : deux ticks avant son faisceau. */
+    public static int flashDropAge(LightForm form, int k) { return flashBeamAge(form, k) - 2; }
 
-    /** Age de l'orbe {@code k} au faisceau (tick serveur 14 + 3k). */
-    public static int flashBeamAge(int k) { return 7 + 2 * k; }
-
-    /** Tick serveur de naissance de l'orbe {@code k}. */
-    public static int flashSpawnTick(int k) { return 7 + k; }
+    /** Age de l'orbe {@code k} au faisceau. */
+    public static int flashBeamAge(LightForm form, int k) {
+        return form.pace.flashBeamTick(k) - form.pace.flashSpawnTick(k);
+    }
 
     /** Age ramene a la frise de 22 ticks du rayon, quelle que soit la duree de vie envoyee. */
     public static float shaftTime(float age, int lifetime) {

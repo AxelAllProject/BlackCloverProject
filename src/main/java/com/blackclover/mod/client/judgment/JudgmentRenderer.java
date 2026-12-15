@@ -2,6 +2,7 @@ package com.blackclover.mod.client.judgment;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.config.BCConfig;
+import com.blackclover.mod.magic.light.LightForm;
 import com.blackclover.mod.magic.light.JudgmentTimeline.Strike;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -83,7 +84,26 @@ public final class JudgmentRenderer {
     private static final float[][] DOME_LOW = sphere(5, 12);
     private static final float[][] SPHERE = sphere(14, 28);
 
+    /** Forme de Patry du Jugement en cours de dessin. */
+    private static LightForm look = LightForm.BASE;
+    /**
+     * Passe du coeur noir de l'elfe noir : les memes volumes, plus etroits, en noir et en melange normal, par-dessus
+     * la lumiere. Il n'en reste qu'un lisere clair. Les halos et les eclats n'ont pas de coeur : ils y sont omis.
+     */
+    private static boolean ink;
+
     private JudgmentRenderer() {}
+
+    /** Epaisseur d'un volume selon la passe : lisere elargi, puis coeur plus etroit. */
+    private static double girth(double width) { return look != LightForm.DARK ? width : width * (ink ? .72 : 1.3); }
+
+    /** Sommet colore : noir dans la passe du coeur, vert de seve pour le protecteur. */
+    private static com.mojang.blaze3d.vertex.VertexConsumer tinted(com.mojang.blaze3d.vertex.VertexConsumer vertex,
+                                                                   float r, float g, float b, float a) {
+        if (ink) return vertex.color(.043f, .035f, .027f, a);
+        if (look == LightForm.GUARDIAN) return vertex.color(r * .82f, Math.min(1, g * 1.1f), Math.min(1, b * 1.15f), a);
+        return vertex.color(r, g, b, a);
+    }
 
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(BlackClover.MODID, "textures/cinematic/" + name + ".png");
@@ -242,6 +262,7 @@ public final class JudgmentRenderer {
         shader.safeGetUniform("Crack").set((float) (ramp(t, IMPACT, IMPACT + 4) * (1 - ramp(t, CLOSE + 10, END))) * presence);
         shader.safeGetUniform("Seal").set(open * presence);
         shader.safeGetUniform("Time").set(t);
+        shader.safeGetUniform("Style").set((float) active.packet.look().ordinal());
         // Quatre lumieres : sceau, main de Licht, fleche colossale, coeur de la pluie / impact.
         Vec3 caster = active.casterPosition(partial).add(0, 2.2, 0).subtract(eye);
         float on = (float) (smooth(ramp(t, 2, 14)) * (1 - smooth(ramp(t, RELEASE - 6, RELEASE + 10))));
@@ -285,6 +306,8 @@ public final class JudgmentRenderer {
     private static void darken(JudgmentClient.Active active, float weight, float partial) {
         float t = active.time(partial);
         float dark = (float) (smooth(ramp(t, 4, 34)) * (1 - smooth(ramp(t, IMPACT + 8, IMPACT + 40)))) * weight * .75f;
+        // Les fleches noires ont besoin d'un fond plus clair qu'elles.
+        if (active.packet.look() != LightForm.BASE) dark *= .5f;
         if (dark <= .01f) return;
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ZERO);
@@ -339,7 +362,7 @@ public final class JudgmentRenderer {
         }
 
         void vertex(double x, double y, double z, float u, float v, float r, float g, float b, float a) {
-            buffer.vertex(view, (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)).color(r, g, b, a).uv(u, v).endVertex();
+            tinted(buffer.vertex(view, (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)), r, g, b, a).uv(u, v).endVertex();
         }
 
         /**
@@ -355,6 +378,7 @@ public final class JudgmentRenderer {
         /** Disque horizontal tournant. */
         void flat(Vec3 c, double radius, double angle, float r, float g, float b, float a) {
             if (a <= .003f || radius <= .01) return;
+            if (ink) radius *= .985;
             double cos = Math.cos(angle) * radius, sin = Math.sin(angle) * radius;
             vertex(c.x - cos + sin, c.y, c.z - sin - cos, 0, 0, r, g, b, a);
             vertex(c.x + cos + sin, c.y, c.z + sin - cos, 1, 0, r, g, b, a);
@@ -365,6 +389,7 @@ public final class JudgmentRenderer {
         /** Sprite face a la camera. */
         void billboard(Vec3 c, double size, float r, float g, float b, float a) {
             if (a <= .003f || size <= .01) return;
+            size = girth(size);
             double lx = left.x() * size, ly = left.y() * size, lz = left.z() * size;
             double ux = up.x() * size, uy = up.y() * size, uz = up.z() * size;
             vertex(c.x + lx - ux, c.y + ly - uy, c.z + lz - uz, 0, 1, r, g, b, a);
@@ -379,6 +404,7 @@ public final class JudgmentRenderer {
          */
         void cross(Vec3 from, Vec3 to, double width, double turn, float r, float g, float b, float a) {
             if (a <= .003f) return;
+            width = girth(width);
             for (int i = 0; i < 2; i++) {
                 double angle = turn + i * Math.PI / 2;
                 double sx = Math.cos(angle) * width, sz = Math.sin(angle) * width;
@@ -396,7 +422,7 @@ public final class JudgmentRenderer {
             Vec3 middle = from.add(to).scale(.5);
             Vec3 side = axis.cross(middle.subtract(eye));
             if (side.lengthSqr() < 1e-8) return;
-            side = side.normalize().scale(width);
+            side = side.normalize().scale(girth(width));
             vertex(from.x - side.x, from.y - side.y, from.z - side.z, -0f, 0, r, g, b, a);
             vertex(from.x + side.x, from.y + side.y, from.z + side.z, 1, 0, r, g, b, a);
             vertex(to.x + side.x, to.y + side.y, to.z + side.z, 1, 1, r, g, b, a);
@@ -405,11 +431,23 @@ public final class JudgmentRenderer {
     }
 
     private static void light(JudgmentClient.Active active, Matrix4f view, Camera camera, Vec3 eye, float partial) {
+        look = active.packet.look();
+        paint(active, view, camera, eye, partial);
+        if (look == LightForm.DARK) {
+            ink = true;
+            paint(active, view, camera, eye, partial);
+            ink = false;
+        }
+        look = LightForm.BASE;
+    }
+
+    private static void paint(JudgmentClient.Active active, Matrix4f view, Camera camera, Vec3 eye, float partial) {
         float t = active.time(partial);
         float presence = active.presence(partial);
         if (presence <= 0) return;
         RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        if (ink) RenderSystem.defaultBlendFunc();
+        else RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -439,28 +477,7 @@ public final class JudgmentRenderer {
             brush.end();
         }
 
-        brush.begin(GLOW);
-        // Le halo de Licht s'efface quand la camera s'en approche : de pres, il voilait tout l'ecran.
-        brush.billboard(caster.add(0, 1.1, 0), 4.2 * on, 1, .82f, .45f, .55f * on * brush.near(caster.add(0, 1.1, 0), 4.2));
-        // Halo plafonne : un sprite de plusieurs centaines de blocs serait tronque par le plan lointain.
-        // Discret : une fois la camera vraiment orientee, un halo plein ecrasait tout le centre du ciel.
-        // Il s'eteint avec l'impact, quand le jour revient, et s'efface si la camera passe pres de son plan.
-        double halo = Math.min(sealRadius * 1.1, 80) * open + .01;
-        float haloFade = (float) (1 - smooth(ramp(t, IMPACT, IMPACT + 10))) * brush.near(sky, halo);
-        brush.billboard(sky, halo, 1, .76f, .36f, .15f * open * haloFade);
-        // Rideau de lumiere : colonnes faibles sur le pourtour du cercle.
-        float curtain = (float) (ramp(t, FIRMAMENT + 10, SILENCE) * (1 - ramp(t, IMPACT, IMPACT + 8))) * presence;
-        brush.end();
-        brush.begin(BEAM);
-        int columns = Mth.clamp((int) (active.radius() * 1.7), 40, 260);
-        double columnWidth = Math.max(.9, active.radius() / 26);
-        for (int i = 0; i < columns && curtain > 0; i++) {
-            double angle = i * Mth.TWO_PI / columns + t * .004;
-            Vec3 foot = c.add(Math.cos(angle) * active.radius(), 0, Math.sin(angle) * active.radius());
-            if (foot.distanceToSqr(eye) > DRAW_RANGE * DRAW_RANGE * 4) continue;
-            brush.cross(foot.add(0, ceiling - c.y, 0), foot, columnWidth, angle, 1, .74f, .3f, .08f * curtain);
-        }
-        brush.end();
+        if (!ink) halos(active, brush, t, presence, caster, sky, sealRadius, on, open);
 
         // Plafond de pointes : elles sortent du sceau et pendent vers le sol.
         float tipsAlpha = (float) (1 - smooth(ramp(t, CLOSE - 4, CLOSE + 8))) * presence;
@@ -491,6 +508,35 @@ public final class JudgmentRenderer {
         strikes(active, brush, t, presence);
         colossus(active, brush, view, eye, t, presence);
         aftermath(active, brush, t, presence, sealRadius, sky, sealScale);
+    }
+
+    /** Halos du lanceur et du sceau, rideau de lumiere sur le pourtour. */
+    private static void halos(JudgmentClient.Active active, Brush brush, float t, float presence, Vec3 caster, Vec3 sky,
+                              double sealRadius, float on, float open) {
+        Vec3 c = active.center(), eye = brush.eye;
+        double ceiling = active.ceiling();
+        brush.begin(GLOW);
+        // Le halo de Licht s'efface quand la camera s'en approche : de pres, il voilait tout l'ecran.
+        brush.billboard(caster.add(0, 1.1, 0), 4.2 * on, 1, .82f, .45f, .55f * on * brush.near(caster.add(0, 1.1, 0), 4.2));
+        // Halo plafonne : un sprite de plusieurs centaines de blocs serait tronque par le plan lointain.
+        // Discret : une fois la camera vraiment orientee, un halo plein ecrasait tout le centre du ciel.
+        // Il s'eteint avec l'impact, quand le jour revient, et s'efface si la camera passe pres de son plan.
+        double halo = Math.min(sealRadius * 1.1, 80) * open + .01;
+        float haloFade = (float) (1 - smooth(ramp(t, IMPACT, IMPACT + 10))) * brush.near(sky, halo);
+        brush.billboard(sky, halo, 1, .76f, .36f, .15f * open * haloFade);
+        // Rideau de lumiere : colonnes faibles sur le pourtour du cercle.
+        float curtain = (float) (ramp(t, FIRMAMENT + 10, SILENCE) * (1 - ramp(t, IMPACT, IMPACT + 8))) * presence;
+        brush.end();
+        brush.begin(BEAM);
+        int columns = Mth.clamp((int) (active.radius() * 1.7), 40, 260);
+        double columnWidth = Math.max(.9, active.radius() / 26);
+        for (int i = 0; i < columns && curtain > 0; i++) {
+            double angle = i * Mth.TWO_PI / columns + t * .004;
+            Vec3 foot = c.add(Math.cos(angle) * active.radius(), 0, Math.sin(angle) * active.radius());
+            if (foot.distanceToSqr(eye) > DRAW_RANGE * DRAW_RANGE * 4) continue;
+            brush.cross(foot.add(0, ceiling - c.y, 0), foot, columnWidth, angle, 1, .74f, .3f, .08f * curtain);
+        }
+        brush.end();
     }
 
     /**
@@ -529,7 +575,7 @@ public final class JudgmentRenderer {
                 if (k < 0 || k > 1 || far(c, strike, eye, near)) continue;
                 float size = (float) ((strike.heavy() ? 7.5 : 4.2) * scale);
                 Vec3 head = head(active, strike, k, ceiling);
-                mesh(buffer, brush, arrow, head, size, size * (strike.heavy() ? 1.6f : 1.3f), (float) (strike.dz() * 3), presence);
+                mesh(buffer, brush, arrow, head, size, (float) girth(size * (strike.heavy() ? 1.6f : 1.3f)), (float) (strike.dz() * 3), presence);
             }
             BufferUploader.drawWithShader(buffer.end());
         }
@@ -560,7 +606,7 @@ public final class JudgmentRenderer {
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (Strike strike : strikes) {
             float after = t - strike.landing();
-            if (after < 0 || after > 7 || far(c, strike, eye, near)) continue;
+            if (ink || after < 0 || after > 7 || far(c, strike, eye, near)) continue;
             Vec3 foot = new Vec3(c.x + strike.dx(), active.ground(strike), c.z + strike.dz());
             float grow = 1 - (float) Math.pow(1 - after / 7, 3);
             double radius = (strike.heavy() ? 5 : 2.4) * (.3 + .7 * grow);
@@ -598,7 +644,7 @@ public final class JudgmentRenderer {
             float length = Mth.sqrt(x * x + y * y + z * z) + 1e-4f;
             float facing = Math.abs((nx * x + mesh[i + 4] * y + nz * z) / length);
             float bright = (.5f + .5f * mesh[i + 6]) * (.75f + .6f * (1 - facing));
-            buffer.vertex(brush.view, x, y, z).color(Math.min(1, bright * 1.05f), Math.min(1, bright * .93f),
+            tinted(buffer.vertex(brush.view, x, y, z), Math.min(1, bright * 1.05f), Math.min(1, bright * .93f),
                     Math.min(1, bright * .7f), alpha).endVertex();
         }
     }
@@ -606,16 +652,17 @@ public final class JudgmentRenderer {
     /** Cylindre a six faces de `from` (alpha bas) a `to` (alpha haut), fixe dans le monde. */
     private static void cylinder(BufferBuilder buffer, Brush brush, Vec3 from, Vec3 to, double radius, float alphaFrom, float alphaTo) {
         if (alphaFrom <= .003f && alphaTo <= .003f) return;
+        radius = girth(radius);
         float fx = (float) (from.x - brush.eye.x), fy = (float) (from.y - brush.eye.y), fz = (float) (from.z - brush.eye.z);
         float tx = (float) (to.x - brush.eye.x), ty = (float) (to.y - brush.eye.y), tz = (float) (to.z - brush.eye.z);
         for (int i = 0; i < 6; i++) {
             float a0 = Mth.TWO_PI * i / 6, a1 = Mth.TWO_PI * (i + 1) / 6;
             float x0 = (float) (Mth.cos(a0) * radius), z0 = (float) (Mth.sin(a0) * radius);
             float x1 = (float) (Mth.cos(a1) * radius), z1 = (float) (Mth.sin(a1) * radius);
-            buffer.vertex(brush.view, fx + x0, fy, fz + z0).color(1, .92f, .72f, alphaFrom).endVertex();
-            buffer.vertex(brush.view, fx + x1, fy, fz + z1).color(1, .92f, .72f, alphaFrom).endVertex();
-            buffer.vertex(brush.view, tx + x1, ty, tz + z1).color(1, .85f, .55f, alphaTo).endVertex();
-            buffer.vertex(brush.view, tx + x0, ty, tz + z0).color(1, .85f, .55f, alphaTo).endVertex();
+            tinted(buffer.vertex(brush.view, fx + x0, fy, fz + z0), 1, .92f, .72f, alphaFrom).endVertex();
+            tinted(buffer.vertex(brush.view, fx + x1, fy, fz + z1), 1, .92f, .72f, alphaFrom).endVertex();
+            tinted(buffer.vertex(brush.view, tx + x1, ty, tz + z1), 1, .85f, .55f, alphaTo).endVertex();
+            tinted(buffer.vertex(brush.view, tx + x0, ty, tz + z0), 1, .85f, .55f, alphaTo).endVertex();
         }
     }
 
@@ -633,7 +680,7 @@ public final class JudgmentRenderer {
             double length = Math.sqrt(x * x + y * y + z * z) + 1e-4;
             float facing = (float) Math.abs((v[0] * x + v[1] * y + v[2] * z) / length);
             float a = alpha * (.15f + .85f * (1 - facing) * (1 - facing));
-            buffer.vertex(brush.view, (float) x, (float) y, (float) z).color(1, .9f, .68f, a).endVertex();
+            tinted(buffer.vertex(brush.view, (float) x, (float) y, (float) z), 1, .9f, .68f, a).endVertex();
         }
     }
 
@@ -664,16 +711,18 @@ public final class JudgmentRenderer {
         Vec3 tip = colossusTip(active, t);
         float height = (float) (colossusSize(active) * (.35 + .65 * emerge));
         // Le maillage est fin (pointe de 0,066 de haut) : on l'epaissit pour qu'il se lise de loin.
-        float width = (float) (height * 1.8 * (1 - .9 * sink));
+        float width = (float) girth(height * 1.8 * (1 - .9 * sink));
         // Trainee et halo, avant le maillage pour qu'il garde ses aretes.
         brush.begin(BEAM);
         double speed = ramp(t, DROP, IMPACT) * (1 - ramp(t, IMPACT, IMPACT + 1));
         brush.axial(tip.add(0, height + 30 * speed, 0), tip, 1.6 + 2.5 * speed, 1, .9f, .7f, (.35f + .5f * (float) speed) * alpha);
         brush.end();
-        brush.begin(GLOW);
-        brush.billboard(tip.add(0, height * .3, 0), height * .55, 1, .8f, .45f, .5f * alpha);
-        brush.billboard(tip, 6 + 6 * speed, 1, .95f, .8f, alpha);
-        brush.end();
+        if (!ink) {
+            brush.begin(GLOW);
+            brush.billboard(tip.add(0, height * .3, 0), height * .55, 1, .8f, .45f, .5f * alpha);
+            brush.billboard(tip, 6 + 6 * speed, 1, .95f, .8f, alpha);
+            brush.end();
+        }
 
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder buffer = Tesselator.getInstance().getBuilder();
@@ -691,7 +740,7 @@ public final class JudgmentRenderer {
             float rim = (1 - facing) * (1 - facing);
             float glow = colossus[i + 6];
             float bright = (.55f + .45f * glow) * (.7f + .8f * rim);
-            buffer.vertex(view, x, y, z).color(Math.min(1, bright * 1.05f), Math.min(1, bright * .9f), Math.min(1, bright * .62f),
+            tinted(buffer.vertex(view, x, y, z), Math.min(1, bright * 1.05f), Math.min(1, bright * .9f), Math.min(1, bright * .62f),
                     alpha).endVertex();
         }
         BufferUploader.drawWithShader(buffer.end());
@@ -704,9 +753,9 @@ public final class JudgmentRenderer {
         if (t >= IMPACT) {
             float dk = (float) ramp(t, IMPACT, IMPACT + 22);
             float domeSize = (float) (com.blackclover.mod.magic.light.JudgmentTimeline.blast(active.radius()) * 1.25);
-            if (dk < 1) dome(active, brush, c, domeSize * (1 - (float) Math.pow(1 - dk, 3)), (float) Math.pow(1 - dk, 1.6) * .8f * presence);
+            if (dk < 1 && !ink) dome(active, brush, c, domeSize * (1 - (float) Math.pow(1 - dk, 3)), (float) Math.pow(1 - dk, 1.6) * .8f * presence);
             brush.begin(FLARE);
-            float burst = (float) Math.pow(1 - ramp(t, IMPACT, IMPACT + 10), 2);
+            float burst = ink ? 0 : (float) Math.pow(1 - ramp(t, IMPACT, IMPACT + 10), 2);
             brush.billboard(c.add(0, 2, 0), 20 * (.5f + .5f * burst), 1, .94f, .78f, .75f * burst * presence);
             brush.end();
             // Poussiere lumineuse qui monte du cratere.
@@ -717,7 +766,7 @@ public final class JudgmentRenderer {
                 double angle = random.nextDouble() * Mth.TWO_PI, rad = 3 + random.nextDouble() * 11;
                 double rise = (t - IMPACT) * (.18 + random.nextDouble() * .22);
                 Vec3 at = c.add(Math.cos(angle) * (rad + rise * .4), 1.5 + rise, Math.sin(angle) * (rad + rise * .4));
-                brush.billboard(at, 3.5 + rise * .35, 1, .66f, .32f, .22f * smoke);
+                brush.billboard(at, 3.5 + rise * .35, 1, .66f, .32f, (ink ? .1f : .22f) * smoke);
             }
             brush.end();
             // Plumes de lumiere qui retombent sur le champ de bataille.
@@ -735,7 +784,7 @@ public final class JudgmentRenderer {
         }
         // Fermeture : le sceau se resorbe en un point brillant.
         float close = (float) ramp(t, CLOSE + 14, CLOSE + 30);
-        if (close > 0 && close < 1) {
+        if (close > 0 && close < 1 && !ink) {
             brush.begin(FLARE);
             float a = (float) Math.sin(Math.PI * close) * presence;
             brush.billboard(sky, 8 + 10 * (1 - close), 1, .9f, .7f, a);
@@ -755,7 +804,7 @@ public final class JudgmentRenderer {
             float facing = (float) Math.abs((v[0] * x + v[1] * y + v[2] * z) / Math.max(1e-4, length));
             float rim = (float) Math.pow(1 - facing, 2.2);
             float a = alpha * (.03f + .97f * rim) * (v[1] < -.05f ? 0 : 1);
-            buffer.vertex(brush.view, (float) x, (float) y, (float) z).color(1, .9f, .68f, a).endVertex();
+            tinted(buffer.vertex(brush.view, (float) x, (float) y, (float) z), 1, .9f, .68f, a).endVertex();
         }
         BufferUploader.drawWithShader(buffer.end());
         RenderSystem.setShader(GameRenderer::getPositionColorTexShader);

@@ -1,5 +1,6 @@
 package com.blackclover.mod.entity;
 
+import com.blackclover.mod.magic.light.LightForm;
 import com.blackclover.mod.registry.ModEntities;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -59,6 +60,10 @@ public class LightEffectEntity extends Entity implements GeoEntity {
     private static final EntityDataAccessor<Float> AIM_Z =
             SynchedEntityData.defineId(LightEffectEntity.class, EntityDataSerializers.FLOAT);
 
+    /** {@link LightForm} du lanceur : couleurs de l'effet. */
+    private static final EntityDataAccessor<Byte> LOOK =
+            SynchedEntityData.defineId(LightEffectEntity.class, EntityDataSerializers.BYTE);
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public LightEffectEntity(EntityType<? extends LightEffectEntity> type, Level level) {
@@ -70,10 +75,16 @@ public class LightEffectEntity extends Entity implements GeoEntity {
     /** Fait apparaitre un modele a `at`, tourne vers `heading`, pour `lifetime` ticks ; renvoie l'effet (null cote client). */
     public static LightEffectEntity spawn(Level level, Form form, Vec3 at, Vec3 heading,
                                           float scale, float stretch, int lifetime) {
+        return spawn(level, form, at, heading, scale, stretch, lifetime, LightForm.BASE);
+    }
+
+    public static LightEffectEntity spawn(Level level, Form form, Vec3 at, Vec3 heading,
+                                          float scale, float stretch, int lifetime, LightForm look) {
         if (level.isClientSide) return null;
         LightEffectEntity effect = new LightEffectEntity(ModEntities.LIGHT_EFFECT.get(), level);
         effect.setPos(at.x, at.y, at.z);
         effect.entityData.set(FORM, form.ordinal());
+        effect.entityData.set(LOOK, (byte) look.ordinal());
         effect.entityData.set(SCALE, scale);
         effect.entityData.set(STRETCH, stretch);
         effect.entityData.set(LIFETIME, Math.max(1, lifetime));
@@ -104,6 +115,7 @@ public class LightEffectEntity extends Entity implements GeoEntity {
     @Override
     protected void defineSynchedData() {
         entityData.define(FORM, 0);
+        entityData.define(LOOK, (byte) 0);
         entityData.define(SCALE, 1f);
         entityData.define(STRETCH, 1f);
         entityData.define(LIFETIME, 20);
@@ -117,6 +129,8 @@ public class LightEffectEntity extends Entity implements GeoEntity {
         int index = entityData.get(FORM);
         return index >= 0 && index < all.length ? all[index] : Form.SWORD;
     }
+
+    public LightForm look() { return LightForm.byOrdinal(entityData.get(LOOK)); }
 
     public String modelName() { return form().model(); }
 

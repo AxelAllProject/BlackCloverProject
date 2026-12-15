@@ -25,20 +25,32 @@ uniform float RingAlpha;
 uniform float Crack;
 uniform float Seal;
 uniform float Time;
+uniform float Style;      // forme de Patry : 0 base, 1 elfe noir (lumiere noire), 2 protecteur d'Elysia
 uniform mat4 LightPos;    // colonnes : xyz relatif a la camera, w rayon
 uniform mat4 LightColor;  // colonnes : rgb, a intensite
 
 in vec2 texCoord;
 out vec4 fragColor;
 
-const vec3 GOLD = vec3(1.0, 0.70, 0.26);
-const vec3 WHITE_GOLD = vec3(1.0, 0.92, 0.70);
+// Choisis selon Style au debut de main.
+vec3 GOLD;
+vec3 WHITE_GOLD;
+float DIM;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 vec3 skyColor(vec3 dir) {
     float up = clamp(dir.y, -0.2, 1.0);
+    if (Style > 0.5 && Style < 1.5) {
+        // Elfe noir : ciel d'or cendre, brule vers le zenith, strie de trainees plus pales. Ni nuit, ni rouge.
+        float angle = atan(dir.z, dir.x);
+        float veil = sin(angle * 5.0 + up * 9.0) * sin(angle * 11.0 - up * 5.0);
+        vec3 ash = mix(vec3(0.66, 0.55, 0.36), vec3(0.30, 0.24, 0.16), smoothstep(0.0, 0.95, up));
+        return ash * (1.0 + 0.10 * veil);
+    }
     vec3 night = mix(vec3(0.050, 0.026, 0.012), vec3(0.008, 0.006, 0.014), smoothstep(0.0, 0.8, up));
+    // Protecteur : une aube verte plutot que la nuit.
+    if (Style > 1.5) night = mix(vec3(0.200, 0.235, 0.120), vec3(0.045, 0.085, 0.070), smoothstep(0.0, 0.8, up));
     // Etoiles discretes.
     vec2 cell = floor(vec2(atan(dir.z, dir.x) * 180.0, up * 260.0));
     float star = step(0.9965, hash(cell)) * smoothstep(0.05, 0.4, up);
@@ -47,6 +59,10 @@ vec3 skyColor(vec3 dir) {
 }
 
 void main() {
+    GOLD = Style > 1.5 ? vec3(0.74, 0.90, 0.40) : vec3(1.0, 0.70, 0.26);
+    WHITE_GOLD = Style > 1.5 ? vec3(0.88, 1.0, 0.76) : vec3(1.0, 0.92, 0.70);
+    // Part du terrain eteinte : une lumiere noire se lit sur un monde encore clair.
+    DIM = Style > 1.5 ? 0.62 : Style > 0.5 ? 0.50 : 0.86;
     vec3 scene = texture(DiffuseSampler, texCoord).rgb;
     float depth = texture(DepthSampler, texCoord).r;
     vec4 clip = vec4(texCoord * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
@@ -71,7 +87,7 @@ void main() {
         night += GOLD * (pow(toward, 90.0) * 0.30 + pow(toward, 10.0) * 0.08) * Seal;
         color = mix(color, night, Dark);
     } else {
-        vec3 lit = vec3(1.0 - 0.86 * Dark);
+        vec3 lit = vec3(1.0 - DIM * Dark);
         for (int i = 0; i < 4; i++) {
             vec4 light = LightPos[i];
             vec4 tint = LightColor[i];
@@ -92,7 +108,13 @@ void main() {
             vec2 uv = mat2(c, -s, s, c) * rel.xz / Radius * 0.5 + 0.5;
             float glyph = texture(GlyphSampler, uv).a;
             float pulse = 0.75 + 0.25 * sin(Time * 0.35 - horizontal * 0.25);
-            color += GOLD * glyph * GlyphAlpha * slack * pulse * 1.6;
+            if (Style > 0.5 && Style < 1.5) {
+                // Glyphe d'encre, borde d'une lueur : le texte sombre boit la lumiere du sol.
+                color += GOLD * smoothstep(0.02, 0.5, glyph) * GlyphAlpha * slack * 0.35;
+                color = mix(color, vec3(0.04, 0.032, 0.024), smoothstep(0.35, 0.8, glyph) * GlyphAlpha * slack * 0.92);
+            } else {
+                color += GOLD * glyph * GlyphAlpha * slack * pulse * 1.6;
+            }
             color += GOLD * 0.06 * GlyphAlpha * slack * (1.0 - horizontal / Radius);
         }
         if (RingAlpha > 0.0) {
@@ -112,6 +134,6 @@ void main() {
     color += Flash;
     // Vignette, plus forte quand le ciel s'eteint.
     vec2 v = texCoord - 0.5;
-    color *= 1.0 - dot(v, v) * (0.35 + 0.9 * Dark);
+    color *= 1.0 - dot(v, v) * (0.35 + 0.9 * Dark * (DIM / 0.86));
     fragColor = vec4(color, 1.0);
 }

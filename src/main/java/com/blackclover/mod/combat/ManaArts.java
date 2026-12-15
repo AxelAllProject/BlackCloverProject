@@ -48,7 +48,7 @@ public final class ManaArts {
     }
 
     /** Debite au plus {@code amount} et renvoie ce qui a ete paye. Le mode creatif ne paie rien. */
-    static float spend(LivingEntity entity, float amount) {
+    public static float spend(LivingEntity entity, float amount) {
         if (entity instanceof ServerPlayer player && player.isCreative()) return amount;
         float paid = Math.min(amount, mana(entity));
         if (paid <= 0) return 0;

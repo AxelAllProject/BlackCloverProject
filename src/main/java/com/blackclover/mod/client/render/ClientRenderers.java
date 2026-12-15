@@ -1,5 +1,7 @@
 package com.blackclover.mod.client.render;
 
+import com.blackclover.mod.client.ClientForms;
+import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.entity.FloatingGrimoireEntity;
 import com.blackclover.mod.entity.JuliusBossEntity;
 import com.blackclover.mod.entity.LightEffectEntity;
@@ -56,6 +58,12 @@ public final class ClientRenderers {
         };
     }
 
+    /** Le grimoire change avec la forme de son porteur. */
+    private static String grimoire(FloatingGrimoireEntity grimoire) {
+        var form = ClientForms.active(grimoire.ownerId());
+        return form == null || form.grimoire() == null ? grimoire.modelName() : form.grimoire();
+    }
+
     private static final float[] PLAIN = {1, 1, 1};
 
     /**
@@ -107,7 +115,7 @@ public final class ClientRenderers {
 
     public static GeoEntityRenderer<FloatingGrimoireEntity> floatingGrimoire(EntityRendererProvider.Context ctx) {
         GeoEntityRenderer<FloatingGrimoireEntity> r = new GeoEntityRenderer<>(ctx,
-                new BCGeoModel<FloatingGrimoireEntity>(FloatingGrimoireEntity::modelName, "item", false)) {
+                new BCGeoModel<FloatingGrimoireEntity>(ClientRenderers::grimoire, "item", false)) {
             @Override
             public void render(FloatingGrimoireEntity grimoire, float yaw, float partialTick, PoseStack pose,
                                MultiBufferSource buffers, int light) {
@@ -203,7 +211,17 @@ public final class ClientRenderers {
     }
 
     public static GeoEntityRenderer<PatryEntity> patry(EntityRendererProvider.Context ctx) {
-        var model = new BCGeoModel<PatryEntity>("patry", "entity", true) {
+        var model = new BCGeoModel<PatryEntity>(patry -> switch (patry.look()) {
+            case BASE -> "patry";
+            case DARK -> "patry_dark";
+            case GUARDIAN -> "patry_elysia";
+        }, "entity", true) {
+            /** Les formes rejouent les clips de Patry. */
+            @Override
+            public ResourceLocation getAnimationResource(PatryEntity patry) {
+                return new ResourceLocation(BlackClover.MODID, "animations/patry.animation.json");
+            }
+
             @Override
             public void setCustomAnimations(PatryEntity patry, long instanceId, AnimationState<PatryEntity> state) {
                 super.setCustomAnimations(patry, instanceId, state);

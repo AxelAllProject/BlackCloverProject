@@ -1,5 +1,6 @@
 package com.blackclover.mod.client;
 
+import com.blackclover.mod.magic.light.LightForm;
 import com.blackclover.mod.network.LightFxPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -91,11 +92,13 @@ public final class LightFx {
             case MINIMAL -> 0;
         };
         Vec3 at = effect.start();
+        boolean dark = effect.look() == LightForm.DARK;
         for (int i = 0; i < count; i++) {
             double angle = i * 2.399963;
             double y = 1 - 2 * (i + .5) / count;
             double radius = Math.sqrt(1 - y * y);
-            minecraft.level.addParticle(ParticleTypes.END_ROD, at.x, at.y, at.z,
+            // Elfe noir : surtout des eclats noirs, une etincelle claire sur quatre.
+            minecraft.level.addParticle(dark && i % 4 != 0 ? ParticleTypes.SQUID_INK : ParticleTypes.END_ROD, at.x, at.y, at.z,
                     Math.cos(angle) * radius * .26, Math.abs(y) * .26, Math.sin(angle) * radius * .26);
         }
     }

@@ -22,13 +22,26 @@ public final class CharacterClips {
 
     private CharacterClips() {}
 
-    private record Playing(String clip, long start, int length, int serial) {}
+    /** @param from position du clip au depart de cette vitesse, en ticks du clip ; {@code began} : debut du clip */
+    private record Playing(String clip, long began, long start, float from, float speed, int length, int serial) {
+        float position(float time) { return from + (time - start) * speed; }
+    }
 
-    /** @param serial change a chaque lancement, pour reconnaitre un clip relance */
-    public record Frame(String clip, float seconds, int serial) {}
+    /**
+     * @param serial change a chaque lancement, pour reconnaitre un clip relance
+     * @param pace   vitesse a donner au lecteur GeckoLib : il ne connait que le temps ecoule depuis le debut du clip
+     */
+    public record Frame(String clip, float seconds, int serial, double pace) {}
 
-    public static void play(int entityId, String clip, int ticks) {
-        PLAYING.put(entityId, new Playing(clip, clock, Math.max(1, ticks), ++serial));
+    public static void play(int entityId, String clip, int ticks) { play(entityId, clip, ticks, 1, false); }
+
+    /** @param resume le meme clip, deja en cours, garde sa position et ne change que de vitesse */
+    public static void play(int entityId, String clip, int ticks, float speed, boolean resume) {
+        Playing before = PLAYING.get(entityId);
+        int length = Math.max(1, ticks);
+        if (resume && before != null && before.clip.equals(clip)) {
+            PLAYING.put(entityId, new Playing(clip, before.began, clock, before.position(clock), speed, length, before.serial));
+        } else PLAYING.put(entityId, new Playing(clip, clock, clock, 0, speed, length, ++serial));
     }
 
     public static void clear(int entityId) { PLAYING.remove(entityId); }
@@ -36,8 +49,10 @@ public final class CharacterClips {
     public static Frame frame(int entityId, float partialTick) {
         Playing playing = PLAYING.get(entityId);
         if (playing == null) return null;
-        float elapsed = clock - playing.start + partialTick;
-        return elapsed >= playing.length ? null : new Frame(playing.clip, elapsed / 20f, playing.serial);
+        float now = clock + partialTick;
+        if (now - playing.start >= playing.length) return null;
+        float position = playing.position(now), elapsed = now - playing.began;
+        return new Frame(playing.clip, position / 20f, playing.serial, elapsed < .05f ? playing.speed : position / elapsed);
     }
 
     @SubscribeEvent

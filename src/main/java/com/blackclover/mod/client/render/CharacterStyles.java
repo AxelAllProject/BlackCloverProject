@@ -4,6 +4,7 @@ import com.blackclover.mod.client.ClientAppearance;
 import com.blackclover.mod.client.shadow.ShadowFx;
 import com.blackclover.mod.config.BCClientConfig;
 import com.blackclover.mod.network.AppearancePacket.Look;
+import com.blackclover.mod.item.ModItems;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector3f;
@@ -36,7 +37,21 @@ final class CharacterStyles {
         register("nacht_unite_four", new Style(NACHT, 1, true, CharacterStyles::shields));
     }
 
+    static {
+        // La lame du modele est l'Epee de lumiere : elle n'apparait que si le joueur la tient.
+        Dress patry = (entity, bones) -> {
+            CoreGeoBone blade = bones.apply("sword");
+            if (blade != null) blade.setHidden(!entity.getMainHandItem().is(ModItems.LIGHT_SWORD.get()));
+        };
+        for (String model : new String[]{"patry", "patry_dark", "patry_elysia"}) {
+            register(model, new Style(GeoCombatPose.PATRY, 1, true, patry));
+        }
+    }
+
     private CharacterStyles() {}
+
+    /** Fichier d'animation d'un modele : les formes de Patry rejouent ses propres clips. */
+    static String clips(String model) { return model.startsWith("patry") ? "patry" : model; }
 
     /** Un bouclier brise disparait le temps de se reformer ; son os est sur le corps, l'etat dans {@link ShadowFx}. */
     private static void shields(LivingEntity entity, Function<String, CoreGeoBone> bones) {
@@ -52,6 +67,8 @@ final class CharacterStyles {
 
     /** Modele de base du personnage de ce joueur, ou null s'il garde son skin ou a son propre rendu. */
     static String base(Player player) {
-        return ClientAppearance.look(player.getId()) == Look.NACHT && BCClientConfig.NACHT_APPEARANCE.get() ? "nacht_faust" : null;
+        Look look = ClientAppearance.look(player.getId());
+        if (look == Look.NACHT && BCClientConfig.NACHT_APPEARANCE.get()) return "nacht_faust";
+        return BCClientConfig.PATRY_APPEARANCE.get() && look == Look.PATRY ? "patry" : null;
     }
 }

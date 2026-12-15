@@ -15,6 +15,7 @@ import java.util.Arrays;
 public final class LightMagic extends MagicAttribute {
     public LightMagic() {
         super(ResourceLocation.fromNamespaceAndPath("blackclover", "light"), 0xffd65a, 4);
+        LightForms.init();
         setSpells(Arrays.stream(Technique.values()).<Spell>map(LightSpell::new).toList());
     }
 
@@ -71,8 +72,12 @@ public final class LightMagic extends MagicAttribute {
 
         @Override
         public boolean cast(ServerPlayer caster, SpellContext context) {
-            if (technique == Technique.SHAFT && context.charge() < .45f) return false;
-            return LightCombat.begin(caster, aim(caster), technique, scaledDamage(context));
+            float charge = context.charge();
+            // Elfe noir : le rayon se charge une fois et demie plus vite.
+            if (technique == Technique.SHAFT && LightForm.of(caster) == LightForm.DARK) charge = Math.min(1, charge * 1.5f);
+            if (technique == Technique.SHAFT && charge < .45f) return false;
+            return LightCombat.begin(caster, aim(caster), technique,
+                    scaledDamage(new SpellContext(context.data(), charge, context.level())));
         }
 
         /** Les lames tenues en s'accroupissant : rafale continue jusqu'au relachement (cinq secondes au plus). */
@@ -101,15 +106,25 @@ public final class LightMagic extends MagicAttribute {
 
         /** Cible visee si elle est a portee, sinon le point vise. */
         private Vec3 aim(ServerPlayer caster) {
-            return SpellUtil.raycastEntity(caster, technique.use.maxRange(), entity ->
-                    entity instanceof LivingEntity target && LightCombat.canHit(caster, target)) instanceof LivingEntity target
-                    ? target.getBoundingBox().getCenter() : SpellUtil.aimPoint(caster, technique.use.maxRange());
+            LightForm form = LightForm.of(caster);
+            double range = technique.use.maxRange() * form.range;
+            return SpellUtil.raycastEntity(caster, range, entity -> entity instanceof LivingEntity target
+                    && (LightCombat.canHit(caster, target) || form == LightForm.GUARDIAN && LightAllies.isAlly(caster, target)))
+                    instanceof LivingEntity target ? target.getBoundingBox().getCenter() : SpellUtil.aimPoint(caster, range);
+        }
+
+        /** Le protecteur d'Elysia soigne un allie proche tombe sous 60 % de ses PV. */
+        @Override
+        public boolean npcAssists(RpgNpcEntity caster) {
+            return technique == Technique.HEAL && LightForm.of(caster) == LightForm.GUARDIAN
+                    && LightAllies.near(caster, LightCombat.HEAL_ALLY_RANGE).stream()
+                    .anyMatch(ally -> ally.getHealth() < ally.getMaxHealth() * .6f);
         }
 
         @Override
         public boolean castNpc(RpgNpcEntity caster, LivingEntity target) {
             double distance = caster.distanceTo(target);
-            if (distance < technique.use.minRange() || distance > technique.use.maxRange()) return false;
+            if (distance < technique.use.minRange() || distance > technique.use.maxRange() * LightForm.of(caster).range) return false;
             if (technique != Technique.HEAL && !caster.hasLineOfSight(target)) return false;
             if (technique == Technique.HEAL && distance < 6 && caster.hasLineOfSight(target)) return false;
             // L'ultime suit la regle commune des PNJ (RpgNpcEntity#mayUseUltimate).
@@ -120,7 +135,12 @@ public final class LightMagic extends MagicAttribute {
         @Override
         public void chargeTick(ServerPlayer caster, SpellContext context) {
             // Une seule montee sonore par charge : le premier tick tenu, quel que soit le temps de charge.
-            if (Math.round(context.charge() * maxChargeTicks()) == 1) LightCombat.chargeSound(caster);
+            if (Math.round(context.charge() * maxChargeTicks()) == 1) {
+                LightCombat.chargeSound(caster);
+                // Le geste du clip arrive au lacher a pleine charge : 23 ticks de clip pour la charge de cette forme.
+                float full = LightForm.of(caster) == LightForm.DARK ? maxChargeTicks() / 1.5f : maxChargeTicks();
+                LightCombat.pose(caster, id(), 200, LightCombat.SHAFT_CLIP_RELEASE / full, false);
+            }
             if (caster.tickCount % 3 == 0) LightCombat.charge(caster, context.charge());
         }
     }

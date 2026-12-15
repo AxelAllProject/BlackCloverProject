@@ -41,5 +41,9 @@ public final class BCKeys {
     public static final KeyMapping MANA_ZONE = new KeyMapping("key.blackclover.mana_zone",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
 
+    /** Prend ou quitte la forme du personnage ; accroupi, sa seconde forme. */
+    public static final KeyMapping FORM = new KeyMapping("key.blackclover.form",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY);
+
     private BCKeys() {}
 }

@@ -28,11 +28,12 @@ public final class AppearanceEvents {
 
     public static boolean isYami(ServerPlayer player) { return look(player) == Look.YAMI; }
 
-    /** Apparence donnee par la magie active : tenebres pour Yami, gravite pour Lucifero, ombre pour Nacht. */
+    /** Apparence donnee par la magie active : tenebres pour Yami, gravite pour Lucifero, lumiere pour Patry, ombre pour Nacht. */
     public static Look look(ServerPlayer player) {
         var attribute = SpellUtil.attributeOf(player);
         if (attribute == MagicAttributes.DARK) return Look.YAMI;
         if (attribute == MagicAttributes.GRAVITY) return Look.LUCIFERO;
+        if (attribute == MagicAttributes.LIGHT) return Look.PATRY;
         if (attribute == MagicAttributes.SHADOW) return Look.NACHT;
         return Look.NONE;
     }

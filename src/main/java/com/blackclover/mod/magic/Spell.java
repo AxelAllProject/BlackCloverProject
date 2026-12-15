@@ -63,6 +63,9 @@ public abstract class Spell {
      */
     public abstract boolean cast(ServerPlayer caster, SpellContext ctx);
 
+    /** Un PNJ veut-il lancer ce soin pour un allie, meme en bonne sante ? */
+    public boolean npcAssists(com.blackclover.mod.entity.RpgNpcEntity caster) { return false; }
+
     /**
      * Sort tenu : en s'accroupissant, le sort se lance a l'appui de la touche et continue tant qu'elle reste
      * enfoncee ({@link #holdStart}). Il s'arrete au relachement, quand le lanceur se releve, quand il change

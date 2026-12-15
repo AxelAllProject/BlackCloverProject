@@ -15,13 +15,17 @@ import com.blackclover.mod.magic.light.LightMagic.Technique;
 import com.blackclover.mod.magic.time.TimeStop;
 import com.blackclover.mod.mobility.GroundMotion;
 import com.blackclover.mod.network.BCNetwork;
+import com.blackclover.mod.network.CharacterClipPacket;
 import com.blackclover.mod.network.LightFxPacket;
 import com.blackclover.mod.network.LightFxPacket.Shape;
 import com.blackclover.mod.registry.ModSounds;
+import com.blackclover.mod.rpg.RpgStats;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
@@ -58,6 +62,7 @@ public final class LightCombat {
     private record RainHit(LivingEntity source, LivingEntity target, float remaining) {}
 
     // Frise des cinq techniques (lot lumiere-refonte, .maestro/lots/lumiere-refonte/11-competences.md).
+    // Les instants qui changent avec la forme de Patry sont dans LightForm.Pace.
     // t = age du sort ; le sort finit au premier t pour lequel advance renvoie faux.
     // Retour en client du 2026-12-02 : echelle Black Clover. Trois rangs de huit lames au lieu de huit, un fouet
     // plus long, plus large et plus durable, et des crateres bien plus grands. Le plafond de degats par cible
@@ -67,20 +72,12 @@ public final class LightCombat {
     public static final int SWORD_COUNT = SWORD_ROWS * SWORDS_PER_ROW;
     /** Lames armees par vague, aux ticks 0, 2, 4 et 6. */
     private static final int SWORD_ARM_WAVE = 6;
-    static final int SWORD_FIRST_SHOT = 10;
     public static final int SWORDS_PER_TICK = 2;
-    static final int SWORD_LAST_SHOT = SWORD_FIRST_SHOT + SWORD_COUNT / SWORDS_PER_TICK - 1;
-    /** Les lames convergees ouvrent un cratere deux ticks apres la derniere. */
-    static final int SWORD_CRATER = SWORD_LAST_SHOT + 2;
-    static final int SWORD_END = 30;
     static final double SWORD_RANGE = 36;
     /** Plafond de degats par cible : celui des huit lames du cahier des charges. */
     public static final int SWORD_DAMAGE_HITS = 8;
     /** Les lames partent du centre vers les bords, en alternant les rangs. */
     private static final int[] SWORD_ORDER = swordOrder();
-    static final int[] WHIP_CRACKS = {5, 11, 17, 23, 29, 36};
-    static final int WHIP_END = 48;
-    static final double WHIP_LENGTH = 24;
     private static final int WHIP_SEGMENTS = 16;
     private static final double WHIP_SWAY = 1.2;
     /** Demi-largeur touchee de part et d'autre de la ligne du fouet. */
@@ -93,23 +90,19 @@ public final class LightCombat {
     static final int BARRAGE_DAMAGE_HITS = 12;
     /** Un palier de mana par seconde tenue ({@code SpellCaster.tickBarrage}) : la reserve borne la rafale. */
     static final int BARRAGE_UPKEEP_TICKS = 20;
-    /** Un cycle de rafale : le temps de tirer les vingt-quatre lames, donc la duree d'un rearmement. */
-    static final int BARRAGE_CYCLE = SWORD_COUNT / SWORDS_PER_TICK;
     /** Plafond de degats par cible : celui des trois claquements du cahier des charges. */
     static final int WHIP_DAMAGE_HITS = 3;
     static final int FLASH_ORBS = 5;
-    static final int FLASH_FIRST_BEAM = 14;
-    static final int FLASH_BEAM_INTERVAL = 3;
-    static final int FLASH_END = 30;
     static final double FLASH_RANGE = 40;
     private static final double[] FLASH_SIDE = {-1.75, -.875, 0, .875, 1.75};
     private static final double[] FLASH_HEIGHT = {1.0, 1.45, 1.75, 1.45, 1.0};
     private static final int[] FLASH_ORDER = {2, 1, 3, 0, 4};
-    /** Charge propre au PNJ ; celle du joueur a deja eu lieu dans SpellCaster. */
-    static final int SHAFT_NPC_CHARGE = 23;
     static final int SHAFT_HIT = 4;
     static final int SHAFT_CRATER = 7;
     static final int SHAFT_END = 22;
+    /** Seconde detonation de l'elfe noir : ticks apres le coup, et part des degats. */
+    static final int SHAFT_ECHO = 10;
+    static final float SHAFT_ECHO_SHARE = .5f;
     static final double SHAFT_RANGE = 44;
     static final double SHAFT_HALF_WIDTH = 2.2;
     /** Largeur affichee de la colonne, a l'echelle de la demi-largeur touchee (1,3 a l'origine). */
@@ -118,6 +111,9 @@ public final class LightCombat {
     /** La tranchee commence assez loin pour ne pas creuser sous les pieds du lanceur (rayon + marge). */
     private static final double SHAFT_TRENCH_START = SHAFT_TRENCH_RADIUS + 1;
     static final int HEAL_EFFECT_LIFETIME = 42;
+    /** Portee du soin du protecteur, et du soin vorace de l'elfe noir. */
+    static final double HEAL_ALLY_RANGE = 12;
+    static final double DEVOUR_RANGE = 9;
 
     private static final class Cast {
         final Technique technique;
@@ -126,6 +122,8 @@ public final class LightCombat {
         /** Vie reellement retiree par cible, pour les techniques a coups multiples (et la pluie). */
         final Map<UUID, Float> dealt = new HashMap<>();
         final boolean npc;
+        /** Forme au lancement : un sort garde ses couleurs et sa frise meme si la forme tombe en route. */
+        final LightForm form;
         int age;
         Vec3 flashOrigin;
         LightJudgment judgment;
@@ -146,28 +144,52 @@ public final class LightCombat {
         boolean shaftBlocked;
         LightEffectEntity healEffect;
 
-        Cast(Technique technique, Vec3 aim, float damage, boolean npc) {
+        Cast(Technique technique, Vec3 aim, float damage, boolean npc, LightForm form) {
             this.technique = technique;
             this.aim = aim;
             this.damage = damage;
             this.npc = npc;
+            this.form = form;
         }
     }
 
     static boolean begin(LivingEntity caster, Vec3 aim, Technique technique, float damage) {
         if (!(caster.level() instanceof ServerLevel level) || !caster.isAlive() || TimeStop.isFrozen(caster)
-                || technique == Technique.HEAL && caster.getHealth() >= caster.getMaxHealth()) return false;
+                || technique == Technique.HEAL && !needsHealing(caster, LightForm.of(caster))) return false;
         var casts = ACTIVE.computeIfAbsent(level, unused -> new HashMap<>());
         if (casts.size() >= MAX_CASTS || casts.containsKey(caster.getUUID())) return false;
-        Cast cast = new Cast(technique, aim, damage, caster instanceof RpgNpcEntity);
-        if (technique == Technique.RAIN) cast.judgment = LightJudgment.start(level, caster, aim, damage);
+        Cast cast = new Cast(technique, aim, damage, caster instanceof RpgNpcEntity, LightForm.of(caster));
+        if (technique == Technique.RAIN) cast.judgment = LightJudgment.start(level, caster, aim, damage, cast.form);
         Vec3 hand = hand(caster);
         Vec3 source = ManaZone.origin(caster, technique.id, hand, aim, ZONE_STANDOFF);
         if (source != hand) cast.source = source;
         casts.put(caster.getUUID(), cast);
+        pose(caster, cast);
         // L'ultime garde son carillon d'origine ; les autres techniques jouent leur propre son au tick 0.
         if (technique == Technique.RAIN) SpellUtil.sound(level, caster.position(), SoundEvents.AMETHYST_BLOCK_CHIME, 1f, .7f);
         return true;
+    }
+
+    /** Tick du clip du Rayon ou les mains s'ouvrent. */
+    static final int SHAFT_CLIP_RELEASE = 23;
+
+    /** Geste du sort d'un joueur dessine avec le modele de Patry ; un PNJ joue le sien ({@code PatryEntity}). */
+    private static void pose(LivingEntity caster, Cast cast) {
+        String id = cast.technique.id;
+        float speed = cast.form.clipSpeed(id);
+        switch (cast.technique) {
+            case SWORDS -> pose(caster, id, Math.round(30 / speed), speed, false);
+            case WHIP -> pose(caster, id, Math.round(48 / speed), speed, false);
+            case FLASH -> pose(caster, id, Math.round(30 / speed), speed, false);
+            // Le clip a deja joue la charge : il finit ici, vite si le rayon part avant la pleine charge.
+            case SHAFT -> pose(caster, id, SHAFT_END, 1.6f, true);
+            case HEAL -> pose(caster, id, HEAL_EFFECT_LIFETIME, 1, false);
+            case RAIN -> pose(caster, id, JudgmentTimeline.RELEASE, 1, false);
+        }
+    }
+
+    static void pose(LivingEntity caster, String clip, int ticks, float speed, boolean resume) {
+        if (caster instanceof ServerPlayer) BCNetwork.sendNear(caster, new CharacterClipPacket(caster.getId(), clip, ticks, speed, resume));
     }
 
     /**
@@ -178,8 +200,8 @@ public final class LightCombat {
     static boolean beginHold(LivingEntity caster, Vec3 aim, Technique technique, float damage) {
         if (technique != Technique.SWORDS || !begin(caster, aim, technique, damage)) return false;
         Cast cast = castOf(caster);
-        cast.barrage = true;
-        cast.held = true;
+        // Le cercle du protecteur ne se tient pas : il reste plante tout seul.
+        cast.barrage = cast.held = cast.form != LightForm.GUARDIAN;
         return true;
     }
 
@@ -228,6 +250,7 @@ public final class LightCombat {
      * coupe avant son terme retire ses perles, qui ne doivent pas continuer a converger.
      */
     private static void stop(Map<UUID, Cast> casts, LivingEntity caster, Cast cast, boolean completed) {
+        if (cast != null && !completed) pose(caster, "", 0, 1, false);
         if (cast == null || !casts.remove(caster.getUUID(), cast)) return;
         if (cast.judgment != null) cast.judgment.finish(caster, cast.age < JudgmentTimeline.RELEASE);
         if (!completed && cast.healEffect != null) cast.healEffect.discard();
@@ -326,28 +349,48 @@ public final class LightCombat {
             cast.bladeOrigins = new Vec3[SWORD_COUNT];
             SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
         }
-        armSwords(level, caster, cast, tick, SWORD_END - 2 - tick);
-        int shot = tick - SWORD_FIRST_SHOT;
-        for (int n = 0; shot >= 0 && n < SWORDS_PER_TICK; n++) {
-            int j = shot * SWORDS_PER_TICK + n;
-            if (j >= SWORD_COUNT) break;
+        LightForm.Pace pace = cast.form.pace;
+        if (tick == 0 && cast.form == LightForm.GUARDIAN) sanctuary(level, caster, cast);
+        armSwords(level, caster, cast, tick, pace.swordEnd() - 2 - tick);
+        int shot = tick - pace.swordFirst();
+        for (int n = 0; shot >= 0 && n < pace.swordsPerTick(); n++) {
+            int j = shot * pace.swordsPerTick() + n;
+            if (j >= volley(cast)) break;
             Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
-            beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE, .20, true);
+            beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE * cast.form.range, .20, true);
         }
-        if (tick == SWORD_CRATER && cast.swordImpact != null) {
+        if (tick == pace.swordCrater() && cast.swordImpact != null) {
             rupture(level, caster, cast.swordImpact, 5.0, 3.5);
             fx(caster, Shape.IMPACT, cast.swordImpact, cast.swordImpact, 2.6f);
             fx(caster, Shape.RING, cast.swordImpact, cast.swordImpact, 3.2f);
             SpellUtil.sound(level, cast.swordImpact, ModSounds.LIGHT_SWORDS_IMPACT.get(), 2f, .8f);
             SpellUtil.screenFx(level, cast.swordImpact, 28, 1.8f, 8, .22f, 2);
         }
-        return tick < SWORD_END;
+        return tick < pace.swordEnd();
+    }
+
+    /** Lames tirees vers la visee : le protecteur n'en garde qu'un tiers, les autres se plantent autour de lui. */
+    private static int volley(Cast cast) { return cast.form == LightForm.GUARDIAN ? SWORD_COUNT / 3 : SWORD_COUNT; }
+
+    /** Cercle de lames plantees la pointe au sol, autour du lanceur. */
+    private static void sanctuary(ServerLevel level, LivingEntity caster, Cast cast) {
+        LightSanctuary.open(level, caster, cast.damage);
+        Vec3 down = new Vec3(0, -1, 0);
+        for (int i = 0; i < LightSanctuary.BLADES; i++) {
+            double angle = i * Math.PI * 2 / LightSanctuary.BLADES;
+            Vec3 spot = caster.position().add(Math.cos(angle) * LightSanctuary.RADIUS, 0, Math.sin(angle) * LightSanctuary.RADIUS);
+            BlockHitResult floor = clip(level, caster, spot.add(0, 2.5, 0), spot.add(0, -4, 0));
+            Vec3 foot = floor == null || floor.getType() == HitResult.Type.MISS ? spot : floor.getLocation();
+            effect(level, cast, Form.SWORD, foot.add(0, 1.8, 0), down, .6f, 1, LightSanctuary.DURATION);
+        }
+        fx(caster, Shape.RING, caster.position(), caster.position(), (float) LightSanctuary.RADIUS);
     }
 
     /** Armement des lames par vagues de six, aux ticks 0, 2, 4 et 6, pour {@code lifetime} ticks. */
     private static void armSwords(ServerLevel level, LivingEntity caster, Cast cast, int tick, int lifetime) {
-        if (tick % 2 != 0 || tick / 2 * SWORD_ARM_WAVE >= SWORD_COUNT) return;
-        arm(level, caster, cast, tick / 2 * SWORD_ARM_WAVE, (tick / 2 + 1) * SWORD_ARM_WAVE, lifetime);
+        int step = cast.form.pace.armStep(), wave = tick / step;
+        if (tick % step != 0 || wave * SWORD_ARM_WAVE >= volley(cast)) return;
+        arm(level, caster, cast, wave * SWORD_ARM_WAVE, Math.min(volley(cast), (wave + 1) * SWORD_ARM_WAVE), lifetime);
     }
 
     /** Pose la tranche {@code [from, to)} de la volee autour du lanceur, pour {@code lifetime} ticks. */
@@ -358,7 +401,7 @@ public final class LightCombat {
             Vec3 heading = cast.aim.subtract(origin).normalize();
             cast.bladeOrigins[index] = origin;
             fx(caster, Shape.BLADE, origin, origin.add(heading.scale(2)), .22f);
-            LightEffectEntity.spawn(level, Form.SWORD, origin, heading, .6f, 1, Math.max(2, lifetime));
+            effect(level, cast, Form.SWORD, origin, heading, .6f, 1, Math.max(2, lifetime));
         }
     }
 
@@ -372,17 +415,18 @@ public final class LightCombat {
             cast.bladeOrigins = new Vec3[SWORD_COUNT];
             SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_SWORDS_ARM.get(), 1.3f, 1f);
         }
-        if (tick < SWORD_FIRST_SHOT) {
+        int first = cast.form.pace.swordFirst(), rate = cast.form.pace.swordsPerTick(), cycle = cast.form.pace.swordCycle();
+        if (tick < first) {
             // Premier armement en quatre vagues, assez durable pour couvrir le premier cycle de tir.
-            armSwords(level, caster, cast, tick, SWORD_FIRST_SHOT + BARRAGE_CYCLE - tick + 1);
-        } else if (tick > SWORD_FIRST_SHOT && (tick - SWORD_FIRST_SHOT) % BARRAGE_CYCLE == 0) {
-            arm(level, caster, cast, 0, SWORD_COUNT, BARRAGE_CYCLE + 1);
+            armSwords(level, caster, cast, tick, first + cycle - tick + 1);
+        } else if (tick > first && (tick - first) % cycle == 0) {
+            arm(level, caster, cast, 0, SWORD_COUNT, cycle + 1);
         }
-        if (tick >= SWORD_FIRST_SHOT) {
-            for (int n = 0; n < SWORDS_PER_TICK; n++) {
-                int j = ((tick - SWORD_FIRST_SHOT) * SWORDS_PER_TICK + n) % SWORD_COUNT;
+        if (tick >= first) {
+            for (int n = 0; n < rate; n++) {
+                int j = ((tick - first) * rate + n) % SWORD_COUNT;
                 Vec3 origin = cast.bladeOrigins[SWORD_ORDER[j]];
-                beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE, .20, true);
+                beam(level, caster, cast, visibleOrigin(level, caster, cast, origin), cast.aim, SWORD_RANGE * cast.form.range, .20, true);
             }
         }
         return cast.held && tick < BARRAGE_MAX_TICKS;
@@ -403,18 +447,19 @@ public final class LightCombat {
             Vec3 difference = cast.aim.subtract(hand);
             Vec3 flat = new Vec3(difference.x, 0, difference.z);
             cast.whipDirection = flat.lengthSqr() < 1e-6 ? Vec3.directionFromRotation(0, caster.getYRot()) : flat.normalize();
-            LightEffectEntity.spawn(level, Form.WHIP, hand, cast.whipDirection, 1,
-                    LightEffectEntity.stretchTo(Form.WHIP, 1.5), WHIP_END);
+            effect(level, cast, Form.WHIP, hand, cast.whipDirection, 1,
+                    LightEffectEntity.stretchTo(Form.WHIP, 1.5), cast.form.pace.whipEnd());
             SpellUtil.sound(level, hand, ModSounds.LIGHT_WHIP_ARM.get(), 1f, 1f);
         }
-        for (int crack = 0; crack < WHIP_CRACKS.length; crack++) {
-            if (tick == WHIP_CRACKS[crack]) crack(level, caster, cast, crack);
+        int[] cracks = cast.form.pace.whipCracks();
+        for (int crack = 0; crack < cracks.length; crack++) {
+            if (tick == cracks[crack]) crack(level, caster, cast, crack);
         }
-        return tick < WHIP_END;
+        return tick < cast.form.pace.whipEnd();
     }
 
     private static void crack(ServerLevel level, LivingEntity caster, Cast cast, int crack) {
-        boolean last = crack == WHIP_CRACKS.length - 1;
+        boolean last = crack == cast.form.pace.whipCracks().length - 1;
         Vec3 hand = hand(caster);
         Vec3 direction = cast.whipDirection;
         Vec3 side = side(direction);
@@ -429,7 +474,7 @@ public final class LightCombat {
         for (int i = 1; i <= WHIP_SEGMENTS; i++) {
             double part = i / (double) WHIP_SEGMENTS;
             double lift = last ? 1.2 * Math.sin(part * Math.PI) - .4 * part : .65 * Math.sin(part * Math.PI);
-            Vec3 to = hand.add(direction.scale(WHIP_LENGTH * part))
+            Vec3 to = hand.add(direction.scale(cast.form.pace.whipLength() * part))
                     .add(side.scale(sway * Math.sin(part * Math.PI * 2))).add(0, lift, 0);
             BlockHitResult block = clip(level, caster, from, to);
             if (block == null) break;
@@ -442,11 +487,18 @@ public final class LightCombat {
                         && visible(level, caster, from, target.getBoundingBox().getCenter()) && hit.add(target.getUUID())
                         && cappedHurt(caster, target, cast.dealt, cap, damage, cast.technique)) {
                     Vec3 push = caster.position().subtract(target.position());
-                    target.knockback(last ? 1.8 : .9, push.x, push.z);
+                    if (cast.form == LightForm.DARK && last) reel(caster, target);
+                    // L'elfe noir garde sa cible a portee du dernier claquement, qui la ramene ; le protecteur la chasse.
+                    else target.knockback((last ? 1.8 : .9) * switch (cast.form) {
+                        case BASE -> 1;
+                        case DARK -> .2;
+                        case GUARDIAN -> 1.8;
+                    }, push.x, push.z);
                     target.hurtMarked = true;
                     impact(level, caster, target.getBoundingBox().getCenter(), 1.0f);
                 }
             }
+            if (cast.form == LightForm.GUARDIAN) soothe(level, caster, new AABB(from, end).inflate(WHIP_REACH), hit);
             if (block.getType() != HitResult.Type.MISS) {
                 contact = end;
                 bitten = block.getBlockPos();
@@ -477,6 +529,37 @@ public final class LightCombat {
         }
     }
 
+    /** Le dernier claquement de l'elfe noir ramene sa prise : elle retombe a deux blocs de lui. */
+    private static void reel(LivingEntity caster, LivingEntity target) {
+        Vec3 home = caster.position().subtract(target.position());
+        double distance = Math.max(0, home.horizontalDistance() - 2), keep = 1 - target.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        if (keep <= 0 || distance <= 0) return;
+        Vec3 pull = new Vec3(home.x, 0, home.z).normalize().scale(Math.min(2.6, distance * .16) * keep);
+        target.setDeltaMovement(pull.x, .32 * keep, pull.z);
+    }
+
+    /** Le fouet du protecteur rend un peu de vie aux allies qu'il frole et leur retire un mauvais effet par claquement. */
+    private static void soothe(ServerLevel level, LivingEntity caster, AABB area, java.util.Set<UUID> touched) {
+        for (LivingEntity ally : LightAllies.in(level, caster, area)) {
+            if (!touched.add(ally.getUUID())) continue;
+            healAlly(caster, ally, ally.getMaxHealth() * .02f + 1);
+            ally.getActiveEffects().stream().map(MobEffectInstance::getEffect)
+                    .filter(effect -> effect.getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL)
+                    .findFirst().ifPresent(ally::removeEffect);
+        }
+    }
+
+    /** Soin donne a un allie ; compte comme magie utile pour le lanceur s'il a servi. */
+    static void healAlly(LivingEntity caster, LivingEntity ally, float amount) {
+        float before = ally.getHealth();
+        ally.heal(amount);
+        if (ally.getHealth() <= before) return;
+        Vec3 at = ally.getBoundingBox().getCenter();
+        fx(caster, Shape.ORB, at, at, .8f);
+        if (caster instanceof ServerPlayer player) com.blackclover.mod.rpg.RpgProgression.effectiveMagic(player);
+    }
+
     /** Couronne de cinq orbes, chacune s'etire en goutte puis crache un faisceau d'un bloc, a 3 ticks d'ecart. */
     private static boolean flash(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
@@ -486,26 +569,27 @@ public final class LightCombat {
         if (tick == 0 || tick == 3 || tick == 6) {
             fx(caster, Shape.ORB, cast.flashOrigin, cast.flashOrigin, .25f + tick * .04f);
         }
+        LightForm.Pace pace = cast.form.pace;
         Vec3 side = side(cast.aim.subtract(cast.flashOrigin));
         for (int k = 0; k < FLASH_ORBS; k++) {
             int slot = FLASH_ORDER[k];
             Vec3 origin = cast.flashOrigin.add(side.scale(FLASH_SIDE[slot])).add(0, FLASH_HEIGHT[slot], 0);
-            int beamTick = FLASH_FIRST_BEAM + k * FLASH_BEAM_INTERVAL;
-            if (tick == 7 + k) {
+            int beamTick = pace.flashBeamTick(k);
+            if (tick == pace.flashSpawnTick(k)) {
                 fx(caster, Shape.ORB, origin, origin, .5f);
-                // Duree de vie 23 - k : le client en deduit l'indice de tir (LightVfxPhases.flashIndex).
-                LightEffectEntity.spawn(level, Form.FLASH, origin, cast.aim.subtract(origin), 1.0f, 1, 23 - k);
+                // Duree de vie Pace.flashLife : le client en deduit l'indice de tir (LightVfxPhases.flashIndex).
+                effect(level, cast, Form.FLASH, origin, cast.aim.subtract(origin), 1.0f, 1, pace.flashLife(k));
             }
             if (tick == beamTick - 2) fx(caster, Shape.ORB, origin, origin, .62f);
             if (tick == beamTick) {
                 Vec3 source = visible(level, caster, cast.flashOrigin, origin) ? origin : cast.flashOrigin;
-                beam(level, caster, cast, source, cast.aim, FLASH_RANGE, .8, false);
+                beam(level, caster, cast, source, cast.aim, FLASH_RANGE * cast.form.range, .8, false);
             }
         }
-        return tick < FLASH_END;
+        return tick < pace.flashEnd();
     }
 
-    static int shaftRelease(Cast cast) { return cast.npc ? SHAFT_NPC_CHARGE : 0; }
+    static int shaftRelease(Cast cast) { return cast.npc ? cast.form.pace.shaftCharge() : 0; }
 
     /** Filet, gonflement, coup unique a pleine largeur, tranchee etalee sur la tenue, puis cratere final. */
     private static boolean shaft(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
@@ -524,12 +608,12 @@ public final class LightCombat {
             cast.shaftSource = launch.source();
             cast.shaftOrigin = launch.origin();
             cast.shaftDirection = launch.direction().normalize();
-            Vec3 far = cast.shaftOrigin.add(cast.shaftDirection.scale(SHAFT_RANGE));
+            Vec3 far = cast.shaftOrigin.add(cast.shaftDirection.scale(SHAFT_RANGE * cast.form.range));
             BlockHitResult stop = clip(level, cast.shaftSource, cast.shaftOrigin, far);
             cast.shaftEnd = stop == null ? far : stop.getLocation();
             cast.shaftBlocked = stop != null && stop.getType() == HitResult.Type.BLOCK;
-            LightEffectEntity.spawn(level, Form.SHAFT, cast.shaftOrigin, cast.shaftDirection, SHAFT_SCALE,
-                    LightEffectEntity.stretchTo(Form.SHAFT, SHAFT_RANGE), SHAFT_END);
+            effect(level, cast, Form.SHAFT, cast.shaftOrigin, cast.shaftDirection, SHAFT_SCALE,
+                    LightEffectEntity.stretchTo(Form.SHAFT, SHAFT_RANGE * cast.form.range), SHAFT_END);
             fx(caster, Shape.RING, origin, origin, 3.6f);
             fx(caster, Shape.RAY, cast.shaftOrigin, cast.shaftEnd, .3f);
             SpellUtil.sound(level, origin, ModSounds.LIGHT_SHAFT_RELEASE.get(), 1.5f, 1f);
@@ -537,11 +621,13 @@ public final class LightCombat {
         if (cast.shaftOrigin == null) return false;
         LivingEntity source = cast.shaftSource.isAlive() ? cast.shaftSource : caster;
         if (t == SHAFT_HIT) {
-            beam(level, source, cast, cast.shaftOrigin, cast.shaftOrigin.add(cast.shaftDirection), SHAFT_RANGE,
+            beam(level, source, cast, cast.shaftOrigin, cast.shaftOrigin.add(cast.shaftDirection), SHAFT_RANGE * cast.form.range,
                     SHAFT_HALF_WIDTH, false);
+            if (cast.form == LightForm.GUARDIAN) bless(level, source, cast);
             SpellUtil.sound(level, cast.shaftEnd, ModSounds.LIGHT_SHAFT_IMPACT.get(), 2f, 1f);
             SpellUtil.screenFx(level, cast.shaftOrigin, 40, 3.2f, 14, .4f, 3);
         }
+        if (cast.form == LightForm.DARK && t == SHAFT_HIT + SHAFT_ECHO) echo(level, source, cast);
         if (BCConfig.LIGHT_BEAM_TRENCH.get()) {
             if (t >= SHAFT_HIT && t < SHAFT_HIT + 3) trench(level, source, cast, t - SHAFT_HIT);
             if (t == SHAFT_CRATER && cast.shaftBlocked) {
@@ -551,6 +637,39 @@ public final class LightCombat {
             }
         }
         return t < SHAFT_END;
+    }
+
+    /** Elfe noir : la ligne percee eclate une seconde fois sur toute sa longueur, pour la moitie des degats. */
+    private static void echo(ServerLevel level, LivingEntity source, Cast cast) {
+        Vec3 from = cast.shaftOrigin, to = cast.shaftEnd;
+        double length = from.distanceTo(to);
+        for (double d = 3; d < length; d += 4) {
+            Vec3 at = from.add(cast.shaftDirection.scale(d));
+            fx(source, Shape.IMPACT, at, at, 2.2f);
+            if (BCConfig.LIGHT_BEAM_TRENCH.get() && d > SHAFT_TRENCH_START + 3) {
+                pit(level, source, BlockPos.containing(at.add(0, -1.5, 0)), at, SHAFT_TRENCH_RADIUS + 1, SHAFT_TRENCH_RADIUS + 1, false);
+            }
+        }
+        fx(source, Shape.RAY, from.add(cast.shaftDirection.scale(2)), to, 1.4f);
+        double width = SHAFT_HALF_WIDTH + 1;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(width),
+                entity -> canHit(source, entity))) {
+            if (target.getBoundingBox().inflate(width).clip(from, to).isEmpty()
+                    || !visible(level, source, from, target.getBoundingBox().getCenter())) continue;
+            target.invulnerableTime = 0;
+            hurt(source, target, cast.damage * SHAFT_ECHO_SHARE, cast.technique);
+        }
+        SpellUtil.sound(level, from.lerp(to, .5), ModSounds.LIGHT_SHAFT_IMPACT.get(), 2f, .7f);
+        SpellUtil.screenFx(level, from.lerp(to, .5), 40, 2.4f, 10, .25f, 2);
+    }
+
+    /** Protecteur : le rayon rend de la vie aux allies qu'il traverse au lieu de les frapper. */
+    private static void bless(ServerLevel level, LivingEntity source, Cast cast) {
+        Vec3 from = cast.shaftOrigin, to = cast.shaftEnd;
+        for (LivingEntity ally : LightAllies.in(level, source, new AABB(from, to).inflate(SHAFT_HALF_WIDTH))) {
+            if (ally.getBoundingBox().inflate(SHAFT_HALF_WIDTH).clip(from, to).isEmpty()) continue;
+            healAlly(source, ally, Math.max(cast.damage * .4f, ally.getMaxHealth() * .15f));
+        }
     }
 
     /**
@@ -571,17 +690,27 @@ public final class LightCombat {
 
     /** Cratere de lumiere, confie au moteur de destruction partage (sans loot, restaurable). */
     static void rupture(ServerLevel level, LivingEntity caster, Vec3 point, double radius, double depth) {
-        Destruction.crater(level, caster, BlockPos.containing(point.x, point.y + .1, point.z),
-                radius * BCConfig.DESTRUCTION_SCALE.get(), depth * BCConfig.DESTRUCTION_SCALE.get(),
+        double scale = BCConfig.DESTRUCTION_SCALE.get() * LightForm.of(caster).terrain;
+        Destruction.crater(level, caster, BlockPos.containing(point.x, point.y + .1, point.z), radius * scale, depth * scale,
                 BCConfig.LIGHT_BLOCK_RESISTANCE.get());
+    }
+
+    /** Le protecteur peut soigner a pleine vie des qu'un allie proche est blesse ; les autres formes ne soignent qu'elles. */
+    private static boolean needsHealing(LivingEntity caster, LightForm form) {
+        return caster.getHealth() < caster.getMaxHealth()
+                || form == LightForm.GUARDIAN && LightAllies.wounded(caster, HEAL_ALLY_RANGE);
     }
 
     /** Soin canalise : six impulsions ; les perles (vie 42) se dispersent cote client apres la fin serveur. */
     private static boolean heal(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) {
-            cast.healEffect = LightEffectEntity.spawn(level, Form.HEAL, caster.position(), new Vec3(0, 0, 1), 1.15f, 1,
-                    HEAL_EFFECT_LIFETIME);
-            SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_HEAL_CHIME.get(), .9f, 1f);
+            cast.healEffect = effect(level, cast, Form.HEAL, caster.position(), new Vec3(0, 0, 1), 1.15f, 1, HEAL_EFFECT_LIFETIME);
+            if (cast.form == LightForm.GUARDIAN) {
+                for (LivingEntity ally : LightAllies.near(caster, HEAL_ALLY_RANGE)) {
+                    effect(level, cast, Form.HEAL, ally.position(), new Vec3(0, 0, 1), 1.15f, 1, HEAL_EFFECT_LIFETIME);
+                }
+            }
+            SpellUtil.sound(level, caster.position(), ModSounds.LIGHT_HEAL_CHIME.get(), .9f, cast.form == LightForm.DARK ? .6f : 1f);
         }
         if (tick % 5 == 0) {
             Vec3 at = caster.position().add(0, .8, 0);
@@ -589,13 +718,34 @@ public final class LightCombat {
             if (tick >= 10 && tick <= 35) {
                 float amount = Math.min(cast.damage / 6, caster.getMaxHealth() * .037f);
                 float before = caster.getHealth();
-                caster.heal(amount);
+                caster.heal(cast.form == LightForm.DARK ? amount * .6f : amount);
                 if (caster instanceof ServerPlayer player && caster.getHealth() > before) {
                     com.blackclover.mod.rpg.RpgProgression.effectiveMagic(player);
                 }
+                if (cast.form == LightForm.DARK) devour(level, caster, cast, amount);
+                if (cast.form == LightForm.GUARDIAN) {
+                    for (LivingEntity ally : LightAllies.near(caster, HEAL_ALLY_RANGE)) {
+                        healAlly(caster, ally, Math.max(amount, ally.getMaxHealth() * .037f));
+                    }
+                }
             }
         }
-        return tick < 35 && caster.getHealth() < caster.getMaxHealth();
+        return tick < 35 && needsHealing(caster, cast.form);
+    }
+
+    /** Soin vorace de l'elfe noir : trois ennemis proches au plus perdent de la vie a chaque impulsion, qu'il reprend. */
+    private static void devour(ServerLevel level, LivingEntity caster, Cast cast, float amount) {
+        var foes = level.getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(DEVOUR_RANGE), foe ->
+                canHit(caster, foe) && foe.distanceToSqr(caster) <= DEVOUR_RANGE * DEVOUR_RANGE && caster.hasLineOfSight(foe));
+        foes.sort(java.util.Comparator.comparingDouble(caster::distanceToSqr));
+        Vec3 heart = caster.position().add(0, 1, 0);
+        for (LivingEntity foe : foes.subList(0, Math.min(3, foes.size()))) {
+            float before = foe.getHealth();
+            foe.invulnerableTime = 0;
+            if (!hurt(caster, foe, amount * .5f, cast.technique)) continue;
+            caster.heal(Math.max(0, before - foe.getHealth()));
+            fx(caster, Shape.TRAIL, foe.getBoundingBox().getCenter(), heart, .2f);
+        }
     }
 
     /** Degats plafonnes de la pluie : la vie reellement perdue s'ajoute au compteur de la cible. */
@@ -651,7 +801,7 @@ public final class LightCombat {
     static float hitDamage(Cast cast) {
         return switch (cast.technique) {
             case SWORDS -> cast.barrage ? cast.damage / 2 : cast.damage * SWORD_DAMAGE_HITS / SWORD_COUNT;
-            case WHIP -> cast.damage * WHIP_DAMAGE_HITS / WHIP_CRACKS.length;
+            case WHIP -> cast.damage * WHIP_DAMAGE_HITS / cast.form.pace.whipCracks().length;
             default -> cast.damage;
         };
     }
@@ -668,14 +818,18 @@ public final class LightCombat {
         targets.sort(java.util.Comparator.comparingDouble(target -> target.distanceToSqr(origin)));
         boolean multi = cast.technique == Technique.SWORDS || cast.technique == Technique.FLASH;
         float cap = cap(caster, cast);
-        int remaining = blade ? 1 : 12;
+        // La lame de l'elfe noir traverse sa premiere cible.
+        int remaining = blade ? cast.form == LightForm.DARK ? 2 : 1 : 12;
         Vec3 bladeEnd = end;
         for (LivingEntity target : targets) {
             var collision = target.getBoundingBox().inflate(width).clip(origin, end);
             if (collision.isEmpty() || !visible(level, caster, origin, target.getBoundingBox().getCenter())) continue;
             boolean landed = multi ? cappedHurt(caster, target, cast.dealt, cap, hitDamage(cast), cast.technique)
                     : hurt(caster, target, cast.damage, cast.technique);
-            if (landed) impact(level, caster, collision.get(), (float) (.4 + Math.min(width, 1)));
+            if (landed) {
+                impact(level, caster, collision.get(), (float) (.4 + Math.min(width, 1)));
+                if (cast.technique == Technique.FLASH) dazzle(caster, target, cast.form);
+            }
             if (--remaining == 0) {
                 bladeEnd = collision.get();
                 break;
@@ -712,6 +866,18 @@ public final class LightCombat {
             case FLASH -> ModSounds.LIGHT_FLASH_BEAM.get();
             default -> SoundEvents.TRIDENT_THROW;
         }, .8f, 1f);
+    }
+
+    /** Eclat de l'eclair : l'elfe noir aveugle et freine un instant, le protecteur marque et affaiblit. */
+    private static void dazzle(LivingEntity caster, LivingEntity target, LightForm form) {
+        if (form == LightForm.DARK) {
+            int ticks = RpgStats.controlTicks(caster, target, 30);
+            target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, ticks, 0, false, false, true), caster);
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 1, false, false, true), caster);
+        } else if (form == LightForm.GUARDIAN) {
+            target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0, false, false, true), caster);
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RpgStats.controlTicks(caster, target, 100), 0, false, false, true), caster);
+        }
     }
 
     /**
@@ -766,6 +932,8 @@ public final class LightCombat {
         if (caster == target || !target.isAlive() || target.isSpectator() || caster.isAlliedTo(target)) return false;
         if (caster instanceof RpgNpcEntity npc && !npc.mayFight(target)) return false;
         if (target instanceof OwnableEntity pet && caster.getUUID().equals(pet.getOwnerUUID())) return false;
+        // Le protecteur epargne tous ses allies, meme ceux que l'equipe ne couvre pas.
+        if (LightForm.of(caster) == LightForm.GUARDIAN && LightAllies.isAlly(caster, target)) return false;
         return !(caster instanceof Player player && target instanceof Player other) || player.canHarmPlayer(other);
     }
 
@@ -785,12 +953,23 @@ public final class LightCombat {
      */
     private static void pit(ServerLevel level, LivingEntity caster, BlockPos center, Vec3 point, double radius,
                             double depth, boolean announce) {
-        double scale = BCConfig.DESTRUCTION_SCALE.get();
+        double scale = BCConfig.DESTRUCTION_SCALE.get() * LightForm.of(caster).terrain;
         Destruction.combatPit(level, caster, center, radius * scale, depth * scale, BCConfig.LIGHT_BLOCK_RESISTANCE.get());
         if (announce) fx(caster, Shape.IMPACT, point, point, (float) (radius * .5));
     }
 
-    private static void fx(LivingEntity caster, Shape shape, Vec3 start, Vec3 end, float size) {
-        BCNetwork.sendNear(caster, new LightFxPacket(shape, start, end, size));
+    /** Effet affiche aux couleurs du sort en cours, sinon de la forme du lanceur. */
+    static void fx(LivingEntity caster, Shape shape, Vec3 start, Vec3 end, float size) {
+        BCNetwork.sendNear(caster, new LightFxPacket(shape, start, end, size, look(caster)));
+    }
+
+    private static LightForm look(LivingEntity caster) {
+        Cast cast = castOf(caster);
+        return cast == null ? LightForm.of(caster) : cast.form;
+    }
+
+    private static LightEffectEntity effect(ServerLevel level, Cast cast, Form form, Vec3 at, Vec3 heading, float scale,
+                                            float stretch, int lifetime) {
+        return LightEffectEntity.spawn(level, form, at, heading, scale, stretch, lifetime, cast.form);
     }
 }

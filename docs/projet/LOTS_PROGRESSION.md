@@ -10,7 +10,7 @@ Suite de [PROGRESSION.md](../gameplay/PROGRESSION.md). Chaque lot est un prompt 
 | **B** | Peau de mana et Zone de mana | — (en parallèle de A) | premiers déblocages |
 | **C** ✅ | Revchi et Heath Grice, puis Lotus et Mars | A | boss des chapitres 1 à 3 |
 | **D** | Rades, Valtos, Sally, Catherine, morts-vivants | A | chapitre 4 |
-| **E** | Patry complet (elfe noir), Baro | D | chapitre 5 |
+| **E** (Patry ✅) | Patry complet (elfe noir), Baro | D | chapitre 5 |
 | **F** | Troisième Œil : Vetto, puis Fana, puis Rhya, un par un | E | chapitres 6 à 8 |
 | **G** | Zagred et les elfes réincarnés | B, F | chapitre 9, paix avec les elfes |
 | **H** | Nacht complet | B | personnage jouable |
@@ -83,6 +83,8 @@ Fait le 14 décembre 2026 : [PREMIERS_BOSS.md](../gameplay/PREMIERS_BOSS.md). Le
 > Rades (nécromancie), Valtos (spatial), Sally (gel), Catherine (cendre), et les morts-vivants en masse : PNJ bon marché, sans magie, plafonnés. L'attaque est un **événement** : en fin de chapitre, une vague de morts-vivants marche sur le joueur, puis Rades apparaît. Ouvre le chapitre 4.
 
 ### Lot E : Patry complet
+
+Fait le 14 décembre 2026 : les deux formes de Patry, joueur et PNJ ([PATRY.md](../gameplay/PATRY.md)). **Reste** : le nom « Licht » et le retrait sous 30 % de PV, Baro, le ki, l'ouverture du chapitre 5.
 
 > Patry a sa forme de base. Ajoute l'**elfe noir** (grimoire à cinq feuilles, lumière démoniaque plus rapide et plus dense, modèle et variantes de sorts) et le protecteur d'Elysia. Dans le chapitre 5, il se bat sous le nom de « Licht » et se retire sous 30 % de ses PV au lieu de mourir. Ajoute Baro (boue) et le ki. Ouvre le chapitre 5.
 

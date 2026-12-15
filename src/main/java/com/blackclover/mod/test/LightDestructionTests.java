@@ -43,7 +43,8 @@ import java.util.UUID;
  *
  * <p>Chaque test est seul dans son lot : il pose une dalle de terre (resistance 0,5, voir 11-competences.md D4)
  * qui deborde de la structure, tire dessus le long de +X depuis x = 0,5, mesure, restaure, puis remet le terrain
- * d'origine bloc pour bloc.</p>
+ * d'origine bloc pour bloc. Les tests qui creusent se jouent en hauteur, chacun a son etage ({@link HighGround}) :
+ * leurs dalles debordent sur les structures voisines, dont les tests tournent en meme temps.</p>
  */
 @GameTestHolder(BlackClover.MODID)
 @PrefixGameTestTemplate(false)
@@ -55,25 +56,29 @@ public final class LightDestructionTests {
     private LightDestructionTests() {}
 
     @GameTest(template = "platform", batch = "light_destruction_swords", timeoutTicks = 200)
-    public static void lightSwordsPierceARestorableHole(GameTestHelper h) {
+    public static void lightSwordsPierceARestorableHole(GameTestHelper test) {
+        var h = HighGround.at(test, 190);
         // 24 lames convergentes puis cratere 5,0 x 3,5 au premier impact (attendu 5,0 +- 1).
         confined(h, "light_sword_of_judgment", new Vec3(7.5, 2, LANE), 30, 0, 4.0, 6.0);
     }
 
     @GameTest(template = "platform", batch = "light_destruction_whip", timeoutTicks = 200)
-    public static void lightWhipCutsAndCollapsesARestorableGash(GameTestHelper h) {
+    public static void lightWhipCutsAndCollapsesARestorableGash(GameTestHelper test) {
+        var h = HighGround.at(test, 210);
         // Mur de terre en x = 8 : entailles de rayon 2 puis cratere final 7,0 (mesure 6 sur la grille, attendu 5 a 8).
         confined(h, "bright_judgment_whip", new Vec3(8.5, 3.5, LANE), 48, 8, 5.0, 8.0);
     }
 
     @GameTest(template = "platform", batch = "light_destruction_flash", timeoutTicks = 200)
-    public static void lightFlashCratersAreRestorable(GameTestHelper h) {
+    public static void lightFlashCratersAreRestorable(GameTestHelper test) {
+        var h = HighGround.at(test, 230);
         // Cinq crateres 4,5 x 3,5 au meme point : rayon lateral 4 sur la grille (attendu 4,5 +- 1).
         confined(h, "heaven_splitting_flash", new Vec3(7.5, 2, LANE), 30, 0, 3.5, 5.5);
     }
 
     @GameTest(template = "platform", batch = "light_destruction_shaft", timeoutTicks = 200)
-    public static void lightShaftTrenchAndCraterAreRestorable(GameTestHelper h) {
+    public static void lightShaftTrenchAndCraterAreRestorable(GameTestHelper test) {
+        var h = HighGround.at(test, 250);
         // Cratere final 9,0 x 6,0 : rayon lateral 8 sur la grille (attendu 7 a 10) ; tranchee verifiee a part.
         confined(h, "light_shaft_of_divine_punishment", new Vec3(13.5, 2, LANE), 22, 0, 7.0, 10.0);
     }
@@ -208,7 +213,8 @@ public final class LightDestructionTests {
     }
 
     @GameTest(template = "platform", batch = "light_destruction_npc", timeoutTicks = 140)
-    public static void npcLightAndHealingLeaveTheGroundIntact(GameTestHelper h) {
+    public static void npcLightAndHealingLeaveTheGroundIntact(GameTestHelper test) {
+        var h = HighGround.at(test, 290);
         boolean boss = BCConfig.NPC_DESTRUCTION.get();
         BCConfig.NPC_DESTRUCTION.set(false);
         var original = snapshot(h);
@@ -245,7 +251,8 @@ public final class LightDestructionTests {
     }
 
     @GameTest(template = "platform", batch = "light_destruction_budget", timeoutTicks = 160)
-    public static void twoShaftsTheSameTickLoseNoCrater(GameTestHelper h) {
+    public static void twoShaftsTheSameTickLoseNoCrater(GameTestHelper test) {
+        var h = HighGround.at(test, 270);
         // Deux couloirs sur la meme dalle, symetriques autour de son milieu (z = 6) : z = -2,5 et z = 14,5. Leurs
         // crateres (rayon lateral 8) ne se touchent pas, et le bord de la dalle les rogne autant l'un que l'autre.
         double laneA = -2.5, laneB = 14.5;

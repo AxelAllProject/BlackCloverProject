@@ -1,5 +1,6 @@
 package com.blackclover.mod.network;
 
+import com.blackclover.mod.magic.light.LightForm;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -13,10 +14,10 @@ import java.util.function.Supplier;
  * spectacle depuis ce seul paquet ; la graine donne la meme pluie que celle qui blesse cote serveur.
  */
 public record JudgmentPacket(int casterId, Vec3 start, Vec3 center, double ceiling, float radius, float hover,
-                             long seed, boolean cancel) {
+                             long seed, boolean cancel, LightForm look) {
     public JudgmentPacket(FriendlyByteBuf buffer) {
         this(buffer.readVarInt(), read(buffer), read(buffer), buffer.readDouble(), buffer.readFloat(),
-                buffer.readFloat(), buffer.readLong(), buffer.readBoolean());
+                buffer.readFloat(), buffer.readLong(), buffer.readBoolean(), LightForm.byOrdinal(buffer.readByte()));
     }
 
     public void encode(FriendlyByteBuf buffer) {
@@ -28,6 +29,7 @@ public record JudgmentPacket(int casterId, Vec3 start, Vec3 center, double ceili
         buffer.writeFloat(hover);
         buffer.writeLong(seed);
         buffer.writeBoolean(cancel);
+        buffer.writeByte(look.ordinal());
     }
 
     public void handle(Supplier<NetworkEvent.Context> context) {

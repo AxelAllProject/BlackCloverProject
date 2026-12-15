@@ -13,6 +13,9 @@ public enum StoryUnlock {
     MANA_SKIN,
     /** Actif : le mana ambiant renforce et deplace les competences compatibles. */
     MANA_ZONE,
+    /** Patry : l'elfe noir, puis le protecteur d'Elysia. */
+    PATRY_DARK_ELF("light"),
+    PATRY_PROTECTOR("light"),
     /** Les cinq formes de Nacht (docs/gameplay/NACHT.md, section 4). */
     UNION_CANIS("shadow"), UNION_EQUUS("shadow"), UNION_FELIS("shadow"), UNION_GALLUS("shadow"), UNION_FOUR("shadow");
 

@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
@@ -187,6 +188,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
             CharacterClips.Frame frame = CharacterClips.frame(player.getId(), state.getPartialTick());
             if (frame != null) {
                 controller.transitionLength(0);
+                controller.setAnimationSpeed(frame.pace());
                 if (STARTED.size() > 64) STARTED.clear();
                 Integer previous = STARTED.put(player.getId(), frame.serial());
                 if (previous == null || previous != frame.serial()) controller.forceAnimationReset();
@@ -194,6 +196,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
                         name -> RawAnimation.begin().thenPlayAndHold("animation." + name)));
             }
             controller.transitionLength(4);
+            controller.setAnimationSpeed(1);
             if (dashing) return state.setAndContinue(DASH);
             if (!player.onGround() && !player.isPassenger() && !player.isInWater() && !player.onClimbable()) {
                 return state.setAndContinue(AIR);
@@ -299,6 +302,11 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
 
     static final class Model extends BCGeoModel<Body> {
         Model() { super(body -> current, "entity", true); }
+
+        @Override
+        public ResourceLocation getAnimationResource(Body body) {
+            return new ResourceLocation(BlackClover.MODID, "animations/" + CharacterStyles.clips(current) + ".animation.json");
+        }
 
         @Override
         public void setCustomAnimations(Body body, long instanceId, AnimationState<Body> state) {
