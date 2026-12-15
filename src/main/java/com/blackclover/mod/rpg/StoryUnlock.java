@@ -17,7 +17,9 @@ public enum StoryUnlock {
     PATRY_DARK_ELF("light"),
     PATRY_PROTECTOR("light"),
     /** Les cinq formes de Nacht (docs/gameplay/NACHT.md, section 4). */
-    UNION_CANIS("shadow"), UNION_EQUUS("shadow"), UNION_FELIS("shadow"), UNION_GALLUS("shadow"), UNION_FOUR("shadow");
+    UNION_CANIS("shadow"), UNION_EQUUS("shadow"), UNION_FELIS("shadow"), UNION_GALLUS("shadow"), UNION_FOUR("shadow"),
+    /** Lucifero : la puissance entiere de son demi-corps (docs/gameplay/LUCIFERO.md, section 12). */
+    LUCIFERO_FULL_POWER("gravity");
 
     private final String magic;
 

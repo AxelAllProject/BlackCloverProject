@@ -149,7 +149,7 @@ Cette règle vaut pour les personnages **jouables**. Un PNJ nommé que le joueur
 | Julius | Adulte, 10 sorts | Zone de mana (ch. 143) → magie du temps ultime (ch. 389) |
 | Patry ✅ | Lumière, 6 sorts, ultime, deux formes ([PATRY.md](PATRY.md)) | **Elfe noir**, lumière démoniaque (ch. 197) → protecteur d'Elysia (ch. 265) |
 | Yami | Ténèbres, 6 sorts, ultime | Zone de mana et Equinox (ch. 211) → **hôte d'Adramelech** (ch. 385) |
-| Lucifero | 50 %, 7 sorts, ultime | Puissance entière du corps partiel : épines, cornes épaissies (ch. 324) |
+| Lucifero ✅ | 50 %, 7 sorts, ultime, une forme ([LUCIFERO.md](LUCIFERO.md), audit canon §11) | **Puissance entière du corps partiel** : épines, cornes épaissies, troisième œil (ch. 324) |
 | Nacht ✅ | Ombre, 11 sorts, ultime, cinq formes ([NACHT.md](NACHT.md)) | Canis → Equus → Felis → Gallus → quatre démons (ch. 270–376) |
 | Zenon | Modèles prêts | 55 % → 100 % → cœur de démon (ch. 238–307) |
 | Zagred | Rien | Caché dans Ronne → corps retrouvé (ch. 196) |

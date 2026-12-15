@@ -2,8 +2,8 @@
 
     python3 tools/create_nacht_assets.py            ecrit geo, textures, animations et sources .bbmodel
 
-Les six corps d'origine (nacht_faust, nacht_unite_*) sont lus, jamais redessines : seuls leurs clips de sorts sont
-ajoutes. Le corps a quatre demons reprend les cubes et la texture de l'Union Canis. Espace des modeles : celui de
+Les six corps de Nacht (nacht_faust, nacht_unite_*) sont dessines dans Blockbench par tools/blockbench/*.js : ce script
+n'y ecrit que les clips. Le corps a quatre demons garde ici ses clips ; ses cubes et sa texture ne sont plus ecrits. Espace des modeles : celui de
 Blockbench, en pixels, le personnage regarde vers -Z, sa droite est vers +X. Aucune dependance.
 """
 
@@ -255,6 +255,16 @@ class Model:
         save(ASSETS / f"animations/{self.name}.animation.json",
              {"format_version": "1.8.0", "animations": {f"animation.{k}": bedrock(*v) for k, v in self.clips.items()}})
         save(SOURCES / f"{self.name}.bbmodel", self.bbmodel(rows))
+
+    def write_clips(self):
+        """Clips seulement, pour un corps redessine dans Blockbench : export GeckoLib et source .bbmodel."""
+        save(ASSETS / f"animations/{self.name}.animation.json",
+             {"format_version": "1.8.0", "animations": {f"animation.{k}": bedrock(*v) for k, v in self.clips.items()}})
+        source = SOURCES / f"{self.name}.bbmodel"
+        model = json.loads(source.read_text(encoding="utf-8"))
+        bones = {g["name"]: g["uuid"] for g in model["groups"]}
+        model["animations"] = [blockbench(self.name, clip, *value, bones) for clip, value in self.clips.items()]
+        source.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     @staticmethod
     def geo_bone(name, bone):
@@ -841,6 +851,8 @@ def hand():
 
 # ------------------------------------------------------------------------------------------------ corps d'origine
 
+# Corps redessines dans Blockbench (tools/blockbench/nacht_unions.js) : le script n'ecrit plus que leurs clips.
+HAND_MADE = {"nacht_unite_four"}
 BODIES = ("nacht_faust", "nacht_unite_canis", "nacht_unite_equus", "nacht_unite_felis", "nacht_unite_gallus")
 
 
@@ -871,6 +883,9 @@ def models():
 
 if __name__ == "__main__":
     for model in models():
+        if model.name in HAND_MADE:
+            model.write_clips()
+            continue
         model.write()
         print(model.name, sum(len(b["cubes"]) for b in model.bones.values()), "cubes")
     for body in BODIES:

@@ -1,6 +1,6 @@
 # Lucifero, Roi démon à 50 % d'incarnation : fiche de conception
 
-Statut : **validée le 2026-12-07, puis implémentée** sur la branche `claude/mystifying-haibt-5b9e27` ; l'ultime vit sur `claude/lucifero-ultimate-d41c4e` jusqu'à sa fusion. Les écarts entre cette fiche et le code sont listés en section 10. Les chiffres sont des valeurs de départ, à régler en jeu.
+Statut : **validée le 2026-12-07, implémentée, sur `main`** (ultime compris). Les écarts entre cette fiche et le code sont listés en section 10. **Audit canon face au manga le 2026-12-15 : section 11**, qui fait foi en cas de désaccord ; forme de pleine puissance en section 12.
 
 Lucifero est le démon le plus haut placé de l'Underworld. Il manie la **magie de gravité**. À 50 % d'incarnation, son corps n'est qu'à moitié formé, et il domine pourtant un champ de bataille entier. Le but est qu'on sente cette puissance dans chaque geste : il ne court pas, il **flotte** ; il ne frappe pas fort, il **écrase**. Tout ce qui l'entoure pèse plus lourd.
 
@@ -20,7 +20,7 @@ Source : `Astas New Devil Union vs Lucifero  Yami Returns 💀 「Black Clover S
 | 1:07-1:08 | Plan aérien rougeoyant : une ville entière enfoncée dans un cratère circulaire à gradins | **Échelle de l'ultime** : un cratère rond, en terrasses, de la taille d'une ville |
 | 1:12, 1:19 | Gros plans du visage : sclère noire, iris bleu glacé luminescent, dents serrées | Yeux lumineux visibles de loin (couche émissive) |
 | 1:21 | Lucifero en l'air, six ailes déployées, Asta écrasé sous lui | Il domine **par la hauteur** |
-| 1:33 | Un anneau noir tourne autour de lui pendant qu'Asta frappe | **Anneau de gravité** défensif |
+| 1:33 | Un anneau noir tourne autour de lui pendant qu'Asta frappe | Défense : dans le manga, c'est l'espace qu'il distord (ch. 318), d'où la **Distorsion de l'espace** (section 11) |
 | 1:34 | Le terrain se dresse en hautes aiguilles de roche autour de lui | Le sol est **arraché vers le haut** |
 | 1:35-1:36 | Asta est projeté en diagonale et s'écrase dans un champ de rochers brisés | **Projection écrasante** dans le sol |
 | 1:36-1:39 | Combat aérien : longue queue fine, robe noire qui flotte, cheveux blancs jusqu'aux genoux | Silhouette : haut nu rayé, bas en robe, queue, cheveux |
@@ -31,7 +31,7 @@ Source : `Astas New Devil Union vs Lucifero  Yami Returns 💀 「Black Clover S
 | 1:52 | Coup de poing au visage ; Asta part au loin à travers une sphère sombre, ondes en arc | **Poing** qui expédie la cible à des dizaines de blocs |
 | 1:56-2:06 | Tous les personnages sont plaqués face contre un sol fissuré, incapables de se relever | **Écrasement de zone** : tout le monde cloué au sol |
 | 2:07-2:08 | Debout, de face, ailes ouvertes ; derrière lui, une lune bordeaux très sombre, presque fondue dans les nuages | Ciel de crépuscule : **l'ambiance de son ultime**. Pas de lune dans le jeu : rendue en disque rouge vif, elle masquait tout (retirée le 2026-12-08 à la demande de l'utilisateur) |
-| 3:14-3:31 | Des pans entiers de château flottent dans le ciel et se disloquent | **Renversement de gravité** : blocs soulevés en l'air |
+| 3:14-3:31 | Des pans entiers de château flottent dans le ciel et se disloquent | Blocs arrachés au sol ; le manga montre des rochers qu'il lance (ch. 328), d'où les **Rochers arrachés** (section 11) |
 | 3:43-3:47 | Des tourbillons sphériques traversent la pierre et laissent des trous parfaitement ronds | **Singularités** qui forent des tunnels propres |
 | 3:50 | Les habitants plaqués au sol, terrifiés | La pression touche même les spectateurs lointains |
 
@@ -57,7 +57,7 @@ Images toutes les 0,5 s de 1:00 à 4:00, puis rafales de 0,1 à 0,2 s sur le poi
 - **Yeux** : sclère noire, **iris bleu glacé luminescent** (couche émissive GeckoLib, visible la nuit).
 - **Cornes** : deux grandes cornes noires qui partent du front, s'enroulent vers l'extérieur puis remontent en pointe, comme des cornes de bélier étirées.
 - **Cheveux** : blancs, raides, jusqu'aux genoux. Trois os en chaîne qui suivent les mouvements avec retard.
-- **Ailes** : **trois paires d'ailes de chauve-souris noires** (six ailes), membranes déchirées sur le bord. Chaque aile a deux os (bras et pointe) : repliées au repos, grandes ouvertes aux attaques et à l'ultime.
+- **Ailes** : **deux paires d'ailes de chauve-souris noires** (quatre ailes, comme dans le manga ; la proposition en prévoyait trois paires), membranes déchirées sur le bord. Chaque aile a deux os (bras et pointe) : repliées au repos, grandes ouvertes aux attaques et à l'ultime.
 - **Queue** : longue queue noire et fine, quatre os, avec une petite pointe.
 - **Mains** : ongles noirs, longs. L'index droit a son propre os, pour le geste signature.
 - **Vêtement** : torse nu. Le bas du corps est une **longue robe noire violacée** qui s'évase et finit en lambeaux. Les jambes existent dans le rig mais restent cachées dessous. La robe a trois os (avant, arrière, ourlet) qui flottent.
@@ -87,8 +87,8 @@ Lucifero se bat **à mains nues**, avec le style Poings et les techniques commun
 | 1 | `kings_finger` | Index du Roi | 25 / 2 s | Il pointe l'index : l'être visé jusqu'à 40 blocs (en vue) est **plaqué au sol à la verticale**. Dégâts 24, puits de 2,5 blocs sous la cible, anneau de fissures au sol. Une cible en l'air est rabattue au sol. | 1:05, 1:48-1:50 |
 | 2 | `gravity_crush` | Pression du Roi démon | 60 / 12 s | **Écrasement de zone** de **64 blocs** autour du point visé pendant 3 s, tout le champ de bataille comme à 1:56 : tous les êtres sont cloués (ni saut, ni vol, ni dash, lenteur extrême), 6 dégâts par seconde. Le sol s'affaisse en une cuvette plate de 38 blocs de rayon et 2,5 de profondeur, entourée de douze cratères secondaires (10 à 16 blocs de rayon) jusqu'au bord de la zone. | 1:56-2:06, 3:50 |
 | 3 | `singularity` | Singularité | 40 / 6 s | Une sphère noire tourbillonnante part en ligne droite sur 48 blocs. Elle **fore un tunnel parfaitement rond** (rayon 1,5) dans tout ce qui n'est pas plus dur que l'obsidienne, aspire les êtres proches de sa trajectoire (18 dégâts par contact), puis implose au bout. **Accroupi, sort tenu : jusqu'à cinq sphères en éventail**, une toutes les 4 ticks, avec entretien en mana comme la rafale des Épées de lumière. | 3:43-3:47 |
-| 4 | `gravity_reversal` | Renversement | 70 / 16 s | Dans un rayon de 10 blocs autour du point visé, **le sol et les êtres s'arrachent vers le ciel** : la croûte du terrain se détache en blocs qui montent en tournoyant, les ennemis flottent, impuissants. Après 2 s, il abaisse la main : tout retombe d'un coup (30 dégâts, cratère, gravats). | 1:34, 3:14-3:31 |
-| 5 | `gravity_ring` | Anneau de gravité | 45 / 14 s | Un anneau noir tourne autour de lui pendant 5 s. Il **dévie les projectiles** et repousse à 6 blocs quiconque frappe au corps à corps, avec un recul sec. Lucifero peut attaquer pendant ce temps. | 1:33 |
+| 4 | `gravity_reversal` | Rochers arrachés (ex-Renversement) | 70 / 16 s | Dans un rayon de 10 blocs autour du point visé, la croûte du terrain se détache en blocs qui montent en tournoyant, pendant que **la gravité cloue au sol** les ennemis de la zone (personne ne flotte depuis l'audit du 2026-12-15). Après 2 s, il abaisse la main : les rochers s'abattent sur eux (30 dégâts, cratère, gravats). | 1:34, ch. 328 |
+| 5 | `gravity_ring` | Distorsion de l'espace (ex-Anneau de gravité) | 45 / 14 s | Une sphère d'espace tordu l'enveloppe pendant 5 s. Elle **dévie les projectiles**, divise par deux les coups au corps à corps et repousse l'agresseur. Lucifero peut attaquer pendant ce temps. | ch. 318, 325 |
 | 6 | `kings_fist` | Poing du Roi démon | 50 / 9 s | Il attire la cible visée (jusqu'à 20 blocs) devant lui par la gravité, puis l'**expédie d'un coup de poing** : 34 dégâts, projection de **40 blocs** (`fistDistance`) à 6 blocs par tick. **Le corps défonce ce qu'il percute** : trou rond de 2,5 blocs de rayon dans chaque mur, 6 dégâts par mur (5 murs au plus), 12 contre un mur trop dur pour céder. Il retombe dans un cratère de 9 blocs de rayon et prend 8 dégâts à l'atterrissage, jamais les dégâts de chute vanilla. Le vol s'arrête avant tout chunk non simulé. De la saisie à l'atterrissage, le champ ne plaque pas la cible. Décisif : éclat d'impact. | 1:52 |
 | 7 | `devil_king_gravity` | Gravité du Roi démon (ultime) | 260 / 75 s, charge 2 s | Cinématique, section 4. | 1:07, 2:07, 3:14 |
 
@@ -180,7 +180,8 @@ La session « Rework de Julius et rangs de puissance supplémentaires » (branch
 
 Il réutilise `NpcCombatGoal` et ses règles communes (posture, parades, endurance, télégraphes, choix de cible), avec ces particularités de kit et de présentation :
 - **il se bat en l'air, à hauteur d'homme** : il flotte à 1,4 bloc du sol (3 avant le 2026-12-08, ce qui rendait le combat vertical) et descend pour les coups de mêlée ;
-- **phrases de combat** : Index du Roi pour ouvrir, Poing du Roi démon contre une cible à mi-distance, Singularité contre une cible lointaine ou à couvert, Écrasement quand deux ennemis ou plus sont proches, Anneau quand il est pressé au corps à corps, Renversement contre un groupe ;
+- **phrases de combat** : Index du Roi pour ouvrir, Poing du Roi démon contre une cible à mi-distance, Singularité contre une cible lointaine ou à couvert, Écrasement quand deux ennemis ou plus sont proches, Distorsion de l'espace quand il est pressé au corps à corps, Rochers arrachés contre un groupe ;
+- **pleine puissance du demi-corps** : une fois par combat, sous 50 % de ses PV (règle commune des formes, section 12) ;
 - **phases** : sous 75 % de PV, l'aura grossit ; sous 40 %, troisième phase. Les phases ne touchent plus ni ses recharges ni son ultime ;
 - **ultime** : règle commune à tous les PNJ (`RpgNpcEntity.mayUseUltimate`) : une fois par combat, sous 75 % de PV, ou dès que deux adversaires ou plus le visent à 32 blocs ;
 - **choix des sorts** : l'Anneau (contre) n'est lancé que sous la menace (coup qui part, cible au contact, riposte ouverte), sinon il vidait la réserve ; un ultime prêt reçoit un bonus de priorité.
@@ -193,6 +194,7 @@ Réglé sur le GameTest `LuciferoDuelTests.luciferoDefeatsYamiAndJuliusTogether`
 - Règles communes ajoutées ou corrigées pour tous les PNJ (détail dans [COMBATS_LONGS.md](COMBATS_LONGS.md)) : choix de cible (adversaire plus entamé ou plus menaçant), contrôles raccourcis par l'écart de rang (Chrono Stasis), soins divisés face à plus fort, régénération de combat seulement après un repli, mana par rang.
 - Statistiques : 720 PV, mêlée 24, Magie +0,39, Force +0,3, Résistance +0,1.
 - Mesure, quatre duels : il gagne à chaque fois avec 47 à 52 % de ses PV (Yami tombe vers t=1 600, Julius vers t=4 500 à 5 200). Le test exige qu'il finisse à 70 % de ses PV ou moins.
+- Mesure après l'audit canon et la pleine puissance du demi-corps (2026-12-15), statistiques inchangées : trois duels gagnés avec 46,5 %, 45,7 % et 56 % de ses PV ; dans le deuxième il prend la forme à t=2 678, à 363/729 ; dans le troisième il ne passe pas sous la moitié et ne la prend pas. Détail dans [TESTING.md](../technique/TESTING.md).
 
 ## 7. Architecture prévue
 
@@ -242,3 +244,76 @@ Aucune nouvelle dépendance. Aucun identifiant existant n'est renommé. Le chang
   - effets : `client/gravity/GravityFx`, `GravityShapes` (formes et aura, dessinées par les passes de `DarkShapes`) et `LuciferoPoses` (clips de sort du joueur, horloge client) ;
   - il n'y a pas de `DevilAuraFx` ;
   - tests : `test/GravityMagicTests` (17 tests). `test/DevilKingTests` (7 tests) est sur la branche de l'ultime.
+
+## 11. Audit canon face au manga (2026-12-15)
+
+Le manga est terminé (ch. 392). Lucifero ne combat **jamais** dans un corps complet : sa puissance passe par Dante (ch. 240–293), puis par Morris (~ch. 304–314), puis par une masse de démons fusionnés (ch. 314–317), enfin par un demi-corps (ch. 317–329). Le mod joue ce demi-corps (« 50 % ») ; les sorts que Dante tire du pouvoir prêté de Lucifero sont acceptés comme ses techniques.
+
+**Sources.** Recherche du 15 décembre 2026 sur le web, en lecture seule ; notes complètes et liens dans le dossier de notes partagé (`lucifero-canon-recherche.md`). Le wiki Fandom refuse la lecture directe : ses pages de chapitre (`Chapter_317` à `Chapter_330`, `Lucifero`, `Dante_Zogratis`, `Magic_Knights_vs._Lucifero`) n'ont été lues qu'à travers les extraits d'un moteur de recherche, complétés par la liste des chapitres de Wikipédia (titres et résumés de volumes), la fiche de Dante sur moegirl et otakusun. Aucun scan n'a été lu. Le chapitre est donc fiable à un chapitre près ; « à vérifier » signale l'absence de source solide. La référence vidéo (section 1) montre l'animé, saison 2, épisode 10 (ch. 316–318) : elle fait foi pour les couleurs, que le manga en noir et blanc ne donne pas.
+
+Verdicts : **conforme** (le manga le montre) ; **adaptation assumée** (inspiré d'une scène, changé pour le jeu, ou voulu par l'utilisateur) ; **à corriger** (corrigé dans ce lot, sauf mention) ; **à retirer**.
+
+### 11.1 Sorts
+
+| Sort (identifiant) | Manga | Mod avant l'audit | Verdict |
+|---|---|---|---|
+| Index du Roi (`kings_finger`) | La gravité tombe « d'un simple geste ». Ch. 318 : il accroît la gravité sur Asta, qui s'enfonce dans un sol qui s'effondre. Le doigt pointé vient de l'animé (vidéo 1:05, 1:48) ; le manga ne le précise pas (à vérifier) | Il pointe : la cible est plaquée à la verticale dans un puits | **Conforme** (geste de l'animé) |
+| Pression du Roi démon (`gravity_crush`) | Ch. 317, 318 et 329 : sa gravité plaque tout le monde au sol. Dante, avec son pouvoir, a un sort nommé « Presence of the Demon King » (ch. 240) : gravité sur une large zone qui plaque l'adversaire et annule les attaques à distance | Écrasement de 64 blocs, 3 s, cuvette et cratères secondaires | **Conforme**. Le nom français reprend celui du sort de Dante |
+| Singularité (`singularity`) | Seul **Dante** la lance, à 80 % (ch. 256, « Gravity Singularity ») : un petit trou noir formé dans la main puis lancé, qui aspire et détruit. Rien de tel chez Lucifero lui-même (à vérifier) | Sphère noire qui fore un tunnel rond, aspire puis implose ; rafale de cinq | **Adaptation assumée** : sort du pouvoir prêté de Lucifero |
+| Rochers arrachés (`gravity_reversal`), ex-« Renversement » | Ch. 328 : il **lance des rochers et un bloc** sur Asta. Dante lance de gros blocs de terre (ch. 243) et comprime la roche (ch. 242). Aucune source pour des ennemis soulevés en l'air ni pour une gravité inversée | Le sol monte en blocs **et les ennemis flottent**, impuissants, 2 s ; tout retombe | **À corriger**, fait : personne ne flotte. Les ennemis de la zone sont plaqués au sol par la gravité pendant que les rochers montent, puis les rochers s'abattent sur eux. Nom changé, identifiant gardé |
+| Distorsion de l'espace (`gravity_ring`), ex-« Anneau de gravité » | Aucun anneau dans le manga. Il **distord l'espace** pour que les coups le manquent (ch. 318 ; Dante à 50 %, ch. 242) et, en pleine puissance, l'enroule **en sphère** autour de lui (ch. 325). Seule l'anti-magie d'Asta le suit | Anneau noir 5 s : projectiles renvoyés, coups au contact divisés par deux et agresseur repoussé | **À corriger**, fait : même règle, mais l'image devient une sphère d'espace tordu autour de lui et le nom suit le manga. Identifiant gardé |
+| Poing du Roi démon (`kings_fist`) | Ch. 318 : un coup de poing expédie Asta au loin ; ch. 322 : Yuno enfoncé dans le sol, garde levée ; ch. 323 : Yami et Nacht projetés | Attire la cible, puis la projette à 40 blocs à travers les murs | **Conforme** pour le coup. L'attraction préalable est une **adaptation assumée** (à vérifier) |
+| Gravité du Roi démon (`devil_king_gravity`), ultime | Lucifero n'a **aucun sort nommé** ni ultime. Ses plus grandes destructions : la base des Taureaux écrasée par la masse (ch. 315), le château éclaté (ch. 314), une moitié géante qui menace la ville (ch. 317). Aucun cratère de la taille d'une ville ; aucun ciel rouge ni crépuscule (le soleil noir du ch. 324 est celui de Yami et Nacht) | Cinématique : il s'élève, index levé, singularité géante, cratère à gradins de 64 blocs sous un ciel de crépuscule | **Adaptation assumée**, gardée telle quelle : l'échelle et le ciel de l'animé ont été demandés et validés par l'utilisateur (sections 1 et 4) |
+
+### 11.2 Mêlée, passifs et aura
+
+| Élément | Manga | Mod | Verdict |
+|---|---|---|---|
+| Mêlée à mains nues | Il se bat aux poings (ch. 319–323), écrase Jack d'un coup sur la tête, broie l'avant-bras de Mereoleona (ch. 319), piétine Asta (ch. 320) | Style Poings commun, coups qui enfoncent la cible | **Conforme** |
+| Coup de pied | Ch. 325 : il brise le genou d'Asta d'un coup de pied | Aucun coup de pied | Écart **voulu** : l'utilisateur ne veut pas de coups de pied pour l'instant (mémoire du projet, 8 décembre) |
+| Parade à main nue | Ch. 318 : il **saisit la lame** d'Asta à mains nues | Parade parfaite habillée en lame saisie | **Conforme** |
+| Lévitation et vol | Ch. 329 : il lévite, puis s'envole pour fuir | Flotte, vole en combat ; le joueur vole contre du mana | **Conforme** |
+| Champ de gravité | Ch. 318 : sa seule présence met tout le monde à genoux, **sauf les capitaines** ; ceux-ci tiennent grâce à Twilight of Valhalla (Rill, ch. 318–319) | Sous Capitaine (puissance 7) : plaqué ; Capitaine et au-dessus : tient, ralenti | **Conforme** : le seuil du Capitaine sort du manga |
+| Projectiles rabattus | « Presence of the Demon King » annule les attaques à distance (ch. 240) | Les projectiles du champ tombent | **Conforme** |
+| Cratères du champ | Le sol s'effondre sous sa gravité (ch. 318) | Cuvettes larges réparties dans le champ | **Adaptation assumée** (échelle validée par l'utilisateur) |
+| Résistance aux coups | Ch. 319–321 : rien ne le coupe ni ne le brûle, Yuno ne l'entaille pas : l'écart de puissance magique le protège. Le Kids' Playground de Yami et Nacht le fait saigner (ch. 324) | Rang `SUPREME_DEVIL` (puissance 9) : l'écart de puissance divise les dégâts reçus (`NpcEndurance`) | **Conforme**, par la règle commune |
+| Régénération | La masse de démons se régénère (ch. 315) ; le demi-corps, à vérifier | Régénération commune de `NpcEndurance` après un repli | **Adaptation assumée** (règle commune) |
+| Pas de dégâts de chute | Non montré | Corps de démon | **Adaptation assumée** |
+| Fusion de démons | Ch. 314 : il fond les démons des niveaux 1 et 2 en une masse géante | Absent | Hors du kit : ce serait une phase de boss du chapitre « L'arbre de Qliphoth », pas une compétence du demi-corps |
+| Déplacement instantané | Ch. 317 : il apparaît d'un coup à côté d'Asta | Dash commun de 10 blocs | **Conforme** |
+| Apparition | Ch. 317 : la chair restante se comprime en sphère, d'où il sort | Il sort d'une sphère noire et descend | **Conforme** dans l'esprit ; la sphère est noire, pas de chair |
+
+### 11.3 Apparence
+
+| Élément | Manga | Mod | Verdict |
+|---|---|---|---|
+| Ailes | Deux paires de chauve-souris | Deux paires (section 10 ; la section 2 en prévoyait trois) | **Conforme** |
+| Cornes | Quatre cornes courbes selon le wiki (confiance moyenne) | Deux grandes cornes, d'après la référence vidéo | **À vérifier** ; une reprise du modèle de base est hors de ce lot |
+| Queue | Jamais citée dans les résumés | Longue queue fine, d'après la vidéo (1:36) | **À vérifier** (vue dans l'animé) |
+| Yeux | Sclère noire, pupilles fendues ; couleur à vérifier (rouge selon des sources faibles) | Sclère noire, iris bleu glacé, d'après la vidéo | **Conforme à l'animé** |
+| Bas du corps | Longue jupe noire | Longue robe noire en lambeaux | **Conforme** |
+| Taille | « Grand et mince », à l'échelle humaine | 2,6 blocs (boss), 2,1 (joueur) | **Conforme** |
+| Peau | Pâle et ridée dans le demi-corps | Gris pâle rayé de noir, d'après la vidéo | **Conforme à l'animé** |
+
+### 11.4 Pleine puissance du demi-corps (ch. 324–329)
+
+**Manga.** Ch. 324 : blessé au bras par l'épée de Yami dans le Kids' Playground, Lucifero admet que des humains peuvent le battre et décide d'utiliser toute la puissance de son demi-corps. Son corps change : **pointes aux épaules et aux coudes, peau lisse, cornes épaissies**, jupe raccourcie au haut des cuisses, **troisième œil** sans iris sur le front, plus de « doigts » sur les ailes (confiance moyenne pour ces trois derniers). Ch. 325 : il distord l'espace en sphère autour de lui et **déchire les ombres du Kids' Playground** ; sa gravité **broie** le bras de Yami et celui de Nacht. Ch. 326 : sa paire d'ailes supérieure devient des bras qui transpercent Yami et Nacht. Il garde cette forme jusqu'à sa chute (ch. 329). Gain de vitesse : à vérifier.
+
+**Mod.** Forme `devil_king_full_power` sur le socle commun (`form/`), section 12.
+
+### 11.5 Ce qui reste à vérifier
+
+Le doigt pointé dans le manga ; une sphère lancée par Lucifero lui-même ; le nombre de cornes ; la queue ; la couleur des yeux ; la régénération du demi-corps ; le partage des événements entre les ch. 326 et 327 ; les noms japonais des sorts de Dante. Une lecture des scans des ch. 317–329 réglerait la plupart de ces points.
+
+## 12. Pleine puissance du demi-corps (forme, 2026-12-15)
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Identifiant | `blackclover:devil_king_full_power`, capacité `StoryUnlock.LUCIFERO_FULL_POWER` | — |
+| Déblocage | Chapitre 12 des chevaliers (« L'arbre de Qliphoth ») et chapitre 8 de l'Enfer (« Le trône de l'Enfer ») | Le combat contre Lucifero (ch. 317–329) |
+| Joueur | Touche `Y`, 25 % de la réserve à l'entrée puis 1,5 % par seconde ; 45 s ; recharge 120 s | Même ordre que l'elfe noir de Patry |
+| PNJ | Règle commune des formes : une fois par combat, sous 50 % de ses PV | Ch. 324 : il la prend quand il est blessé |
+| Dégâts | ×1,25 (sorts et mêlée) | « Toute la puissance » |
+| Entrée | Sphère d'espace distordu de 10 blocs : la Zone de mana des ennemis se déchire (ils la perdent, avec sa recharge), ils sont repoussés hors de la sphère et leurs bras broyés : Faiblesse II et Lenteur de minage II pendant 6 s | Ch. 325 |
+| Modèle | `lucifero_full` : cornes épaissies, pointes aux épaules et aux coudes, troisième œil lumineux sur le front, robe raccourcie au haut des cuisses ; mêmes os et mêmes clips que `lucifero` | Ch. 324 |
+| Non repris | Les ailes changées en bras (ch. 326) : il faudrait un clip de sort à part | — |
