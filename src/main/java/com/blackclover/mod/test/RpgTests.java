@@ -460,6 +460,7 @@ public final class RpgTests {
                 {RpgCharacters.PATRY, RpgRank.CAPTAIN, RpgNpcDefinition.PATRY},
                 {RpgCharacters.JULIUS, RpgRank.CAPTAIN, RpgNpcDefinition.JULIUS},
                 {RpgCharacters.LUCIFERO, RpgRank.WIZARD_KING, RpgNpcDefinition.LUCIFERO},
+                {RpgCharacters.NACHT, RpgRank.GRAND, RpgNpcDefinition.NACHT},
         };
         for (Object[] row : cases) {
             var character = (RpgCharacters.Character) row[0];

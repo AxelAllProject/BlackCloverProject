@@ -154,6 +154,16 @@ public final class ShadowFx {
         if (mc.isPaused()) return;
         clock++;
         for (Active active : ACTIVE) active.age++;
+        // Un lanceur mort ou disparu (tue, retire) ne tient plus son ombre : elle se defait comme a la fin du sort.
+        if (clock % 5 == 0 && mc.player != null) {
+            java.util.Set<Integer> gone = new java.util.HashSet<>();
+            for (Active active : ACTIVE) {
+                if (active.end >= 0 || active.age < 5) continue;
+                var owner = mc.level.getEntity(active.packet.owner());
+                if (owner != null ? !owner.isAlive() : mc.player.position().distanceTo(active.packet.start()) < 48) gone.add(active.packet.owner());
+            }
+            for (int owner : gone) clear(owner, true);
+        }
         ACTIVE.removeIf(active -> active.age > active.life());
         if (clock % 200 == 0) SHIELDS.entrySet().removeIf(entry -> mc.level.getEntity(entry.getKey()) == null);
         ShadowProps.tick();
@@ -391,6 +401,9 @@ public final class ShadowFx {
 
     /** Sillage d'un deplacement par l'ombre : des lambeaux etires a hauteur d'homme. */
     private static void trail(DarkShapes s, Active active, float time) {
+        // Son propre sillage, vu de ses yeux, converge sur la camera en un cone noir.
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && active.packet.owner() == mc.player.getId() && mc.options.getCameraType().isFirstPerson()) return;
         Vec3 from = active.packet.start(), to = active.packet.end();
         float alpha = 1 - Mth.clamp(time / (active.packet.ticks() + FADE), 0, 1);
         float tail = ease(time / active.packet.ticks()) * .7f;

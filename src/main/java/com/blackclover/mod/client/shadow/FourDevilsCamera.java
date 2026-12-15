@@ -134,7 +134,8 @@ public final class FourDevilsCamera {
         } else if (t < MERGE) {
             // Elles plongent sur lui : de trois quarts face, en hauteur.
             float k = smooth(t, PLUNGE, MERGE);
-            at = o.add(d.scale(Mth.lerp(k, 30, 20))).add(right.scale(12)).add(0, Mth.lerp(k, 20, 9), 0);
+            // Hors du cercle des betes (une vingtaine de blocs) : elles passent devant la camera sans la traverser.
+            at = o.add(d.scale(Mth.lerp(k, 40, 30))).add(right.scale(16)).add(0, Mth.lerp(k, 24, 15), 0);
             target = o.add(0, Mth.lerp(k, 9, 3), 0);
             fov = Mth.lerp(k, 74, 60);
         } else if (t < REVEAL_END) {

@@ -129,8 +129,7 @@ public final class CombatRenderEvents {
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
                 pose.mulPose(shoulder);
                 pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
-                if (left) renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
-                else renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+                CharacterPlayerRenderer.drawHand(renderer, pose, event.getMultiBufferSource(), event.getPackedLight(), player, side);
             } finally {
                 pose.popPose();
             }
@@ -206,8 +205,8 @@ public final class CombatRenderEvents {
                 pose.pushPose();
                 try {
                     pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
-                    if (left) renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
-                    else renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+                    CharacterPlayerRenderer.drawHand(renderer, pose, event.getMultiBufferSource(), event.getPackedLight(), player,
+                            left ? HumanoidArm.LEFT : HumanoidArm.RIGHT);
                 } finally {
                     pose.popPose();
                 }
@@ -242,8 +241,7 @@ public final class CombatRenderEvents {
             pose.mulPose(Axis.YP.rotation(sign * .16f + sweep * .60f));
             pose.mulPose(Axis.XP.rotationDegrees(-105 + 23 * extension + 38 * rise));
             pose.mulPose(Axis.ZP.rotation(sign * .18f - mirror * (hand.z + torso.z * .55f) * .60f * weight));
-            if (side == HumanoidArm.RIGHT) renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
-            else renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            CharacterPlayerRenderer.drawHand(renderer, pose, event.getMultiBufferSource(), event.getPackedLight(), player, side);
             pose.popPose();
         }
     }

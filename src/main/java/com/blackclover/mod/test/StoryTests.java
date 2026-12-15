@@ -155,7 +155,8 @@ public final class StoryTests {
         h.assertTrue(StoryLine.hunted(rpg, RpgNpcDefinition.CLOVER_KNIGHT)
                 && StoryLine.spawnChance(rpg, RpgNpcDefinition.CLOVER_KNIGHT) > RpgNpcDefinition.CLOVER_KNIGHT.spawn().chance().get(),
                 "The pact brings ordinary knights");
-        for (RpgNpcDefinition hero : new RpgNpcDefinition[]{RpgNpcDefinition.JULIUS, RpgNpcDefinition.YAMI}) {
+        for (RpgNpcDefinition hero : new RpgNpcDefinition[]{RpgNpcDefinition.JULIUS, RpgNpcDefinition.YAMI,
+                RpgNpcDefinition.NACHT}) {
             h.assertTrue(!StoryLine.hunted(rpg, hero) && StoryLine.spawnChance(rpg, hero) <= hero.spawn().chance().get(),
                     hero + " must not come for a beginner");
         }

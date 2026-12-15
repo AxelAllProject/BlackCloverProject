@@ -109,8 +109,21 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
         @SubscribeEvent
         public static void arm(RenderArmEvent event) {
             String model = model(event.getPlayer());
-            if (model != null) instance.drawArm(event, model);
+            if (model != null && instance.drawArm(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(),
+                    event.getArm(), model)) event.setCanceled(true);
         }
+    }
+
+    /**
+     * Main de premiere personne dessinee hors de {@link RenderArmEvent} (poing ou lame en plein coup) : le bras du modele
+     * du personnage, ou celui du skin s'il n'en a pas.
+     */
+    public static void drawHand(net.minecraft.client.renderer.entity.player.PlayerRenderer renderer, PoseStack pose,
+                                MultiBufferSource buffers, int light, net.minecraft.client.player.AbstractClientPlayer player, HumanoidArm side) {
+        String model = model(player);
+        if (model != null && instance.drawArm(pose, buffers, light, side, model)) return;
+        if (side == HumanoidArm.RIGHT) renderer.renderRightHand(pose, buffers, light, player);
+        else renderer.renderLeftHand(pose, buffers, light, player);
     }
 
     /**
@@ -232,25 +245,23 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
      * Premiere personne : le bras du modele a la place de celui du skin. {@link RenderArmEvent} arrive dans l'espace du
      * modele vanilla, bras au repos ; l'arme portee par l'os du bras vient avec lui.
      */
-    private void drawArm(RenderArmEvent event, String model) {
+    private boolean drawArm(PoseStack pose, MultiBufferSource buffers, int light, HumanoidArm side, String model) {
         current = model;
         var rig = style().rig();
         var body = new Body();
         GeoBone arm = getGeoModel().getBakedModel(getGeoModel().getModelResource(body))
-                .getBone(event.getArm() == HumanoidArm.RIGHT ? rig.armRight() : rig.armLeft()).orElse(null);
-        if (arm == null) return;
-        event.setCanceled(true);
-        PoseStack pose = event.getPoseStack();
+                .getBone(side == HumanoidArm.RIGHT ? rig.armRight() : rig.armLeft()).orElse(null);
+        if (arm == null) return false;
         pose.pushPose();
         pose.scale(-1, -1, 1);
         pose.translate(0, -1.5, 0);
-        drawRest(pose, arm, event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(getGeoModel().getTextureResource(body))),
-                event.getPackedLight());
+        drawRest(pose, arm, buffers.getBuffer(RenderType.entityCutoutNoCull(getGeoModel().getTextureResource(body))), light, true);
         pose.popPose();
+        return true;
     }
 
     /** Os au repos, sans l'animation que le dernier rendu a laissee dedans. */
-    private void drawRest(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light) {
+    private void drawRest(PoseStack pose, GeoBone bone, VertexConsumer buffer, int light, boolean shoulder) {
         pose.pushPose();
         var rest = bone.getInitialSnapshot();
         if (rest != null) {
@@ -260,9 +271,30 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
             pose.mulPose(Axis.XP.rotation(rest.getRotX()));
             pose.translate(-bone.getPivotX() / 16, -bone.getPivotY() / 16, -bone.getPivotZ() / 16);
         }
-        renderCubesOfBone(pose, bone, buffer, light, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
-        for (GeoBone child : bone.getChildBones()) drawRest(pose, child, buffer, light);
+        for (var cube : bone.getCubes()) {
+            // L'epaule (epauliere, pointes) passerait devant la camera : le bras vanilla n'en a pas non plus.
+            if (shoulder && aboveShoulder(cube, bone.getPivotY())) continue;
+            pose.pushPose();
+            renderCube(pose, cube, buffer, light, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
+            pose.popPose();
+        }
+        for (GeoBone child : bone.getChildBones()) drawRest(pose, child, buffer, light, false);
         pose.popPose();
+    }
+
+    /** Cube tout entier a moins de deux pixels sous le pivot de l'epaule, ou au-dessus. */
+    private static boolean aboveShoulder(software.bernie.geckolib.cache.object.GeoCube cube, float pivotY) {
+        float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
+        for (var quad : cube.quads()) {
+            if (quad == null) continue;
+            for (var vertex : quad.vertices()) {
+                low = Math.min(low, vertex.position().y);
+                high = Math.max(high, vertex.position().y);
+            }
+        }
+        if (high <= low) return false;
+        float scale = (float) cube.size().y / (high - low);
+        return low * scale > pivotY - 2;
     }
 
     static final class Model extends BCGeoModel<Body> {
