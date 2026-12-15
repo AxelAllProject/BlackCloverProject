@@ -70,7 +70,7 @@ DARK = {
     "gold": (255, 222, 120), "void": (8, 6, 10), "rim": (255, 246, 214),
 }
 DARK_GLOW = ("gold", "rim")
-DARK_FACE = ("hhhshhhh", "ssssssss", "mmmssmmm", "skgssgks", "skgnngks", "smssssms", "sssiisss", "vssssssv")
+DARK_FACE = ("hhhshhhh", "ssssssss", "mmmssmmm", "skksskks", "skgnngks", "smssssms", "sssiisss", "vssssssv")
 DARK_DESIGNS = {
     "face": DARK_FACE,
     # Peau fendue : la lumiere passe par les fissures.

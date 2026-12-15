@@ -108,7 +108,7 @@ La renommée mesure la réputation de combattant. Elle vient des PNJ vaincus et 
 | **Ki** | Passif | Chapitre 5 | Prévenir d'une attaque dans le dos, esquive améliorée | ⬜ |
 | **Zone de mana** | Actif | Chapitre 9 (Enfer : 5) | Touche dédiée, coût par seconde. Les sorts compatibles partent de n'importe où dans la zone, avec plus de portée et de puissance | ✅ touche **N** |
 | **Magie ultime** | Actif | Chapitre 10 | Variante ultime d'un sort du personnage | ⬜ |
-| **Formes** | Actif | Chapitres 7 à 12 | Propres à chaque personnage (section 6) | ⬜ |
+| **Formes** | Actif | Chapitres 7 à 12 | Propres à chaque personnage (section 6) | Patry ✅, touche **Y** |
 
 Dans le manga, la peau de mana n'est nommée qu'avant le tournoi (~ch. 108) et la zone de mana au ch. 137. La peau de mana arrive plus tôt ici parce que presque tous les chevaliers en ont une sans le savoir, et que le joueur a besoin d'un premier déblocage tôt.
 
@@ -145,7 +145,7 @@ Cette règle vaut pour les personnages **jouables**. Un PNJ nommé que le joueur
 | Personnage | En jeu | Formes à ajouter, dans l'ordre |
 |---|---|---|
 | Julius | Adulte, 10 sorts | Zone de mana (ch. 143) → magie du temps ultime (ch. 389) |
-| Patry | Lumière, 6 sorts, ultime | **Elfe noir**, lumière démoniaque (ch. 197) → protecteur d'Elysia (ch. 265) |
+| Patry ✅ | Lumière, 6 sorts, ultime, deux formes ([PATRY.md](PATRY.md)) | **Elfe noir**, lumière démoniaque (ch. 197) → protecteur d'Elysia (ch. 265) |
 | Yami | Ténèbres, 6 sorts, ultime | Zone de mana et Equinox (ch. 211) → **hôte d'Adramelech** (ch. 385) |
 | Lucifero | 50 %, 7 sorts, ultime | Puissance entière du corps partiel : épines, cornes épaissies (ch. 324) |
 | Nacht | Modèles prêts | Canis → Equus → Felis → Gallus → quatre démons (ch. 270–376) |

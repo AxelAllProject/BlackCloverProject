@@ -71,8 +71,8 @@ public final class LightTechniqueFx {
 
     /** Coeur de la lumiere de l'elfe noir : un noir chaud, cerne de la meme lumiere que Patry (ni violet, ni fumee). */
     static final int INK = 0x0B0907;
-    /** Part de la section laissee au coeur noir, et elargissement du lisere qui le cerne. */
-    private static final float INK_WIDTH = .72f, RIM_WIDTH = 1.32f;
+    /** Part de la section laissee au coeur noir, et elargissement du lisere : d'un trait fin, puis d'un gros volume. */
+    private static final float INK_WIDTH = .72f, RIM_WIDTH = 1.32f, INK_WIDE = .88f, RIM_WIDE = 1.1f;
 
     /** Forme dont on dessine ou recoit l'effet en cours : {@link #axial} y prend ses couleurs. */
     private static LightForm look = LightForm.BASE;
@@ -323,16 +323,16 @@ public final class LightTechniqueFx {
 
     /**
      * Aura d'une forme de Patry : des eclats noirs cernes montent de l'elfe noir, des perles claires derivent autour du
-     * protecteur. Rare et bas a la premiere personne, pour ne pas gener la visee.
+     * protecteur. Rien autour de soi a la premiere personne : un eclat devant l'oeil couvrirait l'ecran.
      */
     private static void aura(Minecraft mc, LivingEntity entity, double intensity) {
         LightForm form = LightForm.of(ClientForms.active(entity.getId()));
-        if (form == LightForm.BASE || entity.isInvisible()) return;
-        boolean own = entity == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+        if (form == LightForm.BASE || entity.isInvisible()
+                || entity == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) return;
         RandomSource random = mc.level.random;
-        if (random.nextDouble() > intensity * (form == LightForm.DARK ? .55 : .35) * (own ? .25 : 1)) return;
-        double angle = random.nextDouble() * Mth.TWO_PI, distance = (own ? 1.1 : .45) + random.nextDouble() * .5;
-        Vec3 at = entity.position().add(Math.cos(angle) * distance, random.nextDouble() * (own ? .4 : 1.7), Math.sin(angle) * distance);
+        if (random.nextDouble() > intensity * (form == LightForm.DARK ? .55 : .35)) return;
+        double angle = random.nextDouble() * Mth.TWO_PI, distance = .45 + random.nextDouble() * .5;
+        Vec3 at = entity.position().add(Math.cos(angle) * distance, random.nextDouble() * 1.7, Math.sin(angle) * distance);
         look = form;
         Vec3 drift = form == LightForm.DARK ? new Vec3(0, .05 + random.nextDouble() * .05, 0)
                 : new Vec3(-Math.sin(angle) * .03, .012, Math.cos(angle) * .03);
@@ -721,8 +721,18 @@ public final class LightTechniqueFx {
         if (axis.lengthSqr() < 1.0e-8 || length <= .01) return;
         color = tint(color, look);
         if (look == LightForm.DARK) {
-            float share = ink ? INK_WIDTH : RIM_WIDTH;
+            // A la premiere personne, l'orbe tenu en main boucherait la vue : il reste petit.
+            if (mesh == orb && ownHand(camera, base)) {
+                length *= .4;
+                width *= .4;
+            }
+            // Le lisere garde a peu pres la meme epaisseur quelle que soit la taille du volume.
+            float wide = Mth.clamp((float) (width - .4) / 1.6f, 0, 1);
+            float share = ink ? Mth.lerp(wide, INK_WIDTH, INK_WIDE) : Mth.lerp(wide, RIM_WIDTH, RIM_WIDE);
             width *= share;
+            // Dans la colonne, le lanceur doit voir sa cible : le volume s'eclaircit autour de lui.
+            if (mesh == column && Minecraft.getInstance().options.getCameraType().isFirstPerson()
+                    && inside(camera, base, axis.normalize(), length, width * .6)) alpha *= ink ? .45f : .2f;
             // Les volumes ronds sont centres sur leur origine : le lisere les entoure de tous les cotes.
             if (mesh == orb || mesh == pearl || mesh == star) length *= share;
             if (ink) {
@@ -740,6 +750,16 @@ public final class LightTechniqueFx {
         }
         CinematicMesh.place(buffer, pose, camera, mesh, base, right, up, forward, width, length, width, 0, color,
                 alpha, minGlow, Math.min(1, white));
+    }
+
+    private static boolean ownHand(Vec3 camera, Vec3 at) {
+        return Minecraft.getInstance().options.getCameraType().isFirstPerson() && at.distanceToSqr(camera) < 4;
+    }
+
+    private static boolean inside(Vec3 camera, Vec3 base, Vec3 axis, double length, double radius) {
+        Vec3 offset = camera.subtract(base);
+        double along = offset.dot(axis);
+        return along > -radius && along < length && offset.subtract(axis.scale(along)).lengthSqr() < radius * radius;
     }
 
     /** Un vecteur unitaire perpendiculaire, horizontal autant que possible. */

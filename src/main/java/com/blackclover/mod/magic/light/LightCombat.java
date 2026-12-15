@@ -488,7 +488,12 @@ public final class LightCombat {
                         && cappedHurt(caster, target, cast.dealt, cap, damage, cast.technique)) {
                     Vec3 push = caster.position().subtract(target.position());
                     if (cast.form == LightForm.DARK && last) reel(caster, target);
-                    else target.knockback((last ? 1.8 : .9) * (cast.form == LightForm.GUARDIAN ? 1.8 : 1), push.x, push.z);
+                    // L'elfe noir garde sa cible a portee du dernier claquement, qui la ramene ; le protecteur la chasse.
+                    else target.knockback((last ? 1.8 : .9) * switch (cast.form) {
+                        case BASE -> 1;
+                        case DARK -> .2;
+                        case GUARDIAN -> 1.8;
+                    }, push.x, push.z);
                     target.hurtMarked = true;
                     impact(level, caster, target.getBoundingBox().getCenter(), 1.0f);
                 }
