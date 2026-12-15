@@ -871,3 +871,5 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
   - **Défaut trouvé à la première capture.** Membres posés sur l'os du côté opposé, à cause du retournement de l'axe X à l'export Bedrock. Le bras en première personne avait disparu.
   - **Planches.** Dans `build/reports/nacht/refonte/`.
   - **GameTests.** `./gradlew --offline runGameTestServer`, 281 tests. Première passe : 3 échecs, tous instables connus et sans lien avec Nacht : `guardianshaftmendsthealliesitcrosses`, `lightswordspiercearestorablehole` et `twoshaftsthesameticklosenocrater`. Tous les tests de Nacht passent.
+    - Deuxième passe : 5 échecs. Les trois mêmes familles, plus `fourdevilscutoncethenstaywithhim` (« Nothing lands before the cut ») et `npcprotectsanattackedally`. D'après le journal, la coupe à 90 blocs de l'ultime a touché des entités d'autres tests encore présentes (Julius, éclaireurs de Spade, zombie du test de protection). C'est une interférence entre tests, sans lien avec les modèles : aucun fichier Java ne change.
+    - Troisième passe : 1 échec, `juliusengagesanenemypatrol` (instable connu).
