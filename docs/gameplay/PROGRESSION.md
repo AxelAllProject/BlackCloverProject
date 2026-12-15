@@ -150,7 +150,7 @@ Cette règle vaut pour les personnages **jouables**. Un PNJ nommé que le joueur
 | Patry ✅ | Lumière, 6 sorts, ultime, deux formes ([PATRY.md](PATRY.md)) | **Elfe noir**, lumière démoniaque (ch. 197) → protecteur d'Elysia (ch. 265) |
 | Yami | Ténèbres, 6 sorts, ultime | Zone de mana et Equinox (ch. 211) → **hôte d'Adramelech** (ch. 385) |
 | Lucifero | 50 %, 7 sorts, ultime | Puissance entière du corps partiel : épines, cornes épaissies (ch. 324) |
-| Nacht | Modèles prêts | Canis → Equus → Felis → Gallus → quatre démons (ch. 270–376) |
+| Nacht ✅ | Ombre, 11 sorts, ultime, cinq formes ([NACHT.md](NACHT.md)) | Canis → Equus → Felis → Gallus → quatre démons (ch. 270–376) |
 | Zenon | Modèles prêts | 55 % → 100 % → cœur de démon (ch. 238–307) |
 | Zagred | Rien | Caché dans Ronne → corps retrouvé (ch. 196) |
 | Lucius | Rien | Base → clones → Wizard Emperor → noyau exposé (ch. 331–389) |

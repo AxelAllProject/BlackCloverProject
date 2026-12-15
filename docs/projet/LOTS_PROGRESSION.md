@@ -13,7 +13,7 @@ Suite de [PROGRESSION.md](../gameplay/PROGRESSION.md). Chaque lot est un prompt 
 | **E** (Patry ✅) | Patry complet (elfe noir), Baro | D | chapitre 5 |
 | **F** | Troisième Œil : Vetto, puis Fana, puis Rhya, un par un | E | chapitres 6 à 8 |
 | **G** | Zagred et les elfes réincarnés | B, F | chapitre 9, paix avec les elfes |
-| **H** | Nacht complet | B | personnage jouable |
+| **H** ✅ | Nacht complet | B | personnage jouable |
 | **I** | Disciples noirs, Zenon, Dante, Vanica | G | chapitres 10 et 11 ; 7 de l'Enfer |
 | **J** | Démons, Lilith et Naamah, Lucifero complet | I | chapitre 12 ; 8 de l'Enfer |
 | **K** | Paladins, Lucius et ses phases | J | chapitre 13 ; 9 de l'Enfer |
@@ -99,6 +99,8 @@ Fait le 14 décembre 2026 : les deux formes de Patry, joueur et PNJ ([PATRY.md](
 ### Lot H : Nacht
 
 > Nacht jouable et PNJ. Modèles prêts dans `blockbench/nacht_*.bbmodel`, sorts proposés dans `docs/lore/LORE_nacht_sorts.md`. Quatre Unions, puis l'Union à quatre démons. Les Unions s'ouvrent une par une.
+
+Fait : [NACHT.md](../gameplay/NACHT.md). Le système de formes (`form/`) qu'il a posé sert déjà à Patry.
 
 ### Lot I : la Triade noire
 

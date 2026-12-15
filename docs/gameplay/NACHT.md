@@ -24,6 +24,8 @@ Les six corps existants sont repris tels quels : `nacht_faust`, `nacht_unite_can
 | `nacht_tomb` | Tombeau en deux moitiés et sa stèle à runes |
 | `nacht_shadow_hand` | Main d'ombre |
 
+Blockbench (MCP) était fermé pendant le lot : tout a été fait par script sur les `.bbmodel` et leurs exports. Aucun modèle existant n'a été retouché : les captures en jeu n'ont montré de défaut dans aucun des six corps.
+
 Les clips de sorts sont ajoutés aux six corps : un clip par sort, du même nom partout. Les os `arm_right`, `arm_left`, `leg_right` et `leg_left` de ces modèles désignent le côté opposé du corps (erreur de nom à l'origine, invisible en jeu) : le rig de mêlée les croise, rien n'est renommé.
 
 ## 3. Les sorts
@@ -44,7 +46,13 @@ Magie `blackclover:shadow`, grimoire `nacht_grimoire`, trèfle à trois feuilles
 | 10 | **Monument d'expiation** `monument_of_atonement` | 150 | 60 s | Un tombeau se referme sur lui et sa cible (16 blocs). Quatre secondes sans lumière : la cible ne peut rien faire ni être touchée par un autre, lui non plus ; 60 dégâts à la fermeture du sceau |
 | 11 | **Union des quatre démons** `unite_four_devils` | 260 | 90 s | Ultime, section 5 |
 
-◆ part du point visé dans la **Zone de mana**. Les durées d'entrave suivent l'écart de rang, comme tous les contrôles du mod.
+◆ part du point visé dans la **Zone de mana**. Hors de la Zone, l'ombre de l'Entrave court au sol de ses pieds jusqu'au point visé (2,5 blocs par tick) avant de s'ouvrir. Les durées d'entrave suivent l'écart de rang, comme tous les contrôles du mod. Un être relâché d'une entrave ne peut pas être repris avant 1,5 s.
+
+Précisions de jeu :
+
+- **Jardin sombre** : un tiers des dégâts à la saisie, deux tiers au rejet.
+- **Monument** : les dégâts du sceau suivent le temps réellement tenu ; une cible de rang supérieur, qui s'en libère plus tôt, en reçoit moins.
+- Les sons sont ceux du jeu de base (aucun fichier son ajouté).
 
 Nacht n'a pas de jauge de « puissance démoniaque » : le mana, la durée et la recharge des formes suffisent à les limiter. Les Unions à deux et trois démons du manga ne sont pas codées.
 
@@ -58,7 +66,7 @@ Le premier appui sur le sort prend la forme **et** lance sa capacité. Pendant l
 | **Equus** (Slotos) | 30 s | 40 s | Armure de château, deux boucliers | Dégâts reçus ×0,5, aucun recul, plus lent de 15 %. Insensible au champ de gravité de Lucifero |
 | **Felis** (Plumede) | 30 s | 30 s | Masque de chat, griffes | Vitesse +45 %, saut plus haut, pas de dégâts de chute. Voit les êtres proches à travers les murs |
 | **Gallus** (Walgner) | 30 s | 40 s | Haut-de-forme, ailes | Plane : chute lente, élan vers l'avant en sautant. Puissance ×1,15 |
-| **Quatre démons** | 45 s | 90 s | Cape, huit cornes, boucliers, épée | Section 5 |
+| **Quatre démons** | 45 s | 30 s | Cape, huit cornes, boucliers, épée | Section 5 ; le sort de l'ultime garde sa recharge de 90 s |
 
 Une seule forme à la fois. Elle finit à son terme, à la mort, au changement de dimension, à la déconnexion et au changement de magie.
 
@@ -88,7 +96,7 @@ Cinématique selon [GUIDE_01](../guides/GUIDE_01_ULTIMES_CINEMATIQUES.md) : le s
 | 7 s | **Une seule taille** : une lame d'ombre de 60 blocs de large part devant lui sur 96 blocs | 90 dégâts, une tranchée ouverte d'un coup, sans file de blocs |
 | 8,5 s | La poussière retombe, il est debout, quatre boucliers autour de lui | Il est libre, la forme reste |
 
-**La forme**, 45 s : puissance ×1,4, dégâts reçus ×0,6, vitesse +25 %, aucun recul. Ses **quatre boucliers** arrêtent chacun un coup entier, puis se reforment en 6 s. Sa mêlée passe à l'**épée d'ombre**, sans objet en main. Les capacités des quatre Unions restent lançables, sans quitter la forme.
+**La forme**, 45 s : puissance ×1,4, dégâts reçus ×0,6, vitesse +25 %, aucun recul. Ses **quatre boucliers** arrêtent chacun un coup, jusqu'à 40 dégâts (le reste passe), puis se reforment en 6 s. Sa mêlée passe à l'**épée d'ombre**, sans objet en main. Les capacités des Unions **débloquées** restent lançables, sans quitter la forme.
 
 ## 6. Le PNJ
 
@@ -116,4 +124,16 @@ Comme Yami et Julius, il ne vient jamais pour un exploit de faction : un débuta
 | `network/ShadowFxPacket`, `network/FourDevilsPacket` | Effets et cinématique |
 | `client/shadow/` | Formes d'ombre, obscurité, cinématique |
 
-Tests : `ShadowMagicTests`, `NachtFormTests`, `FourDevilsTests`, `NachtNpcTests`.
+Côté client, `client/shadow/` : `ShadowFx` (formes, ombres, boucliers, perception à travers les murs), `ShadowStain` (tache au sol), `ShadowProps` (mains, tombeau, coq, bêtes : modèles Blockbench sans entité), `FourDevilsClient` et `FourDevilsCamera` (cinématique, sept plans, accroupi pour passer). Les corps de Nacht sont dessinés par `CharacterPlayerRenderer` à partir de `CharacterStyles`, qui sert aussi aux autres personnages à modèle propre.
+
+Tests : `NachtTests` (dix-sept GameTests en lots `nacht_*` : chaque sort, chaque Union, leurs fins, l'ultime, le PNJ, l'ordre des déblocages, les paquets), une ligne dans `RpgTests` (grade de départ du personnage jouable) et dans `StoryTests` (il ne vient pas pour un débutant).
+
+## 8. Vérifié en jeu
+
+Captures client à la première et à la troisième personne de chaque sort, de chaque forme et de l'ultime, regardées une par une ; planches gardées dans `build/reports/nacht/`. Défauts trouvés et corrigés :
+
+- à la première personne, le bras du modèle ne suivait pas les coups de poing ni d'épée (`CharacterPlayerRenderer.drawHand`, commun à tous les personnages à modèle propre) ;
+- l'épaulière de la forme à quatre démons passait devant la caméra : le bras de première personne n'a plus d'épaule, comme le bras vanilla ;
+- les ombres d'un lanceur tué restaient affichées ;
+- le plan de la plongée des démons traversait leurs corps ;
+- son propre sillage de Plongée formait un cône noir devant ses yeux.
