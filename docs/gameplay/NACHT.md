@@ -13,18 +13,49 @@ Deux règles de lecture à l'écran :
 
 ## 2. Modèles
 
-Les six corps existants sont repris tels quels : `nacht_faust`, `nacht_unite_canis`, `nacht_unite_equus`, `nacht_unite_felis`, `nacht_unite_gallus` et `nacht_grimoire`. `tools/create_nacht_assets.py` ajoute ce qui manquait, sans toucher à leurs cubes ni à leurs textures :
+Les corps de Nacht (`nacht_faust` et les cinq formes `nacht_unite_*`) ont été redessinés dans Blockbench le 15 décembre 2026 (voir plus bas). `nacht_grimoire` est repris tel quel. `tools/create_nacht_assets.py` écrit les clips de ces corps et les modèles annexes, sans toucher aux cubes ni aux textures des corps :
 
 | Fichier | Contenu |
 |---|---|
-| `nacht_unite_four` | Corps à quatre démons : buste et jambes de la lignée Canis, longue cape, coiffe à huit cornes, quatre boucliers flottants (os `shield_1` à `shield_4`), épée d'ombre (os `weapon`) |
 | `nacht_canis_clone` | Clone à tête de chien de la meute |
 | `nacht_beast_canis`, `_equus`, `_felis`, `_gallus` | Les quatre démons : Gimodelo, Slotos, Plumede et Walgner |
 | `nacht_rooster` | Carapace de coq du cri |
 | `nacht_tomb` | Tombeau en deux moitiés et sa stèle à runes |
 | `nacht_shadow_hand` | Main d'ombre |
 
-Blockbench (MCP) était fermé pendant le lot : tout a été fait par script sur les `.bbmodel` et leurs exports. Aucun modèle existant n'a été retouché : les captures en jeu n'ont montré de défaut dans aucun des six corps.
+### Refonte dans Blockbench
+
+Les corps sont construits dans Blockbench par trois scripts de `tools/blockbench/`, lancés dans l'application sur le `.bbmodel` ouvert. Les os, leurs pivots et les clips de chaque corps sont gardés.
+
+- `nacht_kit.js` : outils communs (cubes à UV par face, rangement dans la texture, matières peintes, masque d'émission, export).
+- `nacht_faust.js` : le corps de base, et la fonction `NachtBody` reprise par les formes.
+- `nacht_unions.js` : les cinq formes.
+
+Textures : 256 px pour 128 unités d'UV, soit deux texels par pixel du modèle.
+
+**Base.** Elle suit l'apparence du lore :
+- queue de cheval haute ;
+- yeux bleu clair ;
+- cape grise à capuche baissée ;
+- veste sombre à col haut et quatre boutons ;
+- quatre ceintures bleues, et deux ceintures de cuir portant la sacoche du grimoire à gauche ;
+- cordon aux quatre reliques ;
+- cicatrice au poignet gauche ;
+- bottes claires à quatre sangles croisées.
+
+**Formes.** Leurs habits gardent les volumes de la base, passés aux couleurs de l'ombre, avec des reflets `#8FA6C8`.
+
+| Forme | Silhouette |
+|---|---|
+| Canis | Chapeau à oreilles de chien, fourrure aux épaules et en cape, collier clouté à chaîne brisée, gants griffus, queue |
+| Equus | Heaume-tour à créneaux et visière, porte de château sur le torse, épaulières en tours, deux grands boucliers-tours flottants (os racine) |
+| Felis | Capuche à oreilles de chat, écharpe sur la bouche et ses pans, bandes bleues aux bras et aux jambes, griffes, queue |
+| Gallus | Haut-de-forme à ruban rouge et plume, masque à bec aux yeux dorés, collerette de plumes, deux grandes ailes en plumes, longue queue |
+| Quatre démons | Couronne de huit cornes, yeux lumineux, armure à lignes lumineuses, longue cape aux plumes, quatre boucliers à l'emblème de chaque démon, grande épée d'ombre (os `weapon`) |
+
+Seule la forme à quatre démons a un masque d'émission (`nacht_unite_four_glowmask.png`), comme avant.
+
+L'export Bedrock retourne l'axe X de Blockbench. Chaque cube doit donc être posé sur l'os de son propre côté : `arm_left`, `leg_left` et `wing_left` sont en +X, c'est-à-dire du côté droit de Nacht. Sinon les membres tournent autour de l'épaule opposée, et le bras de la première personne sort de l'écran.
 
 Les clips de sorts sont ajoutés aux six corps : un clip par sort, du même nom partout. Les os `arm_right`, `arm_left`, `leg_right` et `leg_left` de ces modèles désignent le côté opposé du corps (erreur de nom à l'origine, invisible en jeu) : le rig de mêlée les croise, rien n'est renommé.
 

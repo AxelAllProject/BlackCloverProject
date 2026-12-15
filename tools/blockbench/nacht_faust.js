@@ -1,9 +1,11 @@
 // Nacht Faust, corps de base (joueur et PNJ). A executer dans Blockbench apres nacht_kit.js,
 // sur le projet blockbench/nacht_faust.bbmodel ouvert : les os, leurs pivots et les clips sont gardes.
 // Apparence : docs/lore/LORE_nacht_sorts.md, section Apparence.
+// Definit aussi window.NachtBody(options), repris par les Unions (nacht_unions.js) :
+//   colors : couleurs remplacees, skip : prefixes de noms de cubes a ne pas poser, size/uv : texture.
 (function () {
     const K = window.NachtKit, H = K.hex;
-    const C = {
+    window.NachtColors = () => ({
         skin: H('#ecc6a6'), skinShade: H('#c99b80'), blush: H('#e0a690'), lip: H('#b98275'),
         hair: H('#17181f'), hairSheen: H('#46506a'), hairDeep: H('#0b0b10'),
         jacket: H('#20253a'), jacketLight: H('#323a55'), jacketDark: H('#121524'), seam: H('#0c0e18'),
@@ -14,8 +16,11 @@
         leather: H('#5b3e2a'), leatherLight: H('#7b583d'), leatherDark: H('#3c281b'), gold: H('#d4ad4c'),
         eyeWhite: H('#f6f4f2'), iris: H('#9fdcf7'), irisDark: H('#4f9fd6'), pupil: H('#1e3550'), lash: H('#1b1416'),
         brow: H('#2b2224'), cord: H('#3a2a22'),
-    };
-    const m = K.model(256, 128);
+    });
+    window.NachtBody = function (opts = {}) {
+    const C = Object.assign(window.NachtColors(), opts.colors || {});
+    const m = K.model(opts.size || 256, opts.uv || 128);
+    m.C = C;
     const CAPE_TILT = window.NACHT_CAPE_TILT || -1;
     const TAIL_TILT = window.NACHT_TAIL_TILT || -1;
     const outer = b => (b.face === 'east') !== !!b.cube.mirrored;
@@ -53,6 +58,8 @@
             if (inner === 9) { b.set(ix, 8, C.pupil); b.set(ix + 1, 8, C.irisDark); }
             b.set(ix, 7, K.mix(C.iris, C.eyeWhite, .5));
             b.hline(9, K.mul(C.skin, .9), x0, x0 + 4);
+            // forme a quatre demons : iris et pupilles lumineux, repris dans le masque d'emission
+            if (opts.eyeGlow) { b.glow(ix, 7, opts.eyeGlow); b.glow(ix + 1, 7, opts.eyeGlow); b.glow(ix, 8, K.mul(opts.eyeGlow, .8)); b.glow(ix + 1, 8, K.mul(opts.eyeGlow, .8)); }
         }
         // nez, joues, bouche
         b.set(7, 9, K.mul(C.skin, .93)); b.set(7, 10, C.skinShade); b.set(6, 10, K.mul(C.skin, .95));
@@ -238,6 +245,10 @@
             {origin: [1.95, y + 0.2, 0], rotation: [0, 0, i % 2 ? -7 : 7]}));
     }
 
-    window.NachtFaust = m;
-    return K.apply(m, 'nacht_faust.png');
+    const skip = opts.skip || [];
+    m.cubes = m.cubes.filter(c => !skip.some(p => c.name === p || (p.endsWith('*') && c.name.startsWith(p.slice(0, -1)))));
+    return m;
+    };
+    if (window.NACHT_LIBRARY_ONLY) return 'library';
+    return K.apply(window.NachtBody(), 'nacht_faust.png');
 })();

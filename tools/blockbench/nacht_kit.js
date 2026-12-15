@@ -16,7 +16,7 @@
 
     /** Un modele en cours : liste de cubes, texture, densite (texels par unite). */
     K.model = function (size, uvSize) {
-        const m = {size, uvSize, density: size / uvSize, cubes: [], img: new ImageData(size, size)};
+        const m = {size, uvSize, density: size / uvSize, cubes: [], img: new ImageData(size, size), glowImg: new ImageData(size, size), glowUsed: false};
         m.cube = (name, bone, from, to, paint, opt = {}) => {
             m.cubes.push(Object.assign({name, bone, from, to, paint}, opt));
             return m;
@@ -70,6 +70,16 @@
             if (a >= .999 || d[i + 3] === 0) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] === undefined ? 255 : c[3]; return; }
             d[i] = d[i] + (c[0] - d[i]) * a; d[i + 1] = d[i + 1] + (c[1] - d[i + 1]) * a; d[i + 2] = d[i + 2] + (c[2] - d[i + 2]) * a;
         };
+        /** Pixel lumineux : peint sur la texture et repris dans le masque d'emission (<nom>_glowmask.png). */
+        b.glow = (x, y, c) => {
+            b.set(x, y, c);
+            x = Math.round(x); y = Math.round(y);
+            if (x < 0 || y < 0 || x >= r.w || y >= r.h) return;
+            const g = m.glowImg.data, i = ((r.y + y) * W + r.x + x) * 4;
+            g[i] = d[i]; g[i + 1] = d[i + 1]; g[i + 2] = d[i + 2]; g[i + 3] = 255;
+            m.glowUsed = true;
+        };
+        b.glowRect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.glow(x + i, y + j, c); };
         b.clear = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= r.w || y >= r.h) return; d[((r.y + y) * W + r.x + x) * 4 + 3] = 0; };
         b.rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.set(x + i, y + j, c); };
         b.shadeRect = (x, y, w, h, k) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const px = Math.round(x + i), py = Math.round(y + j); if (px < 0 || py < 0 || px >= r.w || py >= r.h) continue; b.set(px, py, K.mul(b.get(px, py), k)); } };
@@ -162,7 +172,14 @@
             }
         }
         Canvas.updateAll();
-        return {cubes: Cube.all.length, texture: tex.name, used: m.rects.length};
+        if (m.glowUsed) {
+            const g = document.createElement('canvas');
+            g.width = g.height = m.size;
+            g.getContext('2d').putImageData(m.glowImg, 0, 0);
+            m.glowURL = g.toDataURL();
+        }
+        K.last = m;
+        return {cubes: Cube.all.length, texture: tex.name, used: m.rects.length, glow: m.glowUsed};
     };
     /** Ecrit la geometrie, la texture et la source Blockbench du projet ouvert. */
     K.export = function (fs, root, name, textureFolder) {
@@ -172,7 +189,13 @@
         const png = tex.getBase64 ? tex.getBase64() : tex.source.replace(/^data:image\/png;base64,/, '');
         fs.writeFileSync(root + '/src/main/resources/assets/blackclover/textures/' + textureFolder + '/' + name + '.png', Buffer.from(png, 'base64'));
         fs.writeFileSync(root + '/blockbench/' + name + '.bbmodel', Codecs.project.compile({compressed: false}));
-        return {geo: geo.length, png: png.length};
+        let glow = 0;
+        if (K.last && K.last.glowURL) {
+            const data = K.last.glowURL.split(',')[1];
+            fs.writeFileSync(root + '/src/main/resources/assets/blackclover/textures/' + textureFolder + '/' + name + '_glowmask.png', Buffer.from(data, 'base64'));
+            glow = data.length;
+        }
+        return {geo: geo.length, png: png.length, glow};
     };
     window.NachtKit = K;
     return 'kit';
