@@ -194,6 +194,7 @@ Réglé sur le GameTest `LuciferoDuelTests.luciferoDefeatsYamiAndJuliusTogether`
 - Règles communes ajoutées ou corrigées pour tous les PNJ (détail dans [COMBATS_LONGS.md](COMBATS_LONGS.md)) : choix de cible (adversaire plus entamé ou plus menaçant), contrôles raccourcis par l'écart de rang (Chrono Stasis), soins divisés face à plus fort, régénération de combat seulement après un repli, mana par rang.
 - Statistiques : 720 PV, mêlée 24, Magie +0,39, Force +0,3, Résistance +0,1.
 - Mesure, quatre duels : il gagne à chaque fois avec 47 à 52 % de ses PV (Yami tombe vers t=1 600, Julius vers t=4 500 à 5 200). Le test exige qu'il finisse à 70 % de ses PV ou moins.
+- Mesure après l'audit canon et la pleine puissance du demi-corps (2026-12-15), statistiques inchangées : trois duels gagnés avec 46,5 %, 45,7 % et 56 % de ses PV ; dans le deuxième il prend la forme à t=2 678, à 363/729 ; dans le troisième il ne passe pas sous la moitié et ne la prend pas. Détail dans [TESTING.md](../technique/TESTING.md).
 
 ## 7. Architecture prévue
 
