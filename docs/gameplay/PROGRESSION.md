@@ -38,7 +38,7 @@ Poids sur 1 000. ✅ ouvert aujourd'hui, ⬜ attend ses personnages.
 | 1 ✅ | L'examen des chevaliers | 1 (1–10) | Bandits, puis **Revchi** ✅ | 30 | Première robe |
 | 2 ✅ | Premières missions | 1 (1–10) | Bandits, éclaireurs, puis **Heath Grice** ✅ | 40 | |
 | 3 ✅ | Le donjon | 2 (11–21) | Mages de Diamond, un capitaine, puis **Lotus** et **Mars** ✅ | 60 | **Peau de mana** |
-| 4 ⬜ | L'attaque de la capitale | 3 (22–37) | Morts-vivants, Rades, Catherine, Valtos, Sally | 60 | |
+| 4 ✅ | L'attaque de la capitale | 3 (22–37) | **Catherine**, **Valtos**, **Sally**, puis la vague de morts-vivants et **Rades** ✅ | 60 | |
 | 5 ⬜ | L'Œil du Soleil de minuit | 4 (38–56) | Baro, mages encapuchonnés, Patry sous le nom de « Licht » | 70 | Ki |
 | 6 ⬜ | Le temple sous-marin | 5 (57–74) | Vetto | 70 | |
 | 7 ⬜ | La forêt des sorcières | 6 (75–101) | Généraux de Diamond, Ladros, Fana | 70 | Première forme |
@@ -49,7 +49,7 @@ Poids sur 1 000. ✅ ouvert aujourd'hui, ⬜ attend ses personnages.
 | 12 ⬜ | L'arbre de Qliphoth | 10 (311–331) | Lilith, Naamah, **Lucifero** | 120 | Forme finale |
 | 13 ⬜ | Le Jour du Jugement | 11 (332–392) | Paladins, clones, **Lucius** | 120 | Fin de l'histoire |
 
-Les quatre boss des chapitres 1 à 3 sont décrits dans [PREMIERS_BOSS.md](PREMIERS_BOSS.md) : quand ils viennent, leurs sorts, et le joueur contre lequel ils ont été mesurés.
+Les quatre boss des chapitres 1 à 3 sont décrits dans [PREMIERS_BOSS.md](PREMIERS_BOSS.md) : quand ils viennent, leurs sorts, et le joueur contre lequel ils ont été mesurés. Le chapitre 4, ses trois mages, l'événement de l'attaque et Rades sont dans [ATTAQUE_CAPITALE.md](ATTAQUE_CAPITALE.md).
 
 ### 3.2 Enfer
 
@@ -168,7 +168,7 @@ Entre deux personnages connus, le joueur croise des mages sans nom. Ils font l'X
 | Garde de Diamond ✅ | `diamond_mages` | Supérieur | terre, foudre | 1+ | 3, 7 |
 | Disciple de glace de Heath ✅ | `eye_of_the_midnight_sun` | Junior | glace | 5+ | 2 |
 | Mage encapuchonné de l'Œil ✅ | `eye_of_the_midnight_sun` | Intermédiaire | vent, terre, foudre | 12+ | 4–8 |
-| Mort-vivant de Rades | `eye_of_the_midnight_sun` | Apprenti | aucune | | 4 |
+| Mort-vivant de Rades ✅ | `eye_of_the_midnight_sun` | Apprenti | aucune | 12+ | 4 |
 | Elfe réincarné | `elf_apostles` | Grand | variable | | 9 |
 | Disciple noir | `dark_disciples` | Vice-capitaine | démoniaque, 40 % | | 10–11 |
 | Démon inférieur, démon moyen | `underworld_devils` | Démon inf., moyen | griffes, souffle | | 11–12 |
@@ -245,6 +245,6 @@ Licht n'avait ni modèle dédié en jeu ni vraies attaques. Il n'apparaît plus,
 
 **Ajouter un exploit à un chapitre déjà ouvert** : marquer la ligne `addedLater`. Un chapitre terminé le reste, garde ses capacités et n'en bloque aucun autre ; l'exploit se rattrape. Détail dans [PREMIERS_BOSS.md](PREMIERS_BOSS.md#ajouter-un-exploit-à-un-chapitre-déjà-ouvert).
 
-**Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover fame <joueur> <quantité>` ajoute de la renommée, `/blackclover unlock <joueur> <mana_skin|mana_zone>` accorde une capacité sans l'histoire (`/blackclover reset` la retire). En jeu, `J` puis l'onglet **Histoire**.
+**Essayer** : `/blackclover chapter <joueur>` termine le chapitre en cours, `/blackclover capital <joueur> start|stop` lance ou arrête l'attaque de la capitale, `/blackclover fame <joueur> <quantité>` ajoute de la renommée, `/blackclover unlock <joueur> <mana_skin|mana_zone>` accorde une capacité sans l'histoire (`/blackclover reset` la retire). En jeu, `J` puis l'onglet **Histoire**.
 
 Les sauvegardes d'avant s'ouvrent sans conversion : renommée et victoires par faction partent de zéro, le niveau, le rang et les biomes déjà obtenus comptent.

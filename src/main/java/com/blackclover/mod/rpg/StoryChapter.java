@@ -17,7 +17,7 @@ public enum StoryChapter {
     ENTRANCE_EXAM(StoryCamp.KNIGHTS, true, 30),
     FIRST_MISSIONS(StoryCamp.KNIGHTS, true, 40),
     DUNGEON(StoryCamp.KNIGHTS, true, 60, StoryUnlock.MANA_SKIN, StoryUnlock.UNION_CANIS),
-    CAPITAL_ATTACK(StoryCamp.KNIGHTS, false, 60),
+    CAPITAL_ATTACK(StoryCamp.KNIGHTS, true, 60),
     MIDNIGHT_SUN(StoryCamp.KNIGHTS, false, 70),
     UNDERWATER_TEMPLE(StoryCamp.KNIGHTS, false, 70),
     WITCHES_FOREST(StoryCamp.KNIGHTS, false, 70, StoryUnlock.PATRY_DARK_ELF, StoryUnlock.UNION_EQUUS),

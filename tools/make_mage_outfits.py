@@ -478,6 +478,69 @@ def hooded(s, variant):
                 s.hat.erase(part, x, y)
 
 
+# ------------------------------------------------------------------ morts de Rades (docs/gameplay/ATTAQUE_CAPITALE.md)
+
+DEAD_SKINS = [rgb(0x8E9C84), rgb(0x7F8C78), rgb(0x9AA090)]
+WRAITH_EYE = rgb(0xA8F0C8)
+DIGITS = {1: [" a", "aa", " a", " a", "aaa"], 2: ["aa ", "  a", " a ", "a  ", "aaa"], 3: ["aa ", "  a", " a ", "  a", "aa "],
+          4: ["a a", "a a", "aaa", "  a", "  a"]}
+
+
+def dead_face(s, skin):
+    """Visage creuse, yeux vides ou luit la magie de Rades, bouche cousue."""
+    face(s, skin, WRAITH_EYE, shade(skin, .55), mouth=False)
+    for x in (1, 2, 5, 6):
+        s.head.dot("front", x, 4, WRAITH_EYE, 1.05 if x in (2, 5) else .7)
+        s.head.dot("front", x, 5, shade(skin, .6))
+    for x in range(2, 6):
+        s.head.dot("front", x, 6, rgb(0x3A2E2A), 1 if x % 2 else .7)
+
+
+def rags(s, cloth, holes=.18):
+    """Trous dans les vetements : la peau morte apparait dessous."""
+    for box in (s.body, *s.arms, *s.legs):
+        for name in ("front", "back", "left", "right"):
+            u, v, w, h = box.rects[name]
+            for x in range(w):
+                for y in range(h):
+                    if box.c.rng.random() < holes:
+                        box.dot(name, x, y, s.dead_skin, .8 + box.c.rng.uniform(-.1, .1))
+
+
+def undead(s, variant):
+    skin = s.dead_skin = DEAD_SKINS[variant]
+    cloth = rgb((0x5A4E3E, 0x3F4A52, 0x6A5046)[variant])
+    dress(s, cloth, shade(cloth, .9), rgb((0x3E3830, 0x2E3238, 0x4A3A30)[variant]), skin, belt=rgb(0x3A2E26), buckle=rgb(0x6E6458),
+          skin=skin, boot_rows=2)
+    rags(s, cloth)
+    # Terre sur les jambes et les mains : ils sortent du sol.
+    for leg in s.legs:
+        for face_, x, y in list(leg.wrap(10)) + list(leg.wrap(11)):
+            leg.dot(face_, x, y, rgb(0x4A3A2A), .9)
+    dead_face(s, skin)
+    hair(s, rgb((0x4A4038, 0x2E2A2A, 0x7A746A)[variant]), ("wild", "crop", "long")[variant])
+
+
+def corpse(s, number):
+    """Mort numerote : il garde la tenue de sa vie d'avant, et son numero peint sur la poitrine."""
+    skin = s.dead_skin = DEAD_SKINS[number % 3]
+    tops = {0: 0x4A4A52, 1: 0x2E3E5C, 2: 0x5C2E3A, 3: 0x3E5236, 4: 0x22222A}
+    top = rgb(tops[number])
+    dress(s, top, shade(top, .9), rgb(0x2A282E), rgb(0x1E1C20), belt=rgb(0x3A2E26), buckle=rgb(0xB0A890), gloves=None, skin=skin,
+          cuff=rgb(0xB0A890), boot_rows=5)
+    rags(s, top, holes=.08)
+    if number in DIGITS:
+        s.body.motif("front", 2, 2, DIGITS[number], {"a": (rgb(0xD8D2BC), 1.0)})
+        s.body.motif("back", 2, 2, DIGITS[number], {"a": (rgb(0xD8D2BC), .9)})
+    dead_face(s, skin)
+    hair(s, rgb((0x5E5660, 0x2A2A30, 0xA8A098, 0x4A3226, 0x1A1A1E)[number]), ("crop", "swept", "long", "wild", "crop")[number])
+    # Coutures de Rades autour du cou et des poignets.
+    for box, y in ((s.body, 0), (s.arms[0], 9), (s.arms[1], 9)):
+        for face_, x, row in box.wrap(y):
+            if x % 2 == 0:
+                box.dot(face_, x, row, rgb(0x2A1E1E), 1)
+
+
 # ------------------------------------------------------------------ pieces en volume
 
 
@@ -613,6 +676,15 @@ def main():
             skin = Skin(1000 * index + variant)
             make(skin, variant)
             skin.c.save(f"{name}_{variant}")
+    # Morts de Rades : trois corps de la masse, et les numerotes (0 : corps leve sans numero).
+    for variant in range(3):
+        skin = Skin(20_000 + variant)
+        undead(skin, variant)
+        skin.c.save(f"rades_undead_{variant}")
+    for number in range(5):
+        skin = Skin(21_000 + number)
+        corpse(skin, number)
+        skin.c.save(f"rades_corpse_{number}")
     gold = {"a": (GOLD, 1.12), "b": (GOLD, .8)}
     cream, silver = rgb(0xE6CF86), rgb(0xD6DEE4)
     gear("road_bandit", 1, rgb(0x5E4A33), rgb(0x3E3226), rgb(0x8A7650), 10, ragged=True)
@@ -629,6 +701,8 @@ def main():
     gear("eye_hooded_mage", 9, rgb(0xE2DAC8), rgb(0x4A3D52), rgb(0xB98A32), 20,
          ["a  a  a", " a a a ", "       ", "  bbb  ", " bcccb ", "  bbb  "], {"a": (rgb(0xB98A32), 1.1), "b": (rgb(0xB98A32), .85), "c": (rgb(0x4A3D52), 1)},
          hood=rgb(0xE2DAC8), skirt=rgb(0xDCD4C2))
+    gear("rades_undead", 10, rgb(0x4A4036), rgb(0x2E2822), rgb(0x6A5E50), 9, ragged=True, skirt=rgb(0x3E3830))
+    gear("rades_corpse", 11, rgb(0x2A2C34), rgb(0x1E2A24), rgb(0x8FE0B4), 14, ragged=True, skirt=rgb(0x2A282E), hem=1)
 
 
 if __name__ == "__main__":

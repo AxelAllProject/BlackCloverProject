@@ -45,7 +45,11 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
         /** Rempart de Heath : fixe dans la direction ou il est leve, donc contournable. */
         ICE(.75f, 14, 80),
         /** Armure de Mars : elle couvre tout, arrete moins, tient plus longtemps. */
-        CRYSTAL(.45f, 24, 180);
+        CRYSTAL(.45f, 24, 180),
+        /** Coque de gelee de Sally : elle amortit de partout, et fond vite. */
+        GEL(.55f, 18, 180),
+        /** Bouclier que Carl, mort numero 1, dresse sur Rades. */
+        BARRIER(.5f, 20, 180);
 
         private final float cut, strength, angle;
 
@@ -116,6 +120,10 @@ public final class NamedMageEntity extends RpgNpcEntity implements GeoEntity {
             if (wardLeft <= 0) {
                 entityData.set(WARD, (byte) 0);
                 // Le rempart de glace tombe avec sa propre entite ; l'armure, elle, vole en eclats sur lui.
+                if (ward == Ward.GEL && level() instanceof ServerLevel level) {
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SLIME_BLOCK.defaultBlockState()), getX(), getY() + 1.1, getZ(), 40, .45, .6, .45, .1);
+                    level.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.4f, .7f);
+                }
                 if (ward == Ward.CRYSTAL && level() instanceof ServerLevel level) {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIAMOND_BLOCK.defaultBlockState()), getX(), getY() + 1.1, getZ(), 50, .45, .6, .45, .1);
                     level.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.5f, .6f);

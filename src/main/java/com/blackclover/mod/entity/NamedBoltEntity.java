@@ -5,6 +5,10 @@ import com.blackclover.mod.magic.named.ChainSpells;
 import com.blackclover.mod.registry.ModEntities;
 import com.blackclover.mod.magic.named.IceSpells;
 import com.blackclover.mod.magic.named.SmokeSpells;
+import com.blackclover.mod.magic.named.AshSpells;
+import com.blackclover.mod.magic.named.CorpseSpells;
+import com.blackclover.mod.magic.named.GelSpells;
+import com.blackclover.mod.magic.named.WraithSpells;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -38,26 +42,44 @@ public final class NamedBoltEntity extends Projectile {
         /** Croc de glace de Heath, suspendu au-dessus de lui. */
         ICE_FANG(13, 24, 1.15, 0),
         /** Volutes de Lotus : lentes, elles suivent leur cible et s'enroulent autour d'elle. */
-        SMOKE(10, 44, .5, SmokeSpells.BIND_TICKS);
+        SMOKE(10, 44, .5, SmokeSpells.BIND_TICKS, .11),
+        /** Spectre de Rades : lent, il suit sa cible un temps puis file tout droit. */
+        WRAITH(12, 40, .62, 0, .16),
+        /** Eclat de Valtos : il attend dans une porte ouverte a cote de la cible, puis en sort. */
+        SPACE_SHARD(16, 16, 1.3, 0, 0),
+        /** Salamandre gluante de Sally : elle rampe au ras du sol vers sa cible. */
+        GEL(9, 40, .55, 0, .12),
+        /** Cendre maudite de Catherine. */
+        ASH(11, 26, .8, 0, 0),
+        /** Foudre d'Alfred, mort numero 2 : la plus rapide. */
+        SPARK(8, 14, 1.8, 0, 0),
+        /** Balle maudite de Jimmy, mort numero 4. */
+        CURSE_BULLET(10, 24, 1.4, 0, 0);
 
         private final int windup, flight, hold;
-        private final double speed;
+        private final double speed, steer;
 
-        /** {@code hold} : ticks pendant lesquels il reste visible sur ce qu'il a touche. */
-        Kind(int windup, int flight, double speed, int hold) {
+        /**
+         * {@code hold} : ticks pendant lesquels il reste visible sur ce qu'il a touche ; {@code steer} : part de la
+         * direction de la cible reprise a chaque tick, 0 pour un tir droit. Un pas de cote brusque deborde ceux qui suivent.
+         */
+        Kind(int windup, int flight, double speed, int hold, double steer) {
             this.hold = hold;
             this.windup = windup;
             this.flight = flight;
             this.speed = speed;
+            this.steer = steer;
         }
+
+        Kind(int windup, int flight, double speed, int hold) { this(windup, flight, speed, hold, 0); }
 
         public int windup() { return windup; }
     }
 
     /** Ticks entre deux projectiles d'une meme salve. */
     private static final int SALVO = 5;
-    /** Part de la direction de la cible reprise a chaque tick par un projectile qui suit : un pas de cote brusque le deborde. */
-    private static final double STEER = .11;
+    /** Distance de la porte de Valtos a sa cible, en blocs. */
+    public static final double GATE_SIDE = 3.6;
     private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> SLOT = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Integer> CASTER = SynchedEntityData.defineId(NamedBoltEntity.class, EntityDataSerializers.INT);
@@ -92,8 +114,43 @@ public final class NamedBoltEntity extends Projectile {
             case CHAIN -> bolt.sound(SoundEvents.CHAIN_STEP, 1, .7f);
             case ICE_FANG -> bolt.sound(SoundEvents.GLASS_PLACE, .8f, 1.3f + slot * .15f);
             case SMOKE -> bolt.sound(SoundEvents.FIRE_EXTINGUISH, .5f, .6f);
+            case WRAITH -> bolt.sound(SoundEvents.SOUL_ESCAPE, 1.2f, .7f);
+            case SPACE_SHARD -> bolt.sound(SoundEvents.ENDERMAN_TELEPORT, .7f, 1.4f);
+            case GEL -> bolt.sound(SoundEvents.SLIME_SQUISH, 1, .8f);
+            case ASH -> bolt.sound(SoundEvents.SOUL_SAND_BREAK, 1, .6f);
+            case SPARK -> bolt.sound(SoundEvents.BEACON_POWER_SELECT, .6f, 1.8f);
+            case CURSE_BULLET -> bolt.sound(SoundEvents.WITHER_SHOOT, .45f, 1.6f);
         }
         return true;
+    }
+
+    /**
+     * Tir de Valtos : une porte s'ouvre a cote de la cible, a hauteur de poitrine, et l'eclat en sort. Elle prend le cote
+     * libre, sinon le dessus. Faux s'il n'y a de place nulle part.
+     */
+    public static boolean throughGate(RpgNpcEntity caster, LivingEntity target, float damage) {
+        Vec3 chest = target.position().add(0, target.getBbHeight() * .6, 0);
+        Vec3 to = target.position().subtract(caster.position()).multiply(1, 0, 1);
+        Vec3 side = to.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-to.z, 0, to.x).normalize();
+        // Plus pres si un mur gene : dans un couloir, la porte s'ouvre quand meme a cote.
+        double near = GATE_SIDE * 2 / 3;
+        for (Vec3 offset : new Vec3[]{side.scale(GATE_SIDE), side.scale(-GATE_SIDE), side.scale(near), side.scale(-near), new Vec3(0, GATE_SIDE, 0), new Vec3(0, near, 0)}) {
+            Vec3 gate = chest.add(offset);
+            var line = caster.level().clip(new net.minecraft.world.level.ClipContext(chest, gate, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, target));
+            if (line.getType() != HitResult.Type.MISS) continue;
+            NamedBoltEntity bolt = new NamedBoltEntity(ModEntities.NAMED_BOLT.get(), caster.level());
+            bolt.setOwner(caster);
+            bolt.target = target;
+            bolt.damage = damage;
+            bolt.entityData.set(KIND, (byte) Kind.SPACE_SHARD.ordinal());
+            bolt.entityData.set(CASTER, caster.getId());
+            bolt.setPos(gate.x, gate.y - bolt.getBbHeight() / 2, gate.z);
+            caster.level().addFreshEntity(bolt);
+            bolt.sound(SoundEvents.ENDERMAN_TELEPORT, .7f, 1.4f);
+            return true;
+        }
+        return false;
     }
 
     public Kind kind() { return Kind.values()[Math.floorMod(entityData.get(KIND), Kind.values().length)]; }
@@ -135,7 +192,8 @@ public final class NamedBoltEntity extends Projectile {
         super.tick();
         LivingEntity caster = caster();
         if (winding()) {
-            if (caster != null) toHand(caster);
+            // L'eclat de Valtos attend dans sa porte, pas dans sa main.
+            if (caster != null && kind() != Kind.SPACE_SHARD) toHand(caster);
             if (!(level() instanceof ServerLevel level)) return;
             if (caster == null || !caster.isAlive() || target == null || !target.isAlive()) discard();
             else if (tickCount >= windup()) loose(level);
@@ -148,9 +206,11 @@ public final class NamedBoltEntity extends Projectile {
             return;
         }
         Vec3 motion = getDeltaMovement();
-        if (!level().isClientSide && kind() == Kind.SMOKE && target != null && target.isAlive() && motion.lengthSqr() > 1e-4) {
-            Vec3 wanted = target.getBoundingBox().getCenter().subtract(position().add(0, getBbHeight() / 2, 0)).normalize();
-            motion = motion.normalize().lerp(wanted, STEER).normalize().scale(kind().speed);
+        if (!level().isClientSide && kind().steer > 0 && target != null && target.isAlive() && motion.lengthSqr() > 1e-4
+                && (kind() != Kind.WRAITH || flown < kind().flight / 2)) {
+            Vec3 aim = kind() == Kind.GEL ? target.position().add(0, .3, 0) : target.getBoundingBox().getCenter();
+            Vec3 wanted = aim.subtract(position().add(0, getBbHeight() / 2, 0)).normalize();
+            motion = motion.normalize().lerp(wanted, kind().steer).normalize().scale(kind().speed);
             setDeltaMovement(motion);
             hasImpulse = true;
         }
@@ -171,12 +231,21 @@ public final class NamedBoltEntity extends Projectile {
 
     private void loose(ServerLevel level) {
         Vec3 from = position().add(0, getBbHeight() / 2, 0);
-        Vec3 heading = target.getBoundingBox().getCenter().subtract(from).normalize();
+        Vec3 aim = kind() == Kind.GEL ? target.position().add(0, .3, 0) : target.getBoundingBox().getCenter();
+        Vec3 heading = aim.subtract(from).normalize();
         setDeltaMovement(heading.scale(kind().speed));
         entityData.set(LOOSE, true);
         hasImpulse = true;
-        if (kind() == Kind.SMOKE) sound(SoundEvents.PHANTOM_FLAP, .8f, .6f);
-        else sound(SoundEvents.TRIDENT_THROW, .8f, kind() == Kind.CHAIN ? .8f : 1.35f);
+        switch (kind()) {
+            case SMOKE -> sound(SoundEvents.PHANTOM_FLAP, .8f, .6f);
+            case WRAITH -> sound(SoundEvents.SOUL_ESCAPE, 1.4f, .5f);
+            case GEL -> sound(SoundEvents.SLIME_JUMP, 1, .7f);
+            case SPARK -> sound(SoundEvents.LIGHTNING_BOLT_IMPACT, .5f, 2f);
+            case CURSE_BULLET -> sound(SoundEvents.FIREWORK_ROCKET_BLAST, .9f, .5f);
+            case SPACE_SHARD -> sound(SoundEvents.SHULKER_SHOOT, 1, .8f);
+            case ASH -> sound(SoundEvents.BLAZE_SHOOT, .6f, .6f);
+            default -> sound(SoundEvents.TRIDENT_THROW, .8f, kind() == Kind.CHAIN ? .8f : 1.35f);
+        }
     }
 
     @Override
@@ -200,6 +269,12 @@ public final class NamedBoltEntity extends Projectile {
                 entityData.set(HELD, living.getId());
                 if (getOwner() instanceof RpgNpcEntity npc) SmokeSpells.bind(npc, living);
             }
+            case WRAITH -> { if (getOwner() instanceof RpgNpcEntity npc) WraithSpells.chill(npc, living); }
+            case GEL -> { if (getOwner() instanceof RpgNpcEntity npc) GelSpells.stick(npc, living); }
+            case ASH -> { if (getOwner() instanceof RpgNpcEntity npc) AshSpells.curse(npc, living); }
+            case SPARK -> { if (getOwner() instanceof RpgNpcEntity npc) CorpseSpells.shock(npc, living); }
+            case CURSE_BULLET -> { if (getOwner() instanceof RpgNpcEntity npc) CorpseSpells.curse(npc, living); }
+            case SPACE_SHARD -> {}
         }
     }
 
@@ -227,6 +302,37 @@ public final class NamedBoltEntity extends Projectile {
                 setDeltaMovement(Vec3.ZERO);
                 if (held() == null) discard();
                 held = 1;
+            }
+            case WRAITH -> {
+                level.sendParticles(ParticleTypes.SOUL, at.x, at.y, at.z, 12, .25, .3, .25, .04);
+                sound(SoundEvents.SOUL_ESCAPE, 1.2f, .5f);
+                discard();
+            }
+            case SPACE_SHARD -> {
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y, at.z, 18, .2, .2, .2, .08);
+                sound(SoundEvents.AMETHYST_BLOCK_HIT, 1, 1.4f);
+                discard();
+            }
+            case GEL -> {
+                level.sendParticles(ParticleTypes.ITEM_SLIME, at.x, at.y, at.z, 16, .3, .2, .3, .05);
+                sound(SoundEvents.SLIME_SQUISH, 1.2f, .6f);
+                discard();
+            }
+            case ASH -> {
+                level.sendParticles(ParticleTypes.ASH, at.x, at.y, at.z, 40, .35, .35, .35, .02);
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 6, .2, .2, .2, .02);
+                sound(SoundEvents.SOUL_SAND_BREAK, 1.2f, .5f);
+                discard();
+            }
+            case SPARK -> {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 16, .2, .2, .2, .2);
+                sound(SoundEvents.LIGHTNING_BOLT_IMPACT, .5f, 1.9f);
+                discard();
+            }
+            case CURSE_BULLET -> {
+                level.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 10, .15, .15, .15, .05);
+                sound(SoundEvents.WITHER_HURT, .4f, 1.6f);
+                discard();
             }
         }
     }

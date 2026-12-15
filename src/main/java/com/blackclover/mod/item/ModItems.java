@@ -51,6 +51,16 @@ public final class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.LOTUS, 0x3A3E4A, 0xB0ACA8, new Item.Properties()));
     public static final RegistryObject<Item> MARS_EGG = ITEMS.register("mars_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.MARS, 0xDEDEE4, 0x6FD8D4, new Item.Properties()));
+    public static final RegistryObject<Item> CATHERINE_EGG = ITEMS.register("catherine_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.CATHERINE, 0x2B2430, 0xA89A92, new Item.Properties()));
+    public static final RegistryObject<Item> VALTOS_EGG = ITEMS.register("valtos_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.VALTOS, 0x23203A, 0x9C7CE8, new Item.Properties()));
+    public static final RegistryObject<Item> SALLY_EGG = ITEMS.register("sally_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.SALLY, 0xE8E4DA, 0x7FD86A, new Item.Properties()));
+    public static final RegistryObject<Item> RADES_EGG = ITEMS.register("rades_spirito_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.RADES, 0x1E2224, 0x8FE0B4, new Item.Properties()));
+    public static final RegistryObject<Item> UNDEAD_EGG = ITEMS.register("rades_undead_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.UNDEAD, 0x5E6B58, 0x3A2E2A, new Item.Properties()));
     // Licht est retire du jeu (docs/gameplay/PROGRESSION.md) : objets gardes pour les sauvegardes, hors de l'onglet.
     public static final RegistryObject<Item> LICHT_EGG = ITEMS.register("licht_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.LICHT, 0xECE6D2, 0xCB9B47, new Item.Properties()));
@@ -94,6 +104,11 @@ public final class ModItems {
                 output.accept(HEATH_EGG.get());
                 output.accept(LOTUS_EGG.get());
                 output.accept(MARS_EGG.get());
+                output.accept(CATHERINE_EGG.get());
+                output.accept(VALTOS_EGG.get());
+                output.accept(SALLY_EGG.get());
+                output.accept(RADES_EGG.get());
+                output.accept(UNDEAD_EGG.get());
                 output.accept(PATRY_EGG.get());
                 output.accept(LUCIFERO_EGG.get());
                 output.accept(YAMI_EGG.get());

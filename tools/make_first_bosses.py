@@ -1,4 +1,5 @@
-"""Premiers boss de l'histoire : Revchi, Heath Grice, Lotus Whomalt et Mars (docs/gameplay/PREMIERS_BOSS.md).
+"""Premiers boss de l'histoire : Revchi, Heath Grice, Lotus Whomalt et Mars (docs/gameplay/PREMIERS_BOSS.md), puis ceux de
+l'attaque de la capitale, Catherine, Valtos, Sally et Rades (docs/gameplay/ATTAQUE_CAPITALE.md).
 
 Interpretations originales, dessinees ici sans image source. Un modele par personnage, sur le rig commun des PNJ
 GeckoLib : `body`, `head`, `arm_right`, `arm_left`, `leg_right`, `leg_left`, pour que les coups partages
@@ -51,6 +52,20 @@ def arms(upper, fore, hand, right_extra=None, left_extra=None, spread=5):
     ]
     return [bone("arm_right", "body", [-5.1, 21.6, 0], right + (right_extra or []), [0, 0, -spread]),
             bone("arm_left", "body", [5.1, 21.6, 0], flip(right) + (left_extra or []), [0, 0, spread])]
+
+
+def midnight_sun(art, cy=9):
+    """Embleme de l'Oeil du Soleil de minuit, dans un soleil de huit rayons."""
+    cx = art.w // 2 - 1
+    ray, rim, dark = (176, 138, 62), (62, 92, 132), (34, 46, 70)
+    for x, y in ((0, -7), (0, 7), (-7, 0), (7, 0), (-5, -5), (5, -5), (-5, 5), (5, 5)):
+        art.line(cx + x * .62, cy + y * .62, cx + x, cy + y, ray)
+    for x in range(-4, 5):
+        h = round((1 - (x / 4.6) ** 2) * 3)
+        art.put(cx + x, cy - h, rim)
+        art.put(cx + x, cy + h, rim)
+    art.rect(cx - 1, cy - 1, 3, 3, (96, 150, 204))
+    art.rect(cx, cy - 1, 1, 3, dark)
 
 
 # ------------------------------------------------------------------ Revchi
@@ -222,18 +237,7 @@ def heath():
         "......ggg.......",
     ], colours)
 
-    def eye(art):
-        """Embleme de l'Oeil du Soleil de minuit, dans un soleil de huit rayons."""
-        cx, cy = art.w // 2 - 1, 9
-        ray, rim, dark = (176, 138, 62), (62, 92, 132), (34, 46, 70)
-        for x, y in ((0, -7), (0, 7), (-7, 0), (7, 0), (-5, -5), (5, -5), (-5, 5), (5, 5)):
-            art.line(cx + x * .62, cy + y * .62, cx + x, cy + y, ray)
-        for x in range(-4, 5):
-            h = round((1 - (x / 4.6) ** 2) * 3)
-            art.put(cx + x, cy - h, rim)
-            art.put(cx + x, cy + h, rim)
-        art.rect(cx - 1, cy - 1, 3, 3, (96, 150, 204))
-        art.rect(cx, cy - 1, 1, 3, dark)
+    eye = midnight_sun
 
     def hem(art):
         for x in range(art.w):
@@ -610,7 +614,390 @@ def mars():
     build("mars", bones, clips, glowmask=True, bounds=(4, 3.5, (0, 1.25, 0)))
 
 
-BOSSES = dict(revchi=revchi, heath_grice=heath, lotus_whomalt=lotus, mars=mars)
+# ------------------------------------------------------------------ Attaque de la capitale (docs/gameplay/ATTAQUE_CAPITALE.md)
+
+def eye_hood(robe, trim_, inner):
+    """Capuche rabattue sur les epaules des mages de l'Oeil, et pelerine marquee du soleil de minuit."""
+    def hem(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, trim_[1])
+    hood = [box("capuche dos", [-4.6, 21.4, 1.6], [9.2, 4.4, 2.2], robe, turn=[-18, 0, 0], pivot=[0, 22.6, 2]),
+            box("capuche droite", [-5.0, 21.6, -1.6], [1.4, 2.6, 3.6], robe, turn=[0, 0, 18], pivot=[-4, 22.6, 0]),
+            box("capuche gauche", [3.6, 21.6, -1.6], [1.4, 2.6, 3.6], robe, turn=[0, 0, -18], pivot=[4, 22.6, 0])]
+    cape = [box("pelerine", [-5.0, 12.2, 2.3], [10.0, 10.6, .8], robe, art={"south": midnight_sun}, faces={"north": inner}),
+            box("pelerine bas", [-5.2, 3.6, 2.35], [10.4, 8.6, .7], robe, art={"south": hem}, faces={"north": inner})]
+    return hood, cape, hem
+
+
+def rades():
+    """Rades Spirito : necromancien maigre, visage recousu, yeux d'un vert de feu follet, manteau de l'Oeil use."""
+    skin = ("skin", (206, 196, 186))
+    hair = ("hair", (54, 46, 70))
+    robe = ("cloth", (70, 74, 82))
+    inner = ("cloth", (34, 32, 40))
+    trim_ = ("flat", (126, 196, 162))
+    strap = ("leather", (52, 40, 36))
+    bandage = ("cloth", (214, 206, 186))
+    boot = ("leather", (40, 36, 40))
+    bone_ = ("flat", (216, 210, 190))
+
+    colours = dict(b=(50, 42, 62), d=(118, 96, 120), e=(146, 236, 186), k=(24, 30, 28), s=(178, 164, 156), m=(110, 74, 80),
+                   t=(140, 70, 76), w=(236, 230, 220))
+    # Cernes profonds, pupilles vertes qui luisent dans le noir, et la couture qui lui barre le visage.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..bbb......bbb..",
+        "................",
+        "..kkkk....kkkk..",
+        "..kewk....kwek..",
+        "..dddd....dddd..",
+        ".t.t.t.t........",
+        "t.t.t.t.ss......",
+        "................",
+        "....mmmmmmm.....",
+        "......t.t.......",
+        "................",
+    ], colours, glow="e")
+
+    def ribs(art):
+        """Cotes peintes a la craie sur le plastron : il porte la mort sur lui."""
+        for y in range(3, art.h - 4, 3):
+            art.line(1, y, art.w // 2 - 1, y + 1, bone_[1])
+            art.line(art.w - 2, y, art.w // 2, y + 1, bone_[1])
+        art.rect(art.w // 2 - 1, 2, 2, art.h - 6, bone_[1])
+
+    hood, cape, hem = eye_hood(robe, trim_, inner)
+    edge = {"north": hem, "south": hem, "east": hem, "west": hem}
+    body = [
+        box("torse", [-3.8, 12.6, -2.0], [7.6, 11.2, 4.0], robe, faces={"north": inner}, art={"north": ribs}),
+        box("bretelle droite", [-3.4, 13.0, -2.35], [1.1, 10.6, .5], strap, turn=[0, 0, -22], pivot=[-2, 18, -2]),
+        box("bretelle gauche", [2.3, 13.0, -2.35], [1.1, 10.6, .5], strap, turn=[0, 0, 22], pivot=[2, 18, -2]),
+        box("ceinture", [-4.1, 11.6, -2.4], [8.2, 1.8, 4.8], strap),
+        box("crane", [-1.2, 10.6, -3.1], [2.4, 2.2, 1.0], bone_),
+        box("cou", [-1.6, 22.8, -1.5], [3.2, 1.8, 3.0], skin),
+        *hood,
+    ]
+    head = [
+        box("tete", [-3.8, 24, -3.6], [7.6, 8.0, 7.2], skin, art=visage),
+        box("nez", [-.5, 26.4, -4.1], [1.0, 1.8, .6], skin),
+        box("oreille droite", [-4.2, 26.6, -.6], [.6, 1.9, 1.4], skin),
+        box("oreille gauche", [3.6, 26.6, -.6], [.6, 1.9, 1.4], skin),
+        # Cheveux en bataille, une longue meche qui tombe sur l'oeil gauche.
+        box("calotte", [-4.2, 30.4, -3.9], [8.4, 2.3, 8.2], hair),
+        box("epi 1", [-4.0, 31.6, -2.4], [2.4, 2.6, 2.4], hair, turn=[-20, 0, 24], pivot=[-3, 32, -1]),
+        box("epi 2", [-.9, 32.2, -1.0], [2.2, 2.8, 2.4], hair, turn=[-24, 0, -6], pivot=[0, 32, 0]),
+        box("epi 3", [1.8, 31.6, -2.0], [2.4, 2.4, 2.4], hair, turn=[-14, 0, -26], pivot=[3, 32, -1]),
+        box("epi 4", [-1.6, 31.4, 1.6], [3.2, 2.6, 2.6], hair, turn=[30, 0, 0], pivot=[0, 32, 2]),
+        box("meche", [.6, 26.8, -4.4], [2.8, 4.4, .8], hair, turn=[0, 0, -10], pivot=[1.6, 31, -4]),
+        box("nuque", [-4.1, 24.6, 2.4], [8.2, 6.6, 1.6], hair),
+        box("tempe droite", [-4.3, 26.8, -3.2], [.8, 4.2, 6.0], hair),
+        box("tempe gauche", [3.5, 26.8, -3.2], [.8, 4.2, 6.0], hair),
+    ]
+    # Bras droit bande jusqu'a l'epaule : c'est la main qui leve les morts.
+    wraps = [box("bandage", [-7.4, 11.4, -1.95], [3.6, 10.8, 3.9], bandage, art={"north": lambda a: [a.line(0, y, a.w - 1, y + 2, (170, 160, 140)) for y in range(0, a.h, 3)]})]
+    cuff = [box("manche", [-7.5, 15.0, -2.1], [3.9, 6.8, 4.2], robe, art=edge)]
+    skirt = [box("pan de manteau", [-4.3, 2.8, -2.3], [4.2, 9.8, 4.6], robe, art=edge, turn=[0, 0, -3], pivot=[-4, 12, 0])]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 22.6, 2.3], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(robe, robe, skin, wraps, flip(cuff), spread=5), *legs(inner, boot, 5.0, width=3.5, extra=skirt)]
+    clips = locomotion(["cape"], stride=22, swing=10, lean=6) + [
+        # Doigt tendu vers la cible : le spectre part de la main bandee.
+        cast("wraith_spectre", 1.2, .55, arm_right=([-110, 30, 20], [-92, -4, 0]), arm_left=([0, 0, -8], [10, 0, -14]),
+             body=([-4, 16, 0], [6, -12, 0]), head=([-6, -10, 0], [4, 8, 0]), cape=([4, 0, 0], [16, 0, 0])),
+        # Paumes vers le sol, il appuie : les mains sortent sous la cible.
+        cast("dead_hands", 1.3, .72, arm_right=([-100, 0, 18], [-40, 0, 14]), arm_left=([-100, 0, -18], [-40, 0, -14]),
+             body=([-8, 0, 0], [18, 0, 0]), head=([-10, 0, 0], [16, 0, 0]), cape=([2, 0, 0], [26, 0, 0])),
+        # Bras leves, doigts ouverts : il tire ses morts hors de terre.
+        cast("raise_the_dead", 1.6, .96, arm_right=([-30, 0, 40], [-168, 0, 26]), arm_left=([-30, 0, -40], [-168, 0, -26]),
+             body=([12, 0, 0], [-14, 0, 0]), head=([20, 0, 0], [-24, 0, 0]), cape=([4, 0, 0], [34, 0, 0])),
+    ]
+    build("rades_spirito", bones, clips, glowmask=True)
+
+
+def valtos():
+    """Valtos : silhouette longue et calme, echarpe jusqu'au nez, manteau sombre double de violet."""
+    skin = ("skin", (218, 188, 164))
+    hair = ("hair", (40, 46, 70))
+    coat = ("cloth", (44, 46, 64))
+    lining = ("cloth", (112, 86, 168))
+    scarf = ("cloth", (194, 188, 176))
+    trim_ = ("flat", (156, 124, 232))
+    glove = ("leather", (30, 30, 40))
+    boot = ("leather", (34, 34, 44))
+    silver = ("metal", (178, 182, 196))
+
+    colours = dict(b=(36, 40, 60), l=(60, 56, 72), w=(232, 230, 236), i=(132, 104, 204), p=(22, 18, 34), s=(196, 166, 144))
+    # Il ne montre que ses yeux, mi-clos, toujours un peu ennuyes.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..bbbb....bbbb..",
+        "................",
+        "..llll....llll..",
+        "..wipw....wpiw..",
+        "................",
+        "........s.......",
+        "................",
+        "................",
+        "................",
+        "................",
+    ], colours)
+
+    def gates(art):
+        """Trois anneaux violets brodes dans le dos : les portes de sa magie."""
+        for cx, cy, r in ((art.w // 2, 8, 4), (art.w // 2 - 5, 15, 2), (art.w // 2 + 5, 15, 2)):
+            for k in range(24):
+                a = k * 6.283 / 24
+                art.put(cx + round(r * __import__("math").cos(a)), cy + round(r * __import__("math").sin(a)), trim_[1])
+
+    def hem(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, trim_[1])
+
+    edge = {"north": hem, "south": hem, "east": hem, "west": hem}
+    body = [
+        box("torse", [-4.0, 12.6, -2.1], [8.0, 11.2, 4.2], coat),
+        box("fermeture", [-.4, 12.8, -2.4], [.8, 10.6, .4], silver),
+        box("ceinture", [-4.2, 11.6, -2.4], [8.4, 1.6, 4.8], glove),
+        box("cou", [-1.7, 22.8, -1.6], [3.4, 1.8, 3.2], skin),
+        # Echarpe enroulee haut : elle cache la bouche, un pan flotte dans le dos.
+        box("echarpe", [-4.4, 22.4, -2.8], [8.8, 3.6, 5.8], scarf),
+        box("pan d'echarpe", [-3.8, 14.6, 2.2], [2.4, 8.4, .7], scarf, turn=[12, 0, -6], pivot=[-2.6, 23, 2.4]),
+        box("epaule droite", [-6.2, 21.0, -2.6], [3.6, 2.6, 5.2], coat, turn=[0, 0, 12], pivot=[-4, 22, 0]),
+        box("epaule gauche", [2.6, 21.0, -2.6], [3.6, 2.6, 5.2], coat, turn=[0, 0, -12], pivot=[4, 22, 0]),
+    ]
+    cape = [box("manteau dos", [-5.0, 11.6, 2.1], [10.0, 10.8, .9], coat, art={"south": gates}, faces={"north": lining}),
+            box("manteau bas", [-5.4, .8, 2.15], [10.8, 11.0, .8], coat, art={"south": hem}, faces={"north": lining})]
+    head = [
+        box("tete", [-3.9, 24, -3.7], [7.8, 8.0, 7.4], skin, art=visage),
+        box("echarpe haute", [-4.1, 24.0, -4.0], [8.2, 2.6, 7.9], scarf),
+        box("oreille droite", [-4.3, 26.8, -.6], [.6, 1.9, 1.4], skin),
+        box("oreille gauche", [3.7, 26.8, -.6], [.6, 1.9, 1.4], skin),
+        # Cheveux lisses tires en arriere, deux longues meches devant les oreilles.
+        box("calotte", [-4.2, 30.6, -3.9], [8.4, 2.0, 8.2], hair),
+        box("arriere", [-4.1, 25.0, 2.5], [8.2, 7.2, 1.7], hair),
+        box("queue", [-1.0, 18.6, 3.2], [2.0, 7.2, 1.4], hair, turn=[10, 0, 0], pivot=[0, 26, 3.4]),
+        box("meche droite", [-4.5, 24.4, -2.8], [.9, 7.4, 1.6], hair),
+        box("meche gauche", [3.6, 24.4, -2.8], [.9, 7.4, 1.6], hair),
+        box("frange", [-3.6, 29.8, -4.3], [7.2, 1.4, 1.0], hair),
+    ]
+    cuff = [box("manche", [-7.5, 11.0, -2.1], [3.9, 5.6, 4.2], coat, art=edge),
+            box("revers", [-7.6, 10.6, -2.2], [4.1, .8, 4.4], lining)]
+    skirt = [box("pan de manteau", [-4.5, 1.0, -2.6], [4.5, 11.0, 5.2], coat, art=edge, turn=[0, 0, -2], pivot=[-4, 12, 0])]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 22.4, 2.3], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(coat, coat, glove, cuff, flip(cuff), spread=4), *legs(coat, boot, 5.6, width=3.5, extra=skirt)]
+    clips = locomotion(["cape"], stride=22, swing=8, lean=1) + [
+        # Deux doigts leves, sans regarder : une porte s'ouvre ailleurs.
+        cast("gate_shot", 1.0, .45, arm_right=([-60, 0, 20], [-118, -10, 10]), arm_left=([4, 0, -6], [8, 0, -8]),
+             body=([0, 10, 0], [0, -6, 0]), head=([0, -6, 0], [-4, 4, 0]), cape=([3, 0, 0], [12, 0, 0])),
+        # Il ouvre les deux mains en cercle : cinq portes autour de la cible.
+        cast("gate_barrage", 1.4, .8, arm_right=([-90, 0, 30], [-80, 0, 80]), arm_left=([-90, 0, -30], [-80, 0, -80]),
+             body=([6, 0, 0], [-6, 0, 0]), head=([6, 0, 0], [-10, 0, 0]), cape=([4, 0, 0], [26, 0, 0])),
+        # Pas de cote dans sa porte : bras croises, il disparait.
+        cast("gate_step", .5, .16, arm_right=([-40, 30, 30], [-60, 40, 46]), arm_left=([-40, -30, -30], [-60, -40, -46]),
+             body=([4, 0, 0], [8, 30, 0]), head=([0, 0, 0], [0, -20, 0]), cape=([10, 0, 0], [40, 0, 0])),
+    ]
+    build("valtos", bones, clips)
+
+
+def sally():
+    """Sally : petite chercheuse aux couettes lilas, lunettes rondes sur le front, blouse tachee de gelee."""
+    skin = ("skin", (236, 210, 192))
+    hair = ("hair", (196, 172, 222))
+    coat = ("cloth", (232, 232, 226))
+    inner = ("cloth", (76, 66, 92))
+    gel = ("crystal", (120, 214, 104))
+    glass = ("crystal", (176, 226, 236))
+    frame = ("metal", (150, 120, 76))
+    boot = ("leather", (88, 70, 60))
+    stocking = ("cloth", (58, 50, 70))
+
+    colours = dict(b=(150, 120, 176), l=(70, 50, 70), w=(250, 248, 244), i=(110, 196, 96), p=(30, 40, 26), s=(214, 180, 166),
+                   m=(176, 92, 100), r=(240, 170, 170))
+    # Grands yeux ronds et grand sourire : tout l'interesse, l'adversaire surtout.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..bb........bb..",
+        "................",
+        "..llll....llll..",
+        ".lwiil....liiwl.",
+        ".lwppl....lppwl.",
+        "..llll....llll..",
+        ".rr....ss....rr.",
+        "................",
+        "....mmmmmmmm....",
+        ".....m....m.....",
+        "......mmmm......",
+    ], colours)
+
+    def stains(art):
+        """Taches de gelee verte sur la blouse."""
+        import random as _r
+        rnd = _r.Random(art.w * 31 + art.h)
+        for _ in range(max(2, art.w * art.h // 40)):
+            x, y = rnd.randrange(art.w), rnd.randrange(art.h)
+            for dx, dy in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, 2)):
+                art.put(x + dx, y + dy, (120, 214, 104))
+
+    def hem(art):
+        for x in range(art.w):
+            art.put(x, art.h - 2, (186, 186, 180))
+
+    edge = {"north": stains, "south": stains, "east": hem, "west": hem}
+    body = [
+        box("torse", [-3.7, 12.6, -1.9], [7.4, 10.8, 3.8], inner),
+        box("blouse droite", [-4.2, 11.0, -2.4], [3.6, 12.6, 4.8], coat, art={"north": stains}),
+        box("blouse gauche", [.6, 11.0, -2.4], [3.6, 12.6, 4.8], coat, art={"north": stains}),
+        box("blouse dos", [-4.2, 11.0, .4], [8.4, 12.6, 2.0], coat, art={"south": stains}),
+        box("fiole", [2.0, 12.2, -2.9], [1.0, 2.0, 1.0], gel),
+        box("cou", [-1.5, 22.6, -1.4], [3.0, 1.8, 2.8], skin),
+        box("col droit", [-4.0, 22.2, -2.6], [3.0, 1.6, 1.4], coat, turn=[0, 0, 14], pivot=[-2, 23, -2]),
+        box("col gauche", [1.0, 22.2, -2.6], [3.0, 1.6, 1.4], coat, turn=[0, 0, -14], pivot=[2, 23, -2]),
+    ]
+    cape = [box("blouse bas", [-4.6, 2.6, 2.0], [9.2, 9.0, .7], coat, art={"south": stains, "north": hem})]
+    head = [
+        box("tete", [-3.9, 24, -3.7], [7.8, 7.8, 7.4], skin, art=visage),
+        box("nez", [-.4, 26.4, -4.0], [.8, 1.2, .5], skin),
+        box("oreille droite", [-4.3, 26.6, -.6], [.6, 1.8, 1.4], skin),
+        box("oreille gauche", [3.7, 26.6, -.6], [.6, 1.8, 1.4], skin),
+        box("calotte", [-4.2, 30.2, -3.9], [8.4, 2.3, 8.2], hair),
+        box("frange", [-4.0, 29.0, -4.3], [8.0, 1.8, 1.2], hair),
+        box("arriere", [-4.1, 24.4, 2.5], [8.2, 7.4, 1.6], hair),
+        box("tempe droite", [-4.3, 25.6, -3.0], [.8, 5.0, 5.6], hair),
+        box("tempe gauche", [3.5, 25.6, -3.0], [.8, 5.0, 5.6], hair),
+        # Deux couettes hautes qui retombent jusqu'aux epaules.
+        box("couette droite", [-7.4, 22.0, -.8], [2.4, 8.6, 2.4], hair, turn=[0, 0, -14], pivot=[-5, 30, 0]),
+        box("couette gauche", [5.0, 22.0, -.8], [2.4, 8.6, 2.4], hair, turn=[0, 0, 14], pivot=[5, 30, 0]),
+        box("noeud droit", [-5.6, 29.4, -1.0], [1.6, 1.6, 2.8], inner),
+        box("noeud gauche", [4.0, 29.4, -1.0], [1.6, 1.6, 2.8], inner),
+        # Lunettes de laboratoire relevees sur le front.
+        box("sangle", [-4.35, 30.2, -4.1], [8.7, .8, 8.4], frame),
+        box("verre droit", [-3.4, 29.6, -4.7], [2.6, 2.2, .8], glass),
+        box("verre gauche", [.8, 29.6, -4.7], [2.6, 2.2, .8], glass),
+    ]
+    cuff = [box("manche", [-7.6, 10.6, -2.2], [4.1, 6.4, 4.4], coat, art=edge)]
+    legs_extra = [box("chaussette", [-3.8, 4.6, -1.95], [3.4, 2.0, 3.9], stocking)]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 22.4, 2.3], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(coat, coat, skin, cuff, flip(cuff), spread=6), *legs(skin, boot, 4.6, width=3.3, extra=legs_extra)]
+    clips = locomotion(["cape"], stride=30, swing=26, lean=4) + [
+        # Lancer par en dessous, comme une balle : la salamandre gluante.
+        cast("sticky_salamander", 1.0, .46, arm_right=([40, 0, 20], [-120, 0, 8]), arm_left=([-20, 0, -10], [20, 0, -16]),
+             body=([10, 14, 0], [-8, -12, 0]), head=([4, -10, 0], [-4, 8, 0]), cape=([4, 0, 0], [20, 0, 0])),
+        # Deux mains vers le sol : la flaque s'etend sous la cible.
+        cast("gel_pool", 1.2, .64, arm_right=([-60, 0, 14], [-30, 0, 30]), arm_left=([-60, 0, -14], [-30, 0, -30]),
+             body=([-4, 0, 0], [16, 0, 0]), head=([-4, 0, 0], [20, 0, 0]), cape=([2, 0, 0], [24, 0, 0])),
+        # Bras serres, elle se recroqueville dans sa coque.
+        cast("gel_shell", .8, .3, arm_right=([-30, 20, 10], [-70, 50, 20]), arm_left=([-30, -20, -10], [-70, -50, -20]),
+             body=([6, 0, 0], [16, 0, 0]), head=([4, 0, 0], [14, 0, 0]), cape=([4, 0, 0], [12, 0, 0])),
+    ]
+    build("sally", bones, clips)
+
+
+def catherine():
+    """Catherine : sorciere au visage trop lisse, longs cheveux gris cendre, grand chapeau et robe lie-de-vin."""
+    skin = ("skin", (232, 214, 204))
+    hair = ("hair", (178, 172, 168))
+    dress = ("cloth", (88, 36, 52))
+    dark = ("cloth", (36, 26, 34))
+    lace = ("flat", (210, 196, 180))
+    boot = ("leather", (40, 30, 34))
+    gold = ("metal", (176, 140, 78))
+    ember = ("crystal", (236, 120, 54))
+
+    colours = dict(b=(120, 112, 110), l=(40, 28, 36), w=(240, 236, 232), i=(170, 70, 60), s=(210, 180, 170), m=(150, 40, 60),
+                   d=(196, 170, 164))
+    # Regard en amande, levres sombres, sourire qui ne monte pas aux yeux.
+    visage = face([
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..bbbb....bbbb..",
+        "................",
+        ".lllll....lllll.",
+        "..lwil....liwl..",
+        "...dd......dd...",
+        "................",
+        ".......s........",
+        "................",
+        ".....mmmmmm.....",
+        "......mmmm......",
+        "................",
+    ], colours)
+
+    def ash_hem(art):
+        """Bas de robe brule : il part en cendre."""
+        for x in range(art.w):
+            depth = 2 + (x * 7) % 4
+            for y in range(art.h - depth, art.h):
+                art.put(x, y, (70, 64, 62) if (x + y) % 3 else (120, 112, 108))
+
+    edge = {"north": ash_hem, "south": ash_hem, "east": ash_hem, "west": ash_hem}
+    body = [
+        box("corsage", [-3.8, 12.6, -2.0], [7.6, 11.2, 4.0], dress),
+        box("lacage", [-.9, 13.0, -2.3], [1.8, 8.6, .4], lace),
+        box("ceinture", [-4.0, 12.2, -2.3], [8.0, 1.4, 4.6], dark),
+        box("broche", [-.8, 21.2, -2.5], [1.6, 1.6, .5], ember),
+        box("cou", [-1.4, 22.8, -1.4], [2.8, 1.8, 2.8], skin),
+        box("col", [-4.0, 22.0, -2.3], [8.0, 1.6, 4.6], lace),
+        # Jupe longue qui s'evase : la silhouette de sorciere vient d'elle et du chapeau.
+        box("jupe", [-4.8, 3.2, -2.9], [9.6, 9.6, 5.8], dress, art=edge),
+    ]
+    cape = [box("cheveux dos", [-4.4, 8.4, 2.0], [8.8, 16.0, 1.4], hair)]
+    head = [
+        box("tete", [-3.8, 24, -3.6], [7.6, 8.0, 7.2], skin, art=visage),
+        box("nez", [-.4, 26.6, -4.0], [.8, 1.6, .5], skin),
+        box("calotte", [-4.2, 30.4, -3.9], [8.4, 2.0, 8.2], hair),
+        box("tempe droite", [-4.4, 23.0, -3.2], [.9, 8.4, 6.6], hair),
+        box("tempe gauche", [3.5, 23.0, -3.2], [.9, 8.4, 6.6], hair),
+        box("nuque", [-4.2, 22.4, 2.4], [8.4, 9.2, 1.6], hair),
+        box("raie", [-3.8, 29.6, -4.2], [3.4, 1.6, 1.0], hair, turn=[0, 0, 10], pivot=[-.4, 31, -4]),
+        # Grand chapeau pointu a large bord, la pointe qui retombe en arriere.
+        box("bord", [-7.6, 31.8, -7.4], [15.2, .8, 15.0], dark),
+        box("cone 1", [-4.6, 32.6, -4.4], [9.2, 3.2, 8.8], dark),
+        box("ruban", [-4.75, 32.6, -4.55], [9.5, 1.0, 9.1], dress),
+        box("cone 2", [-3.4, 35.6, -3.0], [6.8, 3.0, 6.6], dark, turn=[-8, 0, 0], pivot=[0, 35.6, 0]),
+        box("cone 3", [-2.2, 38.2, -1.2], [4.4, 2.8, 4.4], dark, turn=[-22, 0, 0], pivot=[0, 38, 0]),
+        box("pointe", [-1.1, 40.0, 1.6], [2.2, 2.6, 2.2], dark, turn=[-44, 0, 0], pivot=[0, 40, 1]),
+    ]
+    sleeve = [box("manche evasee", [-7.9, 9.8, -2.4], [4.4, 5.6, 4.8], dress, art=edge),
+              box("bague", [-6.9, 9.9, -1.6], [.9, .6, .5], gold)]
+    bones = [bone("root", None, [0, 0, 0], []), bone("body", "root", [0, 13, 0], body),
+             bone("cape", "body", [0, 23.6, 2.2], cape), bone("head", "body", [0, 24, 0], head),
+             *arms(dress, dress, skin, sleeve, flip(sleeve[:1]), spread=5), *legs(dark, boot, 3.6, width=3.4)]
+    clips = locomotion(["cape"], stride=18, swing=10, lean=2) + [
+        # Souffle sur sa paume : la cendre maudite part vers la cible.
+        cast("cursed_ash", 1.1, .52, arm_right=([-100, -30, 0], [-90, 10, 0]), arm_left=([0, 0, -6], [6, 0, -10]),
+             body=([4, 14, 0], [-4, -10, 0]), head=([10, -14, 0], [-4, 6, 0]), cape=([4, 0, 0], [14, 0, 0])),
+        # Bras ouverts vers le ciel : il pleut de la cendre.
+        cast("ash_fall", 1.5, .86, arm_right=([-40, 0, 30], [-160, 0, 40]), arm_left=([-40, 0, -30], [-160, 0, -40]),
+             body=([6, 0, 0], [-12, 0, 0]), head=([10, 0, 0], [-26, 0, 0]), cape=([4, 0, 0], [30, 0, 0])),
+        # Main tendue, doigts crispes : elle tire la jeunesse de sa proie et la garde.
+        clip("youth_drain", 2.2, arm_right=[(0, [0, 0, 0]), (.3, [-96, 0, 6]), (1.7, [-92, 0, 4]), (1.9, [-20, 0, 20]), (2.2, [0, 0, 0])],
+             arm_left=[(0, [0, 0, 0]), (.3, [-40, 40, 0]), (1.7, [-44, 44, 0]), (1.9, [0, 0, -10]), (2.2, [0, 0, 0])],
+             body=[(0, [0, 0, 0]), (.3, [-6, 10, 0]), (1.7, [-10, 12, 0]), (1.9, [6, 0, 0]), (2.2, [0, 0, 0])],
+             head=[(0, [0, 0, 0]), (.3, [-4, -8, 0]), (1.7, [-10, -8, 0]), (1.9, [-18, 0, 0]), (2.2, [0, 0, 0])]),
+    ]
+    build("catherine", bones, clips, bounds=(3, 4, (0, 1.4, 0)))
+
+
+BOSSES = dict(revchi=revchi, heath_grice=heath, lotus_whomalt=lotus, mars=mars,
+              catherine=catherine, valtos=valtos, sally=sally, rades_spirito=rades)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or BOSSES:

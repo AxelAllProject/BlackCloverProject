@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:soul_lantern"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.capital_rades"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.capital_rades.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/dungeon_fame"
+}

@@ -61,7 +61,7 @@ public final class RpgNpcSpawns {
             if (npc.definition().spawn().unique().get()) ledger.seen(npc.definition(), level.getGameTime());
         }
         for (RpgNpcDefinition definition : RpgNpcDefinition.values()) {
-            if (definition.retired()) continue;
+            if (definition.retired() || definition.eventOnly()) continue;
             if (level.getDifficulty() == Difficulty.PEACEFUL && definition.behavior() == RpgNpcDefinition.Temperament.HOSTILE) continue;
             var rule = definition.spawn();
             // Un adversaire que l'histoire demande ne se perd pas : laisse trop loin, il revient pres de qui le cherche.

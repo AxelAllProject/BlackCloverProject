@@ -1,0 +1,25 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:slime_ball"
+    },
+    "title": {
+      "translate": "rpg.blackclover.quest.capital_sally"
+    },
+    "description": {
+      "translate": "rpg.blackclover.quest.capital_sally.detail",
+      "with": [
+        "1"
+      ]
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "earned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blackclover:story/dungeon_fame"
+}

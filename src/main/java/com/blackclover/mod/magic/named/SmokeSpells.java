@@ -53,18 +53,27 @@ public final class SmokeSpells {
 
     /** Il se dissout et reparait huit a dix blocs plus loin, sans traverser de mur. Faux s'il est accule. */
     private static boolean retreat(RpgNpcEntity caster, LivingEntity target) {
+        if (!blink(caster, target, NamedFieldEntity.Kind.SMOKE_PUFF, 10, 5)) return false;
+        caster.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, HIDDEN_TICKS, 0, false, false));
+        return true;
+    }
+
+    /**
+     * Saut loin de la cible, de {@code far} a {@code near} blocs, sans traverser de mur ; {@code puff} marque le depart et
+     * l'arrivee. Sert a la fumee de Lotus et aux portes de Valtos. Faux s'il est accule.
+     */
+    public static boolean blink(RpgNpcEntity caster, LivingEntity target, NamedFieldEntity.Kind puff, int far, int near) {
         Vec3 away = caster.position().subtract(target.position()).multiply(1, 0, 1);
         away = away.lengthSqr() < 1e-4 ? caster.getLookAngle().multiply(-1, 0, -1).normalize() : away.normalize();
-        for (int reach = 10; reach >= 5; reach--) {
+        for (int reach = far; reach >= near; reach--) {
             for (int turn : new int[]{0, 35, -35, 70, -70}) {
                 Vec3 place = standing(caster, caster.position().add(away.yRot(turn * (float) Math.PI / 180).scale(reach)));
                 if (place == null) continue;
-                NamedFieldEntity.around(caster, NamedFieldEntity.Kind.SMOKE_PUFF, 0);
+                NamedFieldEntity.around(caster, puff, 0);
                 caster.getNavigation().stop();
                 caster.teleportTo(place.x, place.y, place.z);
                 caster.setDeltaMovement(Vec3.ZERO);
-                caster.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, HIDDEN_TICKS, 0, false, false));
-                NamedFieldEntity.around(caster, NamedFieldEntity.Kind.SMOKE_PUFF, 0);
+                NamedFieldEntity.around(caster, puff, 0);
                 return true;
             }
         }
