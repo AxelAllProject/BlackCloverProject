@@ -124,19 +124,21 @@ public final class GravityMagicTests {
     private static float GravityCombat_cap() { return 3 * Technique.CRUSH.damage; }
 
     @GameTest(template = "platform", batch = "gravity_spells", timeoutTicks = 70)
-    public static void reversalLiftsThenSlams(GameTestHelper h) {
+    /** Rochers arraches (ch. 328) : personne ne flotte, la cible reste clouee au sol, puis les rochers l'ecrasent. */
+    public static void tornRocksPinThenCrush(GameTestHelper h) {
         floor(h);
         var lucifero = lucifero(h, new BlockPos(1, 2, 4));
         var target = target(h, ModEntities.GUARD.get(), new BlockPos(5, 2, 4));
         double ground = target.getY();
         float before = target.getHealth();
         h.assertTrue(GravityCombat.begin(lucifero, Technique.REVERSAL, target.getBoundingBox().getCenter(),
-                Technique.REVERSAL.damage), "The reversal must start");
-        h.runAfterDelay(25, () -> h.assertTrue(target.isNoGravity() && target.getY() > ground + 2,
-                "The target floats, y " + target.getY() + " from " + ground));
+                Technique.REVERSAL.damage), "The torn rocks must start");
+        h.runAfterDelay(25, () -> h.assertTrue(!target.isNoGravity() && target.getY() < ground + .6
+                        && target.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN),
+                "The target stays pinned to the ground, y " + target.getY() + " from " + ground));
         h.runAfterDelay(50, () -> {
-            h.assertTrue(!target.isNoGravity(), "The slam gives gravity back");
-            h.assertTrue(target.getHealth() < before, "The slam hurts");
+            h.assertTrue(!target.isNoGravity(), "Nobody is lifted");
+            h.assertTrue(target.getHealth() < before, "The rocks crush it");
             done(h, lucifero, target);
         });
     }

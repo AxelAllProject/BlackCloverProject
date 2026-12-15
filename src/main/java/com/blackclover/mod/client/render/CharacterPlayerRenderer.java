@@ -74,7 +74,10 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
 
     /** Modele qui remplace ce joueur a cet instant, ou null : son skin, ou un autre rendu, le dessine. */
     public static String model(Player player) {
-        return instance == null || player.isSpectator() ? null : ClientForms.model(player.getId(), CharacterStyles.base(player));
+        if (instance == null || player.isSpectator()) return null;
+        String model = ClientForms.model(player.getId(), CharacterStyles.base(player));
+        // Les formes de Lucifero gardent son propre rendu et ses clips de sort (LuciferoPlayerRenderer).
+        return model != null && model.startsWith("lucifero") ? null : model;
     }
 
     private static CharacterStyles.Style style() { return CharacterStyles.of(current); }
