@@ -942,3 +942,16 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
     - passe 3 : 2 échecs, `lightswordspiercearestorablehole` (cratères de lumière, instable connu) et `juliusengagesanenemypatrol`.
   - Ce lot ne touche que le rendu client et ajoute un test. `bone_pose` passe aux trois passes.
 - **Non vérifié.** Aucune partie jouée par une personne, pas de multijoueur réel.
+
+### Coups d'épée fluides, du 16 décembre 2026
+
+- **Cause des saccades et réglages.** Voir GUIDE_02, section 3.4 ter bis : temps des clips déformé par le client (jusqu'à 3,1 fois la vitesse d'origine, gels sur la pose tenue et la pause d'impact), images parasites en tête de deux sources, pas de pose mémorisée en première personne ni sur GeckoLib, défauts du reciblage (torsion, coude, lame).
+- **Mesure hors jeu.** Pointe angulaire par image à 60 i/s, bras / avant-bras / lame, avant → après : horizontal 64/79/82 → 52/56/50 ; revers 156/149/148 → 29/32/36 ; diagonale 52/61/68 → 24/37/26 ; circulaire 179/179/154 → 54/64/59 ; fendant 138/99/108 → 59/62/49 ; Assaut 90/111/92 → 43/52/21 ; Projection 52/45/45 → 28/31/35. L'export des poings (`fists_battle_arts.animation.json`) reste identique octet pour octet.
+- **Test ajouté.** `SwordClipTests` (lot `sword_clips`) : `baseImpactIsTheFirstServerContact` (contact de base transmis au client pour chaque coup, l'Assaut et la Projection) et `swordClipsPlayAtConstantSpeedWithoutJumps` (vitesse de lecture présente, contact intérieur au clip, aucune rotation de plus de 90° par image d'une clé à l'autre ; l'ancien fichier en avait de 120 à 178°).
+- **Vérification en jeu.** Harnais client temporaire, gardé hors du dépôt : ralenti ×6, 3 images par tick, serveur calé sur l'horloge murale. 18 scènes avant (copie propre de c894c4c) et après : joueur vanilla et Yami joué, en troisième et en première personne, PNJ chevalier et PNJ Yami ; combo à cinq coups, Assaut et Projection. Chaque scène est regardée en planche, image par image. Après : aucun trou, aucun gel, progression jamais en recul, enchaînements depuis la pose affichée. Scènes de Yami refaites après la fusion avec `main` (nouveaux modèles de Yami).
+- **Défauts vus, antérieurs, non traités.** En fin de combo, le PNJ Yami pivote d'environ 90° d'un coup (orientation de l'entité ; le harnais retire l'IA du PNJ). Lame et cape étirées pendant le fendant (traînée de vitesse). Corps presque couché du PNJ Yami pendant le fendant (le clip lui-même).
+- **Commande.** `./gradlew --offline runGameTestServer`, configuration neuve à chaque passe, 316 tests, version fusionnée avec `main` (8f20602) :
+  - passe 1 : 2 échecs, `guardianshaftmendsthealliesitcrosses` (« ally 133.55, enemy 616.0/616.0 », instable connu) et `flashdamageignoresthedestructionrule` (« 81.788025 vs 65.43042 », instable connu) ;
+  - passe 2 : 2 échecs, `npcdashstopsatnewobstacle` (« 2.930843987531645 after a peak of 0.34513043245260633 », instable connu) et `juliusengagesanenemypatrol` (instable connu).
+  - Les deux tests `sword_clips` passent aux deux passes. Ce lot ne change aucune règle serveur : durées, contacts et dégâts sont les mêmes.
+- **Non vérifié.** Aucune partie jouée par une personne, pas de multijoueur réel. Les clips de poings ne sont pas encore lus à vitesse constante.
