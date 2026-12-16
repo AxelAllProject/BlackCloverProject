@@ -140,8 +140,8 @@ Format : Bedrock Entity (geo 1.12 + animations 1.8), lu directement par GeckoLib
 | Grimoire de Licht (`sword_grimoire`, cadre d'acier, lames) | ✅ | ✅ | ✅ | ✅ via `SwordMagic` | `idle`, `open`, `pages`, `close` |
 | Grimoire de Nacht (sacoche des Taureaux Noirs, 4 reliques) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
 | Grimoire de Zenon (pique, côtes d'os, cornes de démon) | ✅ | ✅ | ✅ | ⬜ aucun attribut magique | `idle`, `open`, `pages`, `close` |
-| Yami Sukehiro (joueur et PNJ ; refait le 16 décembre 2026, texture 512×256 ombrée) | ✅ | ✅ | ✅ | ✅ apparence de joueur et PNJ | `idle`, `walk`, `air`, `dash`, clips de katana et de sorts |
-| Licht (`licht_player` ; refait le 16 décembre 2026, elfe à l'épée) | ✅ | ✅ | ✅ | 🟡 `LichtRenderer` prêt, personnage retiré du jeu | `idle`, `walk`, `air`, `dash` |
+| Yami Sukehiro (joueur et PNJ ; refait le 16 décembre 2026 d'après le manga, texture 512 px ombrée, `tools/blockbench/yami_body.js`) | ✅ | ✅ | ✅ | ✅ apparence de joueur et PNJ | `idle`, `walk`, `air`, `dash`, clips de katana et de sorts |
+| Licht (`licht_player` ; refait le 16 décembre 2026 d'après le manga, elfe à l'épée, `tools/blockbench/licht_body.js`) | ✅ | ✅ | ✅ | 🟡 `LichtRenderer` prêt, personnage retiré du jeu | `idle`, `walk`, `air`, `dash` |
 | Nacht Faust (modèle joueur) | ✅ | ✅ | ✅ | ⬜ pas de système d'apparence | `idle`, `walk`, `air`, `dash` |
 | Nacht — Unite Mode: Canis | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura d'ombre animée |
 | Nacht — Unite Mode: Equus | ✅ | ✅ | ✅ | ⬜ | les 4 de base + aura d'ombre animée |
