@@ -37,6 +37,17 @@ public final class CombatClient {
      * lame va donc droit vers l'armee du coup suivant, sans aller-retour par la garde. Le contact ne bouge pas.
      */
     private static final float CHAIN_SKIP = .2f;
+    /**
+     * Clip lu a vitesse constante : vitesse minimale par rapport au clip d'origine. Une preparation plus courte que
+     * le contact du serveur garde sa premiere pose le temps qu'il faut, au lieu d'un ralenti mou.
+     */
+    private static final float MIN_RATE = .8f;
+    /** Clip lu a vitesse constante : fondu de sortie vers l'animation de base, le clip continuant de jouer. */
+    private static final float SOURCE_EXIT_TICKS = 4;
+    /** Ralenti d'impact d'un clip lu a vitesse constante : vitesse au creux, au milieu de la pause. */
+    private static final float HITSTOP_FLOOR = .12f;
+    /** Numero de chaque coup recu : un rendu sait ainsi qu'un nouveau coup commence et fond depuis sa pose. */
+    private static int serials;
     /** Derniere pose rendue de chaque modele de combat, origine du fondu quand un coup en coupe un autre. */
     private static final Map<Entity, float[]> LAST_POSE = new WeakHashMap<>();
     /** Tick de jeu de la derniere pose memorisee : une pose plus ancienne ne decrit plus l'entite. */
@@ -126,9 +137,11 @@ public final class CombatClient {
             boolean chained = cut && origin != null && previous.style == packet.style()
                     && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step();
+            // Un coup encore visible (sortie ou fondu de fin compris) : le suivant part de la pose affichee.
+            boolean follows = live || linked;
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
                     packet.ticks(), packet.impactTick(), packet.hold(), linked,
-                    origin == null ? null : origin.clone(), chained ? CHAIN_SKIP : 0));
+                    origin == null ? null : origin.clone(), chained ? CHAIN_SKIP : 0, follows, ++serials));
         } else {
             Playing playing = PLAYING.get(packet.entityId());
             if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
@@ -158,18 +171,22 @@ public final class CombatClient {
         float tail = playing.tail();
         if (elapsed >= tail) return null;
         float progress = playing.progress(elapsed);
-        float enter = playing.linked || playing.origin != null ? 1 : Mth.clamp(elapsed / ENTER_TICKS, 0, 1);
-        float exit = Mth.clamp((tail - elapsed) * 0.5f, 0, 1);
+        boolean constant = CombatAnimations.timing(playing.style, playing.step).constant();
+        // Clip a vitesse constante : le coup qui en suit un autre fond depuis la pose affichee (tableau du modele
+        // vanilla, ou memoire propre du rendu GeckoLib et de la premiere personne), jamais depuis la garde.
+        boolean fromPose = playing.origin != null || constant && playing.follows;
+        float enter = playing.linked || fromPose ? 1 : Mth.clamp(elapsed / ENTER_TICKS, 0, 1);
+        float exit = Mth.clamp((tail - elapsed) / (constant ? SOURCE_EXIT_TICKS : 2), 0, 1);
         float blend = Math.min(enter, exit);
         blend = blend * blend * (3 - 2 * blend);
         float originWeight = 0;
-        int blendTicks = BCConfig.COMBAT_BLEND.get();
-        if (playing.origin != null && blendTicks > 0) {
+        int blendTicks = BCConfig.COMBAT_BLEND.get() + (constant ? 1 : 0);
+        if (fromPose && blendTicks > 0) {
             float t = Mth.clamp(elapsed / blendTicks, 0, 1);
             originWeight = 1 - t * t * (3 - 2 * t);
         }
         return new Frame(playing.style, playing.step, progress, blend,
-                originWeight > 0 ? playing.origin : null, originWeight);
+                originWeight > 0 ? playing.origin : null, originWeight, playing.serial);
     }
 
     /** Pose imposee au modele le temps de dessiner une image remanente, ou {@code null}. */
@@ -203,10 +220,11 @@ public final class CombatClient {
 
     /**
      * Instant du clip a afficher. {@code progress} vaut .5 au contact ; {@code origin} est la pose de depart
-     * d'un fondu, a ponderer par {@code originWeight}.
+     * d'un fondu du modele vanilla, a ponderer par {@code originWeight}. Un rendu sans ce tableau (GeckoLib,
+     * premiere personne) fond depuis sa propre derniere pose avec le meme poids quand {@code serial} change.
      */
     public record Frame(CombatStyle style, int step, float progress, float blend, float[] origin,
-                        float originWeight) {}
+                        float originWeight, int serial) {}
 
     private static final class Playing {
         final Entity entity;
@@ -220,11 +238,16 @@ public final class CombatClient {
         final float[] origin;
         /** Progression de depart avant le contact : 0 depuis la garde, plus pour un coup enchaine. */
         final float skip;
+        /** Un coup etait encore visible a la reception : fondu depuis la pose affichee. */
+        final boolean follows;
+        final int serial;
         float hitstop;
         float hitAt = -1;
 
         /** Duree visible du clip : la pause retarde sa fin sans toucher aux timings serveur. */
-        float tail() { return ticks + hitstop + 2; }
+        float tail() {
+            return ticks + hitstop + (CombatAnimations.timing(style, step).constant() ? SOURCE_EXIT_TICKS : 2);
+        }
 
         /**
          * Les trois temps du coup. Avant le contact, la courbe {@code x^snap} part lentement et finit sur une
@@ -233,8 +256,9 @@ public final class CombatClient {
          * du clip a la confirmation du serveur, la ou il en est.
          */
         float progress(float elapsed) {
-            if (hitAt >= 0 && elapsed > hitAt) elapsed = hitAt + Math.max(0, elapsed - hitAt - hitstop);
             CombatAnimations.Timing timing = CombatAnimations.timing(style, step);
+            if (timing.constant()) return constantProgress(elapsed, timing);
+            if (hitAt >= 0 && elapsed > hitAt) elapsed = hitAt + Math.max(0, elapsed - hitAt - hitstop);
             float snap = timing.snap();
             if (elapsed <= impact) {
                 return skip + (.5f - skip) * (float) Math.pow(Mth.clamp(elapsed / impact, 0, 1), snap);
@@ -250,12 +274,56 @@ public final class CombatClient {
             return .5f + .5f * (pose + (1 - pose) * back * back * (3 - 2 * back));
         }
 
+        /**
+         * Clip anime a la main, lu a vitesse constante d'un bout a l'autre : pas d'acceleration avant le contact,
+         * pas de cassure de vitesse au contact, pas de gel en pleine coupe. La vitesse suit la cadence du coup
+         * (preparation du clip ramenee au contact du serveur) sans depasser {@code rate} fois l'original, rehausse
+         * comme la cadence du personnage (grade, Tempo). Une preparation trop longue est entamee en cours de route,
+         * le fondu d'entree couvrant le debut saute ; le contact du clip tombe toujours sur celui du serveur.
+         */
+        private float constantProgress(float elapsed, CombatAnimations.Timing timing) {
+            float length = timing.length();
+            float contact = length * timing.impact();
+            int base = CombatAction.baseImpact(style, step);
+            float cadence = base > 0 ? Math.max(1, base / (float) impact) : 1;
+            float rate = Mth.clamp(contact * 20 / impact, MIN_RATE, timing.rate() * (float) Math.sqrt(cadence));
+            float time;
+            float natural = contact * 20 / impact;
+            if (elapsed < impact && natural < rate) {
+                // Preparation du clip plus courte que celle du serveur meme au ralenti minimal (Projection) :
+                // plutot qu'une pose figee au depart, la preparation demarre lentement et accelere jusqu'au
+                // contact, ou elle rejoint la vitesse constante sans cassure.
+                float e = Math.max(0, elapsed);
+                float a = Math.max(0, 2 * natural - rate);
+                float b = (natural * impact - a * impact) / (impact * impact);
+                time = (a * e + b * e * e) / 20;
+            } else {
+                time = contact + rate * (dilated(elapsed) - impact) / 20;
+            }
+            time = Mth.clamp(time, 0, length);
+            return time <= contact ? .5f * time / contact : .5f + .5f * (time - contact) / Math.max(1e-4f, length - contact);
+        }
+
+        /**
+         * Pause d'impact sans arret net : le temps du clip ralentit jusqu'a {@link #HITSTOP_FLOOR} au milieu de la
+         * pause et reprend en douceur. Vitesse {@code v(x) = f + (1 - f)(1 - sin(pi x))} sur la pause, integree.
+         */
+        private float dilated(float elapsed) {
+            if (hitAt < 0 || elapsed <= hitAt || hitstop <= 0) return elapsed;
+            float d = Math.min(elapsed - hitAt, hitstop);
+            float slowed = HITSTOP_FLOOR * d + (1 - HITSTOP_FLOOR)
+                    * (d - hitstop / Mth.PI * (1 - Mth.cos(Mth.PI * d / hitstop)));
+            return hitAt + slowed + Math.max(0, elapsed - hitAt - hitstop);
+        }
+
         private static float easeOut(float x, float snap) {
             return 1 - (float) Math.pow(1 - Mth.clamp(x, 0, 1), snap);
         }
 
         private Playing(Entity entity, CombatStyle style, int step, long start, int ticks, int impact, int hold,
-                        boolean linked, float[] origin, float skip) {
+                        boolean linked, float[] origin, float skip, boolean follows, int serial) {
+            this.follows = follows;
+            this.serial = serial;
             this.entity = entity;
             this.style = style;
             this.step = step;

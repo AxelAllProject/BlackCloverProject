@@ -105,7 +105,8 @@ public final class ClientRenderers {
                 var frame = CombatClient.frame(mage, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
-                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.NAMED);
+                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.NAMED, mage,
+                        Minecraft.getInstance().getFrameTime());
             }
         };
         var renderer = new GeoEntityRenderer<>(ctx, model);
@@ -207,7 +208,8 @@ public final class ClientRenderers {
                 var frame = CombatClient.frame(julius, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
-                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.JULIUS);
+                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.JULIUS, julius,
+                        Minecraft.getInstance().getFrameTime());
             }
         };
         GeoEntityRenderer<JuliusBossEntity> r = new GeoEntityRenderer<>(ctx, model);
@@ -237,7 +239,8 @@ public final class ClientRenderers {
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip == null) return;
                 // Bras et tete enfants du buste, comme chez Yami : meme mise en repere.
-                GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.PATRY);
+                GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.PATRY, patry,
+                        Minecraft.getInstance().getFrameTime());
             }
         };
         var renderer = new GeoEntityRenderer<>(ctx, model);
@@ -267,7 +270,8 @@ public final class ClientRenderers {
                 var frame = CombatClient.frame(yami, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
-                if (clip != null) GeoCombatPose.apply(processor, clip, frame, GeoCombatPose.YAMI);
+                if (clip != null) GeoCombatPose.apply(processor, clip, frame, GeoCombatPose.YAMI, yami,
+                        Minecraft.getInstance().getFrameTime());
             }
         };
         return new GeoEntityRenderer<>(ctx, model);

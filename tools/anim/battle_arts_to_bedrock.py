@@ -38,14 +38,48 @@ CREDITS = ("Derived from Forixaim's Battle Arts animations (https://github.com/F
 #                    debut en secondes, courbe de temps du jeu). Le contact est le premier contact du serveur.
 # Melange de styles : coupes variees en hauteur et en rythme, Quadsting pour les quatre contacts de l'Assaut.
 # Ecarte : duelist_sword/shooting_star (la vrille, sans hauteur, se lit comme une chute au sol).
+# Debut a 1/60 s : la premiere image de ces clips est une pose parasite (lame a 149 degres de la suivante pour
+# auto1, 52 pour flash_cleave, 39 pour le Tachi), lue en jeu comme un saut au depart du coup.
 CLIPS = {
-    "horizontal": ("ronin_uchigatana/auto1", None, 0, 1.4),       # degaine accroupi, coupe a plat
+    "horizontal": ("ronin_uchigatana/auto1", None, 1 / 60, 1.4),  # degaine accroupi, coupe a plat
     "reverse": ("duelist_sword/auto2", None, 0, 1.4),             # revers ample, bras tendu
     "diagonal": ("ronin_tachi/auto1", None, 1 / 60, 1.4),         # armee haute, coupe en diagonale
     "circular": ("ronin_tachi/innate", .40, 1 / 60, 1.2),         # rafale de coupes dans tous les sens
-    "cleave": ("ronin_uchigatana/flash_cleave", None, 0, 1.4),    # coupe eclair qui traverse
-    "assault": ("duelist_sword/quadsting", .62, 0, 1.0),          # quatre estocs en fente
+    "cleave": ("ronin_uchigatana/flash_cleave", None, 1 / 60, 1.4),  # coupe eclair qui traverse
+    "assault": ("duelist_sword/quadsting", None, .30, 1.0),       # quatre estocs en fente, recales (RETIME)
     "projection": ("duelist_sword/auto3", None, 0, 1.4),          # coupe montante qui souleve
+}
+
+# Lecture en jeu (cle `playback_rate`, client/CombatClient) : clip lu a vitesse constante, au plus a ce multiple
+# de sa vitesse d'origine (rehausse avec la cadence du personnage). Une preparation plus longue que le contact du
+# serveur est entamee en cours de route au lieu d'etre accelere. Ancienne lecture : courbe x^time_snap, jusqu'a
+# 3,7 fois la vitesse de l'animateur et des gels en pleine coupe (docs/guides/GUIDE_02_COMBAT_DYNAMIQUE.md, 3.4 ter).
+PLAYBACK_RATE = 1.25
+# Clip recale a l'export sur plusieurs contacts du serveur : sa vitesse suit exactement la cadence du coup.
+RETIMED_RATE = 4.0
+
+# Recalage temporel d'un clip a plusieurs contacts : (instant source, instant du clip produit) en secondes.
+# Assaut : les quatre estocs de Quadsting (pointe la plus rapide vers l'avant aux images 32, 42, 51 et 69, plus
+# deux images pour l'extension) tombent sur les contacts du serveur (ticks 5, 12, 19 et 31, CombatAction.ASSAULT).
+# Chaque estoc garde sa vitesse d'origine sur cinq images ; les retraits entre eux sont etires.
+def _thrusts(peaks, contacts, half=2 / 60, lead=2 / 60):
+    anchors = []
+    for peak, contact in zip(peaks, contacts):
+        anchors += [(peak + lead - half, contact - half), (peak + lead + half, contact + half)]
+    return anchors
+
+
+# Vitesse maximale de la lame, en degres par image a 60 i/s : quelques images des clips de Forixaim font tourner
+# la main de 60 a 150 degres d'un coup (coupe eclair), lues en jeu comme un saut. Seules ces images sont etirees,
+# a vitesse continue ; les poses ne changent pas, le contact suit.
+BLADE_LIMIT = 45.0
+# Torsion d'un bras ou d'une jambe : au plus 20 degres par image vers celle de la source (continuous_twist).
+TWIST_STEP = 20 * 3.141592653589793 / 180
+# Pliage du coude au-dela duquel l'axe du pli est maintenu (radians, 140 degres).
+FOLDED = 140 * 3.141592653589793 / 180
+
+RETIME = {
+    "assault": _thrusts([32 / 60, 42 / 60, 51 / 60, 69 / 60], [5 / 20, 12 / 20, 19 / 20, 31 / 20]),
 }
 
 # Espace du rig (X droite, Y devant, Z haut) -> espace « Blender » des exports existants (X gauche,
@@ -117,10 +151,56 @@ def swing(a, b):
     return axis_angle(axis, atan2(norm(axis), dot(a, b)))
 
 
+def continuous_twist(candidate, previous, max_step):
+    """Rotation de membre `candidate` tournee sur l'axe du membre (DOWN au repos) au plus pres de `previous`,
+    puis ramenee vers sa propre torsion d'au plus `max_step` radians : la direction du membre ne change pas, sa
+    torsion ne saute plus quand l'epaule, le coude et la main sont presque alignes (direction mal definie)."""
+    if previous is None:
+        return candidate
+    a = mul(tr(previous), candidate)
+    k = ((0.0, -DOWN[2], DOWN[1]), (DOWN[2], 0.0, -DOWN[0]), (-DOWN[1], DOWN[0], 0.0))
+    ak = mul(a, k)
+    closest = atan2(ak[0][0] + ak[1][1] + ak[2][2], a[0][0] + a[1][1] + a[2][2] - dot(DOWN, app(a, DOWN)))
+    twist = closest + max(-max_step, min(max_step, -closest))
+    return mul(candidate, axis_angle(DOWN, twist)) if abs(twist) > 1e-9 else candidate
+
+
 def quat(w, x, y, z):
     return ((1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)),
             (2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)),
             (2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)))
+
+
+def to_quat(m):
+    """Quaternion (w, x, y, z) d'une matrice de rotation."""
+    t = m[0][0] + m[1][1] + m[2][2]
+    if t > 0:
+        r = sqrt(1 + t) * 2
+        return (r / 4, (m[2][1] - m[1][2]) / r, (m[0][2] - m[2][0]) / r, (m[1][0] - m[0][1]) / r)
+    i = max(range(3), key=lambda k: m[k][k])
+    j, k = (i + 1) % 3, (i + 2) % 3
+    r = sqrt(1 + m[i][i] - m[j][j] - m[k][k]) * 2
+    q = [0.0, 0.0, 0.0, 0.0]
+    q[0] = (m[k][j] - m[j][k]) / r
+    q[1 + i] = r / 4
+    q[1 + j] = (m[j][i] + m[i][j]) / r
+    q[1 + k] = (m[k][i] + m[i][k]) / r
+    return tuple(q)
+
+
+def slerp_matrix(a, b, u):
+    from math import sin
+    qa, qb = to_quat(a), to_quat(b)
+    d = sum(x * y for x, y in zip(qa, qb))
+    if d < 0:
+        qb, d = tuple(-x for x in qb), -d
+    if d > .9995:
+        q = tuple(x + (y - x) * u for x, y in zip(qa, qb))
+    else:
+        theta = acos(d)
+        q = tuple((sin((1 - u) * theta) * x + sin(u * theta) * y) / sin(theta) for x, y in zip(qa, qb))
+    n = sqrt(sum(x * x for x in q))
+    return quat(*(x / n for x in q))
 
 
 def euler_xyz(m, previous=None):
@@ -217,6 +297,38 @@ class Rig:
         r = quat(*f["rot"])
         return mul(rest_r, r), add(app(rest_r, f["loc"]), rest_t)
 
+    def world_between_frames(self, time):
+        """Pose entre deux images a 60 i/s, chaque os interpole dans le monde (orientation par slerp, position par la
+        chaine) : interpoler les rotations locales fait tournoyer la lame quand un os de la chaine saute une image
+        avant un autre (bras puis lame, dans le tour du Tachi)."""
+        frame = time * 60
+        first = int(frame)
+        u = frame - first
+        if u < 1e-6 or first / 60 >= self.length:
+            return self.world(time)
+        a, b = self.world(first / 60), self.world(min(self.length, (first + 1) / 60))
+        out = {}
+
+        def get(name):
+            if name in out:
+                return out[name]
+            rotation = slerp_matrix(a[name][0], b[name][0], u)
+            parent = self.parent[name]
+            if parent is None:
+                position = tuple(x + (y - x) * u for x, y in zip(a[name][1], b[name][1]))
+            else:
+                # Decalage de l'os dans le repere de son parent, interpole, puis replace sous le parent interpole.
+                offsets = [app(tr(w[parent][0]), sub(w[name][1], w[parent][1])) for w in (a, b)]
+                offset = tuple(x + (y - x) * u for x, y in zip(*offsets))
+                pr, pt = get(parent)
+                position = add(app(pr, offset), pt)
+            out[name] = (rotation, position)
+            return out[name]
+
+        for name in self.rest:
+            get(name)
+        return out
+
     def world(self, time, posed=True):
         out = {}
 
@@ -283,21 +395,92 @@ def tip(world, rest_world, limb):
     return add(world[lower][1], app(world[lower][0], app(tr(rest_world[lower][0]), (0.0, 0.0, -length))))
 
 
-def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirror=False):
+def monotone(points):
+    """Interpolation cubique monotone (Fritsch-Carlson) par des points (x, y) croissants : vitesse continue."""
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    n = len(points)
+    slopes = [(ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) for i in range(n - 1)]
+    tangents = [slopes[0]] + [0.0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(slopes, slopes[1:])] + [slopes[-1]]
+
+    def f(x):
+        if x <= xs[0]:
+            return ys[0] + (x - xs[0]) * tangents[0]
+        if x >= xs[-1]:
+            return ys[-1] + (x - xs[-1]) * tangents[-1]
+        i = max(k for k in range(n - 1) if xs[k] <= x)
+        h = xs[i + 1] - xs[i]
+        t = (x - xs[i]) / h
+        return ((2 * t ** 3 - 3 * t ** 2 + 1) * ys[i] + (t ** 3 - 2 * t ** 2 + t) * h * tangents[i]
+                + (-2 * t ** 3 + 3 * t ** 2) * ys[i + 1] + (t ** 3 - t ** 2) * h * tangents[i + 1])
+    return f
+
+
+def rotation_angle(a, b):
+    """Angle en degres de la rotation qui mene la matrice a a la matrice b."""
+    m = mul(b, tr(a))
+    return degrees(acos(max(-1.0, min(1.0, (m[0][0] + m[1][1] + m[2][2] - 1) / 2))))
+
+
+LIMITED = ("Chest", "Arm_R", "Hand_R", "Tool_R", "Arm_L", "Hand_L")
+
+
+def fold(world, upper, lower, end):
+    """Angle du coude en degres : 0 bras tendu."""
+    a, b = unit(sub(world[lower][1], world[upper][1])), unit(sub(world[end][1], world[lower][1]))
+    return degrees(acos(max(-1.0, min(1.0, dot(a, b)))))
+
+
+def speed_limited(rig, start, last, limit):
+    """Points (instant produit, instant source) qui etirent les images ou le buste, un bras, une main ou la lame
+    tourne de plus de `limit` degres."""
+    step, parts = 1 / 60, 6
+    points, out = [(0.0, start)], 0.0
+    t = start
+    while t < last - 1e-9:
+        nxt = min(last, t + step)
+        # Vitesse la plus forte dans l'image, mesuree sur la pose interpolee que le clip produit montrera.
+        turn, w = 0.0, rig.world_between_frames(t)
+        for k in range(1, parts + 1):
+            n = rig.world_between_frames(t + (nxt - t) * k / parts)
+            change = max(rotation_angle(w[b][0], n[b][0]) for b in LIMITED)
+            # Pliage du coude, mesure sur les positions.
+            change = max([change] + [abs(fold(n, *j) - fold(w, *j)) for j in (LIMBS["arm_right"], LIMBS["arm_left"])])
+            turn, w = max(turn, change * parts), n
+        out += (nxt - t) * max(1.0, turn / limit)
+        points.append((out, nxt))
+        t = nxt
+    return points
+
+
+def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirror=False, retime=None, limit=None,
+            twist=None):
     """Clip Epic Fight `path` lu de `start` a `stop` (sa fin si None), en secondes, au besoin en miroir.
-    battle_arts_fists_to_bedrock.py en tire ainsi les morceaux de l'Assaut aux poings."""
+    battle_arts_fists_to_bedrock.py en tire ainsi les morceaux de l'Assaut aux poings. `retime` : points
+    (instant source, instant produit) ; le clip produit commence a `start` et finit a vitesse d'origine."""
     rig = Rig(path, mirror)
     rest = rig.world(0, posed=False)
     tracks = {b: {} for b in ("root", "body", "head", "arm_right", "arm_left", "leg_right", "leg_left", "weapon")}
     angles = {}
     root0 = rig.world(start)["Root"][1]
     step = 1 / 60
-    length = (rig.length if stop is None else min(stop, rig.length)) - start
+    last = rig.length if stop is None else min(stop, rig.length)
+    length = last - start
+    source_time = None
+    if retime:
+        points = [(0.0, start)] + [(out, src) for src, out in retime]
+        points.append((points[-1][0] + last - points[-1][1], last))
+    elif limit:
+        points = speed_limited(rig, start, last, limit)
+    if retime or limit:
+        source_time = monotone(points)
+        length = points[-1][0]
     count = int(round(length / step))
+    previous = {}
     for i in range(count + 1):
         key = "%.4f" % min(length, i * step)
-        time = min(rig.length, start + i * step)
-        w = rig.world(time)
+        time = min(rig.length, start + i * step) if source_time is None else min(last, source_time(i * step))
+        w = rig.world_between_frames(time) if twist and not mirror else rig.world(time)
         drift = sub(w["Root"][1], root0)
         drift = (drift[0], drift[1], 0.0)
 
@@ -322,6 +505,9 @@ def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirr
             rest_dir = app(d, DOWN)
             # Membre droit : le cube pointe vers l'extremite.
             s = mul(swing(rest_dir, sub(end, shoulder)), d)
+            if twist:
+                s = continuous_twist(s, previous.get(limb), twist)
+                previous[limb] = s
             straight[limb] = s
             write(tracks, angles, limb, s, key)
             hip = shoulder
@@ -335,6 +521,9 @@ def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirr
             upper_dir = unit(sub(elbow, shoulder))
             lower_dir = unit(sub(end, elbow))
             u = mul(swing(rest_dir, upper_dir), d)
+            if twist:
+                u = continuous_twist(u, previous.get(limb + "_bent"), twist)
+                previous[limb + "_bent"] = u
             write(tracks, angles, limb, u, key, "rotation_bent")
             axis = cross(upper_dir, lower_dir)
             angle = atan2(norm(axis), dot(upper_dir, lower_dir))
@@ -342,18 +531,44 @@ def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirr
                 bend = (0.0, 0.0, 0.0)
                 forearm[limb] = u
             else:
-                forearm[limb] = mul(axis_angle(axis, angle), u)
                 local = app(tr(u), unit(axis))
+                fold = previous.get(limb + "_fold")
+                if twist and fold is not None and angle > 1.5708 and dot(local, fold) < 0:
+                    # Coude replie au-dela de l'alignement : meme rotation, ecrite dans le sens du pliage precedent
+                    # (theta autour de n = 360 - theta autour de -n). Sinon le pliage change de signe d'une cle a
+                    # l'autre et son interpolation repasse par un bras tendu.
+                    axis, angle, local = scale(axis, -1), 2 * 3.141592653589793 - angle, scale(local, -1)
+                if twist and fold is not None and angle > FOLDED:
+                    # Coude replie presque a fond : l'axe du pli n'est plus defini (avant-bras le long du bras) et
+                    # tournait d'une cle a l'autre. Il garde l'axe precedent, d'autant plus que le pli est profond.
+                    keep = min(1.0, (angle - FOLDED) / (3.141592653589793 - FOLDED))
+                    local = unit(add(scale(local, 1 - keep), scale(fold, keep)))
+                    axis = app(u, local)
+                if twist:
+                    previous[limb + "_fold"] = local
+                forearm[limb] = mul(axis_angle(axis, angle), u)
                 bend = scale(app(TO_MODEL, local), degrees(angle))
             tracks[limb].setdefault("bend", {})[key] = vector(bend)
         blade = delta_r("Tool_R")
         write(tracks, angles, "weapon", mul(tr(straight["arm_right"]), blade), key)
         write(tracks, angles, "weapon", mul(tr(forearm["arm_right"]), blade), key, "rotation_bent")
-    if contact is None:
-        contact = (trail[0] + trail[1]) / 2 if trail else peak(rig)
+    if retime:
+        # Contact : le premier estoc recale, en temps du clip produit.
+        impact = (retime[0][1] + retime[1][1]) / 2 / length
+        contact = start + impact * length
+    else:
+        if contact is None:
+            contact = (trail[0] + trail[1]) / 2 if trail else peak(rig)
+        out = contact - start
+        if source_time is not None:
+            low, high = 0.0, length
+            for _ in range(60):
+                out = (low + high) / 2
+                low, high = (out, high) if source_time(out) < contact else (low, out)
+        impact = out / length
     return {
         "animation_length": round(length, 4),
-        "impact_progress": round((contact - start) / length, 6),
+        "impact_progress": round(impact, 6),
         "time_snap": snap,
         "bones": tracks,
     }, contact
@@ -388,7 +603,9 @@ def main():
             effects = json.loads(data.read_text(encoding="utf-8")).get("trail_effects", [])
             if effects:
                 trail = (effects[0]["start_time"], effects[0]["end_time"])
-        clip, hit = convert(source / style / (name + ".json"), contact, trail, start, snap)
+        clip, hit = convert(source / style / (name + ".json"), contact, trail, start, snap, retime=RETIME.get(slot),
+                            limit=None if slot in RETIME else BLADE_LIMIT, twist=TWIST_STEP)
+        clip["playback_rate"] = RETIMED_RATE if slot in RETIME else PLAYBACK_RATE
         clips["animation.combat.sword." + slot] = clip
         print("%-11s <- %-30s %5.1f ticks, contact %.2f s (%.3f)"
               % (slot, clip_name, clip["animation_length"] * 20, hit, clip["impact_progress"]))

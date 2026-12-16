@@ -72,6 +72,13 @@ public enum CombatAction {
         return style.impactWeight(damage);
     }
 
+    /** Contact du creneau a vitesse 1, en ticks depuis le debut du coup ; 0 sans contact (garde, reactions). */
+    public static int baseImpact(CombatStyle style, int slot) {
+        if (slot < CombatStyle.COMBO_LENGTH) return style.strike(slot).impactTick();
+        int action = slot - CombatStyle.COMBO_LENGTH;
+        return action < SLOTS.length && SLOTS[action].contacts.length > 0 ? SLOTS[action].contacts[0] : 0;
+    }
+
     public static String animation(CombatStyle style, int slot) {
         if (slot < CombatStyle.COMBO_LENGTH) return style.strike(slot).animation();
         if (isReaction(slot)) return REACTIONS[slot - REACTION_BASE].animation;

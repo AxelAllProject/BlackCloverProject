@@ -52,7 +52,7 @@ public final class DarkPoses {
     public record Frame(String clip, long start, float progress, float blend, boolean blade, boolean legs) {
         /** Image de combat equivalente. Le creneau de garde n'emet aucune trainee de lame. */
         public CombatClient.Frame asCombat() {
-            return new CombatClient.Frame(CombatStyle.SWORD, CombatAction.GUARD.slot(), progress, blend, null, 0f);
+            return new CombatClient.Frame(CombatStyle.SWORD, CombatAction.GUARD.slot(), progress, blend, null, 0f, 0);
         }
     }
 

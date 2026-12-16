@@ -145,6 +145,14 @@ valeur retenue par défaut dans `make_prototype_clips.py`.
 
 Depuis le socle de techniques (`ARCHITECTURE.md`, « Combat de mêlée »), le rythme inégal entre les coups et la fenêtre d'annulation calée juste après le contact sont en place, et le client applique cette courbe aux clips écrits à la main (`[combat] animationSnap`). Les clips reciblés par `mixamo_to_bedrock.py` ont déjà leur courbe cuite et portent `time_snap: 1` pour ne pas la recevoir deux fois. Restent non outillés le départ du mouvement au bassin avec un pied planté et le changement de plan à chaque coup, qui relèvent des clips eux-mêmes.
 
+**Exception : clips animés à la main et reciblés (épée Battle Arts, depuis le 16 décembre 2026).**
+Leur rythme vient déjà de l'animateur. La courbe `x^snap`, combinée à la compression du clip dans
+le budget du serveur, les jouait jusqu'à 3,1 fois trop vite, avec une cassure de vitesse au
+contact : c'était la cause principale des coups saccadés. Un clip qui porte `playback_rate` est
+lu à vitesse constante, son contact calé sur celui du serveur (GUIDE_02, section 3.4 ter bis).
+Le script de reciblage borne aussi la rotation par image (`BLADE_LIMIT`) et garde continus la
+torsion des membres, le sens du coude et l'orientation de la lame.
+
 ## 4 ter. Reciblage Mixamo vers le modèle vanilla
 
 Le repos Mixamo est une T‑pose, celui du modèle vanilla a les bras le long du corps : un

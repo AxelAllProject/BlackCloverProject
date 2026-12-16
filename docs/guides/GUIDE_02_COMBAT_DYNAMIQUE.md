@@ -151,6 +151,28 @@ Depuis le 7 décembre 2026, tous les personnages (modèle vanilla et Yami) jouen
 6. **Piège : angles d'Euler de JOML.** `Quaternionf.getEulerAnglesZYX` est **faux** dans JOML 1.10.5, la version fournie par Minecraft 1.20.1 : l'angle X sort faux dès que l'angle Y n'est pas nul. Exemple : (70, -40, 30) donne 65,3 au lieu de 70 ; une pose tournée de côté ressort tête en bas. Toujours passer par `ZyxAngles.of(q)`, qui relit la matrice. Ne jamais non plus mélanger deux poses angle par angle : passer par des quaternions (`slerp`).
 7. **Vérifier** en jeu, image par image, depuis les caméras du jeu (F5, première personne) et de profil. Les aperçus Blockbench ne suffisent pas.
 
+### 3.4 ter bis Coups d'épée fluides : cause des saccades et réglages (16 décembre 2026)
+
+Les coups d'épée paraissaient saccadés, trop rapides, comme bogués. Mesure image par image (capture au ralenti ×6, 3 images par tick, joueur en troisième et première personne, PNJ vanilla et Yami) : quatre causes, cumulées.
+
+1. **Temps du clip déformé par le jeu** (`CombatClient.Playing.progress`). Le clip était compressé dans le budget du serveur : jusqu'à 3,1 fois sa vitesse d'origine (la diagonale jouait 13,2 ticks d'animation en 5). La courbe `x^snap` accélérait jusqu'au contact puis cassait la vitesse. La pose tenue figeait le coup circulaire en pleine rafale, puis sautait de 147° en une image. La pause d'impact gelait net la progression (environ 1 tick à 0,500, 1,4 tick à 0,625). Le coup suivant repartait à 0,2 de progression.
+2. **Images parasites en tête des sources** : `auto1` du Tachi (149° en une image), `flash_cleave` (52°).
+3. **Pas de pose mémorisée en première personne ni sur GeckoLib** (Yami joueur et PNJ, boss) : un coup enchaîné repartait de la garde ou de l'animation de base. Sur GeckoLib, un os qu'aucune animation n'écrit (bras, jambes, lame) gardait la valeur de l'image précédente : le fondu de sortie restait figé, puis la pose sautait au repos.
+4. **Défauts du reciblage** (`tools/anim/battle_arts_to_bedrock.py`) : torsion du bras tendu qui bascule quand la main passe près de l'épaule (jusqu'à 176° par clé) ; coude plié presque à 180° dont le sens et l'axe s'inversent d'une clé à l'autre (le coude se tendait entre deux clés) ; bras et poignet interpolés séparément, ce qui faisait tournoyer la lame ; os de l'arme en retard d'une image sur le bras dans `innate` ; coupes d'une image dans les sources.
+
+Hors de cause : `partialTick` est utilisé partout et le clip n'est pas relancé à chaque tick.
+
+Réglages en place :
+
+- **Lecture à vitesse constante** des clips cuits (`playback_rate` écrit par le script, `Timing.constant()`). Le contact du clip tombe toujours sur celui du serveur ; la vitesse suit la cadence du coup, entre `MIN_RATE` (0,8) et `playback_rate` (1,25) fois l'original, relevée comme la cadence du personnage (grade, Tempo). Une préparation trop longue est entamée en cours de route, sous le fondu d'entrée. Une préparation trop courte (Projection) démarre lentement et accélère jusqu'au contact, sans pose figée. Sortie en 4 ticks.
+- **Pause d'impact sans arrêt** : le temps du clip ralentit jusqu'à 12 % (`HITSTOP_FLOOR`) puis reprend en douceur. Les durées, contacts et dégâts du serveur ne changent pas.
+- **Fondu depuis la pose affichée** pour tous les rendus : `PoseFade` (GeckoLib, main de première personne) en plus du tableau de pose vanilla. Les os GeckoLib non écrits repartent de leur pose de repos avant le mélange.
+- **Export** : début des sources après l'image parasite ; Assaut recalé (`RETIME`, chaque estoc à sa vitesse d'origine autour de son contact) ; limite de vitesse par image (`BLADE_LIMIT` 45°, contrôlée entre les images source) ; torsion des membres rendue continue ; sens et axe du coude gardés continus ; lame interpolée comme une orientation composée bras × arme, puis ramenée au bras (`Clip.blades`).
+
+Pointe angulaire mesurée par image à 60 i/s (bras, avant-bras, lame), avant → après : horizontal 64/79/82 → 52/56/50 ; revers 156/149/148 → 29/32/36 ; diagonale 52/61/68 → 24/37/26 ; circulaire 179/179/154 → 54/64/59 ; fendant 138/99/108 → 59/62/49 ; Assaut 90/111/92 → 43/52/21 ; Projection 52/45/45 → 28/31/35.
+
+Les clips de poings (Iron Lotus) profitent de l'interpolation du coude et de la lame, mais pas encore de la lecture à vitesse constante : leur fichier n'a pas de `playback_rate`.
+
 ### 3.5 Bibliothèque de mouvements à viser
 
 | Famille | Katana / épée | Poings / pieds |

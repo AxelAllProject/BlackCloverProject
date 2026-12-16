@@ -281,7 +281,7 @@ public final class YamiPlayerRenderer extends GeoReplacedEntityRenderer<Abstract
             // Depuis le 7 decembre 2026, l'epee de Yami joue les memes clips Battle Arts que tous les personnages.
             CombatAnimations.Clip clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
             if (clip == null) return;
-            GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.YAMI);
+            GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.YAMI, player, partialTick);
         }
 
         /**

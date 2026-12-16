@@ -332,7 +332,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
             if (casting) return;
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
             var clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
-            if (clip != null) GeoCombatPose.apply(bones, clip, frame, style.rig());
+            if (clip != null) GeoCombatPose.apply(bones, clip, frame, style.rig(), player, partialTick);
         }
 
         private static void rotate(AnimationProcessor<?> bones, String name, float x, float y) {

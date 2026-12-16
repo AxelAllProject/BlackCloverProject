@@ -168,6 +168,9 @@ public final class CombatRenderEvents {
 
         /** Releve du bras d'epee en premiere personne, en radians (negatif : vers le haut). */
         private static final float FIRST_PERSON_LIFT = -35 * Mth.DEG_TO_RAD;
+        /** Derniere pose de l'epee en premiere personne : decalage d'epaule, epaule, poignet. */
+        private record HandPose(Vector3f offset, Quaternionf shoulder, Quaternionf wrist) {}
+        private static final PoseFade<HandPose> HAND_FADE = new PoseFade<>();
 
         private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, PlayerRenderer renderer,
                                       HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame, ItemStack sword) {
@@ -194,6 +197,18 @@ public final class CombatRenderEvents {
                 shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
                         .sub(rest.x, rest.y, rest.z).add(root).mul(weight);
             }
+            Quaternionf held = new Quaternionf().rotationX(-.60f).slerp(shoulder, weight);
+            // Coup qui en remplace un autre : depart de l'epee telle qu'elle etait affichee, pas de la garde.
+            float now = player.level().getGameTime() + event.getPartialTick();
+            HandPose from = HAND_FADE.origin(player, frame, now);
+            if (from != null) {
+                float fade = frame.originWeight();
+                shoulderOffset.lerp(from.offset(), fade);
+                held.slerp(from.shoulder(), fade);
+                wrist.slerp(from.wrist(), fade);
+            }
+            HAND_FADE.remember(player, new HandPose(new Vector3f(shoulderOffset), new Quaternionf(held),
+                    new Quaternionf(wrist)), now);
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
             try {
@@ -201,7 +216,7 @@ public final class CombatRenderEvents {
                         -.42 + shoulderOffset.z * .024);
                 // Les axes X et Y du modèle humanoïde sont inversés dans l'espace de la caméra.
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
-                pose.mulPose(new Quaternionf().rotationX(-.60f).slerp(shoulder, weight));
+                pose.mulPose(held);
                 pose.pushPose();
                 try {
                     pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);

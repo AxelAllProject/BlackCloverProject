@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.client.CombatClient;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
@@ -46,9 +47,65 @@ final class GeoCombatPose {
     /** PNJ nommes non jouables ({@code tools/make_first_bosses.py}) : jambes du bon cote, pivot du buste a 11 pixels. */
     static final Rig NAMED = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_right", "leg_left", 11);
 
+    /** Derniere pose des os de combat de chaque entite : rotation (x, y, z) puis position (x, y, z). */
+    private static final PoseFade<float[][]> FADE = new PoseFade<>();
+
     private GeoCombatPose() {}
 
-    static void apply(AnimationProcessor<?> processor, CombatAnimations.Clip clip, CombatClient.Frame frame, Rig rig) {
+    /**
+     * Pose le clip, puis fond depuis la pose deja affichee si ce coup en remplace un autre : sans ce fondu, le rig
+     * repartait de l'animation de base a chaque coup enchaine.
+     */
+    static void apply(AnimationProcessor<?> processor, CombatAnimations.Clip clip, CombatClient.Frame frame, Rig rig,
+                      Entity entity, float partialTick) {
+        CoreGeoBone[] bones = {processor.getBone("body"), processor.getBone("head"), processor.getBone(rig.armRight()),
+                processor.getBone(rig.armLeft()), processor.getBone(rig.legRight()), processor.getBone(rig.legLeft()),
+                processor.getBone(rig.weapon())};
+        float now = entity.level().getGameTime() + partialTick;
+        rest(bones, FADE.last(entity, now));
+        pose(processor, clip, frame, rig);
+        float[][] origin = FADE.origin(entity, frame, now);
+        float fade = frame.originWeight();
+        float[][] shown = new float[bones.length][];
+        for (int i = 0; i < bones.length; i++) {
+            CoreGeoBone bone = bones[i];
+            if (bone == null) continue;
+            if (origin != null && origin[i] != null && fade > 0) {
+                float[] o = origin[i];
+                set(bone, rotation(bone).slerp(new Quaternionf().rotationZYX(o[2], o[1], o[0]), fade));
+                bone.setPosX(Mth.lerp(fade, bone.getPosX(), o[3]));
+                bone.setPosY(Mth.lerp(fade, bone.getPosY(), o[4]));
+                bone.setPosZ(Mth.lerp(fade, bone.getPosZ(), o[5]));
+            }
+            shown[i] = new float[]{bone.getRotX(), bone.getRotY(), bone.getRotZ(), bone.getPosX(), bone.getPosY(), bone.getPosZ()};
+        }
+        FADE.remember(entity, shown, now);
+    }
+
+    /**
+     * Un os qu'aucune animation GeckoLib n'ecrit (bras, jambes, lame hors de l'animation de base) garde la valeur
+     * posee a l'image precedente : le fondu de sortie partait alors de la pose de combat elle-meme, restait fige
+     * jusqu'a la fin, puis sautait au repos. Un tel os est ramene a sa pose de repos avant d'y meler le clip.
+     */
+    private static void rest(CoreGeoBone[] bones, float[][] last) {
+        if (last == null) return;
+        for (int i = 0; i < bones.length; i++) {
+            CoreGeoBone bone = bones[i];
+            float[] l = last[i];
+            if (bone == null || l == null) continue;
+            if (bone.getRotX() != l[0] || bone.getRotY() != l[1] || bone.getRotZ() != l[2]
+                    || bone.getPosX() != l[3] || bone.getPosY() != l[4] || bone.getPosZ() != l[5]) continue;
+            var initial = bone.getInitialSnapshot();
+            bone.setRotX(initial.getRotX());
+            bone.setRotY(initial.getRotY());
+            bone.setRotZ(initial.getRotZ());
+            bone.setPosX(initial.getOffsetX());
+            bone.setPosY(initial.getOffsetY());
+            bone.setPosZ(initial.getOffsetZ());
+        }
+    }
+
+    private static void pose(AnimationProcessor<?> processor, CombatAnimations.Clip clip, CombatClient.Frame frame, Rig rig) {
         float weight = frame.blend();
         float progress = frame.progress();
         if (!clip.baked()) {

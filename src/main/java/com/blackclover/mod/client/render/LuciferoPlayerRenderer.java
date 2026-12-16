@@ -152,7 +152,7 @@ public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<Abst
             if (LuciferoPoses.frame(player.getId(), partialTick) != null) return;
             CombatClient.Frame frame = CombatClient.frame(player, partialTick);
             var clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
-            if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.LUCIFERO);
+            if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.LUCIFERO, player, partialTick);
         }
     }
 

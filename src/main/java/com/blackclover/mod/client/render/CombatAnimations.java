@@ -114,16 +114,59 @@ public final class CombatAnimations {
                 // clip (1 pour une captation recadree par tools/anim/mixamo_to_bedrock.py) ; absent, la config.
                 float hold = animation.has("hold_progress") ? animation.get("hold_progress").getAsFloat() : DEFAULT_HOLD;
                 float snap = animation.has("time_snap") ? animation.get("time_snap").getAsFloat() : 0;
-                if (!(length > 0 && impact > 0 && impact < 1 && hold > 0 && hold < 1 && snap >= 0)) {
+                // playback_rate : clip anime a la main, lu a vitesse constante, au plus a ce multiple de sa vitesse
+                // d'origine (avant le gain de cadence du personnage). Absent : courbe de temps x^snap.
+                float rate = animation.has("playback_rate") ? animation.get("playback_rate").getAsFloat() : 0;
+                if (!(length > 0 && impact > 0 && impact < 1 && hold > 0 && hold < 1 && snap >= 0 && rate >= 0)) {
                     throw new IllegalArgumentException(entry.getKey());
                 }
-                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact, hold, snap));
+                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact, hold, snap, rate,
+                        baked ? blades(channels) : Map.of()));
             }
         } catch (IOException | RuntimeException e) {
             BlackClover.LOGGER.error("Cannot load combat animation {}", file, e);
             return null;
         }
         return loaded;
+    }
+
+    /**
+     * Orientation de la lame dans le repere du modele a chaque cle : bras (redresse, ou haut du bras puis pliage du
+     * coude) puis poignet. Le poignet affiche s'en deduit a chaque image, depuis le bras interpole : interpoler bras et
+     * poignet chacun de son cote faisait tournoyer la lame entre deux cles quand le bras tourne vite sur lui-meme
+     * (main pres de l'epaule, coude replie a fond), alors que la lame, elle, bouge peu.
+     */
+    private static Map<String, NavigableMap<Float, Quaternionf>> blades(Map<String, NavigableMap<Float, Vector3f>> channels) {
+        Map<String, NavigableMap<Float, Quaternionf>> blades = new HashMap<>();
+        NavigableMap<Float, Vector3f> arm = channels.get("arm_right"), weapon = channels.get("weapon");
+        if (arm != null && weapon != null && arm.size() > 1) {
+            NavigableMap<Float, Quaternionf> keys = new TreeMap<>();
+            weapon.forEach((time, wrist) -> keys.put(time, CombatPlayerModel.rotation(key(arm, time))
+                    .mul(CombatPlayerModel.rotation(wrist))));
+            blades.put("weapon", keys);
+        }
+        NavigableMap<Float, Vector3f> upper = channels.get("arm_right" + BENT), bend = channels.get("arm_right" + BEND),
+                bentWeapon = channels.get("weapon" + BENT);
+        if (upper != null && bend != null && bentWeapon != null && upper.size() > 1) {
+            NavigableMap<Float, Quaternionf> keys = new TreeMap<>();
+            bentWeapon.forEach((time, wrist) -> keys.put(time, CombatPlayerModel.rotation(key(upper, time))
+                    .mul(elbow(key(bend, time))).mul(CombatPlayerModel.rotation(wrist))));
+            blades.put("weapon" + BENT, keys);
+        }
+        return blades;
+    }
+
+    private static Vector3f key(NavigableMap<Float, Vector3f> keys, float time) {
+        var entry = keys.floorEntry(time);
+        return entry != null ? entry.getValue() : keys.firstEntry().getValue();
+    }
+
+    /** Rotation du coude telle que la pose {@code CombatPlayerModel.translateToHand} : axe (x, 0, z), angle |bend|. */
+    static Quaternionf elbow(Vector3f bend) {
+        float angle = bend.length();
+        float axis = (float) Math.sqrt(bend.x * bend.x + bend.z * bend.z);
+        if (angle < 1e-4f || axis < 1e-6f) return new Quaternionf();
+        return new Quaternionf().rotationAxis(angle, bend.x / axis, 0, bend.z / axis);
     }
 
     private static void readTrack(Map<String, NavigableMap<Float, Vector3f>> tracks, String bone, JsonObject data,
@@ -156,15 +199,22 @@ public final class CombatAnimations {
         return clip;
     }
 
-    /** Rythme de lecture d'un créneau : instant de la pose tenue et courbe de temps. */
+    /** Rythme de lecture d'un créneau : instant de la pose tenue, courbe de temps, lecture à vitesse constante. */
     public static Timing timing(CombatStyle style, int index) {
         Clip clip = clip(style, index);
         float global = BCConfig.COMBAT_SNAP.get().floatValue();
-        if (clip == null) return new Timing(DEFAULT_HOLD, global);
-        return new Timing(clip.hold(), clip.snap() > 0 ? clip.snap() : global);
+        if (clip == null) return new Timing(DEFAULT_HOLD, global, 0, 0, 0);
+        return new Timing(clip.hold(), clip.snap() > 0 ? clip.snap() : global, clip.length(), clip.impact(), clip.rate());
     }
 
-    public record Timing(float hold, float snap) {}
+    /**
+     * @param length durée du clip en secondes
+     * @param impact part du clip au contact
+     * @param rate   vitesse de lecture maximale par rapport au clip d'origine ; 0 pour la courbe {@code x^snap}
+     */
+    public record Timing(float hold, float snap, float length, float impact, float rate) {
+        public boolean constant() { return rate > 0; }
+    }
 
     static Clip dark(String name) { return clips.get("animation.combat.dark." + name); }
 
@@ -173,9 +223,35 @@ public final class CombatAnimations {
 
     record Clip(float length, Map<String, NavigableMap<Float, Vector3f>> channels,
                 Map<String, NavigableMap<Float, Vector3f>> positions, boolean baked, float impact, float hold,
-                float snap) {
+                float snap, float rate, Map<String, NavigableMap<Float, Quaternionf>> blades) {
         Vector3f sample(String bone, float progress) {
+            NavigableMap<Float, Quaternionf> blade = blades.get(bone);
+            if (blade != null) {
+                // Poignet = bras interpole, inverse, puis lame interpolee : la lame suit son propre chemin.
+                Quaternionf arm = bone.equals("weapon")
+                        ? CombatPlayerModel.rotation(sample("arm_right", progress))
+                        : CombatPlayerModel.rotation(sample("arm_right" + BENT, progress))
+                                .mul(elbow(sampleBend(channels.get("arm_right" + BEND), progress)));
+                return ZyxAngles.of(arm.conjugate().mul(slerpTrack(blade, progress)));
+            }
             return sampleTrack(channels.get(bone), progress, !bone.equals("root"));
+        }
+
+        private float time(float progress) {
+            // Le moteur transmet .5 à l'impact. Le clip conserve sa propre répartition des phases.
+            return length * (progress <= .5f
+                    ? Mth.lerp(progress * 2, 0, impact)
+                    : Mth.lerp(progress * 2 - 1, impact, 1));
+        }
+
+        private Quaternionf slerpTrack(NavigableMap<Float, Quaternionf> keys, float progress) {
+            float time = time(progress);
+            var from = keys.floorEntry(time);
+            var to = keys.ceilingEntry(time);
+            if (from == null) return new Quaternionf(to.getValue());
+            if (to == null || from.getKey().equals(to.getKey())) return new Quaternionf(from.getValue());
+            float t = (time - from.getKey()) / (to.getKey() - from.getKey());
+            return new Quaternionf(from.getValue()).slerp(to.getValue(), t);
         }
 
         Vector3f position(String bone, float progress) {
@@ -198,15 +274,12 @@ public final class CombatAnimations {
 
         /** Pliage (axe * angle, repere local de la partie), nul si le membre ne se plie pas. */
         Vector3f bend(String bone, float progress) {
-            return bends(bone) ? sampleTrack(channels.get(bone + BEND), progress, false) : new Vector3f();
+            return bends(bone) ? sampleBend(channels.get(bone + BEND), progress) : new Vector3f();
         }
 
         private Vector3f sampleTrack(NavigableMap<Float, Vector3f> keys, float progress, boolean rotation) {
             if (keys == null) return new Vector3f();
-            // Le moteur transmet .5 à l'impact. Le clip conserve sa propre répartition des phases.
-            float time = length * (progress <= .5f
-                    ? Mth.lerp(progress * 2, 0, impact)
-                    : Mth.lerp(progress * 2 - 1, impact, 1));
+            float time = time(progress);
             var from = keys.floorEntry(time);
             var to = keys.ceilingEntry(time);
             if (from == null) return new Vector3f(to.getValue());
@@ -233,6 +306,29 @@ public final class CombatAnimations {
             float remaining = 1 - t;
             return result.fma(duration * t * remaining * remaining, in)
                     .fma(-duration * t * t * remaining, out);
+        }
+
+        private Vector3f sampleBend(NavigableMap<Float, Vector3f> keys, float progress) {
+            if (keys == null) return new Vector3f();
+            float time = time(progress);
+            var from = keys.floorEntry(time);
+            var to = keys.ceilingEntry(time);
+            if (from == null) return new Vector3f(to.getValue());
+            if (to == null || from.getKey().equals(to.getKey())) return new Vector3f(from.getValue());
+            return polar(from.getValue(), to.getValue(), (time - from.getKey()) / (to.getKey() - from.getKey()));
+        }
+
+        /**
+         * Pliage interpole en angle et en direction d'axe (dans le plan XZ) : un coude replie presque a fond dont
+         * l'axe tourne garde son pliage, au lieu de se deplier a mi-chemin comme avec un melange de vecteurs.
+         */
+        private static Vector3f polar(Vector3f a, Vector3f b, float t) {
+            float la = a.length(), lb = b.length();
+            if (la < 1e-4f || lb < 1e-4f) return a.lerp(b, t, new Vector3f());
+            float from = (float) Math.atan2(a.z, a.x);
+            float turn = Mth.wrapDegrees(((float) Math.atan2(b.z, b.x) - from) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+            float angle = from + turn * t, length = Mth.lerp(t, la, lb);
+            return new Vector3f(Mth.cos(angle) * length, 0, Mth.sin(angle) * length);
         }
 
         // Conserve la vitesse entre les poses et freine aux changements de direction sans dépasser les clés.

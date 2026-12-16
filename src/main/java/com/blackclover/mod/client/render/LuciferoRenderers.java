@@ -35,7 +35,8 @@ public final class LuciferoRenderers {
                 var frame = CombatClient.frame(lucifero, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
-                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.LUCIFERO);
+                if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.LUCIFERO, lucifero,
+                        Minecraft.getInstance().getFrameTime());
             }
         };
         var renderer = new GeoEntityRenderer<>(ctx, model);
