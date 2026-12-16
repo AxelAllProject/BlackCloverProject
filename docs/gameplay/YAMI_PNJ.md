@@ -38,7 +38,7 @@ Les six sorts du joueur, servis par `DarkCombat`, qui accepte maintenant tout `L
 
 ## Rendu
 
-`ClientRenderers.yami` : modèle GeckoLib `yami_sukehiro` (celui de l'apparence de joueur). L'os `weapon` montre la lame tant qu'il tient le katana, sinon `katana_hilt` reste au fourreau ; la cape est portée. Animations : `idle`, `walk`, `air`, `dash`, un clip par sort (`animation.<identifiant>`) et `dimension_slash_ultimate` pour l'ultime, déclenchés par `onSpellCast`. La mêlée commune passe par `GeoCombatPose.YAMI`. Grimoire des ténèbres flottant pendant le combat.
+`ClientRenderers.yami` : modèle GeckoLib `yami_sukehiro` (celui de l'apparence de joueur), refait le 16 décembre 2026 dans Blockbench (`blockbench/yami_sukehiro.bbmodel`, texture 512×256 ombrée : bannière sur l'épaule droite, ceintures croisées, fourreau, Cape du Taureau noir). Les os, pivots et cubes de lame de ses clips de katana sont restés tels quels. L'os `weapon` montre la lame tant qu'il tient le katana, sinon `katana_hilt` reste au fourreau ; la cape est portée. Animations : `idle`, `walk`, `air`, `dash`, un clip par sort (`animation.<identifiant>`) et `dimension_slash_ultimate` pour l'ultime, déclenchés par `onSpellCast`. La mêlée commune passe par `GeoCombatPose.YAMI`. Grimoire des ténèbres flottant pendant le combat.
 
 ## Tests
 
