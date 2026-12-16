@@ -914,3 +914,31 @@ La validation finale avec `./gradlew build renameJar runGameTestServer --offline
 - **Client.** Harnais temporaire gardé hors du dépôt. Captures regardées en planches puis en grand : les quatre modèles de face, de dos et en buste, le grimoire teinté, la peau des morts et des quatre morts numérotés, chaque sort, une horde qui marche sur sa cible, et l'événement complet avec un joueur simulé (vague, puis Rades qui lève ses morts et lance les mains). Avec le vrai joueur du client, l'événement démarre et tient 10 morts debout (journal) ; la caméra du harnais, qui est le joueur en l'air, ne les cadrait pas. Aucune retouche visuelle n'a été nécessaire.
 - **Modèles.** Blockbench était occupé par une autre session : modèles, textures et `.bbmodel` produits par `tools/make_first_bosses.py` et `tools/make_mage_outfits.py`, non ouverts dans Blockbench.
 - **Non vérifié.** Aucune partie jouée par une personne, sons non écoutés, pas de multijoueur réel, apparition naturelle des trois mages et des morts non observée dans un monde à relief.
+
+### Tête qui tournait en boucle, modèles de Yami et de Licht refaits, du 16 décembre 2026
+
+- **Cause de la boucle.** GeckoLib remet au repos, à chaque image, les os qui n'ont pas la marque « changé ». Un os touché dans `setCustomAnimations` (regard, buste accroupi) garde cette marque : il n'est jamais remis au repos, et une pose ajoutée s'additionne à elle-même. Le buste accroupi perdait 20° par image, soit −3 690° en trois secondes. Le correctif précédent (`f94d162`) ne couvrait que la tête. Correctif : `BCGeoModel.handleAnimations` efface la marque de tous les os avant chaque animation (`BoneMarks.release`). Tous les modèles GeckoLib du mod passent par `BCGeoModel`.
+- **Test ajouté.** `BonePoseTests.addedPosesStayPutFrameAfterFrame` (lot `bone_pose`) : une pose ajoutée sur plusieurs images consécutives reste à sa valeur.
+- **Vérification en jeu.** Harnais client temporaire, gardé hors du dépôt. 34 scènes, joueurs et PNJ, dont Yami, Lucifero, Patry et ses formes, Nacht et ses Unions, Julius, Mars, Revchi, Heath et Lotus, au repos, accroupis, en regardant autour et pendant un sort. Le buste accroupi reste à −20,1°, la tête suit le regard sans dérive. La tête du PNJ Yami au repos bouge un peu : c'est la clé de tête de son clip `idle`.
+- **Modèles.** Une première refonte a été jugée trop éloignée du personnage. La seconde suit le manga et les fiches couleur.
+  - Yami a :
+    - des épis courts rejetés en arrière, une arcade, un nez et une mâchoire carrée avec une barbe de trois jours, une cigarette ;
+    - la demi-cape déchirée sur l'épaule droite, avec l'insigne et la sangle ;
+    - un débardeur, une ceinture bleu nuit, une ceinture de cuir lâche, un pantalon brun à pan noir et des bottes à bande blanche.
+  - Licht a une longue crinière en mèches, des oreilles d'elfe et ses marques rouges. Il porte une tunique à manches évasées, une ceinture-écharpe à trois médaillons dorés, des jambières bleu marine, et il est pieds nus.
+  - Les deux modèles sont dessinés par `tools/blockbench/yami_body.js` et `licht_body.js` sur le kit de Nacht, avec une texture de 512 px. Les os, les pivots et les clips n'ont pas changé : les fichiers geo, comparés avant et après, ont les mêmes os, pivots et rotations.
+  - La géométrie du katana et de l'épée de Licht est reprise telle quelle.
+  - Dans `LichtRenderer`, l'objet tenu ne reçoit plus que le pivot de l'os. Avant, il recevait aussi sa rotation, déjà appliquée par GeckoLib, et l'épée se décrochait de la main.
+- **Captures regardées.**
+  - Dans Blockbench : face, trois-quarts, profil et dos.
+  - En jeu, Yami joué avec la Cape du Taureau noir : vues fixes, regard, accroupi, katana tiré, combo à cinq coups, Assaut, Estoc mortel et Taillade voilée.
+  - PNJ Yami : vues fixes et combo. PNJ Licht : vues fixes, regard, marche, combo et Croissant de l'aube.
+  - Défaut connu, hors de ce lot : en première personne, Yami montre le bras du skin et non celui du modèle.
+- **Commande.** `./gradlew --offline runGameTestServer`, configuration neuve à chaque passe, 314 tests :
+  - avant la refonte des modèles, sur la version fusionnée avec `main` (c894c4c) : 1 échec, `guardianshaftmendsthealliesitcrosses` (lot E, instable connu) ;
+  - sur la version finale, trois passes :
+    - passe 1 : 2 échecs, `radesfallstoaleveleighteenplayer` (0 sur 7, écart déjà relevé au lot D) et `juliusengagesanenemypatrol` (instable connu) ;
+    - passe 2 : 2 échecs, `guardianshaftmendsthealliesitcrosses` et `felisclawsfivetimesandlandssoftly` (« Five claws: 2 », jamais vu jusque-là, passé aux deux autres passes, cause non cherchée) ;
+    - passe 3 : 2 échecs, `lightswordspiercearestorablehole` (cratères de lumière, instable connu) et `juliusengagesanenemypatrol`.
+  - Ce lot ne touche que le rendu client et ajoute un test. `bone_pose` passe aux trois passes.
+- **Non vérifié.** Aucune partie jouée par une personne, pas de multijoueur réel.

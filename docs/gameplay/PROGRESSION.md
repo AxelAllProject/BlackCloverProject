@@ -229,6 +229,8 @@ Deux réglages attendent ce lot :
 
 Licht n'avait ni modèle dédié en jeu ni vraies attaques. Il n'apparaît plus, n'a plus d'œuf en mode créatif et ne s'invoque plus. Son identifiant, ses objets et ses sources Blockbench restent : les anciennes sauvegardes s'ouvrent, et plusieurs GameTests de combat s'en servent comme adversaire. Son retour a une place dans l'histoire : le **vrai** Licht se réveille au chapitre 9.
 
+Depuis le 16 décembre 2026, il a un vrai modèle (`blockbench/licht.bbmodel`, géométrie `licht_player`, dessiné par `tools/blockbench/licht_body.js`) et un rendu propre (`LichtRenderer`). Il a son apparence de l'arc des elfes : longue crinière blanche, oreilles d'elfe, marques rouges, tunique à manches évasées, ceinture-écharpe violette à boucle dorée, jambières bleu marine et pieds nus. Ses compétences n'ont pas changé, et son statut non plus : il reste retiré jusqu'à ce chapitre.
+
 ## 10. Dans le code
 
 | Fichier (`rpg/`) | Rôle |

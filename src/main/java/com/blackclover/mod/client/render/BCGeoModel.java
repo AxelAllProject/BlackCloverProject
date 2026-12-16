@@ -21,9 +21,6 @@ public class BCGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
     private final Function<T, String> name;
     private final String textureFolder;
     private final boolean turnsHead;
-    /** Os de la tete tourne a la derniere image, et l'angle qui y a ete ajoute. */
-    private CoreGeoBone turned;
-    private float turnedPitch, turnedYaw;
 
     public BCGeoModel(String name, String textureFolder, boolean turnsHead) {
         this(t -> name, textureFolder, turnsHead);
@@ -51,26 +48,14 @@ public class BCGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
     }
 
     /**
-     * Retire le regard ajoute a l'image precedente avant que GeckoLib n'anime : sans cela, une tete que l'animation
-     * en cours ne pose pas garde l'angle ajoute, qui s'additionne d'image en image et plie la tete.
+     * Avant que GeckoLib n'anime, tous les os perdent la marque laissee par les poses de l'image precedente
+     * ({@link BoneMarks}) : chacun repart du repos ou de l'animation en cours, et ce qu'on y ajoute ne s'accumule pas.
+     * Un rendu repete de la meme image, que GeckoLib saute, garde la pose deja calculee.
      */
     @Override
     public void handleAnimations(T animatable, long instanceId, AnimationState<T> state) {
-        CoreGeoBone head = turned;
-        float pitch = turnedPitch, yaw = turnedYaw;
-        if (head != null) {
-            head.setRotX(head.getRotX() - pitch);
-            head.setRotY(head.getRotY() - yaw);
-            head.resetStateChanges();
-        }
-        turned = null;
+        BoneMarks.release(getAnimationProcessor());
         super.handleAnimations(animatable, instanceId, state);
-        // GeckoLib saute les rendus repetes de la meme image : le regard reste alors celui deja pose.
-        if (turned == null && head != null) {
-            head.setRotX(head.getRotX() + pitch);
-            head.setRotY(head.getRotY() + yaw);
-            turned = head;
-        }
     }
 
     @Override
@@ -79,11 +64,8 @@ public class BCGeoModel<T extends GeoAnimatable> extends GeoModel<T> {
         CoreGeoBone head = getAnimationProcessor().getBone("head");
         EntityModelData data = state.getData(DataTickets.ENTITY_MODEL_DATA);
         if (head != null && data != null) {
-            turnedPitch = data.headPitch() * Mth.DEG_TO_RAD;
-            turnedYaw = data.netHeadYaw() * Mth.DEG_TO_RAD;
-            head.setRotX(head.getRotX() + turnedPitch);
-            head.setRotY(head.getRotY() + turnedYaw);
-            turned = head;
+            head.setRotX(head.getRotX() + data.headPitch() * Mth.DEG_TO_RAD);
+            head.setRotY(head.getRotY() + data.netHeadYaw() * Mth.DEG_TO_RAD);
         }
     }
 }
