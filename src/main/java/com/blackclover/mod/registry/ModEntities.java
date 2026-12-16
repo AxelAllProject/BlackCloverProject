@@ -11,6 +11,7 @@ import com.blackclover.mod.entity.LuciferoEntity;
 import com.blackclover.mod.entity.NamedBoltEntity;
 import com.blackclover.mod.entity.NamedFieldEntity;
 import com.blackclover.mod.entity.NamedMageEntity;
+import com.blackclover.mod.entity.UndeadEntity;
 import com.blackclover.mod.entity.ShadowCloneEntity;
 import com.blackclover.mod.entity.TimeEffectEntity;
 import com.blackclover.mod.entity.RpgNpcEntity;
@@ -114,6 +115,19 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<NamedMageEntity>> HEATH = named(RpgNpcDefinition.HEATH);
     public static final RegistryObject<EntityType<NamedMageEntity>> LOTUS = named(RpgNpcDefinition.LOTUS);
     public static final RegistryObject<EntityType<NamedMageEntity>> MARS = named(RpgNpcDefinition.MARS);
+    /** Attaque de la capitale (docs/gameplay/ATTAQUE_CAPITALE.md) : trois mages de l'Oeil, puis Rades et ses morts. */
+    public static final RegistryObject<EntityType<NamedMageEntity>> CATHERINE = named(RpgNpcDefinition.CATHERINE);
+    public static final RegistryObject<EntityType<NamedMageEntity>> VALTOS = named(RpgNpcDefinition.VALTOS);
+    public static final RegistryObject<EntityType<NamedMageEntity>> SALLY = named(RpgNpcDefinition.SALLY);
+    public static final RegistryObject<EntityType<NamedMageEntity>> RADES = named(RpgNpcDefinition.RADES);
+    public static final RegistryObject<EntityType<UndeadEntity>> UNDEAD = undead(RpgNpcDefinition.UNDEAD);
+    public static final RegistryObject<EntityType<UndeadEntity>> RADES_CORPSE = undead(RpgNpcDefinition.RADES_CORPSE);
+
+    private static RegistryObject<EntityType<UndeadEntity>> undead(RpgNpcDefinition definition) {
+        return ENTITIES.register(definition.id(), () -> EntityType.Builder.<UndeadEntity>of(
+                        (type, level) -> new UndeadEntity(type, level, definition), MobCategory.MONSTER)
+                .sized(.6f, 1.8f).clientTrackingRange(8).build(BlackClover.MODID + ":" + definition.id()));
+    }
 
     private static RegistryObject<EntityType<NamedMageEntity>> named(RpgNpcDefinition definition) {
         return ENTITIES.register(definition.id(), () -> EntityType.Builder.<NamedMageEntity>of(
@@ -163,6 +177,15 @@ public final class ModEntities {
         event.put(HEATH.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.ARMOR, 4).build());
         event.put(LOTUS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 78).add(Attributes.ARMOR, 6).build());
         event.put(MARS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 8).build());
+        event.put(CATHERINE.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 80).add(Attributes.ARMOR, 5).build());
+        event.put(VALTOS.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 6).build());
+        event.put(SALLY.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 84).add(Attributes.ARMOR, 6).build());
+        event.put(RADES.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 80).add(Attributes.ARMOR, 7)
+                .add(Attributes.FOLLOW_RANGE, 40).build());
+        event.put(UNDEAD.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 14).add(Attributes.ARMOR, 2)
+                .add(Attributes.MOVEMENT_SPEED, .23).add(Attributes.ATTACK_DAMAGE, 3).add(Attributes.FOLLOW_RANGE, 48).build());
+        event.put(RADES_CORPSE.get(), RpgNpcEntity.createAttributes().add(Attributes.MAX_HEALTH, 22).add(Attributes.ARMOR, 3)
+                .add(Attributes.MOVEMENT_SPEED, .25).add(Attributes.FOLLOW_RANGE, 40).build());
         event.put(LICHT.get(), RpgNpcEntity.createAttributes()
                 .add(Attributes.MAX_HEALTH, 260).add(Attributes.ARMOR, 9).add(Attributes.ATTACK_DAMAGE, 7.5)
                 .add(Attributes.MOVEMENT_SPEED, .33).add(Attributes.FOLLOW_RANGE, 48)

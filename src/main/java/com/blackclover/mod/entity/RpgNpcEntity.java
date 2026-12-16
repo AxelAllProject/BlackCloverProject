@@ -76,6 +76,8 @@ public class RpgNpcEntity extends PathfinderMob {
     private boolean ultimateSpent;
     /** Forme deja prise dans ce combat ({@link #combatForm}). */
     private boolean formSpent;
+    /** Joueur que l'evenement d'histoire qui a amene ce PNJ vise ({@code rpg.CapitalAttack}) ; null hors evenement. */
+    @Nullable private UUID eventOwner;
     /** Menace recente par adversaire : degats subis de lui, qui s'estompent a chaque nouveau choix de cible. */
     private final Map<LivingEntity, Float> threat = new java.util.WeakHashMap<>();
 
@@ -130,6 +132,13 @@ public class RpgNpcEntity extends PathfinderMob {
     }
 
     public void joinSquad(@Nullable UUID id) { squad = id; }
+
+    /** Rattache ce PNJ a l'evenement d'histoire d'un joueur : il part avec lui (deconnexion, mort, autre dimension). */
+    public void joinEvent(@Nullable UUID owner) {
+        eventOwner = owner;
+        if (owner != null) setPersistenceRequired();
+    }
+    @Nullable public UUID eventOwner() { return eventOwner; }
     @Nullable public UUID squad() { return squad; }
 
     /** Le plus grade du groupe a portee, lui-meme compris ; a grade egal, toujours le meme. Null sans groupe. */
@@ -194,6 +203,10 @@ public class RpgNpcEntity extends PathfinderMob {
             NpcEndurance.tick(this);
             grudges.values().removeIf(until -> until <= level().getGameTime());
             cooldowns.values().removeIf(until -> until <= level().getGameTime());
+        }
+        if (eventOwner != null && tickCount % 20 == 3 && !com.blackclover.mod.rpg.CapitalAttack.keeps(this)) {
+            discard();
+            return;
         }
         if (getTarget() != null && !mayFight(getTarget())) setTarget(null);
         if (getTarget() != null && tickCount % 40 == 7) refocus();
@@ -448,6 +461,7 @@ public class RpgNpcEntity extends PathfinderMob {
         if (element() != null) tag.putString("BlackCloverElement", element().id());
         if (definition.nameless()) tag.putByte("BlackCloverOutfit", (byte) outfit());
         if (squad != null) tag.putUUID("BlackCloverSquad", squad);
+        if (eventOwner != null) tag.putUUID("BlackCloverEventOwner", eventOwner);
     }
 
     @Override
@@ -462,6 +476,7 @@ public class RpgNpcEntity extends PathfinderMob {
         if (saved != null && !definition.elements().isEmpty()) setElement(saved);
         if (tag.contains("BlackCloverOutfit")) entityData.set(OUTFIT, tag.getByte("BlackCloverOutfit"));
         squad = tag.hasUUID("BlackCloverSquad") ? tag.getUUID("BlackCloverSquad") : null;
+        eventOwner = tag.hasUUID("BlackCloverEventOwner") ? tag.getUUID("BlackCloverEventOwner") : null;
         if (!level().isClientSide) RpgStats.applyAttributesOnLoad(this);
     }
 }

@@ -29,6 +29,13 @@ public enum StoryQuest {
     DUNGEON_LOTUS(StoryChapter.DUNGEON, StoryObjective.boss("lotus_whomalt", 12), true),
     DUNGEON_MARS(StoryChapter.DUNGEON, StoryObjective.boss("mars", 14), true),
 
+    // Chapitre 4 : l'attaque de la capitale (docs/gameplay/ATTAQUE_CAPITALE.md). Rades ne vient qu'avec l'evenement.
+    CAPITAL_CATHERINE(StoryChapter.CAPITAL_ATTACK, StoryObjective.boss("catherine", 15)),
+    CAPITAL_VALTOS(StoryChapter.CAPITAL_ATTACK, StoryObjective.boss("valtos", 16)),
+    CAPITAL_SALLY(StoryChapter.CAPITAL_ATTACK, StoryObjective.boss("sally", 17)),
+    CAPITAL_UNDEAD(StoryChapter.CAPITAL_ATTACK, StoryObjective.npc("rades_undead", 20)),
+    CAPITAL_RADES(StoryChapter.CAPITAL_ATTACK, StoryObjective.boss("rades_spirito", 18)),
+
     PACT_KNIGHTS(StoryChapter.PACT, StoryObjective.faction("clover_magic_knights", 3)),
     PACT_MAGIC(StoryChapter.PACT, StoryObjective.magic(15)),
     PACT_POWER(StoryChapter.PACT, StoryObjective.grade(RpgRank.APPRENTICE)),

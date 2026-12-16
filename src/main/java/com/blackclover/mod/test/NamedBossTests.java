@@ -80,19 +80,23 @@ public final class NamedBossTests {
     /** Trois ou quatre sorts simples, un grimoire classique, et une magie que personne ne peut choisir. */
     @GameTest(template = "platform", batch = "boss_data", timeoutTicks = 20)
     public static void bossesStaySimpleAndUnplayable(GameTestHelper h) {
-        for (RpgNpcDefinition boss : BOSSES.keySet()) {
-            RpgNpcEntity npc = create(h, boss);
-            MagicAttribute magic = npc.magic();
-            h.assertTrue(npc instanceof NamedMageEntity && magic instanceof NamedMagic && !magic.offeredToPlayers(), boss + " has an NPC-only magic");
-            h.assertTrue(magic.spells().size() >= 3 && magic.spells().size() <= 4 && magic.leaves() == 3
-                    && magic.grimoireModel().equals(NamedMagic.GRIMOIRE), boss + " keeps a classic grimoire and a few spells");
-            for (Spell spell : magic.spells()) {
-                h.assertTrue(!spell.isUltimate() && npc.knowsSpell(spell.id()) && spell instanceof NamedSpell, boss + " / " + spell.id());
-            }
-            h.assertTrue(RpgCharacters.all().stream().noneMatch(entry -> entry.magic() == magic), boss + " must not be playable");
-            h.assertTrue(boss.spawn().unique().get() && !boss.nameless() && npc.element() == null, boss + " is one person");
-        }
+        for (RpgNpcDefinition boss : BOSSES.keySet()) assertSimple(h, boss);
         h.succeed();
+    }
+
+    /** Regle commune des PNJ nommes non jouables, reprise par les lots suivants. */
+    static void assertSimple(GameTestHelper h, RpgNpcDefinition boss) {
+        RpgNpcEntity npc = create(h, boss);
+        MagicAttribute magic = npc.magic();
+        h.assertTrue(npc instanceof NamedMageEntity && magic instanceof NamedMagic && !magic.offeredToPlayers(), boss + " has an NPC-only magic");
+        h.assertTrue(magic.spells().size() >= 3 && magic.spells().size() <= 4 && magic.leaves() == 3
+                && magic.grimoireModel().equals(NamedMagic.GRIMOIRE), boss + " keeps a classic grimoire and a few spells");
+        for (Spell spell : magic.spells()) {
+            h.assertTrue(!spell.isUltimate() && npc.knowsSpell(spell.id()) && spell instanceof NamedSpell, boss + " / " + spell.id());
+        }
+        h.assertTrue(RpgCharacters.all().stream().noneMatch(entry -> entry.magic() == magic), boss + " must not be playable");
+        h.assertTrue(boss.spawn().unique().get() && !boss.nameless() && npc.element() == null, boss + " is one person");
+        npc.discard();
     }
 
     // ---------------------------------------------------------------- Revchi
@@ -237,7 +241,7 @@ public final class NamedBossTests {
         });
     }
 
-    private static float blow(RpgNpcEntity target, RpgNpcEntity from, float amount) {
+    static float blow(RpgNpcEntity target, RpgNpcEntity from, float amount) {
         target.invulnerableTime = 0;
         float before = target.getHealth();
         target.hurt(target.damageSources().mobAttack(from), amount);
@@ -508,7 +512,7 @@ public final class NamedBossTests {
     }
 
     /** La sauvegarde telle que l'ecrivait le jeu avant ce lot. */
-    private static CompoundTag before(CompoundTag save, List<String> unknown) {
+    static CompoundTag before(CompoundTag save, List<String> unknown) {
         CompoundTag rpg = save.getCompound("Rpg");
         h(rpg.contains("FinishedChapters"), "The new tag is written: " + rpg.getAllKeys());
         rpg.remove("FinishedChapters");
@@ -560,7 +564,7 @@ public final class NamedBossTests {
                 score -> h.assertTrue(score.left() <= .65f, "Level 4 must struggle against Heath: " + score));
     }
 
-    private static final List<Item> IRON = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
+    static final List<Item> IRON = List.of(Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
 
     /** Armure et epee de fer, deux chapitres termines : un joueur attentif de niveau 15 bat Lotus. */
     @GameTest(template = "platform", batch = "boss_duels", timeoutTicks = 9000)
@@ -592,39 +596,39 @@ public final class NamedBossTests {
 
     // ---------------------------------------------------------------- aides
 
-    private static RpgNpcEntity create(GameTestHelper h, RpgNpcDefinition definition) {
+    static RpgNpcEntity create(GameTestHelper h, RpgNpcDefinition definition) {
         return (RpgNpcEntity) ForgeRegistries.ENTITY_TYPES.getValue(definition.character()).create(h.getLevel());
     }
 
-    private static NamedMageEntity boss(GameTestHelper h, EntityType<NamedMageEntity> type, int x, int z) {
+    static NamedMageEntity boss(GameTestHelper h, EntityType<NamedMageEntity> type, int x, int z) {
         return ready(h, h.spawnWithNoFreeWill(type, new BlockPos(x, 2, z)));
     }
 
-    private static <T extends RpgNpcEntity> T ready(GameTestHelper h, T npc) {
+    static <T extends RpgNpcEntity> T ready(GameTestHelper h, T npc) {
         npc.finalizeSpawn(h.getLevel(), h.getLevel().getCurrentDifficultyAt(npc.blockPosition()), MobSpawnType.SPAWN_EGG, null, null);
         return npc;
     }
 
     /** Cible en PNJ : elle a un grade, des points de vie et une faction, et ne bouge pas. */
-    private static RpgNpcEntity foe(GameTestHelper h, EntityType<RpgNpcEntity> type, int x, int z) {
+    static RpgNpcEntity foe(GameTestHelper h, EntityType<RpgNpcEntity> type, int x, int z) {
         return ready(h, h.spawnWithNoFreeWill(type, new BlockPos(x, 2, z)));
     }
 
-    private static float hurt(RpgNpcEntity npc) { return npc.getMaxHealth() - npc.getHealth(); }
+    static float hurt(RpgNpcEntity npc) { return npc.getMaxHealth() - npc.getHealth(); }
 
-    private static void cast(GameTestHelper h, NamedMageEntity boss, RpgNpcEntity target, String spell) {
+    static void cast(GameTestHelper h, NamedMageEntity boss, RpgNpcEntity target, String spell) {
         h.assertTrue(SpellCaster.castNpc(boss, target, spell), spell + " must leave");
         h.assertTrue(!SpellCaster.castNpc(boss, target, spell), spell + " must recharge");
     }
 
-    private static void finish(GameTestHelper h, RpgNpcEntity... npcs) {
+    static void finish(GameTestHelper h, RpgNpcEntity... npcs) {
         for (RpgNpcEntity npc : npcs) npc.discard();
         h.succeed();
     }
 
-    private static ManaData data(ServerPlayer player) { return ManaCapability.get(player).orElseThrow(); }
+    static ManaData data(ServerPlayer player) { return ManaCapability.get(player).orElseThrow(); }
 
-    private static ServerPlayer player(GameTestHelper h, int level) {
+    static ServerPlayer player(GameTestHelper h, int level) {
         ServerPlayer player = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "boss_test"));
         h.assertTrue(RpgIdentity.create(player, data(player), RpgCharacters.JULIUS.id(), RpgRace.HUMAN, RpgKingdom.CLOVER, CombatStyle.FISTS), "Create");
         data(player).setLevel(level);

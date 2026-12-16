@@ -31,11 +31,26 @@ public final class NamedMagic extends MagicAttribute {
     /** Magie du cristal de Mars, flamme du phenix comprise. */
     public static NamedMagic crystal() { return new NamedMagic("crystal", 0x6FD8D4, CrystalSpells.all()); }
 
+    /** Magie des spectres de Rades Spirito : il anime les morts. */
+    public static NamedMagic wraith() { return new NamedMagic("wraith", 0x8FE0B4, WraithSpells.all()); }
+
+    /** Magie spatiale de Valtos. */
+    public static NamedMagic space() { return new NamedMagic("space", 0x9C7CE8, SpaceSpells.all()); }
+
+    /** Magie de la gelee de Sally. */
+    public static NamedMagic gel() { return new NamedMagic("gel", 0x7FD86A, GelSpells.all()); }
+
+    /** Magie de la cendre de Catherine, sorciere qui vole la jeunesse des autres. */
+    public static NamedMagic ash() { return new NamedMagic("ash", 0xA89A92, AshSpells.all()); }
+
+    /** Ce qui reste de la magie des morts numerotes de Rades : un sort par corps. Pas de grimoire, ils sont morts. */
+    public static NamedMagic corpse() { return new NamedMagic("corpse", 0x6E8C7A, CorpseSpells.all()); }
+
     @Override public boolean offeredToPlayers() { return false; }
     @Override public String grimoireModel() { return GRIMOIRE; }
 
     /** Meme echelle que les mages sans nom ({@code ElementMagic}) : le rang fait la force, la Magie s'y ajoute ensuite. */
-    static float damage(RpgNpcEntity caster, double force) {
+    public static float damage(RpgNpcEntity caster, double force) {
         return (float) ((2.2 + .55 * caster.definition().rank().power()) * force);
     }
 }

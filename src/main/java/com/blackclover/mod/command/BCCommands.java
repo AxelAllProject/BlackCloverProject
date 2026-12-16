@@ -118,6 +118,17 @@ public final class BCCommands {
                             if (data == null || !StoryLine.completeCurrent(p, data)) throw NO_CHAPTER.create();
                             return edit(ctx, d2 -> {});
                         })))
+                // Attaque de la capitale : la lancer sans attendre, ou l'arreter (essais, serveurs).
+                .then(Commands.literal("capital").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.literal("start").executes(ctx -> {
+                            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+                            if (!com.blackclover.mod.rpg.CapitalAttack.command(p, true)) throw NO_CHAPTER.create();
+                            return 1;
+                        }))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            ServerPlayer p = EntityArgument.getPlayer(ctx, "player");
+                            return com.blackclover.mod.rpg.CapitalAttack.command(p, false) ? 1 : 0;
+                        }))))
                 .then(Commands.literal("unlock").then(Commands.argument("player", EntityArgument.player())
                         .then(Commands.argument("unlock", StringArgumentType.word()).suggests(UNLOCKS)
                                 .executes(ctx -> {

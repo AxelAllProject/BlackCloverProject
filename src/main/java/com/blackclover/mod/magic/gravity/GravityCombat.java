@@ -81,10 +81,10 @@ public final class GravityCombat {
     /** Rafale tenue : une sphere toutes les quatre ticks, cinq au plus, un palier de mana par seconde. */
     public static final int VOLLEY_UPKEEP = 20;
     static final int VOLLEY_GAP = 4, VOLLEY_MAX = 5, VOLLEY_DAMAGE_HITS = 3;
-    // Renversement : le sol se souleve au tick 4, les etres flottent, tout retombe au tick 40.
+    // Rochers arraches : le sol se souleve au tick 4, les etres restent cloues au sol, tout retombe au tick 40.
     static final int REVERSAL_LIFT = 4, REVERSAL_SLAM = 40, REVERSAL_END = 44, REVERSAL_BLOCKS = 72;
     static final double REVERSAL_RADIUS = 10, REVERSAL_HEIGHT = 6;
-    // Anneau : cinq secondes ; projectiles renvoyes, coups au corps a corps divises par deux et repousses.
+    // Distorsion de l'espace (ex-Anneau) : cinq secondes ; projectiles renvoyes, coups au contact divises par deux.
     static final int RING_END = 100;
     static final double RING_RADIUS = 4;
     static final float RING_MELEE_TAKEN = .5f;
@@ -213,13 +213,8 @@ public final class GravityCombat {
         if (caster.level() instanceof ServerLevel level) release(level, cast);
     }
 
-    /** Les etres souleves par le Renversement retrouvent leur gravite, meme si le sort est coupe. */
-    private static void release(ServerLevel level, Cast cast) {
-        for (UUID id : cast.lifted) {
-            if (level.getEntity(id) instanceof LivingEntity living) living.setNoGravity(false);
-        }
-        cast.lifted.clear();
-    }
+    /** Les etres cloues sous les Rochers arraches sont relaches si le sort est coupe. */
+    private static void release(ServerLevel level, Cast cast) { cast.lifted.clear(); }
 
     // ------------------------------------------------------------------------------------------- charge
 
@@ -256,7 +251,7 @@ public final class GravityCombat {
                 || cast.technique == Technique.FIST && cast.age < FIST_HIT)) stop(casts, caster, cast);
     }
 
-    /** Anneau de gravite : un coup porte au corps a corps est divise par deux et l'agresseur repousse. */
+    /** Distorsion de l'espace (ch. 318) : un coup au contact glisse, divise par deux, et l'agresseur est repousse. */
     @SubscribeEvent
     public static void ring(LivingHurtEvent event) {
         LivingEntity defender = event.getEntity();
@@ -460,8 +455,9 @@ public final class GravityCombat {
     }
 
     /**
-     * Renversement : la couche superieure du sol s'arrache et flotte avec les etres de la zone, puis tout retombe
-     * d'un coup. Les blocs arraches sont transmis aux clients (position puis etat) pour qu'ils les fassent flotter.
+     * Rochers arraches (identifiant {@code gravity_reversal}) : la couche superieure du sol s'arrache et monte pendant
+     * que la gravite cloue les etres de la zone au sol, puis les rochers s'abattent sur eux (ch. 328 : il lance des
+     * rochers ; personne n'est souleve, docs/gameplay/LUCIFERO.md, section 11). Les blocs arraches sont transmis aux clients (position puis etat) pour qu'ils les fassent flotter.
      */
     private static boolean reversal(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         double radius = REVERSAL_RADIUS * scale();
@@ -471,25 +467,23 @@ public final class GravityCombat {
             fx(caster, Shape.REVERSAL, center, center.add(0, REVERSAL_HEIGHT, 0), (float) radius,
                     REVERSAL_SLAM - REVERSAL_LIFT, torn);
             SpellUtil.sound(level, center, ModSounds.GRAVITY_REVERSAL_LIFT.get(), 1.6f, 1f);
-            for (LivingEntity target : within(level, caster, center, radius)) {
-                target.setNoGravity(true);
-                cast.lifted.add(target.getUUID());
-            }
+            for (LivingEntity target : within(level, caster, center, radius)) cast.lifted.add(target.getUUID());
         }
         if (tick > REVERSAL_LIFT && tick < REVERSAL_SLAM) {
+            // Personne ne flotte (ch. 328) : la gravite cloue au sol ceux qui sont sous les rochers qui montent.
             for (UUID id : cast.lifted) {
                 if (!(level.getEntity(id) instanceof LivingEntity target) || !target.isAlive()) continue;
-                double lift = center.y + REVERSAL_HEIGHT - target.getY();
-                target.setDeltaMovement(target.getDeltaMovement().multiply(.6, 0, .6)
-                        .add(0, Mth.clamp(lift * .25, -.3, .8), 0));
+                Vec3 motion = target.getDeltaMovement();
+                target.setDeltaMovement(motion.x * .25, Math.min(motion.y, -.6), motion.z * .25);
                 target.hurtMarked = true;
                 target.fallDistance = 0;
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 4, false, false));
             }
         }
         if (tick == REVERSAL_SLAM) {
+            // Les rochers s'abattent sur eux.
             for (UUID id : cast.lifted) {
                 if (!(level.getEntity(id) instanceof LivingEntity target) || !target.isAlive()) continue;
-                target.setNoGravity(false);
                 target.setDeltaMovement(0, -3.2, 0);
                 target.hurtMarked = true;
                 target.fallDistance = 0;
@@ -528,7 +522,7 @@ public final class GravityCombat {
         return data.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /** Anneau de gravite : les projectiles qui entrent dans l'anneau repartent vers leur tireur. */
+    /** Distorsion de l'espace : les projectiles qui entrent dans la sphere repartent vers leur tireur. */
     private static boolean ring(ServerLevel level, LivingEntity caster, Cast cast, int tick) {
         if (tick == 0) fx(caster, Shape.RING, caster.position(), caster.position(), (float) RING_RADIUS, RING_END);
         Vec3 center = caster.getBoundingBox().getCenter();

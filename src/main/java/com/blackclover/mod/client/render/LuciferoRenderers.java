@@ -20,7 +20,15 @@ public final class LuciferoRenderers {
     private LuciferoRenderers() {}
 
     public static GeoEntityRenderer<LuciferoEntity> boss(EntityRendererProvider.Context ctx) {
-        var model = new BCGeoModel<LuciferoEntity>("lucifero", "entity", true) {
+        var model = new BCGeoModel<LuciferoEntity>(lucifero -> lucifero.fullPower() ? "lucifero_full" : "lucifero",
+                "entity", true) {
+            /** La pleine puissance rejoue les clips du corps de base : memes os. */
+            @Override
+            public net.minecraft.resources.ResourceLocation getAnimationResource(LuciferoEntity lucifero) {
+                return new net.minecraft.resources.ResourceLocation(com.blackclover.mod.BlackClover.MODID,
+                        "animations/lucifero.animation.json");
+            }
+
             @Override
             public void setCustomAnimations(LuciferoEntity lucifero, long instanceId, AnimationState<LuciferoEntity> state) {
                 super.setCustomAnimations(lucifero, instanceId, state);

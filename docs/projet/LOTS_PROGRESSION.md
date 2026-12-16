@@ -9,7 +9,7 @@ Suite de [PROGRESSION.md](../gameplay/PROGRESSION.md). Chaque lot est un prompt 
 | **A** ✅ | Mages de base : tenues et magies élémentaires | — | rend les chapitres 1 à 3 vivants |
 | **B** | Peau de mana et Zone de mana | — (en parallèle de A) | premiers déblocages |
 | **C** ✅ | Revchi et Heath Grice, puis Lotus et Mars | A | boss des chapitres 1 à 3 |
-| **D** | Rades, Valtos, Sally, Catherine, morts-vivants | A | chapitre 4 |
+| **D** ✅ | Rades, Valtos, Sally, Catherine, morts-vivants | A | chapitre 4 |
 | **E** (Patry ✅) | Patry complet (elfe noir), Baro | D | chapitre 5 |
 | **F** | Troisième Œil : Vetto, puis Fana, puis Rhya, un par un | E | chapitres 6 à 8 |
 | **G** | Zagred et les elfes réincarnés | B, F | chapitre 9, paix avec les elfes |
@@ -78,7 +78,9 @@ Fait le 14 décembre 2026 : [PREMIERS_BOSS.md](../gameplay/PREMIERS_BOSS.md). Le
 
 > Quatre PNJ non jouables, donc à compétences simples et grimoire classique. Revchi (chaînes, boss du chapitre 1), Heath Grice (glace, chapitre 2), Lotus (fumée) et Mars (cristal et feu, chapitre 3). Un personnage à la fois, dans cet ordre, chacun fini avant le suivant. Remplace les exploits génériques trop proches par « Vaincre <boss> » sans renommer les identifiants existants : ajoute de nouvelles lignes, la part de chacune se recalcule. Revchi doit tomber face à un joueur de niveau 3 à 5 ; Mars, face à un joueur de niveau 15.
 
-### Lot D : l'attaque de la capitale
+### Lot D : l'attaque de la capitale ✅
+
+Fait le 15 décembre 2026 : [ATTAQUE_CAPITALE.md](../gameplay/ATTAQUE_CAPITALE.md). Le chapitre 4 est ouvert. L'événement (`rpg/CapitalAttack`) sert de modèle aux attaques d'histoire suivantes : état par joueur enregistré avec le monde, PNJ rattachés au joueur (`RpgNpcEntity.joinEvent`) qui partent avec lui et reviennent à son retour.
 
 > Rades (nécromancie), Valtos (spatial), Sally (gel), Catherine (cendre), et les morts-vivants en masse : PNJ bon marché, sans magie, plafonnés. L'attaque est un **événement** : en fin de chapitre, une vague de morts-vivants marche sur le joueur, puis Rades apparaît. Ouvre le chapitre 4.
 

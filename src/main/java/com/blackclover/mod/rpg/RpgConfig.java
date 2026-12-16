@@ -93,6 +93,7 @@ public final class RpgConfig {
                 .defineInRange("questSpawnFactor", 2.5, 1, 20);
         QUEST_SPAWN_MINIMUM = builder.comment("Chance minimale par controle d'un PNJ demande par le chapitre en cours")
                 .defineInRange("questSpawnMinimum", .08, 0, 1);
+        CapitalAttack.define(builder);
         builder.comment("Bonus total de chaque statistique une fois toute la ligne d'histoire terminee.",
                 "Chaque exploit d'histoire en verse sa part, au-dela des plafonds de [rpg.stats].").push("finalBonus");
         for (RpgStat stat : RpgStat.values()) {

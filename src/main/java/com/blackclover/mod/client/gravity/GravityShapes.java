@@ -286,15 +286,21 @@ public final class GravityShapes {
         Entity owner = owner(a);
         Vec3 center = owner == null ? a.packet.start().add(0, 1, 0)
                 : owner.getPosition(partialTick).add(0, owner.getBbHeight() * .5, 0);
+        // Distorsion de l'espace (ch. 318, 325) : une sphere d'espace tordu l'enveloppe. Son bord, toujours face a la
+        // camera, s'assombrit comme une lentille ; des meridiens qui ondulent en dessinent le volume.
         float radius = a.packet.size();
-        for (int i = 0; i < 2; i++) {
-            float spin = time * (i == 0 ? .12f : -.09f);
+        float breathe = 1 + .04f * Mth.sin(time * .35f);
+        s.disc(Pass.VOID, center, s.right, s.up, radius * breathe, BLACK, .04f * alpha, .42f * alpha);
+        s.ring(Pass.GLOW, center, s.right, s.up, radius * breathe, .22f, VIOLET, .55f * alpha);
+        s.ring(Pass.GLOW, center, s.right, s.up, radius * breathe * .97f, .05f, PALE, .7f * alpha);
+        for (int i = 0; i < 4; i++) {
+            float spin = time * (i % 2 == 0 ? .05f : -.04f) + i * Mth.PI / 4;
+            float tilt = .55f + .25f * Mth.sin(time * .09f + i * 1.7f);
             Vec3 u = new Vec3(Mth.cos(spin), 0, Mth.sin(spin));
-            Vec3 v = new Vec3(0, 1, 0).scale(i == 0 ? .35 : -.35).add(u.cross(new Vec3(0, 1, 0))).normalize();
-            s.ring(Pass.GLOW, center, u, v, radius, .3f, VIOLET, .75f * alpha);
-            s.ring(Pass.GLOW, center, u, v, radius, .08f, PALE, .8f * alpha);
+            Vec3 v = new Vec3(0, 1, 0).scale(Mth.cos(tilt)).add(u.cross(new Vec3(0, 1, 0)).scale(Mth.sin(tilt))).normalize();
+            float wobble = 1 + .06f * Mth.sin(time * .5f + i * 2.1f);
+            s.ring(Pass.GLOW, center, u, v, radius * breathe * wobble, .06f, i % 2 == 0 ? PALE : VIOLET, .45f * alpha);
         }
-        s.disc(Pass.VOID, center, X, Z, radius, BLACK, .1f * alpha, .25f * alpha);
     }
 
     /** Poing du Roi : la cible attiree vers Lucifero par un lien de gravite ondulant. */

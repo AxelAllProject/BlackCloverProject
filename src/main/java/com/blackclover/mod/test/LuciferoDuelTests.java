@@ -190,8 +190,14 @@ public final class LuciferoDuelTests {
         WATCHED.addAll(List.of(all));
         Map<String, Integer> spells = new TreeMap<>();
         Map<RpgNpcEntity, Map<String, Long>> seen = new HashMap<>();
+        long[] unleashed = {-1};
         h.onEachTick(() -> {
             long tick = h.getTick();
+            if (unleashed[0] < 0 && com.blackclover.mod.form.Forms.is(lucifero, com.blackclover.mod.magic.gravity.GravityForms.FULL_POWER)) {
+                unleashed[0] = tick;
+                BlackClover.LOGGER.info("[Duel] t={} Lucifero unleashes his half body at {}/{}", tick,
+                        Math.round(lucifero.getHealth()), Math.round(lucifero.getMaxHealth()));
+            }
             for (var fighter : all) {
                 Map<String, Long> now = cooldowns(fighter);
                 Map<String, Long> before = seen.computeIfAbsent(fighter, f -> new HashMap<>());
@@ -221,7 +227,7 @@ public final class LuciferoDuelTests {
             BlackClover.LOGGER.info("[Duel] sorts {}", spells);
             boolean won = lucifero.isAlive() && !yami.isAlive() && !julius.isAlive();
             String result = "Lucifero " + Math.round(lucifero.getHealth()) + ", Yami " + Math.round(yami.getHealth())
-                    + ", Julius " + Math.round(julius.getHealth()) + " at tick " + tick;
+                    + ", Julius " + Math.round(julius.getHealth()) + " at tick " + tick + ", full power at " + unleashed[0];
             WATCHED.clear();
             for (var fighter : all) fighter.discard();
             release.run();

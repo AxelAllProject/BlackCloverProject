@@ -33,6 +33,12 @@ public final class MagicAttributes {
     public static final MagicAttribute ICE = register(NamedMagic.ice());
     public static final MagicAttribute SMOKE = register(NamedMagic.smoke());
     public static final MagicAttribute CRYSTAL = register(NamedMagic.crystal());
+    /** Lot D, l'attaque de la capitale (docs/gameplay/ATTAQUE_CAPITALE.md). */
+    public static final MagicAttribute WRAITH = register(NamedMagic.wraith());
+    public static final MagicAttribute SPACE = register(NamedMagic.space());
+    public static final MagicAttribute GEL = register(NamedMagic.gel());
+    public static final MagicAttribute ASH = register(NamedMagic.ash());
+    public static final MagicAttribute CORPSE = register(NamedMagic.corpse());
 
     /** Magies des mages sans nom : une par element, reservees aux PNJ. */
     private static final Map<Element, ElementMagic> ELEMENTS = new EnumMap<>(Element.class);

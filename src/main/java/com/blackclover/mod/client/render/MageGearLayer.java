@@ -32,16 +32,19 @@ final class MageGearLayer extends RenderLayer<RpgNpcEntity, CombatPlayerModel<Rp
     /** Pieces portees et longueur de la cape, en pixels de modele ; 0 : pas de cape. */
     private record Gear(int cape, boolean collar, boolean pauldrons, boolean skirt, boolean hood) {}
 
-    private static final Map<RpgNpcDefinition, Gear> GEAR = new EnumMap<>(Map.of(
-            RpgNpcDefinition.BANDIT, new Gear(10, false, false, false, false),
-            RpgNpcDefinition.CLOVER_KNIGHT, new Gear(11, true, false, true, false),
-            RpgNpcDefinition.CLOVER_INTERMEDIATE, new Gear(15, true, false, true, false),
-            RpgNpcDefinition.CLOVER_SENIOR, new Gear(19, true, true, true, false),
-            RpgNpcDefinition.SCOUT, new Gear(13, false, false, false, true),
-            RpgNpcDefinition.CAPTAIN, new Gear(20, true, true, true, false),
-            RpgNpcDefinition.GUARD, new Gear(0, true, true, true, false),
-            RpgNpcDefinition.ICE_DISCIPLE, new Gear(16, true, false, true, false),
-            RpgNpcDefinition.HOODED_MAGE, new Gear(20, false, false, true, true)));
+    private static final Map<RpgNpcDefinition, Gear> GEAR = new EnumMap<>(Map.ofEntries(
+            Map.entry(RpgNpcDefinition.BANDIT, new Gear(10, false, false, false, false)),
+            Map.entry(RpgNpcDefinition.CLOVER_KNIGHT, new Gear(11, true, false, true, false)),
+            Map.entry(RpgNpcDefinition.CLOVER_INTERMEDIATE, new Gear(15, true, false, true, false)),
+            Map.entry(RpgNpcDefinition.CLOVER_SENIOR, new Gear(19, true, true, true, false)),
+            Map.entry(RpgNpcDefinition.SCOUT, new Gear(13, false, false, false, true)),
+            Map.entry(RpgNpcDefinition.CAPTAIN, new Gear(20, true, true, true, false)),
+            Map.entry(RpgNpcDefinition.GUARD, new Gear(0, true, true, true, false)),
+            Map.entry(RpgNpcDefinition.ICE_DISCIPLE, new Gear(16, true, false, true, false)),
+            Map.entry(RpgNpcDefinition.HOODED_MAGE, new Gear(20, false, false, true, true)),
+            // Morts de Rades : haillons, une cape dechiree, rien d'autre ; les numerotes gardent leur tenue d'avant.
+            Map.entry(RpgNpcDefinition.UNDEAD, new Gear(9, false, false, true, false)),
+            Map.entry(RpgNpcDefinition.RADES_CORPSE, new Gear(14, true, false, true, false))));
 
     private static final Map<RpgNpcDefinition, ResourceLocation> TEXTURES = new EnumMap<>(RpgNpcDefinition.class);
     private static ModelPart model;

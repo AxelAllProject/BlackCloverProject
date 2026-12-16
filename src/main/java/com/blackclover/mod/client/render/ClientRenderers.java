@@ -152,6 +152,11 @@ public final class ClientRenderers {
             @Override
             public ResourceLocation getTextureLocation(RpgNpcEntity entity) {
                 if (!MageGearLayer.dresses(entity.definition())) return LICHT;
+                // Un mort numerote garde le visage de son numero, 0 pour un corps leve sans numero.
+                if (entity instanceof com.blackclover.mod.entity.UndeadEntity corpse && entity.definition() == com.blackclover.mod.rpg.RpgNpcDefinition.RADES_CORPSE) {
+                    return outfits.computeIfAbsent("textures/entity/mage/rades_corpse_" + corpse.number() + ".png",
+                            path -> ResourceLocation.fromNamespaceAndPath("blackclover", path));
+                }
                 return outfits.computeIfAbsent("textures/entity/mage/" + entity.definition().id() + "_" + entity.outfit() + ".png",
                         path -> ResourceLocation.fromNamespaceAndPath("blackclover", path));
             }

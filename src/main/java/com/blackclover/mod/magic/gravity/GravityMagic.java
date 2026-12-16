@@ -25,6 +25,7 @@ public final class GravityMagic extends MagicAttribute {
     public GravityMagic() {
         super(ID, COLOR, 5);
         setSpells(Arrays.stream(Technique.values()).<Spell>map(GravitySpell::new).toList());
+        GravityForms.init();
     }
 
     @Override

@@ -165,7 +165,8 @@ public final class ElementMageTests {
             if (definition.retired()) continue;
             RpgNpcEntity npc = create(h, definition);
             Element element = npc.element();
-            h.assertTrue(definition.nameless() == (element != null), definition + " element: " + element);
+            // Les morts-vivants de Rades sont sans nom mais sans magie.
+            h.assertTrue((definition.nameless() && !definition.elements().isEmpty()) == (element != null), definition + " element: " + element);
             if (element == null) continue;
             h.assertTrue(npc.knowsSpell(ElementMagic.boltId(element)), definition + " must know its bolt");
             h.assertTrue(npc.knowsSpell(ElementMagic.fieldId(element)) == (definition != RpgNpcDefinition.BANDIT),
@@ -181,7 +182,7 @@ public final class ElementMageTests {
     @GameTest(template = "platform", batch = "element_data", timeoutTicks = 20)
     public static void elementIsDrawnOnceAndSaved(GameTestHelper h) {
         for (RpgNpcDefinition definition : RpgNpcDefinition.values()) {
-            if (!definition.nameless()) continue;
+            if (!definition.nameless() || definition.elements().isEmpty()) continue;
             var drawn = java.util.EnumSet.noneOf(Element.class);
             for (int i = 0; i < 60; i++) drawn.add(create(h, definition).element());
             h.assertTrue(drawn.equals(java.util.EnumSet.copyOf(definition.elements())), definition + " drew " + drawn);

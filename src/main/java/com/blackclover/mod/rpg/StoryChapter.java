@@ -17,7 +17,7 @@ public enum StoryChapter {
     ENTRANCE_EXAM(StoryCamp.KNIGHTS, true, 30),
     FIRST_MISSIONS(StoryCamp.KNIGHTS, true, 40),
     DUNGEON(StoryCamp.KNIGHTS, true, 60, StoryUnlock.MANA_SKIN, StoryUnlock.UNION_CANIS),
-    CAPITAL_ATTACK(StoryCamp.KNIGHTS, false, 60),
+    CAPITAL_ATTACK(StoryCamp.KNIGHTS, true, 60),
     MIDNIGHT_SUN(StoryCamp.KNIGHTS, false, 70),
     UNDERWATER_TEMPLE(StoryCamp.KNIGHTS, false, 70),
     WITCHES_FOREST(StoryCamp.KNIGHTS, false, 70, StoryUnlock.PATRY_DARK_ELF, StoryUnlock.UNION_EQUUS),
@@ -26,7 +26,7 @@ public enum StoryChapter {
     ELVES(StoryCamp.KNIGHTS, false, 110, StoryUnlock.MANA_ZONE),
     HEART_KINGDOM(StoryCamp.KNIGHTS, false, 80),
     SPADE_RAID(StoryCamp.KNIGHTS, false, 110, StoryUnlock.UNION_GALLUS),
-    QLIPHOTH(StoryCamp.KNIGHTS, false, 120, StoryUnlock.UNION_FOUR),
+    QLIPHOTH(StoryCamp.KNIGHTS, false, 120, StoryUnlock.UNION_FOUR, StoryUnlock.LUCIFERO_FULL_POWER),
     JUDGMENT_DAY(StoryCamp.KNIGHTS, false, 120),
 
     PACT(StoryCamp.ABYSS, true, 40),
@@ -36,7 +36,7 @@ public enum StoryChapter {
     ELF_PURGE(StoryCamp.ABYSS, false, 110, StoryUnlock.MANA_ZONE, StoryUnlock.PATRY_DARK_ELF, StoryUnlock.UNION_EQUUS),
     FALL_OF_THE_KING(StoryCamp.ABYSS, false, 130, StoryUnlock.UNION_FELIS),
     DARK_TRIAD(StoryCamp.ABYSS, false, 150, StoryUnlock.PATRY_PROTECTOR, StoryUnlock.UNION_GALLUS),
-    THRONE_OF_HELL(StoryCamp.ABYSS, false, 170, StoryUnlock.UNION_FOUR),
+    THRONE_OF_HELL(StoryCamp.ABYSS, false, 170, StoryUnlock.UNION_FOUR, StoryUnlock.LUCIFERO_FULL_POWER),
     LAST_JUDGMENT(StoryCamp.ABYSS, false, 160);
 
     public static final int TOTAL_WEIGHT = 1000;

@@ -41,6 +41,8 @@ import java.util.Map;
 public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, LuciferoPlayerRenderer.Body> {
     public static final float PLAYER_SCALE = 1.1f;
     private static LuciferoPlayerRenderer instance;
+    /** Modele du joueur en cours de rendu : celui de sa forme ({@code lucifero_full}) ou du corps de base. */
+    private static String current = "lucifero";
 
     private LuciferoPlayerRenderer(EntityRendererProvider.Context context) {
         super(context, new Model(), new Body());
@@ -54,8 +56,13 @@ public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<Abst
                 && !player.isSpectator();
     }
 
+    /**
+     * Noms de classe uniques : nommees {@code Setup} et {@code Events}, comme celles de {@code CharacterPlayerRenderer}
+     * qui ont la meme methode pour le meme evenement, le bus de Forge n'appelait jamais celles-ci et le joueur de
+     * gravite gardait son skin (vu en capture le 2026-12-15).
+     */
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-    public static final class Setup {
+    public static final class LuciferoRenderSetup {
         @SubscribeEvent
         public static void create(EntityRenderersEvent.AddLayers event) {
             instance = new LuciferoPlayerRenderer(event.getContext());
@@ -63,7 +70,7 @@ public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<Abst
     }
 
     @Mod.EventBusSubscriber(modid = BlackClover.MODID, value = Dist.CLIENT)
-    public static final class Events {
+    public static final class LuciferoRenderEvents {
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void replace(RenderPlayerEvent.Pre event) {
             if (!(event.getEntity() instanceof AbstractClientPlayer player) || !replaces(player)) return;
@@ -71,8 +78,15 @@ public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<Abst
             MultiBufferSource buffers = event.getMultiBufferSource();
             if (ClientFrozen.isFrozen(player.getId())) buffers = new FrozenTintBufferSource(buffers);
             float yaw = Mth.lerp(event.getPartialTick(), player.yRotO, player.getYRot());
+            current = com.blackclover.mod.client.ClientForms.model(player.getId(), "lucifero");
             instance.render(player, yaw, event.getPartialTick(), event.getPoseStack(), buffers, event.getPackedLight());
         }
+    }
+
+    /** Un etat d'animation par joueur et par modele : la forme change de modele en plein clip. */
+    @Override
+    public long getInstanceId(Body body) {
+        return currentEntity.getId() | (long) current.hashCode() << 32;
     }
 
     /** Un seul objet anime pour tous les joueurs ; GeckoLib garde un etat par identifiant d'entite. */
@@ -122,7 +136,13 @@ public final class LuciferoPlayerRenderer extends GeoReplacedEntityRenderer<Abst
     }
 
     private static final class Model extends BCGeoModel<Body> {
-        Model() { super("lucifero", "entity", true); }
+        Model() { super(body -> current, "entity", true); }
+
+        /** La pleine puissance rejoue les clips du corps de base : memes os. */
+        @Override
+        public net.minecraft.resources.ResourceLocation getAnimationResource(Body body) {
+            return new net.minecraft.resources.ResourceLocation(BlackClover.MODID, "animations/lucifero.animation.json");
+        }
 
         @Override
         public void setCustomAnimations(Body body, long instanceId, AnimationState<Body> state) {

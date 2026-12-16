@@ -85,7 +85,32 @@ public enum RpgNpcDefinition {
      */
     NACHT("nacht_faust", RpgKingdom.CLOVER, "clover_magic_knights", 42, RpgRank.VICE_CAPTAIN, CombatStyle.FISTS,
             RpgRace.HUMAN, "blackclover:shadow", 140, 0, .005, 1, 28, 72000, true,
-            List.of("minecraft:dark_forest", "minecraft:forest", "minecraft:birch_forest", "minecraft:taiga"));
+            List.of("minecraft:dark_forest", "minecraft:forest", "minecraft:birch_forest", "minecraft:taiga")),
+    /*
+     * Attaque de la capitale (docs/gameplay/ATTAQUE_CAPITALE.md) : mages humains de l'Oeil, jamais jouables, trois ou
+     * quatre sorts simples chacun. Ils attendent un joueur qui a fini le donjon, du niveau 15 au niveau 18.
+     */
+    /** Catherine, sorciere de la foret : cendre maudite, et la jeunesse qu'elle vole a ses proies. */
+    CATHERINE("catherine", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 27, RpgRank.SENIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:ash", 70, 3, 0, 1, 15, 6000, true, Lands.CLOVER),
+    /** Valtos, magie spatiale : il tire par des portes ouvertes autour de sa cible et s'y derobe. */
+    VALTOS("valtos", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 28, RpgRank.SENIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:space", 75, 3, 0, 1, 16, 6000, true, Lands.CLOVER),
+    /** Sally, magie du gel : elle englue, piege et se mure dans sa gelee pour etudier son adversaire. */
+    SALLY("sally", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 28, RpgRank.SENIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:gel", 75, 3, 0, 1, 17, 6000, true, Lands.CLOVER),
+    /**
+     * Rades Spirito, nécromancien : il ne vient qu'avec ses morts, a la fin de l'attaque de la capitale
+     * ({@link #eventOnly}), jamais par l'apparition naturelle.
+     */
+    RADES("rades_spirito", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 30, RpgRank.SENIOR, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:wraith", 90, 4, 0, 1, 18, 6000, true, Lands.CLOVER),
+    /** Mort-vivant de la masse : sans magie ni grimoire, lent, vite abattu ; nombreux mais plafonnes. */
+    UNDEAD("rades_undead", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 12, RpgRank.APPRENTICE, CombatStyle.FISTS,
+            RpgRace.HUMAN, "", 3, 1, 0, 8, 12, 600, false, Lands.CLOVER),
+    /** Mort numerote leve par Rades : un seul sort, celui de son corps ({@code magic.named.CorpseSpells}). */
+    RADES_CORPSE("rades_corpse", RpgKingdom.CLOVER, "eye_of_the_midnight_sun", 20, RpgRank.INTERMEDIATE, CombatStyle.FISTS,
+            RpgRace.HUMAN, "blackclover:corpse", 6, 0, 0, 4, 18, 600, false, Lands.CLOVER);
 
     /** Biomes du royaume de Clover, communs a tous ses chevaliers. */
     private static final class Lands {
@@ -178,6 +203,8 @@ public enum RpgNpcDefinition {
     public boolean retired() { return this == LICHT; }
     /** Mage sans nom : il apparait en groupe et tire son element au sort. Les personnages uniques restent seuls. */
     public boolean nameless() { return !unique && !retired(); }
+    /** Amene seulement par un evenement d'histoire ({@code rpg.CapitalAttack}), jamais par l'apparition naturelle. */
+    public boolean eventOnly() { return this == RADES || this == RADES_CORPSE; }
     /** Elements possibles de ce mage ; vide pour un personnage qui a sa propre magie. */
     public List<Element> elements() {
         return magic() != null ? List.of() : elements.get().stream().map(Element::fromId).filter(java.util.Objects::nonNull).toList();
@@ -242,7 +269,8 @@ public enum RpgNpcDefinition {
             case GUARD -> List.of(Element.EARTH, Element.LIGHTNING);
             case ICE_DISCIPLE -> List.of(Element.ICE);
             case HOODED_MAGE -> List.of(Element.WIND, Element.EARTH, Element.LIGHTNING);
-            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, NACHT, REVCHI, HEATH, LOTUS, MARS -> List.of();
+            case JULIUS, LICHT, PATRY, LUCIFERO, YAMI, NACHT, REVCHI, HEATH, LOTUS, MARS,
+                 CATHERINE, VALTOS, SALLY, RADES, UNDEAD, RADES_CORPSE -> List.of();
         };
         return known.stream().map(Element::id).toList();
     }
@@ -271,6 +299,14 @@ public enum RpgNpcDefinition {
             };
             // Son danger vient du cristal, annonce : a pleine force, ses enchainements a l'epee tuaient en cinq secondes.
             case MARS -> stat == RpgStat.STRENGTH ? -.6 : 0;
+            // Rades et ses morts numerotes : le danger vient des sorts et du nombre, pas des poings.
+            case RADES, RADES_CORPSE -> stat == RpgStat.STRENGTH ? -.5 : 0;
+            // Des corps sans volonte : ils tombent sous trois ou quatre coups et frappent mollement.
+            case UNDEAD -> switch (stat) {
+                case STRENGTH -> -.45;
+                case AGILITY -> -.04;
+                default -> 0;
+            };
             // Souverain de l'Enfer : sa magie et ses poings depassent ceux de l'Empereur-Mage, et il encaisse mieux.
             case LUCIFERO -> switch (stat) {
                 case MAGIC -> .39;
@@ -290,7 +326,8 @@ public enum RpgNpcDefinition {
             def.kingdom = builder.defineEnum("kingdom", def.defaultKingdom);
             def.faction = builder.define("faction", def.defaultFaction, value -> value instanceof String id && ResourceIds.isSimple(id));
             def.hostileFactions = builder.defineListAllowEmpty(List.of("hostileFactions"),
-                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE || def == HEATH || def == LOTUS || def == MARS ? List.of(JULIUS.defaultFaction)
+                    () -> def == LICHT || def == PATRY || def == ICE_DISCIPLE || def == HOODED_MAGE || def == HEATH || def == LOTUS || def == MARS
+                            || def == CATHERINE || def == VALTOS || def == SALLY || def == RADES || def == UNDEAD || def == RADES_CORPSE ? List.of(JULIUS.defaultFaction)
                             : def == LUCIFERO ? List.of("clover_magic_knights", "diamond_mages", "spade_patrol",
                             "road_bandits", "elf_apostles", "eye_of_the_midnight_sun") : List.of(),
                     value -> value instanceof String id && ResourceIds.isSimple(id));
@@ -320,6 +357,12 @@ public enum RpgNpcDefinition {
                         case HEATH -> List.of("ice_fang", "ice_shield", "ice_burial");
                         case LOTUS -> List.of("smoke_bind", "smoke_cloud", "smoke_retreat");
                         case MARS -> List.of("crystal_spikes", "crystal_harpe", "crystal_armor", "phoenix_flame");
+                        case CATHERINE -> List.of("cursed_ash", "ash_fall", "youth_drain");
+                        case VALTOS -> List.of("gate_shot", "gate_barrage", "gate_step");
+                        case SALLY -> List.of("sticky_salamander", "gel_pool", "gel_shell");
+                        case RADES -> List.of("wraith_spectre", "dead_hands", "raise_the_dead");
+                        // Chaque mort numerote n'en garde qu'un, selon son numero (UndeadEntity#knowsSpell).
+                        case RADES_CORPSE -> List.of("corpse_barrier", "corpse_spark", "cursed_bullet");
                         case NACHT -> List.of("shadow_dive", "shadow_bind", "shadow_corridor", "dark_garden_invitation",
                                 "dark_prison_hunting_ground", "unite_canis", "unite_equus", "unite_felis", "unite_gallus",
                                 "monument_of_atonement", "unite_four_devils");
@@ -334,7 +377,7 @@ public enum RpgNpcDefinition {
                     .defineListAllowEmpty(List.of("elements"), def::defaultElements,
                             value -> value instanceof String id && Element.fromId(id) != null);
             def.behavior = builder.defineEnum("behavior",
-                    def == BANDIT || def == REVCHI || def == LUCIFERO ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
+                    def == BANDIT || def == REVCHI || def == LUCIFERO || def == UNDEAD || def == RADES_CORPSE ? Temperament.HOSTILE : Temperament.DIPLOMATIC);
             def.combatProfile = builder.defineEnum("combatProfile", switch (def) {
                 case JULIUS -> CombatProfile.RANGED;
                 case GUARD -> CombatProfile.DEFENSIVE;
@@ -353,13 +396,17 @@ public enum RpgNpcDefinition {
                 case REVCHI -> CombatProfile.BALANCED;
                 // Il tient sa place, laisse venir, et recule pour se soigner.
                 case MARS -> CombatProfile.DEFENSIVE;
+                case CATHERINE, VALTOS, SALLY, RADES -> CombatProfile.RANGED;
+                // Les morts marchent droit sur leur cible ; les numerotes gardent un peu de distance pour leur sort.
+                case UNDEAD -> CombatProfile.AGGRESSIVE;
+                case RADES_CORPSE -> CombatProfile.BALANCED;
             });
             def.dashDistance = builder.defineInRange("dashDistance",
                     def == LUCIFERO ? 10.0 : def == PATRY || def == JULIUS ? 8.0 : def == LICHT ? 6.4 : def == NACHT ? 6.0 : def == YAMI ? 5.6
-                            : def == BANDIT ? 1.9 : 3.2, 0, 10);
+                            : def == BANDIT || def == UNDEAD ? 1.9 : 3.2, 0, 10);
             def.dashCooldown = builder.defineInRange("dashCooldownTicks",
                     def == PATRY ? 22 : def == JULIUS ? 20 : def == LUCIFERO ? 14 : def == LICHT || def == NACHT ? 34 : def == YAMI ? 40
-                            : def == BANDIT ? 96 : 60, 10, 400);
+                            : def == BANDIT ? 96 : def == UNDEAD ? 140 : 60, 10, 400);
             def.counterOnEvade = builder.comment("Une esquive reussie (garde d'esquive) ouvre une riposte sur l'attaquant")
                     .define("counterOnEvade", def == JULIUS);
             def.vanillaXp = builder.defineInRange("vanillaXp", def.defaultVanillaXp, 0, 1000);
@@ -367,6 +414,11 @@ public enum RpgNpcDefinition {
                         case REVCHI -> "minecraft:chain";
                         case HEATH -> "minecraft:clock";
                         case LOTUS, MARS -> "minecraft:diamond";
+                        case CATHERINE -> "minecraft:gunpowder";
+                        case VALTOS -> "minecraft:ender_pearl";
+                        case SALLY -> "minecraft:slime_ball";
+                        case RADES -> "minecraft:soul_lantern";
+                        case UNDEAD, RADES_CORPSE -> "minecraft:rotten_flesh";
                         default -> "minecraft:emerald";
                     }, value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
             def.lootCount = builder.defineInRange("lootCount", def.defaultLoot, 0, 64);

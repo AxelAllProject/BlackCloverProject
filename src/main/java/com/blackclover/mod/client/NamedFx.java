@@ -28,7 +28,13 @@ public final class NamedFx {
     public static final Vec3 AXIS_X = new Vec3(1, 0, 0), AXIS_Y = new Vec3(0, 1, 0), AXIS_Z = new Vec3(0, 0, 1);
     private static final int STEEL = 0x7F97B4, STEEL_PALE = 0xE4EEFA, FROST = 0x4FA8E8, FROST_PALE = 0xD8F4FF,
             SMOKE = 0x8F8B98, SMOKE_PALE = 0xADAAB6, SMOKE_DARK = 0x4A4752,
-            GEM = 0x46C8C8, GEM_PALE = 0xD2FFFA, FLAME = 0xFF7A1E, FLAME_PALE = 0xFFD98A;
+            GEM = 0x46C8C8, GEM_PALE = 0xD2FFFA, FLAME = 0xFF7A1E, FLAME_PALE = 0xFFD98A,
+            // Attaque de la capitale : spectres de Rades, portes de Valtos, gelee de Sally, cendre de Catherine.
+            WRAITH = 0x8FE0B4, WRAITH_PALE = 0xE2FFF0, WRAITH_DARK = 0x1E3A30, BONE = 0xD8D2BC,
+            SPACE = 0x9C7CE8, SPACE_PALE = 0xEDE4FF, SPACE_DARK = 0x140C26,
+            GEL = 0x7FD86A, GEL_PALE = 0xE4FFD6, GEL_DEEP = 0x3E8A2E,
+            ASH = 0x6E6660, ASH_PALE = 0xC8BEB4, ASH_DARK = 0x2E2A28, EMBER = 0xFF8A3A,
+            CURSE = 0x7A2FA0, CURSE_PALE = 0xE0B8FF, SPARK = 0xFFF2A0;
     private static final List<Entity> ACTIVE = new ArrayList<>();
 
     private NamedFx() {}
@@ -66,6 +72,69 @@ public final class NamedFx {
                 float ready = Mth.clamp(age / bolt.windup(), 0, 1);
                 if (bolt.winding()) ElementFx.glow(s, at, .3f + .35f * ready, FROST, .15f + .35f * ready * ready);
                 else ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 2.2, .3f, FROST, .6f);
+            }
+            case WRAITH -> {
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+                if (bolt.winding()) {
+                    ElementFx.glow(s, at, .3f + .4f * ready, WRAITH, .2f + .4f * ready);
+                    for (int i = 0; i < 5; i++) {
+                        Vec3 wisp = at.add(direction(age * .3f + i * 1.26f).scale(.35 * ready)).add(0, .15 * Math.sin(age * .4 + i), 0);
+                        ElementFx.glow(s, wisp, .12f, WRAITH_PALE, .6f * ready);
+                    }
+                } else ghost(s, bolt, at, age);
+            }
+            case SPACE_SHARD -> {
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+                if (bolt.winding()) gate(s, at, .25f + .55f * (float) Math.sqrt(ready), age, 1);
+                else {
+                    // La porte reste ouverte un instant derriere l'eclat.
+                    gate(s, at.subtract(bolt.getDeltaMovement().scale(age - bolt.windup())), .8f, age, Mth.clamp(1 - (age - bolt.windup()) / 8, 0, 1));
+                    if (bolt.getDeltaMovement().lengthSqr() > 1e-4) {
+                        ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 1.8, .16f, SPACE_PALE, .8f);
+                        ElementFx.glow(s, at, .22f, SPACE, .7f);
+                    }
+                }
+            }
+            case GEL -> {
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+                float wobble = 1 + .12f * Mth.sin(age * .7f);
+                if (bolt.winding()) {
+                    s.disc(Pass.VOID, at, s.right, s.up, (.12f + .22f * ready) * wobble, GEL, .85f, .55f);
+                    ElementFx.glow(s, at, .2f + .3f * ready, GEL_PALE, .25f * ready);
+                } else {
+                    s.disc(Pass.VOID, at, s.right, s.up, .3f * wobble, GEL, .9f, .6f);
+                    s.disc(Pass.VOID, at.add(0, .06, 0), s.right, s.up, .12f, GEL_PALE, .8f, .2f);
+                    if (bolt.getDeltaMovement().lengthSqr() > 1e-4) {
+                        Vec3 back = bolt.getDeltaMovement().normalize().scale(-1);
+                        for (int i = 1; i <= 4; i++) {
+                            s.disc(Pass.VOID, at.add(back.scale(i * .22)).add(0, -.04 * i * i, 0), s.right, s.up, .2f - .035f * i, GEL_DEEP, .7f, .3f);
+                        }
+                    }
+                }
+            }
+            case ASH -> {
+                float ready = Mth.clamp(age / bolt.windup(), 0, 1);
+                if (bolt.winding()) {
+                    for (int i = 0; i < 6; i++) {
+                        Vec3 mote = at.add(direction(age * .25f + i * 1.05f).scale(.3 * ready)).add(0, .12 * Math.sin(age * .35 + i), 0);
+                        s.disc(Pass.VOID, mote, s.right, s.up, .1f + .12f * ready, i % 2 == 0 ? ASH : ASH_DARK, .8f * ready, .3f * ready);
+                        if (i % 3 == 0) ElementFx.glow(s, mote, .08f, EMBER, .7f * ready);
+                    }
+                } else ash(s, bolt, at, age);
+            }
+            case SPARK -> {
+                if (bolt.winding()) ElementFx.glow(s, at, .18f + .1f * Mth.sin(age * 1.3f), SPARK, .8f);
+                else if (bolt.getDeltaMovement().lengthSqr() > 1e-4) {
+                    ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 1.2, .1f, SPARK, .9f);
+                    ElementFx.glow(s, at, .2f, SPARK, .8f);
+                }
+            }
+            case CURSE_BULLET -> {
+                if (bolt.winding()) ElementFx.glow(s, at, .2f, CURSE, .6f);
+                else if (bolt.getDeltaMovement().lengthSqr() > 1e-4) {
+                    s.disc(Pass.VOID, at, s.right, s.up, .13f, 0x1A0A24, .95f, .7f);
+                    ElementFx.tail(s, at, bolt.getDeltaMovement().normalize(), Vec3.ZERO, 1.4, .12f, CURSE, .8f);
+                }
             }
             case CHAIN -> {
                 // Eclat bref au moment du depart : c'est lui qui dit "maintenant".
@@ -135,6 +204,55 @@ public final class NamedFx {
                 float yaw = field.facing() * Mth.DEG_TO_RAD;
                 arc(s, at, yaw, 80 * Mth.DEG_TO_RAD, radius, .1f, FROST_PALE, .6f);
             }
+            case DEAD_HANDS -> {
+                if (time < 0) warn(s, at, radius, ready, age, WRAITH, WRAITH_PALE);
+                hands(s, field, at, radius, time);
+            }
+            case SPACE_BARRAGE -> {
+                // Cinq portes autour de la cible ; au coup, chacune crache son eclat vers le centre.
+                if (time < 0) warn(s, at, radius, ready, age, SPACE, SPACE_PALE);
+                float fade = time < 0 ? 1 : Mth.clamp(1 - time / kind.after(), 0, 1);
+                float yaw = field.facing() * Mth.DEG_TO_RAD;
+                Vec3 middle = at.add(0, 1.1, 0);
+                for (int i = 0; i < com.blackclover.mod.magic.named.SpaceSpells.GATES; i++) {
+                    Vec3 door = middle.add(direction(yaw + i * Mth.TWO_PI / com.blackclover.mod.magic.named.SpaceSpells.GATES)
+                            .scale(com.blackclover.mod.magic.named.SpaceSpells.RING)).add(0, .5 * Math.sin(i * 2.1), 0);
+                    gate(s, door, (.2f + .6f * Mth.clamp(age / 8, 0, 1)) * (time < 0 ? 1 : fade), age + i * 7, fade);
+                    if (time >= 0 && time < 5) {
+                        float t = time / 5;
+                        ElementFx.segment(s, door, door.add(middle.subtract(door).scale(Math.min(1, t * 1.6))), .14f, SPACE_PALE, .9f * (1 - t));
+                    }
+                }
+            }
+            case SPACE_GATE -> gate(s, at.add(0, 1, 0), 1.1f * Mth.sin(Mth.clamp(age / kind.after(), 0, 1) * Mth.PI), age, 1);
+            case GEL_POOL -> {
+                if (time < 0) warn(s, at, radius, ready, age, GEL, GEL_PALE);
+                else {
+                    float fade = Mth.clamp((kind.after() - time) / 12, 0, 1), spread = Mth.clamp(time / 5, 0, 1);
+                    s.disc(Pass.VOID, at, AXIS_X, AXIS_Z, radius * (.6f + .4f * spread), GEL, .7f * fade, .45f * fade);
+                    s.ring(Pass.GLOW, at.add(0, .01, 0), AXIS_X, AXIS_Z, radius * (.6f + .4f * spread), .18f, GEL_PALE, .5f * fade);
+                    // Bulles qui crevent la surface.
+                    for (int i = 0; i < 9; i++) {
+                        float life = (age * .05f + DarkShapes.noise(field.getId(), i)) % 1;
+                        Vec3 bubble = at.add(direction(i * 2.39996f).scale(radius * .8 * DarkShapes.noise(field.getId(), i + 20))).add(0, .05 + .12 * life, 0);
+                        s.ring(Pass.VOID, bubble, s.right, s.up, .08f + .1f * life, .04f, GEL_PALE, .8f * fade * (1 - life));
+                    }
+                }
+            }
+            case GEL_SHELL -> shell(s, at, radius, age, GEL, GEL_PALE, Mth.clamp(age / 6, 0, 1));
+            case CORPSE_BARRIER -> shell(s, at, radius, age, WRAITH, BONE, Mth.clamp(age / 6, 0, 1));
+            case ASH_FALL -> {
+                if (time < 0) warn(s, at, radius, ready, age, ASH, ASH_PALE);
+                // La cendre tombe deja pendant l'annonce, plus dense au moment du coup.
+                float fade = time < 0 ? ready : Mth.clamp((kind.after() - time) / 10, 0, 1);
+                for (int i = 0; i < 70; i++) {
+                    float chance = DarkShapes.noise(field.getId(), i), fall = (age * (.025f + .02f * chance) + DarkShapes.noise(field.getId(), i + 70)) % 1;
+                    Vec3 flake = at.add(direction(i * 2.39996f).scale(radius * Mth.sqrt((i + .5f) / 70))).add(0, 4.2 * (1 - fall), 0);
+                    s.disc(Pass.VOID, flake, s.right, s.up, .07f + .07f * chance, i % 3 == 0 ? ASH_PALE : ASH_DARK, .85f * fade, .5f * fade);
+                    if (i % 9 == 0) ElementFx.glow(s, flake, .09f, EMBER, .8f * fade);
+                }
+            }
+            case YOUTH_DRAIN -> drain(s, field, at, age, time, ready);
             case CHAIN_SNARE -> {
                 if (time < 0) warn(s, at, radius, ready, age, STEEL, STEEL_PALE);
                 else {
@@ -160,6 +278,97 @@ public final class NamedFx {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- attaque de la capitale
+
+    /** Porte de Valtos : un trou d'ombre cerne de violet, tourne vers la camera. */
+    private static void gate(DarkShapes s, Vec3 at, float radius, float age, float alpha) {
+        if (radius <= .01f || alpha <= 0) return;
+        s.disc(Pass.VOID, at, s.right, s.up, radius, SPACE_DARK, .95f * alpha, .85f * alpha);
+        s.ring(Pass.GLOW, at, s.right, s.up, radius, .14f, SPACE, .9f * alpha);
+        s.ring(Pass.GLOW, at, s.right, s.up, radius * (.75f + .08f * Mth.sin(age * .5f)), .05f, SPACE_PALE, .7f * alpha);
+    }
+
+    /** Spectre de Rades : une tete pale et une traine qui ondule. */
+    private static void ghost(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age) {
+        Vec3 motion = bolt.getDeltaMovement();
+        if (motion.lengthSqr() < 1e-4) return;
+        Vec3 heading = motion.normalize(), side = heading.cross(AXIS_Y).normalize();
+        if (side.lengthSqr() < 1e-4) side = AXIS_X;
+        Vec3[] points = new Vec3[9];
+        for (int i = 0; i < points.length; i++) {
+            points[i] = at.subtract(heading.scale(i * .28)).add(side.scale(.16 * i / 8f * Math.sin(age * .6 - i * .8)));
+        }
+        s.strip(Pass.VOID, points, .34f, WRAITH_DARK, .55f);
+        s.strip(Pass.GLOW, points, .26f, WRAITH, .7f);
+        ElementFx.glow(s, at, .34f, WRAITH_PALE, .8f);
+        // Deux yeux creux.
+        for (int eye = -1; eye <= 1; eye += 2) s.disc(Pass.VOID, at.add(side.scale(eye * .09)).add(heading.scale(.12)), s.right, s.up, .05f, WRAITH_DARK, .9f, .9f);
+    }
+
+    /** Malediction de Catherine : boule de cendre qui seme des braises. */
+    private static void ash(DarkShapes s, NamedBoltEntity bolt, Vec3 at, float age) {
+        Vec3 motion = bolt.getDeltaMovement();
+        if (motion.lengthSqr() < 1e-4) return;
+        Vec3 heading = motion.normalize();
+        for (int i = 12; i >= 0; i--) {
+            Vec3 point = at.subtract(heading.scale(i * .2)).add(0, .03 * Math.sin(age + i), 0);
+            float size = i == 0 ? .34f : .26f - .012f * i, alpha = .9f * (1 - i / 14f);
+            s.disc(Pass.VOID, point, s.right, s.up, size, i % 2 == 0 ? ASH : ASH_DARK, alpha, alpha * .4f);
+            if (i % 4 == 1) ElementFx.glow(s, point, .1f, EMBER, alpha);
+        }
+    }
+
+    /** Mains de cadavres qui sortent du sol : elles montent au coup, serrent, puis s'enfoncent. */
+    private static void hands(DarkShapes s, NamedFieldEntity field, Vec3 at, float radius, float time) {
+        float rise = time < 0 ? 0 : Mth.clamp(time / 4, 0, 1) * Mth.clamp((field.kind().after() - time) / 6, 0, 1);
+        if (rise <= 0) return;
+        for (int i = 0; i < 7; i++) {
+            float chance = DarkShapes.noise(field.getId(), i);
+            Vec3 root = at.add(direction(i * 2.39996f).scale(radius * (.25 + .7 * chance)));
+            Vec3 lean = at.subtract(root).multiply(1, 0, 1).scale(.25);
+            Vec3 wrist = root.add(lean).add(0, (.8 + .6 * chance) * rise, 0);
+            ElementFx.segment(s, root, wrist, .16f, BONE, .9f);
+            for (int finger = -2; finger <= 2; finger++) {
+                Vec3 tip = wrist.add(direction(i * 2.39996f + finger * .45f).scale(.18)).add(0, .22 * rise, 0).add(lean.scale(.4));
+                ElementFx.segment(s, wrist, tip, .05f, BONE, .85f);
+            }
+            ElementFx.glow(s, root.add(0, .05, 0), .3f, WRAITH, .5f * rise);
+        }
+    }
+
+    /** Coque qui suit son porteur : quatre cercles qui tournent sur une sphere. */
+    private static void shell(DarkShapes s, Vec3 at, float radius, float age, int color, int pale, float open) {
+        Vec3 middle = at.add(0, 1, 0);
+        for (int i = 0; i < 4; i++) {
+            float yaw = age * .04f + i * Mth.PI / 4;
+            Vec3 u = direction(yaw);
+            s.ring(Pass.GLOW, middle, u, AXIS_Y, radius * open, .08f, i % 2 == 0 ? color : pale, .5f);
+        }
+        s.ring(Pass.GLOW, middle, AXIS_X, AXIS_Z, radius * open, .1f, pale, .45f);
+    }
+
+    /** Vol de jeunesse : un lien de cendre jusqu'a la proie, et la vie qui remonte vers Catherine. */
+    private static void drain(DarkShapes s, NamedFieldEntity field, Vec3 at, float age, float time, float ready) {
+        if (!(field.held() instanceof net.minecraft.world.entity.LivingEntity prey)) return;
+        Vec3 from = at.add(0, 1.3, 0), to = prey.getPosition(Minecraft.getInstance().getFrameTime()).add(0, prey.getBbHeight() * .6, 0);
+        float fade = time < 0 ? 1 : Mth.clamp(1 - time / field.kind().after(), 0, 1);
+        Vec3 reach = from.add(to.subtract(from).scale(Mth.clamp(age / 8, 0, 1)));
+        Vec3[] points = new Vec3[10];
+        for (int i = 0; i < points.length; i++) {
+            double t = i / 9d;
+            points[i] = from.add(reach.subtract(from).scale(t)).add(0, .25 * Math.sin(t * Math.PI) * Math.sin(age * .3 + t * 6), 0);
+        }
+        s.strip(Pass.VOID, points, .2f, ASH_DARK, .7f * fade);
+        s.strip(Pass.GLOW, points, .08f, EMBER, .5f * fade);
+        // Grains de vie qui remontent le lien, plus nombreux a mesure que le vol avance.
+        int motes = 3 + (int) (ready * 7);
+        for (int i = 0; i < motes; i++) {
+            float t = 1 - (age * .06f + i / (float) motes) % 1;
+            ElementFx.glow(s, from.add(to.subtract(from).scale(t)), .12f, i % 2 == 0 ? FLAME_PALE : WRAITH_PALE, .8f * fade);
+        }
+        s.ring(Pass.GLOW, prey.position().add(0, .05, 0), AXIS_X, AXIS_Z, prey.getBbWidth() + .3f, .12f, ASH_PALE, .6f * fade);
     }
 
     // ---------------------------------------------------------------- flamme du phenix

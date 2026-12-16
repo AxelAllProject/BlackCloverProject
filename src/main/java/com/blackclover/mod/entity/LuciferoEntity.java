@@ -4,6 +4,9 @@ import com.blackclover.mod.magic.MagicAttributes;
 import com.blackclover.mod.magic.Spell;
 import com.blackclover.mod.magic.gravity.DevilKingGravity;
 import com.blackclover.mod.magic.gravity.DevilPresence;
+import com.blackclover.mod.form.Form;
+import com.blackclover.mod.form.Forms;
+import com.blackclover.mod.magic.gravity.GravityForms;
 import com.blackclover.mod.magic.gravity.GravityCombat;
 import com.blackclover.mod.rpg.RpgNpcDefinition;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +44,9 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
             SynchedEntityData.defineId(LuciferoEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PHASE =
             SynchedEntityData.defineId(LuciferoEntity.class, EntityDataSerializers.INT);
+    /** Pleine puissance du demi-corps, connue des deux cotes : elle choisit le modele. */
+    private static final EntityDataAccessor<Boolean> FULL_POWER =
+            SynchedEntityData.defineId(LuciferoEntity.class, EntityDataSerializers.BOOLEAN);
     /** Hauteur de vol au-dessus du sol : au repos, en combat a distance, au contact. */
     private static final double HOVER_IDLE = .3, HOVER_FIGHT = 1.4, HOVER_MELEE = .6;
     /** Seuils de phase (part de la vie). */
@@ -72,7 +78,15 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         super.defineSynchedData();
         entityData.define(ENTRANCE, DevilPresence.ENTRANCE_TICKS);
         entityData.define(PHASE, 1);
+        entityData.define(FULL_POWER, false);
     }
+
+    /** En pleine puissance du demi-corps (forme commune, docs/gameplay/LUCIFERO.md, section 12) ? */
+    public boolean fullPower() { return entityData.get(FULL_POWER); }
+
+    /** Blesse, il cesse de se retenir (ch. 324) : regle commune des formes de PNJ, sous la moitie de ses PV. */
+    @Override
+    protected Form combatForm() { return GravityForms.FULL_POWER; }
 
     /** Ticks d'apparition restants : Lucifero descend de sa sphere, intouchable et immobile. */
     public int entranceLeft() { return entityData.get(ENTRANCE); }
@@ -106,6 +120,7 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
             return;
         }
         super.customServerAiStep();
+        entityData.set(FULL_POWER, Forms.is(this, GravityForms.FULL_POWER));
         updatePhase();
         if (!DevilKingGravity.active(this)) hover();
         if (tickCount % 10 == 0) DevilPresence.press((ServerLevel) level(), this);
