@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.combat.CastGesture;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.core.util.Vec3f;
@@ -58,7 +59,8 @@ public final class SwordPlayerAnimation implements IAnimation {
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
         String bone = bone(part, left);
         if (bone == null) return original;
-        if (bone.equals("arm_left") && !player.getOffhandItem().isEmpty()) return original;
+        // Un geste de sort est celui de la main gauche : un objet tenu la suit.
+        if (bone.equals("arm_left") && !player.getOffhandItem().isEmpty() && CastGesture.at(frame.step()) == null) return original;
         if (clip.baked()) return bakedTransform(clip, frame, part, bone, type, original, left);
         Vector3f torso = CombatPlayerModel.mirror(clip.sample("body", frame.progress()), left);
         Quaternionf trunk = CombatPlayerModel.rotation(torso);

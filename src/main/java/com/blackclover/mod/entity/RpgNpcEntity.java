@@ -417,7 +417,9 @@ public class RpgNpcEntity extends PathfinderMob {
     }
 
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }
-    public void onSpellCast(Spell spell) { swing(InteractionHand.MAIN_HAND); }
+    public void onSpellCast(Spell spell) {
+        com.blackclover.mod.combat.CombatEngine.gesture(this, com.blackclover.mod.combat.CastGesture.of(spell));
+    }
     public void onCombatDash(Vec3 heading) {}
     public boolean isCommittedToSpell() { return com.blackclover.mod.magic.light.LightCombat.committed(this); }
 

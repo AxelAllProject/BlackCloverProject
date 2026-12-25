@@ -1,6 +1,7 @@
 package com.blackclover.mod.client;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CastGesture;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
@@ -8,6 +9,7 @@ import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.CombatInputPacket;
 import com.blackclover.mod.network.CombatInputPacket.Intent;
 import com.blackclover.mod.network.CombatPosePacket;
+import com.blackclover.mod.client.gravity.LuciferoPoses;
 import com.blackclover.mod.client.render.CombatAnimations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -125,6 +127,19 @@ public final class CombatClient {
         long now = mc.level.getGameTime();
         if (!packet.hit()) {
             Playing previous = PLAYING.get(packet.entityId());
+            CastGesture gesture = CastGesture.at(packet.step());
+            // Un corps qui joue deja son propre clip de sort (Patry, Nacht, Lucifero) n'a pas besoin du geste commun.
+            if (gesture != null && (CharacterClips.frame(packet.entityId(), 0) != null
+                    || LuciferoPoses.frame(packet.entityId(), 0) != null)) return;
+            if (gesture == CastGesture.CHARGE && previous != null && previous.entity == entity
+                    && previous.step == packet.step() && now - previous.start < previous.ticks) {
+                // Charge toujours tenue : la pose se prolonge sans repartir de son debut.
+                int longer = (int) (now - previous.start);
+                PLAYING.put(packet.entityId(), new Playing(entity, previous.style, previous.step, previous.start,
+                        packet.ticks() + longer, previous.impact, packet.hold() + longer, previous.linked, previous.origin,
+                        previous.skip, previous.follows, previous.serial));
+                return;
+            }
             boolean live = previous != null && previous.entity == entity
                     && now - previous.start + mc.getFrameTime() < previous.tail();
             // Coup coupe en pleine sortie : on part de la pose affichee plutot que de sauter au clip suivant.

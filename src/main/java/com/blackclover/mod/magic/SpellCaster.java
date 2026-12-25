@@ -1,5 +1,7 @@
 package com.blackclover.mod.magic;
 
+import com.blackclover.mod.combat.CastGesture;
+import com.blackclover.mod.combat.CombatEngine;
 import com.blackclover.mod.data.ManaCapability;
 import com.blackclover.mod.data.ManaData;
 import com.blackclover.mod.item.GrimoireItem;
@@ -92,6 +94,10 @@ public final class SpellCaster {
         if (spell == null) { data.cancelCharge(); return; }
         spell.chargeTick(player, new SpellContext(data, chargeRatio(player, data, spell), data.level()));
         GrimoireFamiliars.open(player, 10);
+        // Pose de charge entretenue : elle retombe d'elle-meme des que la charge s'arrete, quelle qu'en soit la cause.
+        if (CastGesture.of(spell) != null && (player.level().getGameTime() - data.chargeStart()) % 4 == 0) {
+            CombatEngine.gesture(player, CastGesture.CHARGE);
+        }
     }
 
     /**
@@ -194,6 +200,7 @@ public final class SpellCaster {
         if (com.blackclover.mod.combat.CombatEngine.isGuardHeld(player)) return;
         SpellContext ctx = new SpellContext(data, charge, data.level());
         if (!spell.cast(player, ctx)) return;
+        CombatEngine.gesture(player, CastGesture.of(spell));
         GrimoireFamiliars.open(player, spell.isUltimate() ? 120 : 40);
         pay(player, data, spell);
     }

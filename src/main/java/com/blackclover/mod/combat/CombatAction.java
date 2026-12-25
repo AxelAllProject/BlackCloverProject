@@ -53,7 +53,7 @@ public enum CombatAction {
     /** Pose de brise-garde, apres les reactions. */
     private static final int GUARD_BREAK = REACTION_BASE + REACTIONS.length;
 
-    public static int animationSlots() { return GUARD_BREAK + 1; }
+    public static int animationSlots() { return GUARD_BREAK + 1 + CastGesture.count(); }
 
     public static int guardBreakSlot() { return GUARD_BREAK; }
 
@@ -65,7 +65,7 @@ public enum CombatAction {
      * visuelle, le serveur pour la secousse ; les deux lisent les memes valeurs de degats.
      */
     public static float impactWeight(CombatStyle style, int slot) {
-        if (slot < 0 || slot >= animationSlots() || isReaction(slot) || slot == GUARD_BREAK || slot == GUARD.slot()) return 0;
+        if (slot < 0 || slot >= animationSlots() || isReaction(slot) || slot >= GUARD_BREAK || slot == GUARD.slot()) return 0;
         double damage = slot < CombatStyle.COMBO_LENGTH
                 ? style.strike(slot).damage()
                 : SLOTS[slot - CombatStyle.COMBO_LENGTH].technique(style).damage();
@@ -83,6 +83,7 @@ public enum CombatAction {
         if (slot < CombatStyle.COMBO_LENGTH) return style.strike(slot).animation();
         if (isReaction(slot)) return REACTIONS[slot - REACTION_BASE].animation;
         if (slot == GUARD_BREAK) return "guard_break";
+        if (slot > GUARD_BREAK) return CastGesture.at(slot).animation();
         return SLOTS[slot - CombatStyle.COMBO_LENGTH].animation;
     }
 

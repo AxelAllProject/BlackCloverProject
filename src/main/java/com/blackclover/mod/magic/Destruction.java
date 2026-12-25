@@ -633,7 +633,9 @@ public final class Destruction {
                         3, .3, .3, .3, .35);
             }
         }
-        if (job.carved <= 0) {
+        // Sol trop dur pour se creuser : souffle seul. Le grand nuage est garde aux gros impacts, il masquait le duel
+        // entier (quatre blocs autour du centre) pour un simple coup final d'Assaut.
+        if (job.carved <= 0 && radius >= 6) {
             level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         }
         SpellUtil.sound(level, center, SoundEvents.GENERIC_EXPLODE, Math.min(2.4f, (float) (radius * .18f)),

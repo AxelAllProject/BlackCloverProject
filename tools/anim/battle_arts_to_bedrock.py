@@ -454,11 +454,12 @@ def speed_limited(rig, start, last, limit):
 
 
 def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirror=False, retime=None, limit=None,
-            twist=None):
+            twist=None, keep_drift=False):
     """Clip Epic Fight `path` lu de `start` a `stop` (sa fin si None), en secondes, au besoin en miroir.
     battle_arts_fists_to_bedrock.py en tire ainsi les morceaux de l'Assaut aux poings. `retime` : points
     (instant source, instant produit) ; le clip produit commence a `start` et finit a vitesse d'origine."""
-    rig = Rig(path, mirror)
+    # sword_poses.py passe son propre rig (pose_rig.PoseRig), et garde l'elan du bassin (`keep_drift`).
+    rig = path if hasattr(path, "world") else Rig(path, mirror)
     rest = rig.world(0, posed=False)
     tracks = {b: {} for b in ("root", "body", "head", "arm_right", "arm_left", "leg_right", "leg_left", "weapon")}
     angles = {}
@@ -482,7 +483,7 @@ def convert(path, contact=None, trail=None, start=0.0, snap=1.0, stop=None, mirr
         time = min(rig.length, start + i * step) if source_time is None else min(last, source_time(i * step))
         w = rig.world_between_frames(time) if twist and not mirror else rig.world(time)
         drift = sub(w["Root"][1], root0)
-        drift = (drift[0], drift[1], 0.0)
+        drift = (0.0, 0.0, 0.0) if keep_drift else (drift[0], drift[1], 0.0)
 
         def delta_r(name):
             return mul(w[name][0], tr(rest[name][0]))

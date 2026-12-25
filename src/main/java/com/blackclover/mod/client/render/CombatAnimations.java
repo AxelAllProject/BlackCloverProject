@@ -1,6 +1,7 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
+import com.blackclover.mod.combat.CastGesture;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.config.BCConfig;
@@ -43,6 +44,16 @@ public final class CombatAnimations {
     // (Forixaim, CC-BY-SA), recible par tools/anim/battle_arts_fists_to_bedrock.py. Lu en dernier : il remplace
     // les clips de poings precedents (Blender, combat_commandes).
     private static final ResourceLocation FISTS = new ResourceLocation(BlackClover.MODID, "animations/fists_battle_arts.animation.json");
+    // Coups d'epee poses a la main (tools/anim/sword_poses.py) : combo continu, Assaut, Projection. Lu apres SWORD,
+    // dont il remplace tous les clips.
+    private static final ResourceLocation STRIKES = new ResourceLocation(BlackClover.MODID, "animations/sword_strikes.animation.json");
+    // Gestes de sort communs (tools/anim/cast_poses.py), lus par leur nom quel que soit le style.
+    private static final ResourceLocation GESTURES = new ResourceLocation(BlackClover.MODID, "animations/cast_gestures.animation.json");
+    /**
+     * Pliage maximal d'un coude ou d'un genou. bendy-lib etire la jonction du membre en {@code tan(pli / 2)} : a
+     * 150 degres et plus, la manche part en lance a travers l'ecran.
+     */
+    private static final float MAX_BEND = 112 * Mth.DEG_TO_RAD;
     private static Map<String, Clip> clips = Map.of();
     /** Pistes du membre plie par bendy-lib : haut du membre (rotation, position) et pliage de la moitie basse. */
     private static final String BENT = "#bent", BEND = "#bend";
@@ -80,9 +91,17 @@ public final class CombatAnimations {
             Map<String, Clip> sword = read(manager, SWORD, true);
             if (sword != null) loaded.putAll(sword);
         }
+        if (manager.getResource(STRIKES).isPresent()) {
+            Map<String, Clip> strikes = read(manager, STRIKES, true);
+            if (strikes != null) loaded.putAll(strikes);
+        }
         if (manager.getResource(FISTS).isPresent()) {
             Map<String, Clip> fists = read(manager, FISTS, true);
             if (fists != null) loaded.putAll(fists);
+        }
+        if (manager.getResource(GESTURES).isPresent()) {
+            Map<String, Clip> gestures = read(manager, GESTURES, true);
+            if (gestures != null) loaded.putAll(gestures);
         }
         clips = Map.copyOf(loaded);
     }
@@ -120,8 +139,12 @@ public final class CombatAnimations {
                 if (!(length > 0 && impact > 0 && impact < 1 && hold > 0 && hold < 1 && snap >= 0 && rate >= 0)) {
                     throw new IllegalArgumentException(entry.getKey());
                 }
-                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact, hold, snap, rate,
-                        baked ? blades(channels) : Map.of()));
+                // La lame se calcule sur le pliage d'origine : borner le coude ne change pas son orientation.
+                Map<String, NavigableMap<Float, Quaternionf>> blades = baked ? blades(channels) : Map.of();
+                channels.forEach((bone, keys) -> {
+                    if (bone.endsWith(BEND)) keys.values().forEach(CombatAnimations::limitBend);
+                });
+                loaded.put(entry.getKey(), new Clip(length, channels, positions, baked, impact, hold, snap, rate, blades));
             }
         } catch (IOException | RuntimeException e) {
             BlackClover.LOGGER.error("Cannot load combat animation {}", file, e);
@@ -169,6 +192,11 @@ public final class CombatAnimations {
         return new Quaternionf().rotationAxis(angle, bend.x / axis, 0, bend.z / axis);
     }
 
+    private static void limitBend(Vector3f bend) {
+        float angle = bend.length();
+        if (angle > MAX_BEND) bend.mul(MAX_BEND / angle);
+    }
+
     private static void readTrack(Map<String, NavigableMap<Float, Vector3f>> tracks, String bone, JsonObject data,
                                   String channel) {
         var track = data.get(channel);
@@ -191,6 +219,8 @@ public final class CombatAnimations {
     }
 
     static Clip clip(CombatStyle style, int index) {
+        CastGesture gesture = CastGesture.at(index);
+        if (gesture != null) return clips.get("animation.combat." + gesture.animation());
         Clip clip = clips.get("animation.combat." + style.id() + "." + CombatAction.animation(style, index));
         // Le brise-garde reprend la pose d'encaissement tant que son propre clip n'existe pas.
         if (clip == null && index == CombatAction.guardBreakSlot()) {

@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.DarkPoses;
+import com.blackclover.mod.combat.CastGesture;
 import com.blackclover.mod.combat.CombatStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.kosmx.playerAnim.core.util.Pair;
@@ -82,7 +83,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
                 swordHand = player.getMainArm();
             }
             // Player Animator a pose le haut des membres ; le pliage se fait ici, la ou l'objet tenu le suit.
-            bendLimbs(clip, frame, mirror, !player.getOffhandItem().isEmpty());
+            bendLimbs(clip, frame, mirror, !player.getOffhandItem().isEmpty() && CastGesture.at(frame.step()) == null);
             return;
         }
 

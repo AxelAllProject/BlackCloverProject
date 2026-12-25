@@ -1230,6 +1230,14 @@ public final class CombatEngine {
                 combo.hold, hit));
     }
 
+    /** Geste de sort, affiche par tous les corps ; aucune incidence sur le combat. {@code null} : rien a jouer. */
+    public static void gesture(LivingEntity caster, CastGesture gesture) {
+        if (gesture == null) return;
+        CombatStyle style = CombatStyle.SWORD.matches(caster.getMainHandItem()) ? CombatStyle.SWORD : CombatStyle.FISTS;
+        broadcast(caster, new CombatPosePacket(caster.getId(), style, gesture.slot(), gesture.ticks, gesture.contact,
+                gesture.hold, false));
+    }
+
     private static void broadcast(LivingEntity entity, CombatPosePacket packet) {
         if (entity instanceof ServerPlayer player) {
             if (player.connection == null || player.connection.connection == null || player.connection.connection.channel() == null) return;

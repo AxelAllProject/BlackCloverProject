@@ -3,6 +3,7 @@ package com.blackclover.mod.client.render;
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
 import com.blackclover.mod.client.DarkPoses;
+import com.blackclover.mod.combat.CastGesture;
 import com.blackclover.mod.combat.CombatStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -74,7 +75,13 @@ public final class CombatRenderEvents {
             if (clip == null || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
             event.setCanceled(true);
             HumanoidArm main = player.getMainArm();
-            if (frame.style() == CombatStyle.SWORD) {
+            if (frame.style() == CombatStyle.SWORD && CastGesture.at(frame.step()) != null) {
+                // Geste de sort : l'arme reste ou elle est, la main libre lance.
+                event.setCanceled(false);
+                if (player.getOffhandItem().isEmpty()) {
+                    drawBlenderFist(event, player, renderer, main.getOpposite(), "arm_left", clip, frame);
+                }
+            } else if (frame.style() == CombatStyle.SWORD) {
                 drawSword(event, mc, player, renderer, main, clip, frame, event.getItemStack());
             } else {
                 Vector3f root = clip.sample("root", frame.progress());
@@ -123,9 +130,12 @@ public final class CombatRenderEvents {
                     .slerp(CombatPlayerModel.rotation(angles), weight);
             var rest = (left ? renderer.getModel().leftArm : renderer.getModel().rightArm).getInitialPose();
             PoseStack pose = event.getPoseStack();
+            // Geste de sort : la main redescend hors de l'ecran des que le geste est rendu.
+            float sink = CastGesture.at(frame.step()) == null ? 0
+                    : Math.max(1 - weight, Mth.clamp((time - .68f) / .16f, 0, 1));
             pose.pushPose();
             try {
-                pose.translate(sign * .33 - offset.x, -.26 - offset.y, -.30 + offset.z);
+                pose.translate(sign * .33 - offset.x, -.26 - offset.y - sink * .8f, -.30 + offset.z);
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
                 pose.mulPose(shoulder);
                 pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
@@ -166,66 +176,91 @@ public final class CombatRenderEvents {
             }
         }
 
-        /** Releve du bras d'epee en premiere personne, en radians (negatif : vers le haut). */
-        private static final float FIRST_PERSON_LIFT = -35 * Mth.DEG_TO_RAD;
-        /** Derniere pose de l'epee en premiere personne : decalage d'epaule, epaule, poignet. */
-        private record HandPose(Vector3f offset, Quaternionf shoulder, Quaternionf wrist) {}
+        /** Bascule de la lame vers le haut du champ, en radians. */
+        private static final float VIEW_TILT = -14 * Mth.DEG_TO_RAD;
+        /** Coude hors champ, en bas du cote de l'epee : l'avant-bras part toujours de la. Repere du modele, en blocs. */
+        private static final Vector3f VIEW_ELBOW = new Vector3f(-.46f, 1.05f, -.05f);
+        /** Main au repos, ou l'epee se tient avant et apres le coup. */
+        private static final Vector3f VIEW_REST = new Vector3f(-.44f, .42f, -.72f);
+        private static final float VIEW_SCALE = .82f;
+        /** Recul maximal de la lame vers la camera (composante de sa direction). */
+        private static final float VIEW_BACK = .12f;
+        /** Derniere pose de l'epee en premiere personne : main et orientation de la lame, repere du modele. */
+        private record HandPose(Vector3f hand, Quaternionf blade) {}
         private static final PoseFade<HandPose> HAND_FADE = new PoseFade<>();
 
+        /**
+         * Epee en premiere personne : la main et la lame du clip, ramenees dans le champ. Dessiner le bras entier
+         * depuis l'epaule laissait la lame sous l'ecran ou collait le poing a la camera : ici la course de la main est
+         * comprimee devant l'oeil, la lame garde l'orientation exacte du coup, et l'avant-bras rejoint le bas de l'ecran.
+         */
         private static void drawSword(RenderHandEvent event, Minecraft mc, LocalPlayer player, PlayerRenderer renderer,
                                       HumanoidArm handSide, CombatAnimations.Clip clip, CombatClient.Frame frame, ItemStack sword) {
             boolean left = handSide == HumanoidArm.LEFT;
             float sign = left ? -1 : 1;
             float weight = frame.blend();
             float time = frame.progress();
-            Vector3f root = clip.sample("root", time);
-            if (left) root.x = -root.x;
-            Quaternionf torso = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("body", time), left));
-            Quaternionf shoulder = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("arm_right", time), left));
-            if (!clip.baked()) torso.mul(shoulder, shoulder);
-            Quaternionf wrist = CombatPlayerModel.swordWrist(clip, frame, left);
-            ModelPart arm = left ? renderer.getModel().leftArm : renderer.getModel().rightArm;
-            var rest = arm.getInitialPose();
-            Vector3f shoulderOffset;
-            if (clip.baked()) {
-                // Epaule par rapport au cou : la camera suit la tete, pas l'accroupi du coup.
-                shoulderOffset = clip.position("arm_right", time).sub(clip.position("head", time)).mul(weight);
-                if (left) shoulderOffset.x = -shoulderOffset.x;
-                // Les clips portent la lame a hauteur de taille, sous le champ de la camera : le bras se releve.
-                new Quaternionf().rotationX(FIRST_PERSON_LIFT * weight).mul(shoulder, shoulder);
-            } else {
-                shoulderOffset = torso.transform(rest.x, rest.y, rest.z, new Vector3f())
-                        .sub(rest.x, rest.y, rest.z).add(root).mul(weight);
+            var rest = (left ? renderer.getModel().leftArm : renderer.getModel().rightArm).getInitialPose();
+            // Pivot du poignet par rapport a l'epaule, en blocs (CombatPlayerModel.rotateItemAtWrist).
+            Vector3f grip = new Vector3f(-sign / 16, 9 / 16f, -1 / 16f);
+
+            Quaternionf arm = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.limb("arm_right", time), left));
+            Quaternionf elbow = CombatAnimations.elbow(CombatPlayerModel.mirror(clip.bend("arm_right", time), left));
+            Vector3f pivot = new Vector3f(-sign / 16, 4 / 16f, 0);
+            Vector3f hand = elbow.transform(new Vector3f(grip).sub(pivot)).add(pivot);
+            arm.transform(hand);
+            Vector3f shoulder = clip.limbPosition("arm_right", time).sub(clip.position("head", time)).div(16);
+            if (left) shoulder.x = -shoulder.x;
+            // Main vue de l'oeil, quatre pixels au-dessus du cou.
+            hand.add(shoulder).add(rest.x / 16, rest.y / 16 + .25f, rest.z / 16);
+            Quaternionf blade = arm.mul(elbow, new Quaternionf())
+                    .mul(CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.limb("weapon", time), left)));
+            if (!clip.baked()) {
+                Quaternionf torso = CombatPlayerModel.rotation(CombatPlayerModel.mirror(clip.sample("body", time), left));
+                torso.transform(hand);
+                torso.mul(blade, blade);
             }
-            Quaternionf held = new Quaternionf().rotationX(-.60f).slerp(shoulder, weight);
+            new Quaternionf().rotationX(VIEW_TILT).mul(blade, blade);
+            // Armement au-dessus de la tete : la lame qui pointe vers l'oeil remplirait l'ecran, elle reste dressee.
+            Vector3f edge = blade.transform(new Vector3f(0, 0, -1));
+            if (edge.z > VIEW_BACK) {
+                Vector3f upright = new Vector3f(edge.x, edge.y - .2f, 0).normalize((float) Math.sqrt(1 - VIEW_BACK * VIEW_BACK));
+                upright.z = VIEW_BACK;
+                new Quaternionf().rotationTo(edge, upright).mul(blade, blade);
+            }
+            // Devant, la course est comprimee ; derriere le corps (coup tournant), la main sort vraiment du champ.
+            hand.set(hand.x * .72f, .13f + hand.y * (hand.y < 0 ? .62f : .36f), -.60f + hand.z * (hand.z < 0 ? .34f : 1.1f));
+
+            Vector3f held = new Vector3f(VIEW_REST.x * sign, VIEW_REST.y, VIEW_REST.z).lerp(hand, weight);
+            Quaternionf aim = new Quaternionf().rotationX(-.60f).slerp(blade, weight);
             // Coup qui en remplace un autre : depart de l'epee telle qu'elle etait affichee, pas de la garde.
             float now = player.level().getGameTime() + event.getPartialTick();
             HandPose from = HAND_FADE.origin(player, frame, now);
             if (from != null) {
-                float fade = frame.originWeight();
-                shoulderOffset.lerp(from.offset(), fade);
-                held.slerp(from.shoulder(), fade);
-                wrist.slerp(from.wrist(), fade);
+                held.lerp(from.hand(), frame.originWeight());
+                aim.slerp(from.blade(), frame.originWeight());
             }
-            HAND_FADE.remember(player, new HandPose(new Vector3f(shoulderOffset), new Quaternionf(held),
-                    new Quaternionf(wrist)), now);
+            HAND_FADE.remember(player, new HandPose(new Vector3f(held), new Quaternionf(aim)), now);
+            Vector3f reach = new Vector3f(held).sub(VIEW_ELBOW.x * sign, VIEW_ELBOW.y, VIEW_ELBOW.z).normalize();
+
             PoseStack pose = event.getPoseStack();
             pose.pushPose();
             try {
-                pose.translate(sign * .42 - shoulderOffset.x * .04, -.39 - shoulderOffset.y * .044,
-                        -.42 + shoulderOffset.z * .024);
                 // Les axes X et Y du modèle humanoïde sont inversés dans l'espace de la caméra.
                 pose.mulPose(Axis.ZP.rotationDegrees(180));
-                pose.mulPose(held);
+                pose.translate(held.x, held.y, held.z);
+                pose.scale(VIEW_SCALE, VIEW_SCALE, VIEW_SCALE);
                 pose.pushPose();
                 try {
-                    pose.translate(-rest.x / 16, -rest.y / 16, -rest.z / 16);
+                    pose.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), reach));
+                    pose.translate(-grip.x - rest.x / 16, -grip.y - rest.y / 16, -grip.z - rest.z / 16);
                     CharacterPlayerRenderer.drawHand(renderer, pose, event.getMultiBufferSource(), event.getPackedLight(), player,
                             left ? HumanoidArm.LEFT : HumanoidArm.RIGHT);
                 } finally {
                     pose.popPose();
                 }
-                CombatPlayerModel.rotateItemAtWrist(pose, handSide, wrist);
+                pose.mulPose(aim);
+                pose.translate(-grip.x, -grip.y, -grip.z);
                 // Même prise que la couche d'objet tenu pour que la garde de l'épée reste dans la main.
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));

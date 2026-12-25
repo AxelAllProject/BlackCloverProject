@@ -21,7 +21,7 @@ import argparse
 import json
 from pathlib import Path
 
-from battle_arts_to_bedrock import BATTLE_ARTS, ROOT, convert
+from battle_arts_to_bedrock import BATTLE_ARTS, PLAYBACK_RATE, RETIMED_RATE, ROOT, convert
 
 SOURCE = BATTLE_ARTS / "iron_lotus_fist"
 OUTPUT = ROOT / "src/main/resources/assets/blackclover/animations/fists_battle_arts.animation.json"
@@ -103,8 +103,10 @@ def main():
         print("%-10s <- montage %s, contact %.2f s (%.3f)"
               % (slot, ", ".join(n + (" (miroir)" if m else "") for (n, _, _, _, m), _ in pieces),
                  pieces[hit][1][1], clips[slot]["impact_progress"]))
-    for clip in clips.values():
+    for slot, clip in clips.items():
         clip["bones"].pop("weapon", None)
+        # Vitesse constante, comme les coups d'epee ; un montage suit les contacts du serveur a toute cadence.
+        clip["playback_rate"] = RETIMED_RATE if slot in MONTAGES else PLAYBACK_RATE
     rows = ["    %s: %s" % (json.dumps("animation.combat.fists." + n), json.dumps(c, separators=(",", ":")))
             for n, c in clips.items()]
     Path(args.out).write_text('{\n  "format_version": "1.8.0",\n  "credits": ' + json.dumps(CREDITS) + ',\n  "animations": {\n'

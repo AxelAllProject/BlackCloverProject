@@ -35,6 +35,11 @@ final class GeoCombatPose {
         Rig(Vector3f legacy, String weapon, String legRight, String legLeft, float waist) {
             this(legacy, weapon, legRight, legLeft, waist, "arm_right", "arm_left");
         }
+
+        /** Avant-bras, enfant du bras : present sur Yami et Lucifero, qui plient alors les coudes du clip. */
+        String forearmRight() { return "fore" + armRight; }
+
+        String forearmLeft() { return "fore" + armLeft; }
     }
 
     static final Rig YAMI = new Rig(new Vector3f(-1, 1, -1), "weapon", "leg_left", "leg_right", 11);
@@ -60,7 +65,7 @@ final class GeoCombatPose {
                       Entity entity, float partialTick) {
         CoreGeoBone[] bones = {processor.getBone("body"), processor.getBone("head"), processor.getBone(rig.armRight()),
                 processor.getBone(rig.armLeft()), processor.getBone(rig.legRight()), processor.getBone(rig.legLeft()),
-                processor.getBone(rig.weapon())};
+                processor.getBone(rig.weapon()), processor.getBone(rig.forearmRight()), processor.getBone(rig.forearmLeft())};
         float now = entity.level().getGameTime() + partialTick;
         rest(bones, FADE.last(entity, now));
         pose(processor, clip, frame, rig);
@@ -80,6 +85,7 @@ final class GeoCombatPose {
             shown[i] = new float[]{bone.getRotX(), bone.getRotY(), bone.getRotZ(), bone.getPosX(), bone.getPosY(), bone.getPosZ()};
         }
         FADE.remember(entity, shown, now);
+        SwordBladeTrail.geo(entity, frame, clip, bones[6], partialTick);
     }
 
     /**
@@ -131,8 +137,10 @@ final class GeoCombatPose {
             move(body, offset, weight);
         }
         Quaternionf toTorso = new Quaternionf(torso).conjugate();
-        arm(processor.getBone(rig.armRight()), clip, "arm_right", progress, weight, before, toTorso);
-        arm(processor.getBone(rig.armLeft()), clip, "arm_left", progress, weight, before, toTorso);
+        boolean bentRight = arm(processor.getBone(rig.armRight()), processor.getBone(rig.forearmRight()), clip, "arm_right",
+                progress, weight, before, toTorso);
+        arm(processor.getBone(rig.armLeft()), processor.getBone(rig.forearmLeft()), clip, "arm_left", progress, weight,
+                before, toTorso);
         if (head != null) {
             // Comme le modele vanilla : regard compose avec la tete du clip.
             Quaternionf look = rotation(head);
@@ -144,19 +152,29 @@ final class GeoCombatPose {
         leg(processor.getBone(rig.legLeft()), clip, "leg_left", progress, weight);
         CoreGeoBone weapon = processor.getBone(rig.weapon());
         if (weapon != null) {
-            // Rotation deja relative au bras : seul le changement de repere s'applique.
+            // Rotation deja relative au bras (ou a l'avant-bras plie) : seul le changement de repere s'applique.
             Quaternionf current = rotation(weapon);
-            set(weapon, current.slerp(geo(CombatPlayerModel.rotation(clip.sample("weapon", progress))), weight));
+            Vector3f wrist = bentRight ? clip.limb("weapon", progress) : clip.sample("weapon", progress);
+            set(weapon, current.slerp(geo(CombatPlayerModel.rotation(wrist)), weight));
         }
     }
 
-    /** Les bras sont enfants du buste : la rotation du clip, donnee a la racine, est ramenee dans son repere. */
-    private static void arm(CoreGeoBone bone, CombatAnimations.Clip clip, String name, float progress, float weight,
-                            Quaternionf before, Quaternionf toTorso) {
-        if (bone == null) return;
+    /**
+     * Les bras sont enfants du buste : la rotation du clip, donnee a la racine, est ramenee dans son repere. Un rig qui
+     * a un avant-bras joue le bras plie du clip ; les autres, le bras redresse. Rend vrai si le coude est plie.
+     */
+    private static boolean arm(CoreGeoBone bone, CoreGeoBone forearm, CombatAnimations.Clip clip, String name,
+                               float progress, float weight, Quaternionf before, Quaternionf toTorso) {
+        if (bone == null) return false;
+        boolean bent = forearm != null && clip.bends(name);
         Quaternionf current = new Quaternionf(before).mul(rotation(bone));
-        Quaternionf world = current.slerp(geo(CombatPlayerModel.rotation(clip.sample(name, progress))), weight);
-        set(bone, new Quaternionf(toTorso).mul(world));
+        Vector3f angles = bent ? clip.limb(name, progress) : clip.sample(name, progress);
+        set(bone, new Quaternionf(toTorso).mul(current.slerp(geo(CombatPlayerModel.rotation(angles)), weight)));
+        if (forearm != null) {
+            Quaternionf elbow = bent ? geo(CombatAnimations.elbow(clip.bend(name, progress))) : new Quaternionf();
+            set(forearm, rotation(forearm).slerp(elbow, weight));
+        }
+        return bent;
     }
 
     private static void leg(CoreGeoBone bone, CombatAnimations.Clip clip, String name, float progress, float weight) {
