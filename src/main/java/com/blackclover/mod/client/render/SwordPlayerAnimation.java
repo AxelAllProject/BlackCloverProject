@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.RunPoses;
 import com.blackclover.mod.combat.CastGesture;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
@@ -35,7 +36,7 @@ public final class SwordPlayerAnimation implements IAnimation {
     }
 
     private CombatClient.Frame frame(float delta) {
-        CombatClient.Frame frame = CombatClient.frame(player, delta);
+        CombatClient.Frame frame = RunPoses.pose(player, delta);
         return frame != null && frame.style().matches(player.getMainHandItem()) ? frame : null;
     }
 

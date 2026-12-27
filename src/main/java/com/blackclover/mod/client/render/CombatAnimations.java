@@ -49,6 +49,8 @@ public final class CombatAnimations {
     private static final ResourceLocation STRIKES = new ResourceLocation(BlackClover.MODID, "animations/sword_strikes.animation.json");
     // Gestes de sort communs (tools/anim/cast_poses.py), lus par leur nom quel que soit le style.
     private static final ResourceLocation GESTURES = new ResourceLocation(BlackClover.MODID, "animations/cast_gestures.animation.json");
+    // Bonds et Plongeon communs (tools/anim/aerial_poses.py).
+    private static final ResourceLocation AERIAL = new ResourceLocation(BlackClover.MODID, "animations/aerial_combat.animation.json");
     /**
      * Pliage maximal d'un coude ou d'un genou. bendy-lib etire la jonction du membre en {@code tan(pli / 2)} : a
      * 150 degres et plus, la manche part en lance a travers l'ecran.
@@ -102,6 +104,10 @@ public final class CombatAnimations {
         if (manager.getResource(GESTURES).isPresent()) {
             Map<String, Clip> gestures = read(manager, GESTURES, true);
             if (gestures != null) loaded.putAll(gestures);
+        }
+        if (manager.getResource(AERIAL).isPresent()) {
+            Map<String, Clip> aerial = read(manager, AERIAL, true);
+            if (aerial != null) loaded.putAll(aerial);
         }
         clips = Map.copyOf(loaded);
     }

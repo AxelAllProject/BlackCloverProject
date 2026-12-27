@@ -59,7 +59,7 @@ final class NpcDash {
         if (flashing) travelTicks = BCConfig.FLASH_STEP_TICKS.get();
         Vec3 first = target != null ? airStep(npc, target, length / travelTicks)
                 : forward.scale(GroundMotion.distanceAt(length, 0, travelTicks));
-        if (length < 1 || GroundMotion.clipStep(npc, first, !air).lengthSqr() < .08 * .08) return false;
+        if (length < 1 || GroundMotion.clipStep(npc, first, !air && npc.onGround()).lengthSqr() < .08 * .08) return false;
 
         heading = forward;
         origin = npc.position();
@@ -103,7 +103,7 @@ final class NpcDash {
         double covered = npc.position().subtract(origin).dot(heading);
         double step = Math.min(stepLimit, Math.max(0, GroundMotion.distanceAt(distance, phase, duration) - covered));
         Vec3 requested = pursuit != null ? airStep(npc, pursuit, Math.min(stepLimit, distance / duration)) : heading.scale(step);
-        Vec3 allowed = GroundMotion.clipStep(npc, requested, !aerial);
+        Vec3 allowed = GroundMotion.clipStep(npc, requested, !aerial && npc.onGround());
         if (requested.lengthSqr() > .025 * .025 && allowed.lengthSqr() <= .025 * .025) {
             stop(npc);
             return;
@@ -137,7 +137,7 @@ final class NpcDash {
     }
 
     private static boolean canMove(RpgNpcEntity npc, boolean air) {
-        return npc.isAlive() && (air ? !npc.onClimbable() : npc.onGround()) && !npc.isPassenger() && !npc.isInWaterOrBubble()
+        return npc.isAlive() && (air ? !npc.onClimbable() : npc.grounded()) && !npc.isPassenger() && !npc.isInWaterOrBubble()
                 && !npc.isInLava() && !TimeStop.isFrozen(npc);
     }
 

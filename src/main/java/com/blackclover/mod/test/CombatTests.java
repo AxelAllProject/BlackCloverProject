@@ -135,7 +135,8 @@ public final class CombatTests {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         player.setItemInHand(InteractionHand.MAIN_HAND, sword);
         player.setOnGround(true);
-        int[] contacts = CombatAction.ASSAULT.technique(CombatStyle.SWORD).contacts();
+        int[] contacts = java.util.Arrays.stream(CombatAction.ASSAULT.technique(CombatStyle.SWORD).contacts())
+                .map(CombatEngine::paced).toArray();
         int last = contacts[contacts.length - 1];
         long first = h.getTick() + 1;
         float[] prior = {100};
@@ -195,7 +196,7 @@ public final class CombatTests {
         ServerPlayer player = player(h, mark);
         player.setOnGround(true);
         CombatEngine.projection(player);
-        int contact = CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick();
+        int contact = CombatEngine.paced(CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick());
         long first = h.getTick();
         float max = target.getHealth();
         float[] afterImpact = {max};

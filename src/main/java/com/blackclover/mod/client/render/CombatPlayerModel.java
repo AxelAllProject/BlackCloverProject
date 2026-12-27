@@ -1,6 +1,8 @@
 package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.entity.RpgNpcEntity;
+import com.blackclover.mod.client.RunPoses;
 import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.combat.CastGesture;
 import com.blackclover.mod.combat.CombatStyle;
@@ -39,6 +41,8 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
         leftArm.resetPose();
         rightLeg.resetPose();
         leftLeg.resetPose();
+        // Glissade, recul ou bond : le grand ecart de la marche vanilla donnait l'impression qu'il marche sans arret.
+        if (player instanceof RpgNpcEntity) amount = Math.min(amount, player.onGround() ? .55f : .2f);
         super.setupAnim(player, swing, amount, age, yaw, pitch);
         // Remis droits a chaque rendu : la main de premiere personne et le PNJ suivant partagent ces parties.
         straighten();
@@ -54,7 +58,7 @@ final class CombatPlayerModel<T extends LivingEntity> extends PlayerModel<T> {
             }
             return;
         }
-        CombatClient.Frame frame = CombatClient.frame(player, Minecraft.getInstance().getFrameTime());
+        CombatClient.Frame frame = RunPoses.pose(player, Minecraft.getInstance().getFrameTime());
         poseFrame(player, frame);
         if (frame != null && frame.origin() != null) {
             blendFrom(frame.origin(), frame.originWeight());

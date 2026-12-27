@@ -62,6 +62,8 @@ public class RpgNpcEntity extends PathfinderMob {
     private final RpgNpcDefinition definition;
     private final Map<UUID, Long> grudges = new HashMap<>();
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private boolean softLanding;
+    private int leapedAt;
     private static final EntityDataAccessor<Byte> ELEMENT = SynchedEntityData.defineId(RpgNpcEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> OUTFIT = SynchedEntityData.defineId(RpgNpcEntity.class, EntityDataSerializers.BYTE);
     /** Variantes de visage et de cheveux par tenue ({@code tools/make_mage_outfits.py}). */
@@ -219,6 +221,10 @@ public class RpgNpcEntity extends PathfinderMob {
         if (getTarget() == null && now >= nextTargetSearch) {
             nextTargetSearch = now + 16 + getRandom().nextInt(12);
             findCombatTarget();
+        }
+        if (softLanding) {
+            resetFallDistance();
+            if (grounded() && tickCount > leapedAt + 2) softLanding = false;
         }
         CombatEngine.tickNpc(this);
     }
@@ -414,6 +420,20 @@ public class RpgNpcEntity extends PathfinderMob {
     @Override
     public boolean removeWhenFarAway(double distanceSqr) {
         return getTarget() == null && tickCount - getLastHurtByMobTimestamp() > 600 && super.removeWhenFarAway(distanceSqr);
+    }
+
+    /** Appuis au sol, ou corps qui plane juste au-dessus ({@link #hovers}) : il peut bondir, dasher et lancer un coup. */
+    public boolean grounded() {
+        return onGround() || hovers() && level().getBlockCollisions(this, getBoundingBox().expandTowards(0, -3.6, 0)).iterator().hasNext();
+    }
+
+    /** Vrai pour un personnage qui plane en combat et ne pose jamais le pied. */
+    public boolean hovers() { return false; }
+
+    /** Bond volontaire : la reception ne blesse pas, jusqu'au retour au sol. */
+    public void softLanding() {
+        softLanding = true;
+        leapedAt = tickCount;
     }
 
     public void onCombatSwing() { swing(InteractionHand.MAIN_HAND); }

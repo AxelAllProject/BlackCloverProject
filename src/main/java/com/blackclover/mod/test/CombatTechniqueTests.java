@@ -73,10 +73,11 @@ public final class CombatTechniqueTests {
         Technique jab = CombatStyle.FISTS.strike(0);
         Technique hook = CombatStyle.FISTS.strike(1);
         int cancel = BCConfig.COMBAT_RECOVERY_CANCEL.get();
-        int lone = hook.duration();
-        int chainAt = hook.impactTick() + cancel;
+        int opening = CombatEngine.paced(jab.ticks()) + CombatEngine.paced(jab.hold());
+        int lone = CombatEngine.paced(hook.ticks()) + CombatEngine.paced(hook.hold());
+        int chainAt = CombatEngine.paced(hook.impactTick()) + cancel;
         long first = h.getTick() + 1;
-        for (int t = 0; t <= jab.duration() + lone; t++) {
+        for (int t = 0; t <= opening + lone; t++) {
             int elapsed = t;
             h.runAtTickTime(first + t, () -> {
                 target.setPos(mark);
@@ -89,13 +90,13 @@ public final class CombatTechniqueTests {
                 }
                 tick(alone);
                 tick(chained);
-                if (elapsed == jab.duration()) {
+                if (elapsed == opening) {
                     // Deux crochets partent ici, l'un seul, l'autre avec une pression qui attend.
                     CombatEngine.press(alone);
                     CombatEngine.press(chained);
                     CombatEngine.press(chained);
                 }
-                int sinceHook = elapsed - jab.duration();
+                int sinceHook = elapsed - opening;
                 if (sinceHook == chainAt - 1) {
                     h.assertTrue(CombatEngine.hasActiveStrike(chained), "Le crochet doit encore etre en cours");
                 }
@@ -204,6 +205,41 @@ public final class CombatTechniqueTests {
                     "La riposte doit valoir " + BCConfig.COUNTER_DAMAGE.get() + " fois un coup ordinaire : " + ratio);
             h.succeed();
         });
+    }
+
+    /**
+     * X en l'air : le Plongeon. Le corps arrive au contact, touche une fois, et la chute ne blesse pas ; au sol, la
+     * meme touche garde l'Assaut.
+     */
+    @GameTest(template = "platform", batch = "technique_plunge", timeoutTicks = 60)
+    public static void techniqueInTheAirPlungesOnTheTarget(GameTestHelper h) {
+        Cow target = target(h, new BlockPos(4, 2, 6));
+        ServerPlayer player = player(h, target.position(), "TechniquePlunge");
+        player.moveTo(player.getX(), player.getY() + 4, player.getZ() - 1);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, target.position().add(0, 1, 0));
+        player.setOnGround(false);
+        player.fallDistance = 9;
+        float health = target.getHealth();
+        double gap = player.distanceTo(target);
+        double[] closest = {gap};
+        CombatEngine.technique(player);
+        h.assertTrue(CombatEngine.hasActiveStrike(player), "Le Plongeon doit partir en l'air");
+        for (int t = 1; t <= 16; t++) {
+            int now = t;
+            h.runAfterDelay(t, () -> {
+                // Le deplacement d'un joueur est fait par son client : le test l'applique a sa place.
+                tick(player);
+                player.move(net.minecraft.world.entity.MoverType.SELF, player.getDeltaMovement());
+                player.setDeltaMovement(Vec3.ZERO);
+                // Le coup repousse ensuite la cible : c'est la distance la plus courte qui compte.
+                closest[0] = Math.min(closest[0], player.distanceTo(target));
+                if (now < 16) return;
+                h.assertTrue(target.getHealth() < health, "Le Plongeon doit toucher la cible");
+                h.assertTrue(closest[0] < gap - 2 && closest[0] < 3.4, "Il doit arriver sur sa cible : " + closest[0]);
+                h.assertTrue(player.fallDistance < 3, "Sa chute ne doit pas le blesser : " + player.fallDistance);
+                h.succeed();
+            });
+        }
     }
 
     private static Cow target(GameTestHelper h, BlockPos pos) {

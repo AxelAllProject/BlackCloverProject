@@ -113,7 +113,7 @@ public final class CombatGrammarTests {
         int deadline = settle + 10 + BCConfig.COMBAT_TELEGRAPH.get() + 20;
         // Le coup lourd porte apres sa charge et son anticipation. Le coup leger part deux ticks avant : son
         // contact, quatre ticks plus loin, tombe dans la fenetre de clash et doit donc etre annule.
-        int windup = BCConfig.COMBAT_TELEGRAPH.get() + CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick();
+        int windup = BCConfig.COMBAT_TELEGRAPH.get() + CombatEngine.paced(CombatAction.PROJECTION.technique(CombatStyle.FISTS).impactTick());
         int[] started = {-1};
         int[] pressed = {-1};
         Vec3[] lightMark = {null};

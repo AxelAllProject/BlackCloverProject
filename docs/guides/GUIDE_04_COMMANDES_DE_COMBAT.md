@@ -18,6 +18,7 @@ La refonte donne **un choix clair à chaque attaque adverse** : se protéger (ga
 |---|---|---|
 | **Clic gauche** | Coups de base | Deux ou trois frappes rapides qui s'alternent, sans projection. Pour harceler entre deux compétences. |
 | **X** | **Assaut** | Un appui : approche de la cible visée (bond, dash ou téléportation selon le rang), trois coups rapides enchaînés tout seuls, puis un coup final qui projette, avec un peu de destruction autour. |
+| **X en l'air** | **Plongeon** | Depuis le 27 décembre 2026 : suspension, puis chute sur la cible (9 blocs au plus). Aussi depuis le sol, tant que la cible qu'on vient de projeter vole encore : elle est rabattue au sol. Recharge : 70 ticks. |
 | **W** (à gauche de X sur AZERTY) | **Projection** | Un seul coup très marqué qui envoie la cible voler. Pas de téléportation. |
 | **C** (maintenu) | **Garde d'esquive** | Posture d'esquive tenue. Un coup reçu est esquivé par téléportation selon la chance du rang, sinon bloqué. On ne peut ni frapper ni lancer de sort tant qu'on la tient. |
 | **H** | Dash | Inchangé. |
@@ -25,7 +26,7 @@ La refonte donne **un choix clair à chaque attaque adverse** : se protéger (ga
 
 `W` est déclaré par sa position physique (`GLFW_KEY_Z`, la touche à gauche de X sur tous les claviers) : il s'affiche W sur AZERTY et Z sur QWERTY.
 
-**Ce qui disparaît** : la rafale, la ruée, l'attaque sautée, le plongeon, les branches de combo selon la direction et l'ancienne garde à appui simple. **Ce qui reste** : la projection, le juggle, la casse des murs par un corps projeté, la posture et le brise-garde, la parade parfaite, le Tempo.
+**Ce qui disparaît** : la rafale, la ruée, l'attaque sautée, l'ancien plongeon, les branches de combo selon la direction et l'ancienne garde à appui simple. **Ce qui reste** : la projection, le juggle, la casse des murs par un corps projeté, la posture et le brise-garde, la parade parfaite, le Tempo.
 
 ## 3. La garde d'esquive (C maintenu)
 

@@ -9,7 +9,7 @@ import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.entity.NamedMageEntity;
 import com.blackclover.mod.entity.PatryEntity;
 import com.blackclover.mod.entity.YamiEntity;
-import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.RunPoses;
 import com.blackclover.mod.client.LightTechniqueFx;
 import com.blackclover.mod.item.GrimoireItem;
 import com.blackclover.mod.item.ModItems;
@@ -102,7 +102,7 @@ public final class ClientRenderers {
                     var bone = getAnimationProcessor().getBone(part);
                     if (bone != null) bone.setHidden(mage.ward() != NamedMageEntity.Ward.CRYSTAL);
                 }
-                var frame = CombatClient.frame(mage, Minecraft.getInstance().getFrameTime());
+                var frame = RunPoses.pose(mage, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.NAMED, mage,
@@ -205,7 +205,7 @@ public final class ClientRenderers {
             @Override
             public void setCustomAnimations(JuliusBossEntity julius, long instanceId, AnimationState<JuliusBossEntity> state) {
                 super.setCustomAnimations(julius, instanceId, state);
-                var frame = CombatClient.frame(julius, Minecraft.getInstance().getFrameTime());
+                var frame = RunPoses.pose(julius, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip != null) GeoCombatPose.apply(getAnimationProcessor(), clip, frame, GeoCombatPose.JULIUS, julius,
@@ -234,7 +234,7 @@ public final class ClientRenderers {
                 super.setCustomAnimations(patry, instanceId, state);
                 var blade = getAnimationProcessor().getBone("sword");
                 if (blade != null) blade.setHidden(!patry.getMainHandItem().is(ModItems.LIGHT_SWORD.get()));
-                var frame = CombatClient.frame(patry, Minecraft.getInstance().getFrameTime());
+                var frame = RunPoses.pose(patry, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip == null) return;
@@ -267,7 +267,7 @@ public final class ClientRenderers {
                 if (hilt != null) hilt.setHidden(drawn);
                 var cape = processor.getBone("cape");
                 if (cape != null) cape.setHidden(false);
-                var frame = CombatClient.frame(yami, Minecraft.getInstance().getFrameTime());
+                var frame = RunPoses.pose(yami, Minecraft.getInstance().getFrameTime());
                 if (frame == null) return;
                 var clip = CombatAnimations.clip(frame.style(), frame.step());
                 if (clip != null) GeoCombatPose.apply(processor, clip, frame, GeoCombatPose.YAMI, yami,

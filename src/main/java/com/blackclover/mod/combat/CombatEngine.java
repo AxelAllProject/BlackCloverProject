@@ -98,9 +98,24 @@ public final class CombatEngine {
         press(player, selectedStyle(player));
     }
 
-    /** X : l'Assaut. */
+    /** X : l'Assaut ; en l'air, ou quand la cible vient d'etre projetee par le joueur, le Plongeon. */
     public static void technique(ServerPlayer player) {
-        request(player, CombatAction.ASSAULT);
+        request(player, plunges(player) ? CombatAction.PLUNGE : CombatAction.ASSAULT);
+    }
+
+    /** Le Plongeon remplace l'Assaut : le joueur est en l'air, ou sa cible projetee l'est encore. */
+    private static boolean plunges(ServerPlayer player) {
+        if (!player.onGround()) return !player.isInWaterOrBubble();
+        return launchedPrey(player) != null;
+    }
+
+    /** La victime que {@code attacker} vient de projeter et qui n'est pas encore retombee, a portee de Plongeon. */
+    private static LivingEntity launchedPrey(LivingEntity attacker) {
+        for (LivingEntity prey : attacker.level().getEntitiesOfClass(LivingEntity.class,
+                attacker.getBoundingBox().inflate(PLUNGE_RANGE, 7, PLUNGE_RANGE), prey -> prey != attacker && launchedBy(prey, attacker))) {
+            if (!prey.onGround() && attacker.hasLineOfSight(prey)) return prey;
+        }
+        return null;
     }
 
     /** W : la Projection. */
@@ -220,6 +235,15 @@ public final class CombatEngine {
     }
 
     /** Cadence des coups : -3 % de duree par echelon de grade par defaut. */
+    /**
+     * Cadence commune de tous les coups, joueurs et PNJ, par rapport aux durees de {@link CombatStyle} et de
+     * {@link CombatAction} : a 1, les enchainements paraissaient lents (retour du 27 decembre 2026). Le clip suit.
+     */
+    public static final double PACE = 1.4;
+
+    /** Instant reel d'un tick de la table, pour un combattant sans rang ni Tempo. */
+    public static int paced(int tick) { return (int) Math.round(tick / PACE); }
+
     private static double rankSpeed(LivingEntity entity) {
         return 1 / Math.max(.2, 1 - rank(entity) * BCConfig.RANK_STRIKE_SPEED.get());
     }
@@ -276,7 +300,7 @@ public final class CombatEngine {
                 && !combo.buffered && combo.ends - npc.level().getGameTime() <= 4 + combo.hold;
     }
 
-    public static boolean launchedBy(LivingEntity target, RpgNpcEntity attacker) {
+    public static boolean launchedBy(LivingEntity target, LivingEntity attacker) {
         Projection projection = PROJECTIONS.get(target);
         return projection != null && target.level().getGameTime() < projection.expires
                 && attacker.getUUID().equals(projection.attacker);
@@ -366,7 +390,7 @@ public final class CombatEngine {
         CombatAction action = combo.action;
         Technique strike = action == null ? combo.style.strike(step) : action.technique(combo.style);
         // Le Tempo et le grade raccourcissent le coup. La cadence est figee au depart pour que le contact reste aligne.
-        double speed = BCConfig.COMBAT_SPEED.get() * CombatTempo.speed(player) * rankSpeed(player);
+        double speed = PACE * BCConfig.COMBAT_SPEED.get() * CombatTempo.speed(player) * rankSpeed(player);
         combo.speed = speed;
         int contacts = action == null ? 1 : action.contactCount();
         int motion = Math.max(Math.max(3, contacts + 2), (int) Math.round(strike.ticks() / speed));
@@ -394,6 +418,7 @@ public final class CombatEngine {
         combo.parried = false;
         combo.decisive = false;
         combo.focus = -1;
+        combo.origin = combo.planned = null;
         combo.landed = false;
         combo.lastContactTarget = -1;
         COMBOS.put(player, combo);
@@ -410,6 +435,11 @@ public final class CombatEngine {
         CombatEffects.swing(player, combo.style, action == null ? step : action.arc());
         if (action == CombatAction.ASSAULT) {
             advance(player, combo, now);
+            return;
+        }
+        if (action == CombatAction.PLUNGE) {
+            planPlunge(player, combo, strike);
+            plunge(player, combo, now);
             return;
         }
         if (fromDash || !player.onGround() || player.isPassenger() || player.isInWater()) return;
@@ -460,6 +490,68 @@ public final class CombatEngine {
                     entity.getDeltaMovement().z);
             entity.hurtMarked = true;
         }
+    }
+
+    /** Distance horizontale couverte par un Plongeon, et hauteur gagnee pendant la suspension. */
+    public static final double PLUNGE_RANGE = 9;
+    private static final double PLUNGE_HANG = 1.1, PLUNGE_ABOVE = 2.1;
+
+    /**
+     * Prepare la chute du Plongeon : cible la plus proche dans le cone large, celle du PNJ, ou la victime qu'on vient de
+     * projeter. Sans cible, on tombe droit devant.
+     */
+    private static void planPlunge(LivingEntity entity, Combo combo, Technique technique) {
+        Vec3 heading = forward(entity);
+        LivingEntity target = entity instanceof Mob mob ? mob.getTarget() : launchedPrey(entity);
+        if (target == null) {
+            List<LivingEntity> found = targets(entity, heading, PLUNGE_RANGE, 50, 9);
+            target = found.isEmpty() ? null : found.get(0);
+        }
+        if (target != null && target.isAlive()
+                && target.position().subtract(entity.position()).horizontalDistance() <= PLUNGE_RANGE + 1) {
+            combo.focus = target.getId();
+        }
+        combo.origin = entity.position();
+        combo.heading = heading;
+    }
+
+    /**
+     * Mouvement du Plongeon, tick par tick jusqu'au contact : une suspension qui gagne un peu de hauteur, puis une chute
+     * acceleree sur la cible, suivie dans son deplacement. Le corps s'arrete a portee de frappe, sans la traverser.
+     */
+    private static void plunge(LivingEntity entity, Combo combo, long now) {
+        if (combo.origin == null) return;
+        entity.resetFallDistance();
+        int step = (int) (now - combo.start) + 1;
+        if (step > combo.impactTick) {
+            combo.origin = null;
+            entity.setDeltaMovement(0, Math.min(0, entity.getDeltaMovement().y), 0);
+            entity.hurtMarked = true;
+            return;
+        }
+        Vec3 landing, apex;
+        if (combo.focus >= 0 && entity.level().getEntity(combo.focus) instanceof LivingEntity target && target.isAlive()) {
+            Vec3 delta = target.position().subtract(combo.origin).multiply(1, 0, 1);
+            if (delta.lengthSqr() > 1.0e-3) combo.heading = delta.normalize();
+            double stop = Math.max(ADVANCE_STOP_DISTANCE, reach(combo.technique()) * ADVANCE_STOP_REACH);
+            landing = target.position().subtract(combo.heading.scale(Math.min(stop, Math.max(.2, delta.horizontalDistance()))));
+            face(entity, combo.heading);
+        } else {
+            landing = combo.origin.add(combo.heading.scale(3)).add(0, -8, 0);
+        }
+        double rise = Math.max(combo.origin.y + PLUNGE_HANG, landing.y + PLUNGE_ABOVE);
+        apex = combo.origin.lerp(landing, .3);
+        apex = new Vec3(apex.x, rise, apex.z);
+        double t = step / (double) combo.impactTick;
+        // Moitie du temps en suspension (depart vif, arret en haut), l'autre en chute de plus en plus rapide.
+        double up = Math.min(1, t * 2), down = Math.max(0, t * 2 - 1);
+        Vec3 wanted = combo.origin.lerp(apex, 1 - (1 - up) * (1 - up)).lerp(landing, down * down);
+        // Un joueur est deplace par son propre client, en retard d'un aller-retour : il recoit l'ecart prevu entre deux
+        // ticks. Un PNJ se recale sur la courbe.
+        Vec3 before = entity instanceof ServerPlayer && combo.planned != null ? combo.planned : entity.position();
+        combo.planned = wanted;
+        entity.setDeltaMovement(GroundMotion.clipStep(entity, wanted.subtract(before), false));
+        entity.hurtMarked = true;
     }
 
     /** Tourne le corps vers {@code heading} ; la camera d'un joueur suit au prochain paquet de position. */
@@ -560,6 +652,7 @@ public final class CombatEngine {
             return;
         }
         if (combo.action == CombatAction.ASSAULT) follow(player, combo);
+        if (combo.action == CombatAction.PLUNGE) plunge(player, combo, now);
         if (combo.remainingContacts() && now >= combo.impactAt && now < combo.ends) {
             strike(player, combo);
             if (COMBOS.get(player) != combo) return;
@@ -653,7 +746,8 @@ public final class CombatEngine {
         ItemStack weapon = player.getMainHandItem();
         LivingEntity primary = null;
         int limit = strike.targets();
-        boolean heavy = finale || action == CombatAction.PROJECTION;
+        boolean plunge = action == CombatAction.PLUNGE;
+        boolean heavy = finale || plunge || action == CombatAction.PROJECTION;
         float weight = finale ? 1 : CombatAction.impactWeight(combo.style, combo.slot());
         double lift = finale ? BCConfig.ASSAULT_FINAL_LIFT.get() : strike.lift();
         double knockback = finale ? BCConfig.ASSAULT_FINAL_KNOCKBACK.get() : strike.knockback();
@@ -682,12 +776,15 @@ public final class CombatEngine {
                 weight = Math.max(weight, .85f);
                 combo.decisive = true;
             }
-            react(player, target, lift, knockback * BCConfig.COMBAT_KNOCKBACK.get());
+            // Plongeon sur une cible en l'air : elle est rabattue au sol, qu'elle fend en y arrivant.
+            if (plunge && !target.onGround()) smash(player, target);
+            else react(player, target, lift, knockback * BCConfig.COMBAT_KNOCKBACK.get());
             int chain = action == CombatAction.ASSAULT && !finale ? combo.contactIndex : -1;
-            CombatEffects.hit(player, target, combo.style, heavy, chain, weight, finale || combo.decisive);
+            CombatEffects.hit(player, target, combo.style, heavy, chain, weight, finale || plunge || combo.decisive);
             if (primary == null) primary = target;
             if (--limit == 0) break;
         }
+        if (plunge && (primary == null ? player.onGround() : primary.onGround())) crack(player, primary == null ? player : primary);
         if (primary == null) {
             // Cible esquivee ou partie trop tot : l'Assaut s'arrete proprement au lieu de frapper le vide.
             if (action == CombatAction.ASSAULT && combo.landed) end(player, combo, now);
@@ -818,6 +915,22 @@ public final class CombatEngine {
         }
     }
 
+    /** Rabat une cible en l'air vers le sol ; {@link #tickProjection} fend le sol a son arrivee. */
+    private static void smash(LivingEntity attacker, LivingEntity target) {
+        if (!target.isAlive() || TimeStop.isFrozen(target) || guardingAgainst(target, attacker.position())) return;
+        double weight = 1 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        Vec3 motion = target.getDeltaMovement();
+        target.setDeltaMovement(motion.x * .35, -1.25 * Math.max(.35, weight), motion.z * .35);
+        target.hurtMarked = true;
+        if (!(target instanceof ServerPlayer) && !(target instanceof RpgNpcEntity)) return;
+        clear(target);
+        long now = target.level().getGameTime();
+        Projection projection = new Projection(now, now + Math.max(12, BCConfig.JUGGLE_WINDOW.get()), attacker.getUUID(), 0);
+        projection.airborne = projection.smashed = true;
+        PROJECTIONS.put(target, projection);
+        reaction(target, Reaction.LAUNCHED);
+    }
+
     /** Reprise apres projection : un dash dans la fenetre annule la projection au lieu de la subir. */
     public static boolean canEscapeProjection(LivingEntity entity) {
         int window = BCConfig.JUGGLE_ESCAPE.get();
@@ -843,6 +956,11 @@ public final class CombatEngine {
             }
         } else if (projection.airborne) {
             PROJECTIONS.remove(entity);
+            if (projection.smashed && entity.level() instanceof ServerLevel level
+                    && level.getEntity(projection.attacker) instanceof LivingEntity thrower) {
+                crack(thrower, entity);
+                CombatEffects.slam(entity);
+            }
             if (!hasActiveStrike(entity)) reaction(entity, Reaction.LAND);
         }
     }
@@ -865,6 +983,12 @@ public final class CombatEngine {
         float damage = (float) (BCConfig.PROJECTION_DAMAGE.get() * BCConfig.COMBAT_DAMAGE.get());
         if (damage > 0) entity.hurt(entity.damageSources().flyIntoWall(), damage);
         SpellUtil.sound(level, entity.position(), SoundEvents.NETHERITE_BLOCK_BREAK, .9f, .7f);
+    }
+
+    /** Pose d'un bond de PNJ, tenue {@code ticks} : le corps se ramasse, ou part en salto arriere. */
+    public static void leapPose(RpgNpcEntity npc, boolean back, int ticks) {
+        Reaction reaction = back ? Reaction.BACKFLIP : Reaction.LEAP;
+        broadcast(npc, new CombatPosePacket(npc.getId(), npcStyle(npc), reaction.slot(), Math.max(4, ticks), Math.max(1, ticks / 2), 0, false));
     }
 
     private static void reaction(LivingEntity entity, Reaction reaction) {
@@ -1325,6 +1449,8 @@ public final class CombatEngine {
         final double knockback;
         boolean airborne;
         boolean crashed;
+        /** Rabattue par un Plongeon : le sol se fend a l'arrivee. */
+        boolean smashed;
 
         Projection(long start, long expires, UUID attacker, double knockback) {
             this.start = start;
@@ -1366,6 +1492,8 @@ public final class CombatEngine {
         private double advance;
         private double advanced;
         private Vec3 heading = Vec3.ZERO;
+        /** Point de depart du Plongeon, le temps de sa chute. */
+        private Vec3 origin, planned;
         private int contactIndex;
         private double speed = 1;
         private boolean buffered;

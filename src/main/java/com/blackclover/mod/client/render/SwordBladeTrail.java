@@ -2,6 +2,7 @@ package com.blackclover.mod.client.render;
 
 import com.blackclover.mod.BlackClover;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.CombatColors;
 import com.blackclover.mod.client.DarkPoses;
 import com.blackclover.mod.client.VolumeMesh;
 import com.blackclover.mod.combat.CastGesture;
@@ -224,12 +225,14 @@ public final class SwordBladeTrail {
      */
     private static boolean cutting(int step, float progress) {
         if (step == CombatAction.ASSAULT.slot()) return progress >= .3f && (progress < .705f || progress > .765f);
+        if (step == CombatAction.PLUNGE.slot()) return progress >= .32f && progress <= .62f;
         return progress >= (step == 4 ? .36f : .29f) && progress <= .64f;
     }
 
     /** Coup qui deborde de la lame : rotation, fendant final et enchainements. */
     private static boolean heavy(int step) {
-        return step == 3 || step == 4 || step == CombatAction.ASSAULT.slot() || step == CombatAction.PROJECTION.slot();
+        return step == 3 || step == 4 || step == CombatAction.ASSAULT.slot() || step == CombatAction.PROJECTION.slot()
+                || step == CombatAction.PLUNGE.slot();
     }
 
     private static boolean enabled() {
@@ -271,11 +274,11 @@ public final class SwordBladeTrail {
         // Voile en melange normal, visible sur un ciel clair ; fil du tranchant en lumiere additive par-dessus.
         BufferBuilder veil = VolumeMesh.begin();
         RenderSystem.defaultBlendFunc();
-        TRAILS.values().forEach(trail -> ribbon(veil, pose, camera, trail, now, BAND, VEIL, VEIL_ALPHA * alpha));
+        TRAILS.forEach((entity, trail) -> ribbon(veil, pose, camera, trail, now, BAND, CombatColors.of(entity, VEIL), VEIL_ALPHA * alpha));
         TRAILS.values().forEach(trail -> ribbon(veil, pose, camera, trail, now, EDGE, EDGE_COLOR, EDGE_ALPHA * alpha));
         VolumeMesh.end(veil);
         BufferBuilder glow = VolumeMesh.begin();
-        TRAILS.values().forEach(trail -> ribbon(glow, pose, camera, trail, now, BAND * .55, VEIL, VEIL_ALPHA * .6f * alpha));
+        TRAILS.forEach((entity, trail) -> ribbon(glow, pose, camera, trail, now, BAND * .55, CombatColors.of(entity, VEIL), VEIL_ALPHA * .6f * alpha));
         VolumeMesh.end(glow);
     }
 

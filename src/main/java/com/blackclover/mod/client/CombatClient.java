@@ -48,6 +48,8 @@ public final class CombatClient {
     private static final float SOURCE_EXIT_TICKS = 4;
     /** Ralenti d'impact d'un clip lu a vitesse constante : vitesse au creux, au milieu de la pause. */
     private static final float HITSTOP_FLOOR = .12f;
+    /** Part de la pause configuree reellement jouee : plus longue, chaque contact ramollissait l'enchainement. */
+    private static final float HITSTOP_PACE = .5f;
     /** Numero de chaque coup recu : un rendu sait ainsi qu'un nouveau coup commence et fond depuis sa pose. */
     private static int serials;
     /** Derniere pose rendue de chaque modele de combat, origine du fondu quand un coup en coupe un autre. */
@@ -141,9 +143,9 @@ public final class CombatClient {
                 return;
             }
             boolean live = previous != null && previous.entity == entity
-                    && now - previous.start + mc.getFrameTime() < previous.tail();
+                    && now - previous.start + mc.getFrameTime() < previous.tail() || RunPoses.running(entity);
             // Coup coupe en pleine sortie : on part de la pose affichee plutot que de sauter au clip suivant.
-            boolean cut = live && now < previous.start + previous.ticks;
+            boolean cut = live && previous != null && previous.entity == entity && now < previous.start + previous.ticks;
             boolean linked = !cut && previous != null && previous.entity == entity && previous.style == packet.style()
                     && previous.step < CombatStyle.COMBO_LENGTH && packet.step() < CombatStyle.COMBO_LENGTH
                     && (previous.step + 1) % CombatStyle.COMBO_LENGTH == packet.step()
@@ -157,6 +159,7 @@ public final class CombatClient {
             PLAYING.put(packet.entityId(), new Playing(entity, packet.style(), packet.step(), now,
                     packet.ticks(), packet.impactTick(), packet.hold(), linked,
                     origin == null ? null : origin.clone(), chained ? CHAIN_SKIP : 0, follows, ++serials));
+            if (entity instanceof LivingEntity living) AerialFx.onPose(living, packet.step());
         } else {
             Playing playing = PLAYING.get(packet.entityId());
             if (playing != null && playing.entity == entity && playing.step == packet.step() && playing.style == packet.style()) {
@@ -176,7 +179,7 @@ public final class CombatClient {
     private static float hitstop(CombatStyle style, int step) {
         int light = BCConfig.COMBAT_HITSTOP.get();
         int heavy = BCConfig.COMBAT_HITSTOP_HEAVY.get();
-        return Math.max(0, Math.round(Mth.lerp(CombatAction.impactWeight(style, step), light, heavy)));
+        return Math.max(0, Math.round(HITSTOP_PACE * Mth.lerp(CombatAction.impactWeight(style, step), light, heavy)));
     }
 
     public static Frame frame(Entity entity, float partialTick) {

@@ -5,6 +5,7 @@ import com.blackclover.mod.client.CharacterClips;
 import com.blackclover.mod.client.ClientForms;
 import com.blackclover.mod.client.ClientFrozen;
 import com.blackclover.mod.client.CombatClient;
+import com.blackclover.mod.client.RunPoses;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -330,7 +331,7 @@ public final class CharacterPlayerRenderer extends GeoReplacedEntityRenderer<Abs
                 if (torso != null) torso.setRotX(torso.getRotX() - .35f);
             }
             if (casting) return;
-            CombatClient.Frame frame = CombatClient.frame(player, partialTick);
+            CombatClient.Frame frame = RunPoses.pose(player, partialTick);
             var clip = frame == null ? null : CombatAnimations.clip(frame.style(), frame.step());
             if (clip != null) GeoCombatPose.apply(bones, clip, frame, style.rig(), player, partialTick);
         }

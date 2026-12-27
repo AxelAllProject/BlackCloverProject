@@ -30,7 +30,8 @@ import java.util.TreeMap;
 @GameTestHolder(BlackClover.MODID)
 @PrefixGameTestTemplate(false)
 public final class SwordClipTests {
-    private static final String FILE = "/assets/blackclover/animations/sword_strikes.animation.json", GESTURES = "/assets/blackclover/animations/cast_gestures.animation.json";
+    private static final String FILE = "/assets/blackclover/animations/sword_strikes.animation.json", GESTURES = "/assets/blackclover/animations/cast_gestures.animation.json",
+            AERIAL = "/assets/blackclover/animations/aerial_combat.animation.json";
     /** Rotation la plus forte admise d'une cle a la suivante, en degres par image a 60 i/s. Avant : 120 a 178. */
     private static final double MAX_STEP = 90;
     /** Au-dela, bendy-lib etire le membre en {@code tan(pli / 2)} : la manche part en lance. */
@@ -97,6 +98,22 @@ public final class SwordClipTests {
         }
         for (Spell spell : MagicAttributes.DARK.spells()) {
             h.assertTrue(CastGesture.of(spell) == null, spell.id() + " a deja sa propre pose");
+        }
+        h.succeed();
+    }
+
+    /** Bonds, course et Plongeon : un clip par style, sans saut ; la course boucle sans raccord visible. */
+    @GameTest(template = "platform", batch = "sword_clips", timeoutTicks = 20)
+    public static void aerialClipsExistForBothStyles(GameTestHelper h) {
+        JsonObject animations = read(h, AERIAL);
+        for (CombatStyle style : CombatStyle.values()) {
+            for (String name : new String[]{"leap", "backflip", "run", "plunge"}) {
+                String full = style.id() + "." + name;
+                JsonObject clip = animations.getAsJsonObject("animation.combat." + full);
+                h.assertTrue(clip != null, "Clip manquant : " + full);
+                smooth(h, full, clip);
+                h.assertTrue(clip.has("playback_rate") == name.equals("plunge"), full + " : mode de lecture");
+            }
         }
         h.succeed();
     }

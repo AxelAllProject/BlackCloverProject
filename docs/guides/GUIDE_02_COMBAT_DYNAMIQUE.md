@@ -227,6 +227,26 @@ Remplacer la décision coup par coup de `NpcCombatGoal` par des **phrases** de 2
 
 La phrase est choisie par une **IA à scores** (on note chaque option selon la distance, la vie, la posture, le Tempo adverse, le terrain, les recharges et le profil du PNJ). Elle peut être abandonnée si elle est contrée (parade, clash). C'est ce qui donne une chorégraphie.
 
+### 6.1 bis Séparations, bonds et Plongeon (27 décembre 2026)
+
+Références : seize vidéos de duels d'anime en arène fournies par l'utilisateur. Ce qu'on y voit : 15 à 30 blocs d'écart toutes les 2,5 à 4 secondes, suivis d'un retour immédiat ; des bonds de 4 à 8 blocs et des attaques venues d'en haut ; des victimes projetées puis poursuivies ; des arcs et des traînées de couleur. Le duel Julius contre Licht (Patry) a été validé en l'état : c'est le rythme à garder pour l'élite.
+
+- **Rupture.** Un échange au contact dure 24 à 51 ticks pour l'élite, 55 à 99 pour les autres, puis le PNJ s'arrache d'un salto arrière (`NpcLeap.breakAway`, 8 à 13 blocs pour l'élite). Il court en arc de cercle ou lance un sort, puis revient.
+- **Reprise.** Envol puis Plongeon (`NpcLeap.climb`), ou Assaut, ou dash. Un cratère ou une marche entre les deux déclenche toujours l'envol : aucun coup au sol n'y porterait.
+- **Plongeon** (`CombatAction.PLUNGE`). Joueur : `X` en l'air, ou `X` pendant que la cible qu'on vient de projeter vole encore. Une cible touchée en l'air est rabattue au sol et le fissure. Le plongeur ne prend pas de dégâts de chute.
+- **Effets communs** (`AerialFx`, `CombatColors`) : anneau d'air à l'appui, traînée derrière tout corps rapide, arc de lame, à la couleur de la magie du combattant. Aucun asset propre à une magie.
+- **Mesure.** `DuelRhythmTests` fait se battre quatre paires de PNJ dans une arène fermée et journalise l'écart, les séparations, le temps en l'air et le terrain occupé.
+
+### 6.1 ter Impression de vitesse (27 décembre 2026)
+
+Retour en jeu : « on a l'impression qu'il marche constamment » et « les animations de combat sont trop lentes ». Trois causes, trois réglages :
+
+- **Cadence.** Tous les coups, joueurs et PNJ, sont 1,4 fois plus rapides que leurs tables (`CombatEngine.PACE`) ; le clip suit. La pause d'impact affichée est réduite de moitié (`CombatClient.HITSTOP_PACE`) : elle ramollissait chaque enchaînement. Les coups de 8,5 ticks jugés trop rapides le 3 décembre l'étaient avec les anciens clips, qui sautaient d'une pose à l'autre.
+- **Course.** Le pas de côté vanilla avance à 2,8 m/s. Au-delà de 2,6 blocs, le PNJ court maintenant en arc de cercle, le corps dans le sens de sa course (`NpcCombatGoal.circle`).
+- **Pose de course** (`RunPoses`, clip `run`). Buste couché, bras en arrière, foulées calées sur la distance parcourue. Déduite de la vitesse par le client, pour tous les PNJ sauf Lucifero, qui plane, et pour un joueur qui sprinte mains nues ou à l'épée. Hors course, le balancement de jambes vanilla des PNJ est borné : un corps qui glisse ne fait plus le grand écart.
+
+Clips : `tools/anim/aerial_poses.py` (`leap`, `backflip`, `run`, `plunge`, pour l'épée et les poings).
+
 ### 6.2 La posture, clé des combats longs
 
 Ajouter une **barre de posture** (équilibre), en plus des PV :

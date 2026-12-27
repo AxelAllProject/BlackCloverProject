@@ -83,6 +83,17 @@ final class CombatEffects {
         }
     }
 
+    /** Corps rabattu au sol : l'eclat d'impact au ras du sol et un choc sourd. */
+    static void slam(LivingEntity victim) {
+        ServerLevel level = (ServerLevel) victim.level();
+        Vec3 at = victim.position().add(0, .3, 0);
+        SpellUtil.sound(level, at, SoundEvents.GENERIC_EXPLODE, .8f, 1.25f);
+        SpellUtil.screenFx(level, at, 14, shake(1) * .6f, 6, 0, 0);
+        var point = new PacketDistributor.TargetPoint(at.x, at.y, at.z, 48, level.dimension());
+        BCNetwork.CHANNEL.send(PacketDistributor.NEAR.with(() -> point),
+                new CombatImpactPacket(at, victim.getYRot(), true, true, 14, true, victim.getY()));
+    }
+
     static void swing(LivingEntity player, CombatStyle style, int step) {
         boolean sword = style == CombatStyle.SWORD;
         SpellUtil.sound((ServerLevel) player.level(), player.position(), SoundEvents.PLAYER_ATTACK_SWEEP,

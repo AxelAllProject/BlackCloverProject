@@ -30,6 +30,8 @@ public final class ImpactBurstFx {
     private static final VolumeMesh BURST = VolumeMesh.of("impact_burst");
     private static final VolumeMesh WAVE = VolumeMesh.of("impact_wave");
     private static final List<Burst> BURSTS = new ArrayList<>();
+    private static final List<Ring> RINGS = new ArrayList<>();
+    private static final float RING_LIFE = 9;
 
     private ImpactBurstFx() {}
 
@@ -44,8 +46,17 @@ public final class ImpactBurstFx {
         if (BURSTS.size() > 16) BURSTS.remove(0);
     }
 
+    /** Anneau d'air horizontal qui s'ouvre en {@code at} jusqu'a {@code radius} blocs : appui d'un bond ou d'une chute. */
+    public static void ring(Vec3 at, int color, double radius) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        RINGS.add(new Ring(at, color, radius, mc.level.getGameTime() + mc.getFrameTime()));
+        if (RINGS.size() > 24) RINGS.remove(0);
+    }
+
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        RINGS.clear();
         BURSTS.clear();
     }
 
@@ -53,11 +64,12 @@ public final class ImpactBurstFx {
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || BURSTS.isEmpty()) return;
+        if (mc.level == null || BURSTS.isEmpty() && RINGS.isEmpty()) return;
         float life = BCConfig.IMPACT_FRAME_TICKS.get() + 2;
         float time = mc.level.getGameTime() + event.getPartialTick();
         BURSTS.removeIf(burst -> time - burst.start > life * 1.5f);
-        if (BURSTS.isEmpty() || !BURST.ready()) return;
+        RINGS.removeIf(ring -> time - ring.start > RING_LIFE);
+        if (BURSTS.isEmpty() && RINGS.isEmpty() || !BURST.ready()) return;
 
         Vec3 camera = event.getCamera().getPosition();
         Matrix4f pose = event.getPoseStack().last().pose();
@@ -84,8 +96,18 @@ public final class ImpactBurstFx {
             WAVE.draw(buffer, pose, camera, ground, new Vec3(1, 0, 0), vertical, new Vec3(0, 0, 1), radius, 1,
                     0, radius, 0, burst.color, waveAlpha);
         }
+        if (WAVE.ready()) {
+            for (Ring ring : RINGS) {
+                float age = Mth.clamp((time - ring.start) / RING_LIFE, 0, 1);
+                double radius = .3 + (ring.radius - .3) * (1 - Math.pow(1 - age, 2.5));
+                WAVE.draw(buffer, pose, camera, ring.at, new Vec3(1, 0, 0), vertical, new Vec3(0, 0, 1), radius, 1,
+                        0, radius, 0, ring.color, .85f * (float) Math.pow(1 - age, 1.4));
+            }
+        }
         VolumeMesh.end(buffer);
     }
+
+    private record Ring(Vec3 at, int color, double radius, float start) {}
 
     private record Burst(Vec3 center, Vec3 forward, double floor, int color, float spin, float start) {}
 }

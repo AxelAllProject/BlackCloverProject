@@ -137,6 +137,17 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Rythme des duels, course et Plongeon du 27 décembre 2026
+
+- **Changement.** GUIDE_02, sections 6.1 bis et 6.1 ter : ruptures, envols et Plongeon, coups 1,4 fois plus rapides, course à la place du pas de côté, pose de course, traînées. Protocole réseau 26.
+- **GameTests.** 323 tests, suite lancée en deux moitiés parallèles, chacune dans une copie du dépôt et un monde neuf. État final : moitié 1, `All 161 required tests passed :)` ; moitié 0, deux passages de 162 tests avec un échec chacun, jamais le même : `judgmentrisesresistsinterruptionandcapsdamage`, puis `guardianshaftmendsthealliesitcrosses` (instable connu, trois échecs sur six passages de cette branche).
+  - Nouveaux tests : quatre duels mesurés (`DuelRhythmTests`), `techniqueInTheAirPlungesOnTheTarget`, `aerialClipsExistForBothStyles`. Les contacts attendus par quatre tests existants suivent maintenant la cadence (`CombatEngine.paced`).
+  - `beginnerbeatsonebandit` et `beginnerlosestothreebandits` échouaient dans ce découpage, y compris sur `bdd24b6` : `fieldCratersSpreadAwayFromTheFight` laissait Lucifero en vie, et son champ clouait les arènes voisines. Corrigé dans le test.
+  - `twoshaftsthesameticklosenocrater` et `repeatedcraterswideninsteadofsinking` ont échoué dans deux passes intermédiaires sur quatre, jamais sur `bdd24b6`. Depuis, les arènes de duel sont démolies en fin de test. Le lien n'est pas prouvé : ils étaient déjà repassés juste avant cette démolition.
+  - `kingsfistpullsstrikesandlaunches` a échoué dans trois passes intermédiaires, puis une fois sur deux lancé avec sa seule classe (quatre pertes de 0,86 PV après l'atterrissage, déjà vues ici). Instable connu.
+- **Capture en jeu**, serveur au pas du client : duels Patry contre Julius, chevalier contre éclaireur, Yami contre Lucifero ; Plongeon à l'épée et aux poings, salto arrière.
+- **Non vérifié.** Nacht en jeu, multijoueur, course d'un joueur en vue subjective, réception du Plongeon aux poings depuis la dernière retouche du bras (hors cadre).
+
 ### Coups d'épée posés à la main, gestes de sort et revue des compétences du 25 décembre 2026
 
 - **Changement.** Combo, Assaut et Projection à l'épée refaits (GUIDE_02, section 3.4 quinquies), traînée en croissant commune (`SwordBladeTrail` ; `KatanaTrail` supprimée), coudes pliés pour Yami et Lucifero, vue subjective refaite, poings lus à vitesse constante. Gestes de sort communs (section 3.4 sexies). Une destruction d'une technique de mêlée n'ajoute plus la grosse fumée vanilla, qui cachait la fin de l'Assaut. Icône manquante de l'effet Vieillissement ajoutée (`textures/mob_effect/aging.png`).

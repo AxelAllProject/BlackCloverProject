@@ -96,6 +96,9 @@ public final class LuciferoDuelTests {
                 h.assertTrue(Math.hypot(at.x - other.x, at.z - other.z) >= size, "Field craters do not stack");
             }
         }
+        // Laisse en vie, son champ clouait et blessait les arenes des lots suivants.
+        lucifero.discard();
+        yami.discard();
         h.succeed();
     }
 

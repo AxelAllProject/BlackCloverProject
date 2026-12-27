@@ -147,6 +147,8 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
      * Vol : Lucifero se tient au-dessus du sol (au repos a peine, a distance de trois blocs) et descend au contact.
      * Le deplacement horizontal reste celui de la navigation commune.
      */
+    @Override public boolean hovers() { return true; }
+
     private void hover() {
         double goal = getTarget() == null ? HOVER_IDLE
                 : distanceTo(getTarget()) < 5 || GravityCombat.committed(this) ? HOVER_MELEE : HOVER_FIGHT;
