@@ -10,7 +10,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Bonds des PNJ (GUIDE_02, section 6.1 bis), sur une courbe calculee d'avance. La rupture est une cloche qui eloigne le
@@ -23,7 +26,7 @@ final class NpcLeap {
     private Vec3 from, to;
     private double height;
     private int duration, step, hurtAtStart;
-    private boolean climb, completed;
+    private boolean climb, rim, completed;
     private LivingEntity prey;
 
     boolean active() { return from != null; }
@@ -66,6 +69,69 @@ final class NpcLeap {
         return true;
     }
 
+    /** Hauteur a partir de laquelle un combattant est « au fond d'un trou », et plus haut bond pour en sortir. */
+    private static final int BURIED = 6, ESCAPE = 48;
+
+    /**
+     * Sortie d'un trou : un seul bond jusqu'a un rebord. Les duels d'elite creusent ; sans cela ils
+     * finissaient dans le noir, au fond d'une grotte ou d'une fosse.
+     */
+    boolean escape(RpgNpcEntity npc) {
+        if (!ready(npc) || !buried(npc)) return false;
+        int turn = npc.getRandom().nextInt(12);
+        for (double distance : new double[]{5, 9, 14}) {
+            for (int i = 0; i < 12; i++) {
+                Vec3 landing = ledge(npc, npc.position().add(new Vec3(distance, 0, 0).yRot((float) (Math.PI / 6 * (i + turn)))));
+                if (landing == null) continue;
+                launch(npc, landing, 2.5, (int) Math.round(Mth.clamp((landing.y - npc.getY()) * .7, 10, 22)), null, true);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Des parois sur au moins six cotes sur huit, a hauteur de {@link #BURIED} blocs. */
+    private static boolean buried(RpgNpcEntity npc) {
+        Vec3 eye = npc.position().add(0, BURIED - .5, 0);
+        int walls = 0;
+        for (int i = 0; i < 8; i++) {
+            Vec3 end = eye.add(new Vec3(16, 0, 0).yRot((float) (Math.PI / 4 * i)));
+            if (npc.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, npc)).getType()
+                    != HitResult.Type.MISS) walls++;
+        }
+        return walls >= 6;
+    }
+
+    /**
+     * Le plus haut rebord de cette colonne que le bond atteint sans rien toucher. L'altitude vue du ciel ne suffit pas :
+     * un toit ou un surplomb la fausse.
+     */
+    private static Vec3 ledge(RpgNpcEntity npc, Vec3 spot) {
+        if (!npc.level().hasChunkAt(BlockPos.containing(spot))) return null;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int up = ESCAPE; up >= BURIED; up--) {
+            at.set(spot.x, npc.getY() + up, spot.z);
+            if (!npc.level().getBlockState(at).isAir() || npc.level().getBlockState(at.below()).isAir()) continue;
+            Vec3 landing = landing(npc, new Vec3(spot.x, at.getY(), spot.z));
+            if (landing != null && landing.y >= npc.getY() + BURIED - 1 && rises(npc, landing)) return landing;
+        }
+        return null;
+    }
+
+    private static boolean rises(RpgNpcEntity npc, Vec3 landing) {
+        AABB box = npc.getBoundingBox();
+        for (int i = 1; i < 16; i++) {
+            if (!npc.level().noCollision(npc, box.move(rim(npc.position(), landing, 2.5, i / 16.0).subtract(npc.position())))) return false;
+        }
+        return true;
+    }
+
+    /** Montee presque droite, puis passage par-dessus le bord. */
+    private static Vec3 rim(Vec3 from, Vec3 to, double height, double t) {
+        Vec3 flat = from.lerp(to, t * t * t);
+        return new Vec3(flat.x, Mth.lerp(1 - (1 - t) * (1 - t) * (1 - t), from.y, to.y) + 4 * height * t * (1 - t), flat.z);
+    }
+
     private static Vec3 summit(RpgNpcEntity npc, LivingEntity target, double height) {
         Vec3 delta = target.position().subtract(npc.position()).multiply(1, 0, 1);
         double gap = delta.horizontalDistance();
@@ -73,12 +139,15 @@ final class NpcLeap {
         return npc.position().add(heading.scale(Math.max(0, gap - 4.2))).add(0, height + Math.max(0, target.getY() - npc.getY()), 0);
     }
 
-    private void launch(RpgNpcEntity npc, Vec3 to, double height, int ticks, LivingEntity prey) {
+    private void launch(RpgNpcEntity npc, Vec3 to, double height, int ticks, LivingEntity prey) { launch(npc, to, height, ticks, prey, false); }
+
+    private void launch(RpgNpcEntity npc, Vec3 to, double height, int ticks, LivingEntity prey, boolean rim) {
         from = npc.position();
         this.to = to;
         this.height = height;
         this.prey = prey;
         climb = prey != null;
+        this.rim = rim;
         duration = ticks;
         step = 0;
         completed = false;
@@ -94,7 +163,7 @@ final class NpcLeap {
         if (!active()) return;
         if (npc.getLastHurtByMobTimestamp() != hurtAtStart || TimeStop.isFrozen(npc) || npc.isInWaterOrBubble()
                 || prey != null && !prey.isAlive()) {
-            from = null;
+            stop(npc);
             return;
         }
         step++;
@@ -107,7 +176,8 @@ final class NpcLeap {
             return;
         }
         if (prey != null && step < duration * .7) to = summit(prey, height);
-        Vec3 wanted = at(from, to, height, step / (double) duration, climb).subtract(npc.position());
+        double t = step / (double) duration;
+        Vec3 wanted = (rim ? rim(from, to, height, t) : at(from, to, height, t, climb)).subtract(npc.position());
         Vec3 allowed = GroundMotion.clipStep(npc, wanted, false);
         if (step > 2 && wanted.lengthSqr() > .05 && allowed.lengthSqr() < .01) {
             // Mur ou plafond imprevu : le bond s'arrete la, il retombe.
@@ -129,7 +199,13 @@ final class NpcLeap {
         return gap < 1.0e-3 ? to : from.add(delta.scale(reach / gap)).add(0, to.y - from.y, 0);
     }
 
-    void stop() {
+    /** Bond coupe : l'elan de la courbe tombe avec lui, sinon le corps continue sur sa lancee, tres haut. */
+    void stop(RpgNpcEntity npc) {
+        if (active()) {
+            Vec3 motion = npc.getDeltaMovement();
+            npc.setDeltaMovement(motion.x * .4, Math.min(.2, motion.y), motion.z * .4);
+            npc.hurtMarked = true;
+        }
         from = null;
         prey = null;
     }
@@ -154,11 +230,12 @@ final class NpcLeap {
         AABB box = npc.getBoundingBox().move(spot.subtract(npc.position()));
         for (int dy = 2; dy >= -3; dy--) {
             BlockPos floor = column.offset(0, dy - 1, 0);
-            var shape = level.getBlockState(floor).getCollisionShape(level, floor);
+            // Vu par le PNJ : la surface de l'eau porte un combattant.
+            var shape = level.getBlockState(floor).getCollisionShape(level, floor, CollisionContext.of(npc));
             if (shape.isEmpty()) continue;
             Vec3 landing = new Vec3(spot.x, floor.getY() + shape.max(net.minecraft.core.Direction.Axis.Y), spot.z);
             AABB there = box.move(0, landing.y - spot.y + .01, 0);
-            return level.noCollision(npc, there) && !level.containsAnyLiquid(there) ? landing : null;
+            return level.noCollision(npc, there) && !RpgNpcEntity.wet(npc, there) ? landing : null;
         }
         return null;
     }

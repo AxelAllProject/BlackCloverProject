@@ -122,7 +122,7 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
         super.customServerAiStep();
         entityData.set(FULL_POWER, Forms.is(this, GravityForms.FULL_POWER));
         updatePhase();
-        if (!DevilKingGravity.active(this)) hover();
+        if (!DevilKingGravity.active(this) && !surfacing()) hover();
         if (tickCount % 10 == 0) DevilPresence.press((ServerLevel) level(), this);
     }
 
@@ -149,12 +149,25 @@ public final class LuciferoEntity extends RpgNpcEntity implements GeoEntity {
      */
     @Override public boolean hovers() { return true; }
 
+    /** Au-dessus d'une fosse, a hauteur de son adversaire, son vol lui tient lieu d'appui. Ailleurs, regle commune. */
+    @Override
+    public boolean grounded() { return super.grounded() || overPit; }
+
+    private boolean overPit;
+
+    /** Sous l'adversaire de plus que cela, le sol n'est plus celui du combat. */
+    private static final double PIT = 4;
+
     private void hover() {
         double goal = getTarget() == null ? HOVER_IDLE
                 : distanceTo(getTarget()) < 5 || GravityCombat.committed(this) ? HOVER_MELEE : HOVER_FIGHT;
         var below = level().clip(new ClipContext(position().add(0, .5, 0), position().add(0, -8, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
         double ground = below.getType() == HitResult.Type.MISS ? getY() - 8 : below.getLocation().y;
+        // Au-dessus d'une fosse, il garde l'altitude du combat au lieu de couler jusqu'au fond.
+        // Une vraie fosse n'a pas de sol a portee : un adversaire qui bondit au-dessus d'un terrain plat n'en creuse pas.
+        overPit = getTarget() != null && below.getType() == HitResult.Type.MISS && ground < getTarget().getY() - PIT;
+        if (overPit) ground = Math.min(getTarget().getY(), getY() + PIT);
         double lift = ground + goal - getY();
         Vec3 motion = getDeltaMovement();
         setDeltaMovement(motion.x, Math.max(-.6, Math.min(.4, lift * .2)), motion.z);

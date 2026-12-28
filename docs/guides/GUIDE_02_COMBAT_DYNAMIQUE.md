@@ -247,6 +247,16 @@ Retour en jeu : « on a l'impression qu'il marche constamment » et « les anima
 
 Clips : `tools/anim/aerial_poses.py` (`leap`, `backflip`, `run`, `plunge`, pour l'épée et les poings).
 
+### 6.1 quater Duels sur n'importe quel terrain (27 décembre 2026)
+
+Retour en jeu : « ce que j'ai en jeu ne ressemble pas à ce que tu m'as montré ». Les captures montraient une arène plate ; la partie se jouait en mer, au-dessus de fosses creusées par d'anciens duels. Dans l'eau, un PNJ ne pouvait ni bondir, ni dasher, ni courir, ni frapper, et un combattant tombé au fond d'un trou y restait.
+
+- **Course sur l'eau** (`RpgNpcEntity.canStandOnFluid`). En combat, tout PNJ qui connaît un sort est porté par son mana : la surface est un sol pour lui. Immergé, il remonte vite. Au calme, il nage et contourne l'eau comme avant. La lave ne porte personne.
+- **Sortie de trou** (`NpcLeap.escape`). Un combattant d'élite entouré de parois de plus de 6 blocs bondit jusqu'au rebord le plus haut qu'il peut atteindre, 48 blocs au plus.
+- **Vol de Lucifero.** Au-dessus d'une fosse (aucun sol à 8 blocs), il garde l'altitude de son adversaire.
+- **Pas éclair de rappel.** Deux PNJ d'élite séparés par une paroi depuis plus de 35 ticks se rejoignent. Jamais contre un joueur, qui doit pouvoir se cacher.
+- **Règle de test.** Mesurer un changement de rythme dans une arène ne suffit pas : le vérifier aussi en mer, en terrain naturel et avec un fichier de configuration ancien. Forge ne met jamais à jour une valeur déjà écrite dans `blackclover-common.toml`, même quand le défaut change.
+
 ### 6.2 La posture, clé des combats longs
 
 Ajouter une **barre de posture** (équilibre), en plus des PV :

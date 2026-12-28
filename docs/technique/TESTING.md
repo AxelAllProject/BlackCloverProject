@@ -137,6 +137,16 @@ Fermer l'instance de test avant de copier le JAR remappé dans `mods/`. Installe
 
 ## Consignation
 
+### Duels en mer, dans les fosses et avec une vieille configuration du 28 décembre 2026
+
+- **Changement.** GUIDE_02, section 6.1 quater : course sur l'eau, sortie de trou, vol de Lucifero, pas éclair de rappel, téléportations de Nacht qui ne traversent plus les parois.
+- **Mesure en jeu**, dans une copie du monde de l'utilisateur, au même endroit (mer et fosses de 60 blocs), avec sa configuration. Patry contre Julius : temps passé dans l'eau de 58 % et 85 % à 4 % et 5 %, écart moyen de 17 à 7 blocs. Yami contre Lucifero : écart moyen de 4 blocs, duel mené jusqu'au bout au lieu de finir dans une grotte.
+- **GameTests.** 326 tests en deux moitiés parallèles, trois passes. Sur le code final : trois échecs (`basestrikesalternatewithoutlaunching`, `guardianshaftmendsthealliesitcrosses`, `chronocataclysmrespectsgameruleandanastasisrestores`). Passe précédente, à une condition de vol de Lucifero près : moitié 1, `All 163 required tests passed :)`. Les 7 tests de `DuelRhythmTests` passent.
+  - Nouveaux tests : `legendsFightOnTheSea`, `anEliteFighterLeapsOutOfAPit`, `luciferoKeepsTheHeightOfTheFightOverAPit`.
+  - `luciferodefeatsyamiandjuliustogether` a échoué deux fois pendant la mise au point : la règle de vol au-dessus des fosses s'appliquait aussi quand l'adversaire bondissait. Corrigée, Lucifero gagne huit duels sur huit (558 PV encaissés en moyenne). `b2c358e` en perd un sur quatre lancé dans les mêmes conditions : cette défaite rare existait déjà.
+  - `guardianshaft…` échoue aussi par intermittence sur `b2c358e`. `chronocataclysm…` vérifie un cratère deux ticks après le sort, alors que le creusement se suspend quand le tick est chargé (`Destruction.TICK_CEILING`) : il passe seul, il échoue dans la suite. `basestrikes…` a échoué une fois (2 PV de trop), puis passé trois fois sur trois avec sa classe ; cause supposée, un test voisin.
+- **Non vérifié.** Capture du code final : la dernière, interrompue après 145 ticks, ne montre que Patry contre Julius ; Yami contre Lucifero a été capturé juste avant la dernière retouche du vol. Multijoueur ; joueur humain contre un PNJ sur l'eau (le joueur, lui, nage toujours).
+
 ### Rythme des duels, course et Plongeon du 27 décembre 2026
 
 - **Changement.** GUIDE_02, sections 6.1 bis et 6.1 ter : ruptures, envols et Plongeon, coups 1,4 fois plus rapides, course à la place du pas de côté, pose de course, traînées. Protocole réseau 26.

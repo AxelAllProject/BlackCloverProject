@@ -5,6 +5,7 @@ import com.blackclover.mod.combat.CombatAction.Reaction;
 import com.blackclover.mod.combat.CombatStyle;
 import com.blackclover.mod.entity.RpgNpcEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -66,7 +67,8 @@ public final class RunPoses {
 
     /** Style de la course, ou {@code null} si ce corps ne court pas. */
     private static CombatStyle style(LivingEntity entity, double speed, double dx, double dz) {
-        if (speed > 3 || !entity.isAlive() || entity.isPassenger() || entity.isInWaterOrBubble() || entity.isFallFlying()
+        if (speed > 3 || !entity.isAlive() || entity.isPassenger() || entity.isUnderWater()
+                || entity.getFluidHeight(FluidTags.WATER) > .65 || entity.isFallFlying()
                 || entity.isInvisible() || FlashStepFx.hidden(entity)) return null;
         if (entity instanceof Player player) {
             if (!player.isSprinting() || player.getAbilities().flying || player.isUsingItem() || speed < PLAYER_SPEED) return null;

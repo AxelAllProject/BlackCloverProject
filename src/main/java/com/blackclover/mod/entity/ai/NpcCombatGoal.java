@@ -1,6 +1,7 @@
 package com.blackclover.mod.entity.ai;
 
 import com.blackclover.mod.combat.CombatEngine;
+import com.blackclover.mod.combat.FlashStep;
 import com.blackclover.mod.combat.CombatAction;
 import com.blackclover.mod.combat.CombatEvasion;
 import com.blackclover.mod.combat.CombatTempo;
@@ -37,6 +38,10 @@ public final class NpcCombatGoal extends Goal {
     private long exchangeEnds;
     private long standoffUntil;
     private long nextClimb;
+    /** Ticks sans voir l'adversaire avant le pas eclair qui le rejoint. */
+    private static final int REJOIN = 35;
+    /** Prochain essai pour sortir d'un trou. */
+    private long nextEscape;
     private LivingEntity opponent;
     private long nextDecision;
     private long nextSpell;
@@ -71,7 +76,7 @@ public final class NpcCombatGoal extends Goal {
     @Override
     public void stop() {
         dash.stop(npc);
-        leap.stop();
+        leap.stop(npc);
         npc.getNavigation().stop();
         opponent = null;
         dodging = false;
@@ -92,7 +97,7 @@ public final class NpcCombatGoal extends Goal {
             counterUntil = 0;
             flank = npc.getRandom().nextBoolean() ? 1 : -1;
             dash.stop(npc);
-            leap.stop();
+            leap.stop(npc);
             exchangeEnds = standoffUntil = 0;
         }
         double distance = npc.distanceTo(target);
@@ -107,7 +112,7 @@ public final class NpcCombatGoal extends Goal {
         npc.getLookControl().setLookAt(target, 40, 30);
         if (npc.isCommittedToSpell()) {
             dash.stop(npc);
-            leap.stop();
+            leap.stop(npc);
             npc.getNavigation().stop();
             return;
         }
@@ -164,6 +169,24 @@ public final class NpcCombatGoal extends Goal {
         if (now < standoffUntil && horizontal < 4) standoffUntil = now;
         if (horizontal > 6) exchangeEnds = 0;
         else if (exchangeEnds == 0) exchangeEnds = now + exchangeTicks(elite);
+        // Une grotte ou une paroi les separe : entre combattants d'elite, un pas eclair renoue le duel. Jamais contre un
+        // joueur, qui doit pouvoir se cacher.
+        if (elite && !sees && now - lastSeen > REJOIN && target instanceof RpgNpcEntity && now % 10 == 0
+                && FlashStep.blinkBehind(npc, target, 2.5)) {
+            lastSeen = now;
+            exchangeEnds = 0;
+            return;
+        }
+        // Au fond d'un trou, un combattant d'elite en ressort et attend l'autre au bord.
+        if (elite && !retreat && now >= nextEscape && npc.grounded() && !CombatEngine.hasCounterOn(npc, target)) {
+            nextEscape = now + 15;
+            if (leap.escape(npc)) {
+                nextEscape = now + 60;
+                exchangeEnds = 0;
+                standoffUntil = now + 45;
+                return;
+            }
+        }
         // Rupture : l'echange a assez dure, il s'arrache d'un salto arriere et le combat change de place.
         if (exchangeEnds > 0 && now >= exchangeEnds && sees && !launch && npc.grounded() && !CombatEngine.hasCounterOn(npc, target)
                 && !TimeStop.isFrozen(target) && !CombatEngine.isStunned(target)) {
@@ -440,7 +463,7 @@ public final class NpcCombatGoal extends Goal {
     private boolean footing(Vec3 spot) {
         var box = npc.getBoundingBox().move(spot.subtract(npc.position()));
         return npc.level().noCollision(npc, box.move(0, .6, 0)) && !npc.level().noCollision(npc, box.move(0, -2, 0))
-                && !npc.level().containsAnyLiquid(box.move(0, -1, 0));
+                && !npc.shunsFloor(box.move(0, -1, 0));
     }
 
     private void face(LivingEntity target) {

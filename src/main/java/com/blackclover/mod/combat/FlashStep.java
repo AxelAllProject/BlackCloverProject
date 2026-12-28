@@ -1,5 +1,6 @@
 package com.blackclover.mod.combat;
 
+import com.blackclover.mod.entity.RpgNpcEntity;
 import com.blackclover.mod.magic.SpellUtil;
 import com.blackclover.mod.network.BCNetwork;
 import com.blackclover.mod.network.FlashStepPacket;
@@ -161,7 +162,7 @@ public final class FlashStep {
     /** Place libre et posee : le corps tient sans collision et un bloc le porte. */
     private static boolean free(ServerLevel level, LivingEntity entity, Vec3 spot) {
         AABB box = entity.getBoundingBox().move(spot.subtract(entity.position()));
-        if (!level.noCollision(entity, box) || level.containsAnyLiquid(box)) return false;
+        if (!level.noCollision(entity, box) || RpgNpcEntity.wet(entity, box)) return false;
         if (!level.getWorldBorder().isWithinBounds(box)) return false;
         return level.getBlockCollisions(entity, box.move(0, -.4, 0)).iterator().hasNext()
                 || !level.getBlockState(BlockPos.containing(spot.x, spot.y - .5, spot.z)).isAir();

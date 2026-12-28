@@ -50,9 +50,71 @@ public final class DuelRhythmTests {
         duel(HighGround.at(h, 346), ModEntities.CLOVER_KNIGHT.get(), ModEntities.SCOUT.get());
     }
 
+    /** En pleine mer : portes par leur mana, ils se battent a la surface au lieu de nager face a face. */
+    @GameTest(template = "platform", batch = "rhythm_sea", timeoutTicks = TICKS + 40)
+    public static void legendsFightOnTheSea(GameTestHelper h) {
+        duel(HighGround.at(h, 362), ModEntities.PATRY.get(), ModEntities.JULIUS.get(), 3);
+    }
+
+    /** Un combattant d'elite tombe au fond d'un puits en ressort d'un bond et se recoit au bord. */
+    @GameTest(template = "platform", batch = "rhythm_pit", timeoutTicks = 80)
+    public static void anEliteFighterLeapsOutOfAPit(GameTestHelper test) {
+        GameTestHelper h = HighGround.at(test, 340);
+        for (int x = -7; x <= 15; x++) for (int z = -7; z <= 15; z++) for (int y = 0; y <= 12; y++) {
+            boolean shaft = y > 0 && x >= 2 && x <= 6 && z >= 2 && z <= 6;
+            h.setBlock(new BlockPos(x, y, z), shaft ? Blocks.AIR : Blocks.BEDROCK);
+        }
+        RpgNpcEntity down = fighter(h, ModEntities.YAMI.get(), new Vec3(4.5, 1, 4.5));
+        RpgNpcEntity prey = fighter(h, ModEntities.PATRY.get(), new Vec3(5.5, 1, 5.5));
+        prey.setNoAi(true);
+        down.setTarget(prey);
+        double bottom = down.getY();
+        double[] highest = {bottom};
+        h.onEachTick(() -> highest[0] = Math.max(highest[0], down.getY()));
+        h.succeedWhen(() -> {
+            h.assertTrue(down.onGround() && down.getY() > bottom + 11, "Il doit ressortir du puits : " + (down.getY() - bottom) + ", au plus haut " + (highest[0] - bottom)
+                    + ", cible " + (down.getTarget() == prey) + ", au sol " + down.onGround() + ", coup " + CombatEngine.hasActiveStrike(down));
+            h.assertTrue(highest[0] < bottom + 20, "Le bond s'arrete au bord : " + (highest[0] - bottom));
+            down.discard();
+            prey.discard();
+            for (int x = -7; x <= 15; x++) for (int z = -7; z <= 15; z++) for (int y = 0; y <= 12; y++) {
+                h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+            }
+        });
+    }
+
+    /** Au-dessus d'une fosse, Lucifero garde l'altitude du combat au lieu de couler jusqu'au fond. */
+    @GameTest(template = "platform", batch = "rhythm_hover", timeoutTicks = 100)
+    public static void luciferoKeepsTheHeightOfTheFightOverAPit(GameTestHelper test) {
+        GameTestHelper h = HighGround.at(test, 340);
+        for (int x = 8; x <= 12; x++) for (int z = 2; z <= 6; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.BEDROCK);
+        var lucifero = (com.blackclover.mod.entity.LuciferoEntity) fighter(h, ModEntities.LUCIFERO.get(), new Vec3(2.5, 1, 4.5));
+        RpgNpcEntity prey = fighter(h, ModEntities.PATRY.get(), new Vec3(10.5, 1, 4.5));
+        prey.setNoAi(true);
+        prey.setInvulnerable(true);
+        lucifero.skipEntrance();
+        double[] lowest = {0};
+        h.onEachTick(() -> {
+            prey.setPos(h.absoluteVec(new Vec3(10.5, 1, 4.5)));
+            lucifero.setTarget(prey);
+            lowest[0] = Math.min(lowest[0], lucifero.getY() - prey.getY());
+        });
+        h.runAfterDelay(80, () -> {
+            h.assertTrue(lowest[0] > -4, "Il a coule dans la fosse : " + lowest[0]);
+            lucifero.discard();
+            prey.discard();
+            for (int x = 8; x <= 12; x++) for (int z = 2; z <= 6; z++) h.setBlock(new BlockPos(x, 0, z), Blocks.AIR);
+            h.succeed();
+        });
+    }
+
     private static void duel(GameTestHelper h, EntityType<? extends RpgNpcEntity> a, EntityType<? extends RpgNpcEntity> b) {
-        Runnable restore = arena(h);
-        RpgNpcEntity first = fighter(h, a, new Vec3(-2.5, 1, 4.5)), second = fighter(h, b, new Vec3(11.5, 1, 4.5));
+        duel(h, a, b, 0);
+    }
+
+    private static void duel(GameTestHelper h, EntityType<? extends RpgNpcEntity> a, EntityType<? extends RpgNpcEntity> b, int water) {
+        Runnable restore = arena(h, water);
+        RpgNpcEntity first = fighter(h, a, new Vec3(-2.5, 1 + water, 4.5)), second = fighter(h, b, new Vec3(11.5, 1 + water, 4.5));
         first.setTarget(second);
         second.setTarget(first);
         Rhythm rhythm = new Rhythm(first, second);
@@ -80,7 +142,7 @@ public final class DuelRhythmTests {
     }
 
     /** Batit l'arene et rend de quoi la demolir : laissee en place, son toit servait de sol d'origine aux lots voisins. */
-    private static Runnable arena(GameTestHelper h) {
+    private static Runnable arena(GameTestHelper h, int water) {
         ServerLevel level = h.getLevel();
         BlockPos centre = h.absolutePos(new BlockPos(4, 0, 4));
         // Troncons gardes charges jusqu'a la fin : une scene voisine peut compter sur les memes.
@@ -95,6 +157,7 @@ public final class DuelRhythmTests {
                 for (int y = 0; y <= (wall ? WALL : 0); y++) {
                     level.setBlock(centre.offset(x, y, z), Blocks.BEDROCK.defaultBlockState(), 2);
                 }
+                for (int y = 1; y <= water && !wall; y++) level.setBlock(centre.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2);
                 level.setBlock(centre.offset(x, WALL + 1, z), Blocks.BARRIER.defaultBlockState(), 2);
             }
         }
@@ -115,6 +178,7 @@ public final class DuelRhythmTests {
         int ticks, apart, far, high, still, hits, quiet, longestQuiet, separations;
         double distance, widest, highest, lowest;
         boolean separated;
+        int swimming;
 
         Rhythm(RpgNpcEntity a, RpgNpcEntity b) {
             fighters = new RpgNpcEntity[]{a, b};
@@ -139,6 +203,7 @@ public final class DuelRhythmTests {
                 highest = Math.max(highest, height);
                 lowest = Math.min(lowest, height);
                 if (height > 1.6) high++;
+                if (npc.isInWater()) swimming++;
                 if (npc.getHealth() < health[i] - .01f) { hit = true; hits++; }
                 health[i] = npc.getHealth();
                 busy |= CombatEngine.hasActiveStrike(npc) || npc.isCommittedToSpell() || npc.getDeltaMovement().horizontalDistance() > .15;
@@ -158,6 +223,7 @@ public final class DuelRhythmTests {
             h.assertTrue(hits >= ticks / 45, "Ils doivent se toucher" + seen);
             h.assertTrue(part(still) <= 30, "Ils ne doivent pas rester plantes" + seen);
             h.assertTrue(ground.getXsize() + ground.getZsize() > 16, "Le duel doit occuper le terrain" + seen);
+            h.assertTrue(part(swimming) / 2 <= 20, "Ils doivent se battre a la surface, pas nager" + seen);
             h.assertTrue(lowest > -3, "Personne ne doit sortir de l'arene" + seen);
         }
 
@@ -165,9 +231,9 @@ public final class DuelRhythmTests {
 
         @Override public String toString() {
             return String.format("%d ticks, gap %.1f (max %.1f), apart %d %%, far %d %%, %d separations, off ground %d %% (max %.1f), "
-                            + "still %d %%, %d hits, longest quiet %d, area %.0f x %.0f, health %.0f %% / %.0f %%",
+                            + "still %d %%, swimming %d %%, %d hits, longest quiet %d, area %.0f x %.0f, health %.0f %% / %.0f %%",
                     ticks, distance / Math.max(1, ticks), widest, part(apart), part(far), separations, part(high) / 2, highest,
-                    part(still), hits, longestQuiet, ground == null ? 0 : ground.getXsize(), ground == null ? 0 : ground.getZsize(),
+                    part(still), part(swimming) / 2, hits, longestQuiet, ground == null ? 0 : ground.getXsize(), ground == null ? 0 : ground.getZsize(),
                     100 * health[0] / fighters[0].getMaxHealth(), 100 * health[1] / fighters[1].getMaxHealth());
         }
     }

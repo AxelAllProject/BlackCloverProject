@@ -227,6 +227,7 @@ public class RpgNpcEntity extends PathfinderMob {
             if (grounded() && tickCount > leapedAt + 2) softLanding = false;
         }
         CombatEngine.tickNpc(this);
+        surfacing();
     }
 
     /** Ecart maximal entre la tete et le buste, en degres, comme un joueur. */
@@ -424,7 +425,71 @@ public class RpgNpcEntity extends PathfinderMob {
 
     /** Appuis au sol, ou corps qui plane juste au-dessus ({@link #hovers}) : il peut bondir, dasher et lancer un coup. */
     public boolean grounded() {
-        return onGround() || hovers() && level().getBlockCollisions(this, getBoundingBox().expandTowards(0, -3.6, 0)).iterator().hasNext();
+        if (onGround()) return true;
+        if (!hovers()) return false;
+        var below = getBoundingBox().expandTowards(0, -3.6, 0);
+        return level().getBlockCollisions(this, below).iterator().hasNext() || level().containsAnyLiquid(below);
+    }
+
+    /**
+     * Ce corps, dans cette boite, serait-il dans un liquide ? L'eau qui le porte n'en est pas un tant qu'il se tient a
+     * sa surface ; la lave en est toujours un.
+     */
+    public static boolean wet(LivingEntity entity, net.minecraft.world.phys.AABB box) {
+        if (!entity.level().containsAnyLiquid(box)) return false;
+        if (!entity.canStandOnFluid(net.minecraft.world.level.material.Fluids.WATER.defaultFluidState())) return true;
+        return entity.level().containsAnyLiquid(new net.minecraft.world.phys.AABB(box.minX, Math.min(box.maxY, box.minY + SURFACE_DEPTH), box.minZ, box.maxX, box.maxY, box.maxZ))
+                || lava(entity.level(), box);
+    }
+
+    private static boolean lava(net.minecraft.world.level.Level level, net.minecraft.world.phys.AABB box) {
+        return level.getBlockStates(box).anyMatch(state -> state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA));
+    }
+
+    /** Ce sol est-il un liquide qui ne le porte pas ? */
+    public boolean shunsFloor(net.minecraft.world.phys.AABB floor) {
+        return walksOnWater() ? lava(level(), floor) : level().containsAnyLiquid(floor);
+    }
+
+    /** Profondeur, en blocs, jusqu'ou un corps pose sur l'eau y trempe encore. */
+    private static final double SURFACE_DEPTH = .6;
+
+    /**
+     * Course sur l'eau : en combat, le mana porte tout mage a la surface. Sans cela un PNJ qui nage ne peut ni bondir, ni
+     * dasher, ni frapper, et un duel au bord de la mer s'arretait des que l'un des deux y tombait.
+     */
+    private boolean walksOnWater() { return getTarget() != null && knowsMagic(); }
+
+    @Override
+    public boolean canStandOnFluid(net.minecraft.world.level.material.FluidState fluid) {
+        return fluid.is(net.minecraft.tags.FluidTags.WATER) && walksOnWater() || super.canStandOnFluid(fluid);
+    }
+
+    /** Pose sur l'eau, il n'est pas « dans » l'eau : toutes les regles du sol s'appliquent. */
+    @Override
+    public boolean isInWater() {
+        return super.isInWater() && (!walksOnWater() || submerged());
+    }
+
+    /** Sous la surface d'une vraie etendue d'eau : une cascade ou un filet d'eau ne portent ni ne retiennent personne. */
+    private boolean submerged() {
+        return getFluidHeight(net.minecraft.tags.FluidTags.WATER) > SURFACE_DEPTH && level().getFluidState(blockPosition()).isSource();
+    }
+
+    /** Sous l'eau en plein combat : il remonte vite a la surface au lieu de nager. */
+    protected boolean surfacing() {
+        if (!walksOnWater() || !submerged()) return false;
+        Vec3 motion = getDeltaMovement();
+        setDeltaMovement(motion.x, Math.min(.55, Math.max(0, motion.y) + .16), motion.z);
+        return true;
+    }
+
+    @Override
+    public void setTarget(@Nullable LivingEntity target) {
+        super.setTarget(target);
+        // Un combattant porte par son mana traverse l'eau ; au calme, il la contourne comme avant.
+        setPathfindingMalus(net.minecraft.world.level.pathfinder.BlockPathTypes.WATER,
+                walksOnWater() ? 0 : net.minecraft.world.level.pathfinder.BlockPathTypes.WATER.getMalus());
     }
 
     /** Vrai pour un personnage qui plane en combat et ne pose jamais le pied. */

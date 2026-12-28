@@ -791,7 +791,9 @@ public final class ShadowCombat {
         for (double turn : new double[]{0, 30, -30, 70, -70, 120, -120, 180}) {
             Vec3 offset = look.scale(-distance).yRot((float) Math.toRadians(degrees + turn));
             Vec3 spot = spot(level, entity, target.position().add(offset));
-            if (spot != null) return spot;
+            // Jamais de l'autre cote d'une paroi : il s'y retrouvait seul, ou dans le vide.
+            if (spot != null && level.clip(new ClipContext(target.getEyePosition(), spot.add(0, entity.getBbHeight() / 2, 0),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target)).getType() == HitResult.Type.MISS) return spot;
         }
         return null;
     }
@@ -801,7 +803,7 @@ public final class ShadowCombat {
         if (!level.isPositionEntityTicking(BlockPos.containing(at)) || !level.getWorldBorder().isWithinBounds(at.x, at.z)) return null;
         for (double lift : new double[]{0, .5, 1, -1, 1.5, 2}) {
             AABB box = entity.getDimensions(entity.getPose()).makeBoundingBox(at.add(0, lift, 0)).deflate(.01);
-            if (level.noCollision(entity, box) && !level.containsAnyLiquid(box)) return at.add(0, lift, 0);
+            if (level.noCollision(entity, box) && !RpgNpcEntity.wet(entity, box)) return at.add(0, lift, 0);
         }
         return null;
     }
